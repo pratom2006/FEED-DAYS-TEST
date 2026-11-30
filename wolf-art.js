@@ -1,21 +1,56 @@
-(function(){
-'use strict';
-const atlas=new Image();atlas.src='./assets/wolf-atlas.png?v=140';
-const ready=()=>atlas.complete&&atlas.naturalWidth===128&&atlas.naturalHeight===24;
-const style=document.createElement('style');style.textContent='.fd-wolf-portrait{display:inline-block;vertical-align:middle;width:48px;height:36px;background:url("./assets/wolf-atlas.png?v=140") no-repeat 0 0 / 400% 100%;image-rendering:pixelated}.pc-portrait .fd-wolf-portrait{width:96px;height:72px}';document.head.appendChild(style);
-window.fdWolfPortrait=c=>{const info=FD_WOLVES[c.species];return info?'<span class="fd-wolf-portrait" style="filter:'+info.filter+';border-bottom:2px solid '+info.color+'" aria-label="'+esc(c.name)+'"></span>':esc(c.icon||'🐾')};
-window.fdDrawWolf=function(c,a,index,mount){
- const info=FD_WOLVES[c.species];if(!info||!ready())return false;
- const now=Date.now(),x=a.x,y=a.y,attack=now-(fdWolfAttackAt.get(c)||0)<300,frame=attack?3:a.moving?1+Math.floor(now/140)%2:0;
- const w=mount?90:57,h=w*.75,bob=a.moving?Math.sin(now/95)*1.5:0;
- ctx.save();circle(x,y+10,w*.28,'#11223280');
- if(c.species!=='wolf'){ctx.globalAlpha=.20;circle(x,y-7,w*.37,info.color);ctx.globalAlpha=1}
- ctx.translate(Math.round(x),Math.round(y+bob));if(a.facing===-1)ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;
- ctx.filter=info.filter;ctx.drawImage(atlas,frame*32,0,32,24,-w/2,-h+13,w,h);ctx.filter='none';
- if(mount){rect(-7,-h*.4,16,7,'#6b452c');rect(-7,-h*.4,16,2,'#deb36e')}
- ctx.restore();
- textLabel(c.name,x,y-h-3,'#fff5c8',10);
- const bw=mount?42:32;rect(x-bw/2,y-h+8,bw,4,'#173746');rect(x-bw/2,y-h+8,bw*clamp(c.hp/fdPetMaxHP(c),0,1),4,'#6ed3a3');
- return true;
-};
+/* FEED DAYS: normal wolf, approved 32-frame directional art. Visual effects only. */
+(()=>{
+ 'use strict';
+ const atlas=new Image();atlas.src='./assets/monsters/wolf-walk.webp?v=1';
+ const feet=[[181,184,184,181],[164,175,171,171],[150,150,147,149],[164,165,155,164],[173,173,167,170],[167,170,160,169],[147,146,142,148],[167,163,163,171]],rows=[6,7,0,1,2,3,4,5],states=new WeakMap(),attacks=new WeakMap(),seen=new WeakSet(),deaths=[];
+ const eligible=e=>!!e&&!e.boss&&e.name==='หมาป่า';
+ const ready=()=>atlas.complete&&atlas.naturalWidth===768&&atlas.naturalHeight===1536;
+ const rowFor=(dx,dy)=>rows[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+ const size=78,deathMs=220,attackMs=110;
+ const poses=[{frame:0,sx:1.04,sy:.84,reach:-4,lift:0},{frame:1,sx:.97,sy:1.06,reach:5,lift:5},{frame:2,sx:1.09,sy:.94,reach:15,lift:2},{frame:3,sx:1,sy:1,reach:3,lift:0}];
+ function ellipse(g,x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();}
+ function shadow(g,x,y,k=1){ellipse(g,x,y,25*k,25*k/3,'rgba(16,37,48,0.25)');}
+ function sprite(g,x,y,row,frame,sx=1,sy=1){const w=size*sx,h=size*sy;g.imageSmoothingEnabled=true;g.drawImage(atlas,frame*192,row*192,192,192,x-w/2,y-h*feet[row][frame]/192,w,h);}
+ window.fdWolfAttack=function(e,target){
+  if(!eligible(e)||!target)return;const dx=target.x-e.x,dy=target.y-e.y,d=Math.hypot(dx,dy);if(!Number.isFinite(d))return;
+  attacks.set(e,{start:performance.now(),row:d>.01?rowFor(dx,dy):states.get(e)?.row??0,angle:d>.01?Math.atan2(dy,dx):Math.PI/2,reach:Math.min(1,d/40)});
+ };
+ function slash(g,x,y,angle,phase){
+  if(phase<2)return;g.save();g.translate(x,y);g.rotate(angle);
+  g.globalAlpha=phase===2?.95:.25;g.lineCap='round';
+  for(const [c,w,r] of [['#9e2337',6,24],['#ff5360',3.5,26],['#ffe1ce',1.2,28]]){
+   g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(0,0,r,-.88,.88);g.stroke();
+  }g.restore();
+ }
+ window.fdWolfDraw=function(e,g){
+  if(!eligible(e)||!ready())return false;
+  const now=performance.now(),fps=typeof perfConfig==='function'&&perfConfig().fps===30?6:8;
+  let s=states.get(e);if(!s){s={x:e.x,y:e.y,row:0,last:now,moved:-Infinity,start:now};states.set(e,s);}
+  const dx=e.x-s.x,dy=e.y-s.y;
+  if(now-s.last>280){s.moved=-Infinity;s.start=now;}
+  else if(dx*dx+dy*dy>.0025){if(now-s.moved>200)s.start=now;s.row=rowFor(dx,dy);s.moved=now;}
+  s.x=e.x;s.y=e.y;s.last=now;
+  const walking=now-s.moved<=200;
+  let frame=walking?Math.floor((now-s.start)*fps/1000)%4:0,sx=1,sy=walking?1:1+Math.sin(now/420+e.x*.03)*.018,ox=0,oy=0,phase=-1,angle=0;
+  const a=attacks.get(e);if(a){phase=Math.floor((now-a.start)/attackMs);if(phase>=0&&phase<4){const q=poses[phase];s.row=a.row;frame=q.frame;sx=q.sx;sy=q.sy;angle=a.angle;ox=Math.cos(angle)*q.reach*a.reach;oy=Math.sin(angle)*q.reach*a.reach-q.lift;}else{attacks.delete(e);phase=-1;}}
+  g.save();shadow(g,e.x,e.y+17);sprite(g,e.x+ox,e.y+17+oy,s.row,frame,sx,sy);if(phase>=2)slash(g,e.x+ox,e.y+5+oy,angle,phase);g.restore();return true;
+ };
+ window.fdWolfClearDeaths=()=>{deaths.length=0;};
+ window.fdWolfDeath=function(e,owner){
+  if(!eligible(e)||!owner||owner.map!=='right'||seen.has(e))return;seen.add(e);const now=performance.now();
+  for(let i=deaths.length-1;i>=0;i--)if(deaths[i].owner!==owner||now-deaths[i].start>=deathMs*4)deaths.splice(i,1);
+  if(deaths.length>=24)deaths.shift();deaths.push({owner,x:e.x,y:e.y,row:attacks.get(e)?.row??states.get(e)?.row??0,start:now});attacks.delete(e);
+ };
+ window.fdWolfDrawDeaths=function(owner,g,visible){
+  const now=performance.now();
+  for(let i=deaths.length-1;i>=0;i--){const d=deaths[i],phase=Math.floor((now-d.start)/deathMs);
+   if(d.owner!==owner||owner.map!=='right'||phase>=4){deaths.splice(i,1);continue;}
+   if(phase<0||!visible(d.x,d.y,110))continue;
+   const f=(now-d.start-phase*deathMs)/deathMs,alpha=phase===3?1-f:1;
+   g.save();g.globalAlpha=alpha;shadow(g,d.x,d.y+17,[1,.95,.85,.75][phase]);
+   if(ready())sprite(g,d.x+(phase===0?(Math.floor(f*4)%2?2:-2):0),d.y+17,d.row,[0,1,2,2][phase],[1,1.02,1.1,1.1][phase],[1,.78,.40,.32][phase]);
+   else ellipse(g,d.x,d.y+10,22,7,'#626780');
+   g.restore();
+  }
+ };
 })();

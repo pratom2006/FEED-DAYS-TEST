@@ -1,0 +1,72 @@
+{
+  "image": "wolf-walk.webp",
+  "cellWidth": 192,
+  "cellHeight": 192,
+  "columns": 4,
+  "rows": 8,
+  "frameFootAnchors": [
+    [
+      181,
+      184,
+      184,
+      181
+    ],
+    [
+      164,
+      175,
+      171,
+      171
+    ],
+    [
+      150,
+      150,
+      147,
+      149
+    ],
+    [
+      164,
+      165,
+      155,
+      164
+    ],
+    [
+      173,
+      173,
+      167,
+      170
+    ],
+    [
+      167,
+      170,
+      160,
+      169
+    ],
+    [
+      147,
+      146,
+      142,
+      148
+    ],
+    [
+      167,
+      163,
+      163,
+      171
+    ]
+  ],
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "walkFPS": 8,
+  "ecoFPS": 6,
+  "attackFrameMs": 110,
+  "deathFrameMs": 220,
+  "source": "approved 32-frame sheet; scaled down with padding, no background color removal; code-driven attack, breathing and death"
+}

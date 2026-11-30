@@ -419,6 +419,17 @@ function drawEnemy(m){
    if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-r-6,y-86,r*2+12,13)}
    return true;
  }
+ // Normal wolf: approved sprite, original combat properties.
+ if(m.name==='หมาป่า'&&!m.boss&&window.fdWolfDraw?.(m,ctx)){
+   const {x,y}=m,r=25;
+   rect(x-r-3,y-72,(r+3)*2,7,'#283744');
+   rect(x-r,y-70,r*2*clamp(m.hp/m.max,0,1),3,'#f17e7b');
+   const mood=MOOD[m.mood]||MOOD.normal;
+   textLabel(m.name+' · Lv.'+(m.level||1),x,y-82,'#fff4d7',11);
+   textLabel(mood.symbol,x+r+5,y-70,mood.color,10);
+   if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-r-6,y-75,r*2+12,13)}
+   return true;
+ }
  // Preserve the detailed legacy art for familiar original species.
  if((m.name==='สไลม์'||m.name==='สไลม์เขียว'||m.name==='สไลม์หนาม'||m.name==='หมาป่า'||m.name==='ปูเวท')&&!m.boss){
    drawMonster(m);
