@@ -216,6 +216,7 @@ function monsterTick(dt){
   if(isThreat&&d<=62&&now-m.lastAttack>=Math.max(1100,1950-(m.level||1)*7)){
    m.lastAttack=now;
    if(typeof fdMobHitsCompanion==='function'&&fdMobHitsCompanion(m))continue;
+   if(fdPlayerEvades())continue;
    const damage=Math.max(1,m.atk-Math.floor(defense()*.4)-(p.petShieldUntil>Date.now()?6:0));
    p.hp-=damage;
    pushCombatNumber(p.x,p.y-23,damage,'monster');
