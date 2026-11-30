@@ -1,5 +1,7 @@
 /* FEED DAYS v2.0.0: painted town with hand-aligned collision and navigation. */
-const FD_TOWN_W=1648,FD_TOWN_H=928,FD_TOWN_RADIUS=11,FD_TOWN_GRID=16;
+const FD_TOWN_W=1648,FD_TOWN_H=928,FD_TOWN_RADIUS=11,FD_TOWN_GRID=12;
+const FD_TOWN_FOOT_OFFSET=30,FD_TOWN_FOOT_RADIUS=6;
+const FD_TOWN_ROOTS=[{id:'market-tree',x:1121,y:202,rx:20,ry:10},{id:'bridge-tree',x:310,y:601,rx:21,ry:10},{id:'southwest-tree',x:463,y:800,rx:22,ry:11},{id:'wolf-path-tree',x:1018,y:808,rx:23,ry:11},{id:'east-tree',x:1596,y:369,rx:16,ry:9}];
 const FD_TOWN_DEFAULT={x:753,y:616},FD_TOWN_VERSION=200;
 const fdTownImage=new Image();
 fdTownImage.onload=()=>{perfForceRender=true};
@@ -16,10 +18,7 @@ const FD_TOWN_POLYS=[
  [[0,184],[47,200],[88,227],[122,260],[143,306],[101,349],[96,378],[0,416]],
  [[0,475],[73,455],[91,474],[123,480],[138,496],[206,474],[218,506],[206,538],[232,586],[269,628],[299,673],[307,708],[327,748],[357,780],[386,818],[389,857],[340,912],[0,928]],
  [[645,372],[680,356],[699,365],[716,339],[749,326],[789,349],[805,375],[837,364],[860,401],[859,468],[829,502],[780,505],[752,518],[705,504],[665,509],[640,478],[660,443]],
- R(287,577,331,610),
  R(409,482,492,593),R(364,578,433,620),
- R(444,777,483,810),
- R(997,782,1039,813),
  R(880,574,964,630),R(839,630,879,653),
  R(617,690,701,835),R(802,690,880,835),R(400,818,694,871),R(810,818,1220,870),R(1367,818,1482,872),
  [[1059,475],[1103,464],[1120,505],[1119,552],[1140,578],[1175,585],[1210,615],[1211,667],[1182,690],[1115,671],[1070,635],[1040,597],[1047,549]],
@@ -27,10 +26,11 @@ const FD_TOWN_POLYS=[
  [[1288,440],[1316,393],[1350,367],[1394,347],[1432,369],[1473,394],[1492,448],[1482,515],[1448,551],[1310,551],[1281,517]],
  [[1492,399],[1542,407],[1600,447],[1630,481],[1648,535],[1648,680],[1607,709],[1512,736],[1465,715],[1459,671],[1508,645],[1523,598],[1537,556],[1502,535]],
  R(1221,671,1270,723),R(1445,675,1490,727),R(1295,107,1389,178),R(1502,186,1570,240),
- [[1510,265],[1557,243],[1598,274],[1572,306],[1525,333]],R(1578,359,1611,384),R(1101,177,1145,210),
+ [[1510,265],[1557,243],[1598,274],[1567,292],[1543,305],[1525,321]],
  [[1477,790],[1545,765],[1606,752],[1648,770],[1648,928],[1484,928],[1456,885]],
  R(1409,875,1475,928),R(0,908,390,928)
 ].map(points=>({points,minX:Math.min(...points.map(p=>p[0])),maxX:Math.max(...points.map(p=>p[0])),minY:Math.min(...points.map(p=>p[1])),maxY:Math.max(...points.map(p=>p[1]))}));
+function fdTownRootBlocked(x,y,r=FD_TOWN_FOOT_RADIUS){const footY=y+FD_TOWN_FOOT_OFFSET;return FD_TOWN_ROOTS.some(t=>((x-t.x)/(t.rx+r))**2+((footY-t.y)/(t.ry+r))**2<=1)}
 function fdTownBlocked(x,y,r=FD_TOWN_RADIUS){
  if(!Number.isFinite(x)||!Number.isFinite(y)||x<25||x>FD_TOWN_W-25||y<38||y>FD_TOWN_H-36)return true;
  for(const b of FD_TOWN_POLYS){
@@ -42,7 +42,7 @@ function fdTownBlocked(x,y,r=FD_TOWN_RADIUS){
    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
    if((x-ax-t*dx)**2+(y-ay-t*dy)**2<r*r)return true;
   }if(inside)return true;
- }return false;
+ }return fdTownRootBlocked(x,y);
 }
 function fdTownLineClear(a,b){
  const count=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/7));
@@ -89,7 +89,7 @@ function fdTownPath(start,goal){
  for(let i=0;i<raw.length;){let j=raw.length-1;while(j>i&&!fdTownLineClear(from,raw[j]))j--;if(!fdTownLineClear(from,raw[j]))break;route.push(raw[j]);from=raw[j];i=j+1}return route;
 }
 function fdTownSetTarget(q){if(p.map!=='town')return q;fdTownRoute=fdTownPath(p,q);fdTownRouteTarget=fdTownRoute.length?fdTownRoute.at(-1):null;return fdTownRouteTarget}
-function fdTownWaypoint(target){if(p.map!=='town'||target!==fdTownRouteTarget)return target;while(fdTownRoute.length&&Math.hypot(p.x-fdTownRoute[0].x,p.y-fdTownRoute[0].y)<3)fdTownRoute.shift();return fdTownRoute[0]||target}
+function fdTownWaypoint(target){if(p.map!=='town'||target!==fdTownRouteTarget)return target;while(fdTownRoute.length&&Math.hypot(p.x-fdTownRoute[0].x,p.y-fdTownRoute[0].y)<.5)fdTownRoute.shift();return fdTownRoute[0]||target}
 function fdTownEnsurePosition(ch){if(ch.map==='town'&&(ch.fdTownMapVersion!==FD_TOWN_VERSION||fdTownBlocked(ch.x,ch.y))){Object.assign(ch,FD_TOWN_DEFAULT);ch.fdTownMapVersion=FD_TOWN_VERSION}}
 
 // The original map is the exact source for the cut-out art. A small repair atlas
@@ -113,7 +113,7 @@ function fdTownDrawGround(map){
  return true;
 }
 function fdTownTreeOpacity(t,player){
- const [x,y,w,h]=t.patch,foot=player.y+26;
+ const [x,y,w,h]=t.patch,foot=player.y+FD_TOWN_FOOT_OFFSET;
  // Fade only when the player is behind and their body overlaps the tree.
  return foot<t.foot&&player.x+20>x&&player.x-20<x+w&&player.y+30>y&&player.y-40<y+h?.35:1;
 }
@@ -130,8 +130,16 @@ function fdTownDrawEntities(){
  for(const n of NPCS)if(perfVisibleInCamera(n.x,n.y))layers.push({y:n.y+24,draw:()=>drawNPC(n)});
  fdActivePets().forEach((c,i)=>{const q=fdCompanionPosition(c);layers.push({y:q.y+16,draw:()=>fdPetBody(c,i,false)})});
  const mount=fdActiveMount();if(mount){const q=fdCompanionPosition(mount);layers.push({y:p.riding?p.y+25:q.y+16,draw:()=>fdPetBody(mount,0,true)})}
- layers.push({y:p.y+26,draw:()=>{if(typeof window.fdDrawGuardAura==='function')window.fdDrawGuardAura();drawPlayer()}});
+ layers.push({y:p.y+FD_TOWN_FOOT_OFFSET,draw:()=>{if(typeof window.fdDrawGuardAura==='function')window.fdDrawGuardAura();drawPlayer()}});
  layers.sort((a,b)=>a.y-b.y);for(const l of layers)l.draw();
 }
 
+const fdTownDebugCollision=/(?:[?&])collision=1(?:&|$)/.test(location.search);
+function fdTownDrawCollisionDebug(){
+ if(!fdTownDebugCollision||p?.map!=='town')return;
+ ctx.save();ctx.lineWidth=2;ctx.fillStyle='#ff343447';ctx.strokeStyle='#ff4545d9';
+ for(const b of FD_TOWN_POLYS){ctx.beginPath();b.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();ctx.stroke()}
+ for(const t of FD_TOWN_ROOTS){ctx.fillStyle='#ff9a324c';ctx.strokeStyle='#ff9a32';ctx.beginPath();ctx.ellipse(t.x,t.y,t.rx,t.ry,0,0,Math.PI*2);ctx.fill();ctx.stroke()}
+ ctx.strokeStyle='#ffffff';ctx.beginPath();ctx.arc(p.x,p.y+FD_TOWN_FOOT_OFFSET,FD_TOWN_FOOT_RADIUS,0,Math.PI*2);ctx.stroke();ctx.restore();
+}
 function fdTownDrawPortal(g){ctx.save();ctx.strokeStyle=g.color;ctx.lineWidth=2.5;ctx.globalAlpha=.68+Math.sin(Date.now()/300)*.18;ctx.beginPath();ctx.ellipse(g.x,g.y,28,14,0,0,Math.PI*2);ctx.stroke();ctx.restore();textLabel(g.label,g.x===42?100:g.x,g.y-32,'#fff4c5',14)}
