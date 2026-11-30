@@ -420,7 +420,7 @@ function drawEnemy(m){
    return true;
  }
  // Normal wolf: approved sprite, original combat properties.
- if((m.name==='หมาป่า'||m.name==='หมาป่าฝูง')&&!m.boss&&window.fdWolfDraw?.(m,ctx)){
+ if((m.name==='หมาป่า'||m.name==='หมาป่าฝูง'||m.name==='หมาป่าดุร้าย')&&!m.boss&&window.fdWolfDraw?.(m,ctx)){
    const {x,y}=m,r=25;
    rect(x-r-3,y-72,(r+3)*2,7,'#283744');
    rect(x-r,y-70,r*2*clamp(m.hp/m.max,0,1),3,'#f17e7b');

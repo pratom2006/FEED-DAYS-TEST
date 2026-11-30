@@ -3,11 +3,11 @@
  'use strict';
  const atlas=new Image();atlas.src='./assets/monsters/wolf-walk.webp?v=1';
  const feet=[[181,184,184,181],[164,175,171,171],[150,150,147,149],[164,165,155,164],[173,173,167,170],[167,170,160,169],[147,146,142,148],[167,163,163,171]],rows=[6,7,0,1,2,3,4,5],states=new WeakMap(),attacks=new WeakMap(),seen=new WeakSet(),deaths=[];
- const eligible=e=>!!e&&!e.boss&&(e.name==='หมาป่า'||e.name==='หมาป่าฝูง');
- const isPack=e=>e.name==='หมาป่าฝูง';
+ const eligible=e=>!!e&&!e.boss&&(e.name==='หมาป่า'||e.name==='หมาป่าฝูง'||e.name==='หมาป่าดุร้าย');
+ const variant=e=>e.name==='หมาป่าฝูง'?1:e.name==='หมาป่าดุร้าย'?2:0;
  const ready=()=>atlas.complete&&atlas.naturalWidth===768&&atlas.naturalHeight===1536;
  // Recolor one shared atlas once; preserve the alpha channel and all geometry.
- let packAtlas=null,packFailed=false;
+ let packAtlas=null,packFailed=false,feralAtlas=null,feralFailed=false;
  function recolorPack(data){
   for(let i=0;i<data.length;i+=4){
    if(!data[i+3])continue;
@@ -24,15 +24,31 @@
    }
   }
  }
- function source(pack){
-  if(!pack)return atlas;
-  if(packAtlas)return packAtlas;
-  if(packFailed||!ready())return null;
+ // Selectively darken blue-gray fur, enrich red markings and warm the eye color.
+ function recolorFeral(data){
+  for(let i=0;i<data.length;i+=4){
+   if(!data[i+3])continue;
+   const r=data[i],g=data[i+1],b=data[i+2];
+   if(r>95&&r-g>42&&r-b>35&&g<r*.65&&b<r*.72){
+    data[i]=Math.min(255,Math.round(r*1.14+10));data[i+1]=Math.round(g*.66);data[i+2]=Math.round(b*.78);
+   }else if(r>100&&g>85&&r-b>55&&g-b>45&&g>r*.67){
+    data[i]=Math.min(255,Math.round(r*1.12));data[i+1]=Math.round(g*.36);data[i+2]=Math.max(12,Math.round(b*.7));
+   }else if(b>g+8&&b>r+10&&b<195){
+    const k=Math.min(1,(b-r)/32)*Math.min(1,(195-b)/40);
+    data[i]=Math.round(r*(1-.12*k));data[i+1]=Math.round(g*(1-.34*k));data[i+2]=Math.round(b*(1-.25*k));
+   }
+  }
+ }
+ function source(kind){
+  if(!kind)return atlas;
+  if(kind===1&&packAtlas)return packAtlas;
+  if(kind===2&&feralAtlas)return feralAtlas;
+  if((kind===1?packFailed:feralFailed)||!ready())return null;
   try{
    const c=document.createElement('canvas');c.width=768;c.height=1536;
    const g=c.getContext('2d',{willReadFrequently:true});if(!g)throw Error('canvas unavailable');
-   g.drawImage(atlas,0,0);const a=g.getImageData(0,0,768,1536);recolorPack(a.data);g.putImageData(a,0,0);packAtlas=c;return c;
-  }catch(e){packFailed=true;return null;}
+   g.drawImage(atlas,0,0);const a=g.getImageData(0,0,768,1536);(kind===1?recolorPack:recolorFeral)(a.data);g.putImageData(a,0,0);if(kind===1)packAtlas=c;else feralAtlas=c;return c;
+  }catch(e){if(kind===1)packFailed=true;else feralFailed=true;return null;}
  }
  const rowFor=(dx,dy)=>rows[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
  const size=78,deathMs=220,attackMs=110;
@@ -44,15 +60,17 @@
   if(!eligible(e)||!target)return;const dx=target.x-e.x,dy=target.y-e.y,d=Math.hypot(dx,dy);if(!Number.isFinite(d))return;
   attacks.set(e,{start:performance.now(),row:d>.01?rowFor(dx,dy):states.get(e)?.row??0,angle:d>.01?Math.atan2(dy,dx):Math.PI/2,reach:Math.min(1,d/40)});
  };
- function slash(g,x,y,angle,phase,pack=false){
+ function slash(g,x,y,angle,phase,kind=0){
   if(phase<2)return;g.save();g.translate(x,y);g.rotate(angle);
   g.globalAlpha=phase===2?.95:.25;g.lineCap='round';
-  for(const [c,w,r] of (pack?[['#1364a9',6,24],['#32d9ff',3.5,26],['#e4ffff',1.2,28]]:[['#9e2337',6,24],['#ff5360',3.5,26],['#ffe1ce',1.2,28]])){
+  for(const [c,w,r] of (kind===1?[['#1364a9',6,24],['#32d9ff',3.5,26],['#e4ffff',1.2,28]]:kind===2?[['#a40925',7,26],['#ff2538',4,29],['#fff0dc',1.5,31]]:[['#9e2337',6,24],['#ff5360',3.5,26],['#ffe1ce',1.2,28]])){
    g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(0,0,r,-.88,.88);g.stroke();
-  }g.restore();
+  }
+  if(kind===2&&phase===2){g.strokeStyle='#ff6b62';g.lineWidth=1.6;for(const j of [-1,0,1]){g.beginPath();g.moveTo(15,j*7-4);g.lineTo(32,j*7+4);g.stroke();}}
+  g.restore();
  }
  window.fdWolfDraw=function(e,g){
-  if(!eligible(e)||!ready()||!source(isPack(e)))return false;
+  if(!eligible(e)||!ready()||!source(variant(e)))return false;
   const now=performance.now(),fps=typeof perfConfig==='function'&&perfConfig().fps===30?6:8;
   let s=states.get(e);if(!s){s={x:e.x,y:e.y,row:0,last:now,moved:-Infinity,start:now};states.set(e,s);}
   const dx=e.x-s.x,dy=e.y-s.y;
@@ -62,13 +80,13 @@
   const walking=now-s.moved<=200;
   let frame=walking?Math.floor((now-s.start)*fps/1000)%4:0,sx=1,sy=walking?1:1+Math.sin(now/420+e.x*.03)*.018,ox=0,oy=0,phase=-1,angle=0;
   const a=attacks.get(e);if(a){phase=Math.floor((now-a.start)/attackMs);if(phase>=0&&phase<4){const q=poses[phase];s.row=a.row;frame=q.frame;sx=q.sx;sy=q.sy;angle=a.angle;ox=Math.cos(angle)*q.reach*a.reach;oy=Math.sin(angle)*q.reach*a.reach-q.lift;}else{attacks.delete(e);phase=-1;}}
-  g.save();shadow(g,e.x,e.y+17);sprite(g,e.x+ox,e.y+17+oy,s.row,frame,sx,sy,isPack(e));if(phase>=2)slash(g,e.x+ox,e.y+5+oy,angle,phase,isPack(e));g.restore();return true;
+  g.save();shadow(g,e.x,e.y+17);sprite(g,e.x+ox,e.y+17+oy,s.row,frame,sx,sy,variant(e));if(phase>=2)slash(g,e.x+ox,e.y+5+oy,angle,phase,variant(e));g.restore();return true;
  };
  window.fdWolfClearDeaths=()=>{deaths.length=0;};
  window.fdWolfDeath=function(e,owner){
   if(!eligible(e)||!owner||owner.map!=='right'||seen.has(e))return;seen.add(e);const now=performance.now();
   for(let i=deaths.length-1;i>=0;i--)if(deaths[i].owner!==owner||now-deaths[i].start>=deathMs*4)deaths.splice(i,1);
-  if(deaths.length>=24)deaths.shift();deaths.push({owner,x:e.x,y:e.y,pack:isPack(e),row:attacks.get(e)?.row??states.get(e)?.row??0,start:now});attacks.delete(e);
+  if(deaths.length>=24)deaths.shift();deaths.push({owner,x:e.x,y:e.y,pack:variant(e),row:attacks.get(e)?.row??states.get(e)?.row??0,start:now});attacks.delete(e);
  };
  // Option C: recoil, roll onto the side, settle, then dissolve.
  // Use the side-facing native sprite during the roll, with no alpha masking.
