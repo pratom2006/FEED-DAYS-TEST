@@ -70,7 +70,8 @@ extendMaps();
 function configureWorld(){
  if(!p)return;
  const z=ZONES[p.map];
- WORLD.w=z?.w||960;WORLD.h=z?.h||600;
+ WORLD.w=p.map==='town'?FD_TOWN_W:(z?.w||960);WORLD.h=p.map==='town'?FD_TOWN_H:(z?.h||600);
+ if(p.map==='town')fdTownEnsurePosition(p);
  if(Number.isFinite(p.x))p.x=clamp(p.x,25,WORLD.w-25);
  if(Number.isFinite(p.y))p.y=clamp(p.y,38,WORLD.h-36);
  aiAccumulator=0;
@@ -385,6 +386,7 @@ function updateMinimap(force=false){
  const z=ZONES[p.map],colors=z?COLORS[z.biome]:null;
  mapCanvasCtx.fillStyle=colors?.floor?.[0]||'#4c7868';
  mapCanvasCtx.fillRect(0,0,width,height);
+ if(p.map==='town'&&fdTownImage.complete&&fdTownImage.naturalWidth)mapCanvasCtx.drawImage(fdTownImage,0,0,width,height);
  mapCanvasCtx.strokeStyle='#d7e4d22b';mapCanvasCtx.lineWidth=1;
  for(let i=1;i<5;i++){
   mapCanvasCtx.beginPath();mapCanvasCtx.moveTo(width*i/5,0);mapCanvasCtx.lineTo(width*i/5,height);mapCanvasCtx.stroke();
