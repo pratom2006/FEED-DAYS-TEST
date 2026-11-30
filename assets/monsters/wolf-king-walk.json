@@ -1,0 +1,72 @@
+{
+  "image": "wolf-king-walk.webp",
+  "cellWidth": 192,
+  "cellHeight": 192,
+  "columns": 4,
+  "rows": 8,
+  "frameFootAnchors": [
+    [
+      177,
+      176,
+      179,
+      185
+    ],
+    [
+      176,
+      175,
+      182,
+      179
+    ],
+    [
+      154,
+      145,
+      147,
+      158
+    ],
+    [
+      165,
+      165,
+      165,
+      156
+    ],
+    [
+      163,
+      163,
+      170,
+      163
+    ],
+    [
+      163,
+      164,
+      165,
+      157
+    ],
+    [
+      147,
+      144,
+      153,
+      151
+    ],
+    [
+      171,
+      168,
+      169,
+      174
+    ]
+  ],
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "walkFPS": 8,
+  "ecoFPS": 6,
+  "attackFrameMs": 150,
+  "deathFrameMs": 260,
+  "source": "approved independent gold wolf sheet; downsampled with padding; alpha preserved; code-based attack and C death"
+}

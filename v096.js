@@ -419,6 +419,17 @@ function drawEnemy(m){
    if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-r-6,y-86,r*2+12,13)}
    return true;
  }
+ // Wolf King: independent gold atlas, existing boss properties.
+ if(m.boss&&m.name==='ราชาหมาป่า'&&window.fdWolfDraw?.(m,ctx)){
+   const {x,y}=m,r=38;
+   rect(x-r-3,y-115,(r+3)*2,7,'#283744');
+   rect(x-r,y-113,r*2*clamp(m.hp/m.max,0,1),3,'#ffbf6c');
+   const mood=MOOD[m.mood]||MOOD.normal;
+   textLabel('👑 '+m.name+' · Lv.'+(m.level||1),x,y-127,'#ffdaa4',13);
+   textLabel(mood.symbol,x+r+7,y-113,mood.color,10);
+   if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-r-6,y-118,r*2+12,13)}
+   return true;
+ }
  // Normal wolf: approved sprite, original combat properties.
  if((m.name==='หมาป่า'||m.name==='หมาป่าฝูง'||m.name==='หมาป่าดุร้าย')&&!m.boss&&window.fdWolfDraw?.(m,ctx)){
    const {x,y}=m,r=25;
