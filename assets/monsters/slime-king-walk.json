@@ -1,0 +1,31 @@
+{
+  "image": "slime-king-walk.webp",
+  "cellWidth": 128,
+  "cellHeight": 128,
+  "columns": 4,
+  "rows": 8,
+  "anchor": [
+    64,
+    120
+  ],
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "idleFrame": 0,
+  "walkFrames": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "walkFPS": 8,
+  "ecoFPS": 6,
+  "attackFrameMs": 130
+}

@@ -354,6 +354,21 @@ function drawLandscape(map){
 }
 function drawEnemy(m){
  if(!m?.fd96)return false;
+ // King artwork: retain the old boss ring, HP, target and level indicators.
+ if(m.boss&&m.name==='ราชาสไลม์'&&typeof window.fdSlimeDraw==='function'){
+   const {x,y}=m;
+   ctx.save();ctx.globalAlpha=.45;circle(x,y+17,35,'#0a1926');ctx.globalAlpha=1;
+   ctx.strokeStyle='#ffd37b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,39,0,Math.PI*2);ctx.stroke();ctx.restore();
+   if(window.fdSlimeDraw(m,ctx)){
+     rect(x-35,y-99,70,7,'#283744');
+     rect(x-32,y-97,64*clamp(m.hp/m.max,0,1),3,'#ffbf6c');
+     const mood=MOOD[m.mood]||MOOD.normal;
+     textLabel('👑 '+m.name+' · Lv.'+(m.level||1),x,y-111,'#ffdaa4',13);
+     textLabel(mood.symbol,x+40,y-96,mood.color,10);
+     if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-38,y-102,76,13)}
+     return true;
+   }
+ }
  // Preserve the detailed legacy art for familiar original species.
  if((m.name==='สไลม์'||m.name==='สไลม์เขียว'||m.name==='สไลม์หนาม'||m.name==='หมาป่า'||m.name==='ปูเวท')&&!m.boss){
    drawMonster(m);

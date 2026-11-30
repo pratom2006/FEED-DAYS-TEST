@@ -3,7 +3,10 @@
   'use strict';
   const atlas=new Image();
   atlas.src='./assets/monsters/slime-blue-walk.webp?v=1';
-  const eligible=e=>!!e&&!e.boss&&(e.name==='สไลม์'||e.name==='สไลม์เขียว'||e.name==='สไลม์หนาม');
+  const kingAtlas=new Image();
+  kingAtlas.src='./assets/monsters/slime-king-walk.webp?v=1';
+  const isKing=e=>!!e&&!!e.boss&&e.name==='ราชาสไลม์';
+  const eligible=e=>isKing(e)||!!e&&!e.boss&&(e.name==='สไลม์'||e.name==='สไลม์เขียว'||e.name==='สไลม์หนาม');
   let greenAtlas=null,thornAtlas=null;
   // Recolor once, preserving pink cheeks, eyes, transparency and highlights.
   function greenSprite(){
@@ -85,8 +88,10 @@
     attacks.set(e,{start:performance.now(),row,ux:d>.01?dx/d:0,uy:d>.01?dy/d:0,reach:Math.min(1,d/32)});
   };
   window.fdSlimeDraw=function(e,ctx){
-    if(!eligible(e)||!atlas.complete||atlas.naturalWidth!==512||atlas.naturalHeight!==1024)return false;
-    const sprite=e.name==='สไลม์หนาม'?thornSprite():e.name==='สไลม์เขียว'?greenSprite():atlas;
+    if(!eligible(e))return false;
+    const king=isKing(e),source=king?kingAtlas:atlas;
+    if(!source.complete||source.naturalWidth!==512||source.naturalHeight!==1024)return false;
+    const sprite=king?kingAtlas:e.name==='สไลม์หนาม'?thornSprite():e.name==='สไลม์เขียว'?greenSprite():atlas;
     const now=performance.now();
     let s=states.get(e);
     if(!s){s={x:e.x,y:e.y,row:0,last:now,moved:-Infinity,start:now};states.set(e,s);}
@@ -103,15 +108,16 @@
     let sx=1,sy=1,ox=0,oy=0;
     const attack=attacks.get(e);
     if(attack){
-      const phase=Math.floor((now-attack.start)/100);
+      const phase=Math.floor((now-attack.start)/(king?130:100));
       if(phase>=0&&phase<poses.length){
         const pose=poses[phase];s.row=attack.row;frame=pose.frame;sx=pose.sx;sy=pose.sy;
-        ox=attack.ux*pose.reach*attack.reach;oy=attack.uy*pose.reach*attack.reach-pose.lift;
+        const power=king?1.15:1;
+        ox=attack.ux*pose.reach*attack.reach*power;oy=(attack.uy*pose.reach*attack.reach-pose.lift)*power;
       }else{attacks.delete(e);}
     }
-    const size=e.name==='สไลม์หนาม'?60:54,w=size*sx,h=size*sy;
+    const size=king?96:e.name==='สไลม์หนาม'?60:54,w=size*sx,h=size*sy,anchor=king?120:112;
     ctx.save();ctx.imageSmoothingEnabled=true;
-    ctx.drawImage(sprite,frame*128,s.row*128,128,128,e.x+ox-w/2,e.y+17+oy-h*112/128,w,h);
+    ctx.drawImage(sprite,frame*128,s.row*128,128,128,e.x+ox-w/2,e.y+17+oy-h*anchor/128,w,h);
     ctx.restore();return true;
   };
 })();
