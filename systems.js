@@ -216,8 +216,7 @@ function fdApplySkill(id,sk,lvl,cost,isSupport,targets,now){
  p.mp-=cost;p.skillTimes[id]=now+skillCd;
  if(isSupport&&typeof window.fdCombatVfx==='function')window.fdCombatVfx(id,p.x,p.y,p.x,p.y,undefined,skillRate);
  if(sk.type==='รักษา'){
-   const heal=Math.round(30+lvl*1.5+p.stats.INT*2.5);
-   p.hp=Math.min(maxHP(),p.hp+heal);
+   const heal=fdReceiveHeal(Math.round(30+lvl*1.5+p.stats.INT*2.5),p);
    pushCombatNumber(p.x,p.y-30,heal,'heal');
  }else if(sk.type==='บัฟ'){
    p.petBuffUntil=now+Math.min(30000,12000+lvl*100);
@@ -510,8 +509,7 @@ function fdTickPets(dt){
      fdPetGainExp(c,4);fdCompanionStrike(c,foe,Math.floor(fdPetPower(c)*1.7),'mount');save();continue;
    }
    if(c.skills.includes('heal')&&p.hp/maxHP()<.65&&c.mp>=cost){
-     c.mp-=cost;const heal=Math.round(15+fdPetPower(c)*.7);
-     p.hp=Math.min(maxHP(),p.hp+heal);
+     c.mp-=cost;const heal=fdReceiveHeal(Math.round(15+fdPetPower(c)*.7),p);
      pushCombatNumber(p.x,p.y-40,heal,'petHeal',(c.icon||'🐾')+'💚');
      c.lastAttack=now+2500;fdPetGainExp(c,2);refreshHUD();continue;
    }
