@@ -22,5 +22,55 @@
   "ecoFPS": 6,
   "attackFrameMs": 120,
   "deathFrameMs": 220,
-  "source": "approved B concept board; NE mirrored from NW; visual effects generated in code"
+  "source": "approved replacement sprite sheet, 32 original cells, no runtime background removal",
+  "frameFootAnchors": [
+    [
+      116,
+      116,
+      111,
+      116
+    ],
+    [
+      118,
+      115,
+      111,
+      118
+    ],
+    [
+      104,
+      107,
+      103,
+      103
+    ],
+    [
+      98,
+      100,
+      97,
+      99
+    ],
+    [
+      110,
+      107,
+      107,
+      110
+    ],
+    [
+      105,
+      104,
+      102,
+      102
+    ],
+    [
+      97,
+      97,
+      92,
+      97
+    ],
+    [
+      107,
+      103,
+      102,
+      105
+    ]
+  ]
 }
