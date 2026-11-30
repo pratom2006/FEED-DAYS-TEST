@@ -1,9 +1,9 @@
-/* FEED DAYS v1.7.8 — west attack body and measured sword projection.
+/* FEED DAYS v1.7.9 — approved four-frame west overhead attack.
    Legacy hook names retained; actual movement drives the visual only. */
 (function(){
 'use strict';
 const atlas=new Image(),idle=new Image(),ne=new Image(),idleSix=new Image(),combatEast=new Image(),combatSE=new Image(),combatSouth=new Image(),combatNorth=new Image(),combatNE=new Image(),attackEast=new Image(),attackSE=new Image(),attackSouth=new Image(),attackNE=new Image(),attackNW=new Image(),attackNorth=new Image(),attackSW=new Image(),attackWest=new Image();
-attackWest.src='./assets/characters/starter-male-attack-west-v178.webp?v=178';
+attackWest.src='./assets/characters/starter-male-attack-west-v179.webp?v=179';
 attackSW.src='./assets/characters/starter-male-attack-sw.webp?v=173';
 attackNorth.src='./assets/characters/starter-male-attack-north.webp?v=172';
 attackNW.src='./assets/characters/starter-male-attack-nw.webp?v=171';
@@ -163,8 +163,8 @@ const attackNorthHands=[[63.14,44.4],[65.18,31.09],[54.31,42.77],[63.68,60.42]];
 const attackNorthAngles=[150,180,175,45],attackNorthLength=[1,1,.3,1];
 const attackSWHands=[[25.04,55.24],[22.16,37.4],[27.43,67.84],[31.88,67.96]];
 const attackSWAngles=[55,180,55,60];
-const attackWestHands=[[29.42,64.13],[28.13,25.68],[28.39,63.1],[31.48,65.42]];
-const attackWestAngles=[58.2,200.7,41.5,56.5],attackWestLength=[0.821,0.99,0.871,0.783];
+const attackWestHands=[[28.2,19.12],[35.35,49.1],[37.83,55.7],[36.73,55.97]];
+const attackWestAngles=[222.2,142.2,125.2,53],attackWestLength=[0.939,0.819,0.772,0.739];
 function attackAtlas(facing){return facing===4?attackWest:facing===3?attackSW:facing===6?attackNorth:facing===5?attackNW:facing===7?attackNE:facing===2?attackSouth:facing===1?attackSE:attackEast}
 const attackColors={normal:'#dce6ef',fire:'#ff651c',ice:'#39caff',lightning:'#f8dd39',thunder:'#f8dd39',dark:'#ae42ef',divine:'#ffbc42',poison:'#60d832',blood:'#ed2549'};
 function attackColor(w){
@@ -278,10 +278,10 @@ function drawAttack(ch,x,top,size,right,left){
    ctx.save();ctx.translate(x,0);ctx.scale(-1,1);attackSlash(0,top,size,t,a.color,false);ctx.restore();
   }
   const h=attackWestHands[frame];
-  if(frame===1)drawHeldSword(x,top,size,h[0],h[1],attackWestAngles[frame],-1,attackWestLength[frame]);
+  if(frame===0)drawHeldSword(x,top,size,h[0],h[1],attackWestAngles[frame],-1,attackWestLength[frame]);
   ctx.save();ctx.imageSmoothingEnabled=true;
   ctx.drawImage(attackWest,frame*96,0,96,96,x-size/2,top,size,size);ctx.restore();
-  if(frame!==1)drawHeldSword(x,top,size,h[0],h[1],attackWestAngles[frame],-1,attackWestLength[frame]);
+  if(frame!==0)drawHeldSword(x,top,size,h[0],h[1],attackWestAngles[frame],-1,attackWestLength[frame]);
   return true;
  }
  // Mirror the entire visual coordinate system around the player for west.
