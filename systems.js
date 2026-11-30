@@ -184,7 +184,7 @@ function fdResolveSkillCast(now=Date.now()){
  if(!p||a.ch!==p||a.map!==p.map||p.hp<=0||gamePaused||ui||document.hidden){fdCancelSkillCast();return false}
  if(now<a.finish)return false;
  fdPendingSkillCast=null;
- const targets=a.targets.filter(t=>enemies.includes(t)&&t.hp>0&&dist(t,p)<a.sk.range);
+ const targets=a.targets.filter(t=>enemies.includes(t)&&t.hp>0&&dist(t,p)<a.sk.range&&fdValleyCombatClear(p,t));
  if(!targets.length){if(!a.silent)toast('ยกเลิกร่าย: ศัตรูพ้นระยะ');return false}
  if(p.mp<a.cost||now<(p.skillTimes[a.id]||0))return false;
  return fdApplySkill(a.id,a.sk,a.lvl,a.cost,false,targets,now);
@@ -199,7 +199,7 @@ function fdCastSkill(id,silent=false){
  if(!isSupport&&p.map==='town'){if(!silent)toast('ใช้โจมตีได้ในแผนที่มอนสเตอร์');return false}
  let targets=[];
  if(!isSupport){
-   const close=enemies.filter(e=>e.hp>0&&dist(e,p)<sk.range).sort((a,b)=>dist(a,p)-dist(b,p));
+   const close=enemies.filter(e=>e.hp>0&&dist(e,p)<sk.range&&fdValleyCombatClear(p,e)).sort((a,b)=>dist(a,p)-dist(b,p));
    if(!close.length){if(!silent)toast('ไม่มีศัตรูในระยะ '+sk.name);return false}
    targets=sk.aoe?close.slice(0,4):[close.find(e=>e.uid===targetEnemy)||close[0]];
  }
@@ -402,7 +402,7 @@ function fdFollowPoint(c){
  const mount=p.activeMount===c.id,index=p.activePets.indexOf(c.id);
  const q={x:clamp(p.x+(mount?0:index===0?-52:52),25,WORLD.w-25),
  y:clamp(p.y+(mount?65:38),38,WORLD.h-36)};
- if((p.map==='left'&&(fdForestBlocked(q.x,q.y)||!fdForestLineClear(p,q)))||(p.map==='bottom'&&(fdBeachBlocked(q.x,q.y)||!fdBeachLineClear(p,q))))return {x:p.x,y:p.y};return q;
+ if((p.map==='left'&&(fdForestBlocked(q.x,q.y)||!fdForestLineClear(p,q)))||(p.map==='bottom'&&(fdBeachBlocked(q.x,q.y)||!fdBeachLineClear(p,q)))||(p.map==='right'&&(fdValleyBlocked(q.x,q.y)||!fdValleyLineClear(p,q))))return {x:p.x,y:p.y};return q;
 }
 function fdMotion(c){
  if(fdMotionOwner!==p||fdMotionMap!==p.map){
@@ -424,7 +424,7 @@ function fdMoveCompanion(a,goal,speed,dt,stop=0){
  a.moving=travel>.05;
  if(travel>0){
    if(Math.abs(goal.x-a.x)>.1)a.facing=goal.x<a.x?-1:1;
-   if(p.map==='left'){fdForestSlide(a,(goal.x-a.x)/d*travel,(goal.y-a.y)/d*travel);return;}if(p.map==='bottom'){fdBeachSlide(a,(goal.x-a.x)/d*travel,(goal.y-a.y)/d*travel);return;}
+   if(p.map==='left'){fdForestSlide(a,(goal.x-a.x)/d*travel,(goal.y-a.y)/d*travel);return;}if(p.map==='bottom'){fdBeachSlide(a,(goal.x-a.x)/d*travel,(goal.y-a.y)/d*travel);return;}if(p.map==='right'){fdValleyTravel(a,goal,travel);return;}
    a.x=clamp(a.x+(goal.x-a.x)/d*travel,25,WORLD.w-25);
    a.y=clamp(a.y+(goal.y-a.y)/d*travel,38,WORLD.h-36);
  }
@@ -432,7 +432,7 @@ function fdMoveCompanion(a,goal,speed,dt,stop=0){
 function fdNearestFoe(range,origin=p){
  let best=null,bestD=Infinity;
  for(const e of enemies){
-   if(e.hp<=0||dist(e,p)>range)continue;
+   if(e.hp<=0||dist(e,p)>range||!fdValleyCombatClear(origin,e))continue;
    const d=dist(e,origin);if(d<bestD){best=e;bestD=d}
  }
  return best;
@@ -467,7 +467,7 @@ function fdCompanionStrike(c,foe,damage,kind){
 function fdCompanionThreat(mob){
  const hit=fdCompanionHits.get(mob);
  if(!hit||hit.owner!==p||hit.map!==p.map||hit.until<Date.now()||!fdAllActive().includes(hit.c))return null;
- return dist(mob,fdCompanionPosition(hit.c))<=62?hit.c:null;
+ return dist(mob,fdCompanionPosition(hit.c))<=62&&fdValleyCombatClear(mob,fdCompanionPosition(hit.c))?hit.c:null;
 }
 function fdTickPets(dt){
  if(!p)return;
@@ -502,7 +502,7 @@ function fdTickPets(dt){
    if(manualMode&&!a.manual)continue;
    if(!a.manual&&fdLootPriority(c))continue;
    const foe=mounted?fdNearestFoe(220):a.foe;
-   if(!foe||foe.hp<=0||dist(foe,p)>FD_LEASH_RANGE)continue;
+   if(!foe||foe.hp<=0||dist(foe,p)>FD_LEASH_RANGE||!fdValleyCombatClear(mounted?p:a,foe))continue;
    const cost=mount?12:8;
    if(a.manual){
      if(dist(a,foe)>FD_MELEE_RANGE)continue;
@@ -531,7 +531,7 @@ function fdTickPets(dt){
 }
 function fdCompanionBuffBonus(){return p&&p.petBuffUntil>Date.now()?8:0}
 function fdMobHitsCompanion(mob,preferred=null){
- const active=fdAllActive().filter(c=>dist(mob,fdCompanionPosition(c))<=76);
+ const active=fdAllActive().filter(c=>dist(mob,fdCompanionPosition(c))<=76&&fdValleyCombatClear(mob,fdCompanionPosition(c)));
  if(!active.length||(!preferred&&Math.random()>.5))return false;
  const c=preferred&&active.includes(preferred)?preferred:active[rand(0,active.length-1)];
  const dmg=Math.max(1,mob.atk-Math.floor(fdPetDefense(c)*.4));
