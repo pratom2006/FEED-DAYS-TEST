@@ -99,18 +99,57 @@ fdBeachPalmAtlas.onload=()=>{
 fdBeachPalmAtlas.src='./assets/maps/beach-palms-v218.webp?v=218';
 function fdBeachPalmReady(){return !!(fdBeachPalmAtlas.complete&&fdBeachPalmAtlas.naturalWidth===355&&fdBeachPalmAtlas.naturalHeight===1900)}
 function fdBeachPalmVisible(t){const [x,y,w,h]=t.patch;return perfVisibleInCamera(x+w/2,y+h/2,Math.max(w,h))}
-function fdBeachPalmOpacity(t,player){
+// A gentle breeze bends the upper crown only. The lower trunk and roots stay fixed.
+// Cached, bounded sprite strips avoid an extra animation loop and per-render allocations.
+const FD_BEACH_WIND={
+ 'west-palm':{cut:165,amp:3.5,period:4.8,phase:.4},
+ 'north-palm':{cut:108,amp:2.6,period:4.3,phase:2.2},
+ 'east-palms':{cut:130,amp:3.2,period:5.2,phase:3.8},
+ 'southwest-palm':{cut:238,amp:4,period:4.6,phase:5.1}
+};
+const FD_BEACH_WIND_PAD=6,fdBeachWindCache=new Map();
+function fdBeachWindTime(now=Date.now(),mode=typeof perfMode==='string'?perfMode:'balanced'){
+ const fps=mode==='eco'?8:12;return Math.floor(now*fps/1000)/fps;
+}
+function fdBeachWindShift(t,row,time){
+ const w=FD_BEACH_WIND[t.id];if(!w||row>=w.cut)return 0;
+ const k=Math.max(0,Math.min(1,1-row/w.cut)),weight=k*k*(3-2*k);
+ const phase=time*2*Math.PI/w.period+w.phase;
+ return w.amp*weight*(.8*Math.sin(phase)+.2*Math.sin(phase*1.7+row*.035));
+}
+function fdBeachWindSprite(t,time){
+ const [x,y,w,h]=t.patch;let entry=fdBeachWindCache.get(t.id);
+ if(!entry){
+  try{const canvas=document.createElement('canvas');canvas.width=w+2*FD_BEACH_WIND_PAD;canvas.height=h;const g=canvas.getContext('2d');if(!g)return null;entry={canvas,g,time:null};fdBeachWindCache.set(t.id,entry)}catch(e){return null}
+ }
+ if(entry.time===time)return entry.canvas;
+ const g=entry.g,pad=FD_BEACH_WIND_PAD,cut=Math.min(h,FD_BEACH_WIND[t.id]?.cut||0);
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w+2*pad,h);
+ // Piecewise affine strips share exactly the same edge displacement; no vertical stretching.
+ for(let row=0;row<cut;row+=8){
+  const n=Math.min(8,cut-row),d0=fdBeachWindShift(t,row,time),d1=fdBeachWindShift(t,row+n,time),slope=(d1-d0)/n;
+  g.setTransform(1,0,slope,1,pad+d0-slope*row,0);
+  g.drawImage(fdBeachPalmAtlas,0,t.spriteY+row,w,n,0,row,w,n);
+ }
+ g.setTransform(1,0,0,1,0,0);
+ if(cut<h)g.drawImage(fdBeachPalmAtlas,0,t.spriteY+cut,w,h-cut,pad,cut,w,h-cut);
+ entry.time=time;return entry.canvas;
+}
+function fdBeachPalmOpacity(t,player,time=fdBeachWindTime()){
  const [x,y,w,h,sy]=t.patch;
- if(player.y+FD_BEACH_FOOT>=t.foot||player.x+20<x||player.x-20>=x+w||player.y+22<y||player.y-40>=y+h)return 1;
+ if(player.y+FD_BEACH_FOOT>=t.foot||player.x+20+FD_BEACH_WIND_PAD<x||player.x-20-FD_BEACH_WIND_PAD>=x+w||player.y+22<y||player.y-40>=y+h)return 1;
  if(!fdBeachPalmAlpha)return .35;
  for(const dx of [-18,-9,0,9,18])for(const dy of [-40,-25,-10,5,20]){
-  const px=Math.round(player.x+dx-x),py=Math.round(player.y+dy-y);
+  const py=Math.round(player.y+dy-y),px=Math.round(player.x+dx-x-fdBeachWindShift(t,py,time));
   if(px>=0&&px<w&&py>=0&&py<h&&fdBeachPalmAlpha[(sy+py)*355+px]>96)return .35;
  }return 1;
 }
 function fdBeachDrawPalm(t){
  const [x,y,w,h]=t.patch;
- ctx.save();ctx.globalAlpha=fdBeachPalmOpacity(t,p);ctx.drawImage(fdBeachPalmAtlas,0,t.spriteY,w,h,x,y,w,h);ctx.restore();
+ const time=fdBeachWindTime(),sprite=fdBeachWindSprite(t,time);
+ ctx.save();ctx.globalAlpha=fdBeachPalmOpacity(t,p,time);
+ if(sprite)ctx.drawImage(sprite,x-FD_BEACH_WIND_PAD,y);else ctx.drawImage(fdBeachPalmAtlas,0,t.spriteY,w,h,x,y,w,h);
+ ctx.restore();
 }
 function fdBeachDrawEntities(){
  if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();
