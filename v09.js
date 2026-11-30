@@ -585,7 +585,7 @@ function v09TapLoot(id){
  if(!drop)return;
  if(!v09CanCollect(drop))return toast('🔒 ยังไม่ครบ 1 นาทีของเจ้าของ');
  if(dist(p,drop)<=RULES.pickupRange)return v09Pickup(drop,null,false);
- walkTarget={x:drop.x,y:drop.y};pendingLootId=drop.id;
+ walkTarget=fdWorldSetTarget({x:drop.x,y:drop.y});pendingLootId=drop.id;
  toast('กำลังเดินไปเก็บ '+drop.item.name);
 }
 function v09DrawGroundLoot(){
