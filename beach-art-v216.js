@@ -151,7 +151,54 @@ function fdBeachDrawPalm(t){
  if(sprite)ctx.drawImage(sprite,x-FD_BEACH_WIND_PAD,y);else ctx.drawImage(fdBeachPalmAtlas,0,t.spriteY,w,h,x,y,w,h);
  ctx.restore();
 }
+// Sand footstep dust: distance-driven, bounded, purely visual. No extra animation loop.
+let fdBeachDustTracks=new WeakMap();
+const fdBeachDust=[];
+function fdBeachClearDust(){fdBeachDust.length=0;fdBeachDustTracks=new WeakMap();}
+function fdBeachDustStep(actor,x,y,foot,now,eco,visible){
+ if(!actor||!Number.isFinite(x)||!Number.isFinite(y))return;
+ if(!visible(x,y,70)){fdBeachDustTracks.delete(actor);return;}
+ let s=fdBeachDustTracks.get(actor);
+ if(!s){fdBeachDustTracks.set(actor,{x,y,last:now,travel:0,side:1});return;}
+ const dx=x-s.x,dy=y-s.y,d=Math.hypot(dx,dy),dt=now-s.last;
+ s.x=x;s.y=y;s.last=now;
+ // Teleports, returning to view, or tab pauses never create a trail.
+ if(dt>250||d>44){s.travel=0;return;}
+ if(d<.05)return;
+ s.travel+=d;
+ const stride=eco?16:12;
+ if(s.travel<stride)return;
+ s.travel%=stride;s.side=-s.side;
+ const ux=dx/d,uy=dy/d,fx=x-ux*7+uy*s.side*3,fy=y+foot-uy*5-ux*s.side*2;
+ // Do not create dust at or beyond the waterline.
+ if(fy>=fdBeachShoreY(fx)-2)return;
+ const cap=eco?42:76,count=eco?1:2;
+ for(let j=0;j<count;j++){
+  if(fdBeachDust.length>=cap)fdBeachDust.shift();
+  const side=j===0?-1:1;
+  fdBeachDust.push({x:fx+side*uy*3,y:fy-side*ux*2,vx:-ux*10+uy*side*6,vy:-uy*6-3,start:now,life:eco?300:360,r:2.2+j*.6});
+ }
+}
+function fdBeachDrawDust(now,g,visible,eco){
+ g.save();
+ for(let i=fdBeachDust.length-1;i>=0;i--){
+  const a=fdBeachDust[i],age=now-a.start;
+  if(age>=a.life||age<0){fdBeachDust.splice(i,1);continue;}
+  if(!visible(a.x,a.y,55))continue;
+  const t=age/a.life,r=a.r*(1+t*.9),x=a.x+a.vx*age/1000,y=a.y+a.vy*age/1000;
+  g.globalAlpha=.48*(1-t);g.fillStyle='#c6a16b';g.beginPath();g.ellipse(x,y,r,r*.58,0,0,Math.PI*2);g.fill();
+  if(!eco){g.globalAlpha=.35*(1-t);g.fillStyle='#f6e1b6';g.beginPath();g.ellipse(x-.7,y-1,r*.72,r*.45,0,0,Math.PI*2);g.fill();}
+ }
+ g.restore();
+}
 function fdBeachDrawEntities(){
+ const now=performance.now(),eco=typeof perfConfig==='function'&&perfConfig().fps===30;
+ fdBeachDustStep(p,p.x,p.y,FD_BEACH_FOOT,now,eco,perfVisibleInCamera);
+ for(const mob of enemies)if(mob.hp>0)fdBeachDustStep(mob,mob.x,mob.y,17,now,eco,perfVisibleInCamera);
+ // The mounted player uses the player track; do not double-emit.
+ fdActivePets().forEach(c=>{const q=fdCompanionPosition(c);fdBeachDustStep(c,q.x,q.y,16,now,eco,perfVisibleInCamera)});
+ const dustMount=fdActiveMount();if(dustMount&&!p.riding){const q=fdCompanionPosition(dustMount);fdBeachDustStep(dustMount,q.x,q.y,16,now,eco,perfVisibleInCamera);}
+ fdBeachDrawDust(now,ctx,perfVisibleInCamera,eco);
  if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();
  const layers=[];
  window.fdWaveTurtleDeathLayers?.(layers,p,ctx,perfVisibleInCamera);window.fdMagicCrabDeathLayers?.(layers,p,ctx,perfVisibleInCamera);window.fdFireCrabDeathLayers?.(layers,p,ctx,perfVisibleInCamera);

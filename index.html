@@ -519,7 +519,7 @@ $('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')$('authGo').cli
 function renderChars(){let a=account();$('accountName').textContent='ID: '+accountId+' · สร้างได้ 6 ตัวละคร';$('charSlots').innerHTML=a.characters.map((ch,i)=>`<button class="slot ${ch?'on':''} ${selectedSlot===i?'active':''}" data-i="${i}">${ch?`<div class="miniChar">${ch.gender==='male'?'🧑‍🎤':'👩‍🎤'}</div><b>${esc(ch.name)}</b><span class="lvl">Lv.${ch.lvl}</span>`:`<span class="plus">＋</span><b>ช่องที่ ${i+1}</b><span class="lvl">สร้างตัวละคร</span>`}</button>`).join('');$('charSlots').querySelectorAll('.slot').forEach(el=>el.onclick=()=>{let i=Number(el.dataset.i);if(!a.characters[i])openCreate(i);else{selectedSlot=i;renderChars();}});$('play').disabled=selectedSlot<0;$('selectedInfo').textContent=selectedSlot>=0?'เลือก: '+a.characters[selectedSlot].name:'แตะตัวละคร หรือเครื่องหมาย + เพื่อสร้าง';}
 $('logout').onclick=()=>{accountId=null;selectedSlot=-1;showScreen('login')};
 function openCreate(i){openModal('✨ สร้างตัวละคร',`<div class="stack"><div>ช่องที่ ${i+1} / 6</div><label>ชื่อตัวละคร<input id="newCharName" maxlength="16" class="input" placeholder="ชื่อ 2–16 ตัวอักษร"></label><div>เลือกเพศ (เปลี่ยนได้เฉพาะตอนสร้าง)</div><div class="line"><button id="maleBtn" class="button selected" style="flex:1">🧑‍🎤 ชาย</button><button id="femaleBtn" class="button ghost" style="flex:1">👩‍🎤 หญิง</button></div><div class="notice">ตัวละครไม่มีอาชีพ เริ่ม Lv.1 พร้อมดาบไม้และยาเริ่มต้น</div><button id="createDone" class="button gold">สร้างตัวละคร</button></div>`);let gender='male';$('maleBtn').onclick=()=>{gender='male';$('maleBtn').className='button selected';$('femaleBtn').className='button ghost'};$('femaleBtn').onclick=()=>{gender='female';$('femaleBtn').className='button selected';$('maleBtn').className='button ghost'};$('createDone').onclick=()=>{let name=$('newCharName').value.trim();if(name.length<2||name.length>16){alert('ชื่อต้องมี 2–16 ตัวอักษร');return}if(account().characters.some(c=>c&&c.name===name)){alert('ชื่อตัวละครซ้ำในบัญชีนี้');return}account().characters[i]=gameStartChar(name,gender);selectedSlot=i;save();closeModal();renderChars()}}
-$('play').onclick=()=>{if(selectedSlot<0)return;window.fdSlimeClearDeaths?.();window.fdWaveTurtleClearDeaths?.();window.fdMagicCrabClearDeaths?.();window.fdFireCrabClearDeaths?.();fdCancelNormalAttack(true);p=account().characters[selectedSlot];fdInit();fdWakePets();p.hp=clamp(p.hp,0,maxHP());p.mp=clamp(p.mp,0,maxMP());walkTarget=null;moveDir={x:0,y:0};gamePaused=false;exitInProgress=false;$('reenterOverlay').classList.add('hide');spawnEnemies();showScreen('game');resizeCanvas();refreshHUD();fdUpdateHotbar();
+$('play').onclick=()=>{if(selectedSlot<0)return;window.fdSlimeClearDeaths?.();window.fdWaveTurtleClearDeaths?.();window.fdMagicCrabClearDeaths?.();window.fdFireCrabClearDeaths?.();if(typeof fdBeachClearDust==='function')fdBeachClearDust();fdCancelNormalAttack(true);p=account().characters[selectedSlot];fdInit();fdWakePets();p.hp=clamp(p.hp,0,maxHP());p.mp=clamp(p.mp,0,maxMP());walkTarget=null;moveDir={x:0,y:0};gamePaused=false;exitInProgress=false;$('reenterOverlay').classList.add('hide');spawnEnemies();showScreen('game');resizeCanvas();refreshHUD();fdUpdateHotbar();
   // The request is initiated by the explicit "เข้าเกม" tap, as browsers require.
   enterImmersiveFromGesture().then(ok=>{if(!ok&&!isStandalone())toast('เพื่อซ่อนแถบ Chrome แนะนำเปิดผ่าน Safari → เพิ่มไปยังหน้าจอโฮม')});
 };
@@ -623,7 +623,7 @@ function spawnEnemies(){enemies=[];if(!p||p.map==='town')return;let map=p.map;fo
 }
 function warp(dest,options={}){
   if(!p||!MAPS[dest])return;
-  window.fdSlimeClearDeaths?.();window.fdWaveTurtleClearDeaths?.();window.fdMagicCrabClearDeaths?.();window.fdFireCrabClearDeaths?.();
+  window.fdSlimeClearDeaths?.();window.fdWaveTurtleClearDeaths?.();window.fdMagicCrabClearDeaths?.();window.fdFireCrabClearDeaths?.();if(typeof fdBeachClearDust==='function')fdBeachClearDust();
   const origin=p.map;
   const arrival=options.respawn?MAP_ENTRIES.town.default
     :(MAP_ENTRIES[dest]?.[origin]||MAP_ENTRIES[dest]?.default||MAP_ENTRIES.town.default);
@@ -1366,7 +1366,7 @@ load();toggleMode('login');
 <script src="./town-art-v200.js?v=205"></script>
 <script src="./forest-art-v206.js?v=216"></script>
 <script src="./forest-environment-v208.js?v=208"></script>
-<script src="./beach-art-v216.js?v=222"></script>
+<script src="./beach-art-v216.js?v=223"></script>
 <script src="./systems.js?v=222"></script>
 <script src="./v09.js?v=222"></script>
 <script src="./v095.js?v=197"></script>
