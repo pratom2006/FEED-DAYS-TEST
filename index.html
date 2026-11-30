@@ -1272,7 +1272,7 @@ function drawMonster(e){
  const x=e.x,y=e.y,wave=Math.sin(Date.now()/290+x)*2;
  ctx.save();
  circle(x,y+17,22,'#10253077');
- if(!e.boss&&window.fdSlimeDraw?.(e,ctx)){}else if(e.name==='สไลม์'){
+ if(!e.boss&&window.fdSlimeDraw?.(e,ctx)){}else if(e.name==='สไลม์'||e.name==='สไลม์เขียว'||e.name==='สไลม์หนาม'){
    circle(x,y+3+wave,20,'#235c4f');
    circle(x,y-2+wave,19,'#64bf8e');
    circle(x-7,y-11+wave,9,'#9ce5ac');
@@ -1368,10 +1368,10 @@ load();toggleMode('login');
 <script src="./systems.js?v=209"></script>
 <script src="./v09.js?v=206"></script>
 <script src="./v095.js?v=197"></script>
-<script src="./v096.js?v=210"></script>
+<script src="./v096.js?v=211"></script>
 <script src="./combat-art.js?v=187"></script>
 <script src="./wolf-art.js?v=140"></script>
 <script src="./east-chibi.js?v=180"></script>
-<script src="./slime-art.js?v=3"></script>
+<script src="./slime-art.js?v=4"></script>
 </body>
 </html>
