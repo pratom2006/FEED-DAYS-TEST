@@ -226,7 +226,8 @@ function fdApplySkill(id,sk,lvl,cost,isSupport,targets,now){
  }else{
    for(const t of targets){
      if(!fdPlayerHit(t))continue;
-     let dmg=Math.max(1,Math.round((attackPower()*.35+p.stats.INT*1.7+10+lvl*2.8)*sk.power+(sk.type.includes('เวท')&&typeof fd95MagicBonus==='function'?fd95MagicBonus():0)));
+     const magic=sk.type.includes('เวท'),raw=fdSkillRawDamage(sk,lvl,p,attackPower(),magic&&typeof fd95MagicBonus==='function'?fd95MagicBonus():0);
+     const dmg=magic?Math.max(1,Math.round(raw)):fdPhysicalDamage(raw,t,p);
      t.hp-=dmg;if(typeof window.fd96MarkMonsterHit==='function')window.fd96MarkMonsterHit(t);pushCombatNumber(t.x,t.y-26,dmg,sk.type.includes('เวท')?'magic':'physical');
      if(typeof window.fdCombatVfx!=='function'||!window.fdCombatVfx(id,p.x,p.y,t.x,t.y,undefined,skillRate))effects.push({kind:'swing',x:t.x,y:t.y,life:fallbackFxMs,max:fallbackFxMs,color:'#8ae2ff'});
      if(t.hp<=0)killEnemy(t);

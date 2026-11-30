@@ -96,7 +96,7 @@ function findSpawn(spec,around=null){
 function makeMob(spec,x,y,boss=false){
  const e={uid:guid(),name:spec.name,emoji:spec.emoji||'👾',
   mood:spec.mood||'normal',group:spec.name,level:spec.level||1,
-  hp:spec.hp,max:spec.hp,atk:spec.atk,xp:spec.xp,coin:spec.coin,color:spec.color,
+  hp:spec.hp,max:spec.hp,atk:spec.atk,armor:fdMonsterArmor({...spec,boss}),xp:spec.xp,coin:spec.coin,color:spec.color,
   speed:spec.speed||34,vision:spec.vision||(boss?265:215),
   x,y,homeX:x,homeY:y,wanderX:x,wanderY:y,wanderUntil:0,
   aggroUntil:0,hitUntil:0,lastAttack:0,boss,fd96:true};
@@ -233,7 +233,7 @@ function scheduleRespawn(dead,map){
  if(!p||!dead)return;
  const originalCharacter=p;
  const mobSpec={name:dead.name,emoji:dead.emoji,mood:dead.mood,
-  level:dead.level,hp:dead.max,atk:dead.atk,xp:dead.xp,coin:dead.coin,
+  level:dead.level,hp:dead.max,atk:dead.atk,armor:dead.armor,xp:dead.xp,coin:dead.coin,
   color:dead.color,speed:dead.speed,vision:dead.vision};
  const x=dead.homeX||dead.x,y=dead.homeY||dead.y;
  setTimeout(()=>{
