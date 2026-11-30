@@ -27,6 +27,63 @@
   for(let i=0;i<3;i++){const a=(i-1)*.74;ctx.beginPath();ctx.ellipse(Math.cos(a)*(radius+7),Math.sin(a)*(radius+7),2.6,1.7,a,0,Math.PI*2);ctx.fill();}
   ctx.restore();
  }
+ // Four death stages, purely visual. Combat removal and loot are immediate.
+ const deaths=[],seen=new WeakSet(),deathMs=180;
+ window.fdWaveTurtleClearDeaths=()=>{deaths.length=0;};
+ window.fdWaveTurtleDeath=function(e,owner){
+  if(!eligible(e)||!owner||owner.map!=='bottom'||seen.has(e))return;
+  seen.add(e);
+  const now=performance.now();
+  for(let i=deaths.length-1;i>=0;i--)if(deaths[i].owner!==owner||now-deaths[i].start>=deathMs*4)deaths.splice(i,1);
+  if(deaths.length>=24)deaths.shift();
+  deaths.push({owner,x:e.x,y:e.y,row:attacks.get(e)?.row??states.get(e)?.row??0,start:now});
+  attacks.delete(e);
+ };
+ function deathEllipse(ctx,x,y,rx,ry,color){
+  ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();
+ }
+ function drawDeath(d,ctx,now){
+  const phase=Math.floor((now-d.start)/deathMs);
+  if(phase<0||phase>=4)return;
+  const x=d.x,y=d.y+17,size=72;
+  ctx.save();ctx.globalAlpha=[1,.8,.5,.18][phase];
+  const rx=22*[1,.83,.65,.3][phase];
+  deathEllipse(ctx,x,y,rx,rx/3,'#10253077');
+  ctx.globalAlpha=1;
+  const ready=atlas.complete&&atlas.naturalWidth===512&&atlas.naturalHeight===1024;
+  if(phase<2&&ready){
+   const w=size*(phase===0?1:.76),h=size*(phase===0?.96:.52);
+   const shake=phase===0?(Math.floor((now-d.start)/45)%2?2:-2):0;
+   ctx.imageSmoothingEnabled=true;
+   ctx.drawImage(atlas,phase*128,d.row*128,128,128,x+shake-w/2,y-h*120/128,w,h);
+  }else if(phase<2){
+   deathEllipse(ctx,x,y-8,phase===0?22:16,phase===0?15:7,'#2586bb');
+  }
+  if(phase>=1){
+   const spread=[0,14,29,37][phase],alpha=[0,.75,.95,.23][phase];
+   ctx.globalAlpha=alpha;
+   ctx.strokeStyle='#36c6ef';ctx.lineWidth=phase===2?3:1.8;
+   ctx.beginPath();ctx.ellipse(x,y,spread,spread*.34,0,0,Math.PI*2);ctx.stroke();
+   if(phase>=2){
+    deathEllipse(ctx,x,y-2,phase===2?17:9,phase===2?5:2,'#51c9ef');
+    for(let j=0;j<7;j++){
+     const a=j*Math.PI*2/7+.3,px=x+Math.cos(a)*spread,py=y+Math.sin(a)*spread*.42-(phase===2?7:2);
+     const r=phase===2?3.5+(j%2):2;
+     deathEllipse(ctx,px,py,r,r*.7,'#63dfff');
+     if(phase===2)deathEllipse(ctx,px-r*.25,py-r*.2,r*.3,r*.2,'#e4ffff');
+    }
+   }
+  }
+  ctx.restore();
+ }
+ window.fdWaveTurtleDeathLayers=function(layers,owner,ctx,visible){
+  const now=performance.now();
+  for(let i=deaths.length-1;i>=0;i--){
+   const d=deaths[i];
+   if(d.owner!==owner||owner.map!=='bottom'||now-d.start>=deathMs*4){deaths.splice(i,1);continue;}
+   if(visible(d.x,d.y,110))layers.push({y:d.y+17,draw:()=>drawDeath(d,ctx,now)});
+  }
+ };
  window.fdWaveTurtleDraw=function(e,ctx){
   if(!eligible(e)||!atlas.complete||atlas.naturalWidth!==512||atlas.naturalHeight!==1024)return false;
   const now=performance.now(),fps=typeof perfConfig==='function'&&perfConfig().fps===30?6:8;

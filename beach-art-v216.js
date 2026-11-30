@@ -154,6 +154,7 @@ function fdBeachDrawPalm(t){
 function fdBeachDrawEntities(){
  if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();
  const layers=[];
+ window.fdWaveTurtleDeathLayers?.(layers,p,ctx,perfVisibleInCamera);
  if(fdBeachPalmReady())for(const t of FD_BEACH_PALMS)if(fdBeachPalmVisible(t))layers.push({y:t.foot,draw:()=>fdBeachDrawPalm(t)});
  for(const mob of enemies)if(perfVisibleInCamera(mob.x,mob.y))layers.push({y:mob.y+17,draw:()=>{if(!(typeof window.fd96DrawEnemy==='function'&&window.fd96DrawEnemy(mob)))drawMonster(mob)}});
  fdActivePets().forEach((c,i)=>{const q=fdCompanionPosition(c);layers.push({y:q.y+16,draw:()=>fdPetBody(c,i,false)})});
