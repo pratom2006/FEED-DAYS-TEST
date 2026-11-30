@@ -355,7 +355,7 @@ function drawLandscape(map){
 function drawEnemy(m){
  if(!m?.fd96)return false;
  // Preserve the detailed legacy art for familiar original species.
- if((m.name==='สไลม์'||m.name==='หมาป่า'||m.name==='ปูเวท')&&!m.boss){
+ if((m.name==='สไลม์'||m.name==='สไลม์เขียว'||m.name==='หมาป่า'||m.name==='ปูเวท')&&!m.boss){
    drawMonster(m);
    const mood=MOOD[m.mood]||MOOD.normal;
    textLabel(mood.symbol+' Lv.'+m.level,m.x,m.y-67,mood.color,11);
