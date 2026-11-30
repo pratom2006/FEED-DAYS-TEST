@@ -105,7 +105,7 @@ function sortBank(tab='personal'){
 }
 function rollRarity(boss=false){
  const r=Math.random()*100;
- const weights=boss?[20,30,26,18,6]:[60,25,10,4,1];
+ const weights=fdLootRarityWeights(boss,p);
  let sum=0;
  for(let i=0;i<weights.length;i++){sum+=weights[i];if(r<sum)return i+1}
  return 5;

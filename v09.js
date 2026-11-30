@@ -318,7 +318,7 @@ function v09ShowStats(){
  const win=v09Window('stats','💪 สเตตัสตัวละคร');
  win.querySelector('.v09-content').innerHTML='<div class="line space"><b>'+esc(p.name)+' Lv.'+p.lvl+'</b><span class="pill">แต้ม '+p.sp+'</span></div>'+
  '<div class="section">'+Object.entries(STATS).map(([k,desc])=>'<div class="statrow"><div><b>'+k+' '+p.stats[k]+'</b><div class="dim tiny">'+esc(desc)+'</div></div><button type="button" class="button sm" data-stat="'+k+'" '+(p.sp<1?'disabled':'')+'>+1</button></div>').join('')+'</div>'+
- '<div class="notice">HP '+maxHP()+' · MP '+maxMP()+' · ATK '+attackPower().toFixed(1)+' · DEF '+defense().toFixed(1)+' (AGI +'+fdAGIDefenseBonus(p).toFixed(1)+' / STR +'+fdSTRDefense(p).toFixed(1)+')<br>'+fdSTRStatsHtml()+'<br>'+fdCritStatsHtml()+'<br>FLEE (หลบหลีก) '+fdFLEEValue(p).toFixed(1)+'<br>AGI +2: FLEE +0.5 · AGI +3: DEF +0.5<br>HIT (แม่นยำ) '+fdHITValue(p).toFixed(1)+' · ร่ายเวทพื้นฐาน '+(fdDEXCastMs(500,p)/1000).toFixed(3)+' วิ<br>DEX +2: HIT +0.5 · DEX +5: ลดร่าย 0.001 วิ<br>โอกาสโจมตีโดน = HIT / (HIT + FLEE ศัตรู) · 5–95%<br>ASPD '+Math.round(fdNormalTiming().rate*100)+'% · '+(1000/fdNormalTiming().duration).toFixed(2)+' ครั้ง/วินาที · '+fdNormalTiming().duration+' ms<br>ความเร็วสกิล '+(fdAGISpeed(p)*100).toFixed(1)+'%<br>หยุดเดินเมื่อฟันดาบ '+(fdSwordMoveLockMs(p)/1000).toFixed(3)+' วินาที<br>AGI +5: ลดรอบฟันดาบอ้างอิง 0.001 วิ (สูงสุด 300%)<br>AGI +5: ลดเวลาหยุดเดิน 0.001 วิ (ต่ำสุด 0.001)</div>';
+ '<div class="notice">HP '+maxHP()+' · MP '+maxMP()+' · ATK '+attackPower().toFixed(1)+' · DEF '+defense().toFixed(1)+' (AGI +'+fdAGIDefenseBonus(p).toFixed(1)+' / STR +'+fdSTRDefense(p).toFixed(1)+')<br>'+fdSTRStatsHtml()+'<br>'+fdCritStatsHtml()+'<br>'+fdLootStatsHtml()+'<br>FLEE (หลบหลีก) '+fdFLEEValue(p).toFixed(1)+'<br>AGI +2: FLEE +0.5 · AGI +3: DEF +0.5<br>HIT (แม่นยำ) '+fdHITValue(p).toFixed(1)+' · ร่ายเวทพื้นฐาน '+(fdDEXCastMs(500,p)/1000).toFixed(3)+' วิ<br>DEX +2: HIT +0.5 · DEX +5: ลดร่าย 0.001 วิ<br>โอกาสโจมตีโดน = HIT / (HIT + FLEE ศัตรู) · 5–95%<br>ASPD '+Math.round(fdNormalTiming().rate*100)+'% · '+(1000/fdNormalTiming().duration).toFixed(2)+' ครั้ง/วินาที · '+fdNormalTiming().duration+' ms<br>ความเร็วสกิล '+(fdAGISpeed(p)*100).toFixed(1)+'%<br>หยุดเดินเมื่อฟันดาบ '+(fdSwordMoveLockMs(p)/1000).toFixed(3)+' วินาที<br>AGI +5: ลดรอบฟันดาบอ้างอิง 0.001 วิ (สูงสุด 300%)<br>AGI +5: ลดเวลาหยุดเดิน 0.001 วิ (ต่ำสุด 0.001)</div>';
  win.querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>{
    if(p.sp<1||!Object.prototype.hasOwnProperty.call(p.stats,b.dataset.stat))return;
    p.stats[b.dataset.stat]++;p.sp--;p.hp=clamp(p.hp,0,maxHP());p.mp=clamp(p.mp,0,maxMP());
@@ -464,12 +464,17 @@ function v09Discard(index){
  consume(p.items,index,qty);currentUid=null;save();v09ShowBag();toast('🗑️ ทิ้ง '+it.name+' ×'+qty+' ลงพื้นแล้ว');
 }
 function v09DropMonsterLoot(mon){
- // Precisely 40% of monster/boss kills drop ONE item. A successful roll
- // then chooses the item category; boss rewards have better quality weights.
- if(Math.random()>=RULES.dropChance)return false;
- const roll=Math.random();
+ // One item per successful drop. Baseline 40%; LUX adds drop and scroll luck.
+ const chance=fdLootDropChance(RULES.dropChance,p);
+ if(Math.random()>=chance)return false;
+ let roll=Math.random();
  const boss=Boolean(mon.boss);
  const eggWeight=(boss?EGG_DROP.boss:(EGG_DROP[mon.mood]??EGG_DROP.normal))/RULES.dropChance;
+ // Reassign a small part of the existing material interval to scrolls.
+ const materialStart=boss?.36+eggWeight:0;
+ const materialEnd=boss?.65:.48;
+ const scrollShift=fdLootScrollShift(chance,materialEnd-materialStart,p);
+ if(roll>=materialStart&&roll<materialStart+scrollShift)roll=boss?0:.69;
  let item;
  if(boss){
    if(roll<.36){
