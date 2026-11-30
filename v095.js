@@ -12,7 +12,7 @@ const TIERS=[
 ];
 const TRAITS={
  attack:{label:'พลังอาวุธ',unit:' ATK',amount:n=>n*3},
- critical:{label:'ความเฉียบคม',unit:'% CRIT',amount:n=>n*2},
+ critical:{label:'ความเฉียบคม',unit:' CRIT',amount:n=>n*2},
  magic:{label:'พลังอาคม',unit:' เวท',amount:n=>n*4},
  defense:{label:'เกราะพิทักษ์',unit:' DEF',amount:n=>n*3},
  hp:{label:'พลังชีวิต',unit:' HP',amount:n=>n*20},
@@ -73,7 +73,7 @@ function bonusText(it){
  if(b.defense)rows.push('DEF +'+b.defense);
  if(b.hp)rows.push('HP +'+b.hp);
  if(b.mp)rows.push('MP +'+b.mp);
- if(b.critical)rows.push('คริติคอล +'+b.critical+'%');
+ if(b.critical)rows.push('CRIT +'+b.critical);
  if(b.magic)rows.push('เวท +'+b.magic);
  return rows.join(' · ');
 }
@@ -192,7 +192,7 @@ window.fd95Tier=rank;
 window.fd95TraitText=traitText;
 window.fd95BonusText=bonusText;
 window.fd95AwardAffix=ensureTrait;
-window.fd95CritBonus=()=>playerBonus().critical/100;
+window.fd95CritRating=()=>playerBonus().critical;
 window.fd95MagicBonus=()=>playerBonus().magic;
 window.fd95RollRarity=rollRarity;
 window.fd95SortBag=sortBag;

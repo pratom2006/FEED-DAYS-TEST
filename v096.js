@@ -96,7 +96,7 @@ function findSpawn(spec,around=null){
 function makeMob(spec,x,y,boss=false){
  const e={uid:guid(),name:spec.name,emoji:spec.emoji||'👾',
   mood:spec.mood||'normal',group:spec.name,level:spec.level||1,
-  hp:spec.hp,max:spec.hp,atk:spec.atk,armor:fdMonsterArmor({...spec,boss}),hit:fdMonsterHIT({...spec,boss}),flee:fdMonsterFLEE({...spec,boss}),xp:spec.xp,coin:spec.coin,color:spec.color,
+  hp:spec.hp,max:spec.hp,atk:spec.atk,armor:fdMonsterArmor({...spec,boss}),hit:fdMonsterHIT({...spec,boss}),flee:fdMonsterFLEE({...spec,boss}),crit:fdMonsterCRIT({...spec,boss}),critRes:fdMonsterCRITRes({...spec,boss}),xp:spec.xp,coin:spec.coin,color:spec.color,
   speed:spec.speed||34,vision:spec.vision||(boss?265:215),
   x,y,homeX:x,homeY:y,wanderX:x,wanderY:y,wanderUntil:0,
   aggroUntil:0,hitUntil:0,lastAttack:0,boss,fd96:true};
@@ -217,9 +217,9 @@ function monsterTick(dt){
    m.lastAttack=now;
    if(typeof fdMobHitsCompanion==='function'&&fdMobHitsCompanion(m))continue;
    if(fdPlayerEvades(m))continue;
-   const damage=Math.max(1,m.atk-Math.floor(defense()*.4)-(p.petShieldUntil>Date.now()?6:0));
+   const {damage,critical}=fdIncomingMonsterDamage(m);
    p.hp-=damage;
-   pushCombatNumber(p.x,p.y-23,damage,'monster');
+   pushCombatNumber(p.x,p.y-23,damage,critical?'monsterCritical':'monster');
    if(p.hp<=0){
     p.hp=maxHP();p.mp=maxMP();warp('town',{respawn:true});
     toast('💤 พ่ายแพ้! กลับเมืองรุ่งอรุณแล้ว');
@@ -233,7 +233,7 @@ function scheduleRespawn(dead,map){
  if(!p||!dead)return;
  const originalCharacter=p;
  const mobSpec={name:dead.name,emoji:dead.emoji,mood:dead.mood,
-  level:dead.level,hp:dead.max,atk:dead.atk,armor:dead.armor,hit:dead.hit,flee:dead.flee,xp:dead.xp,coin:dead.coin,
+  level:dead.level,hp:dead.max,atk:dead.atk,armor:dead.armor,hit:dead.hit,flee:dead.flee,crit:dead.crit,critRes:dead.critRes,xp:dead.xp,coin:dead.coin,
   color:dead.color,speed:dead.speed,vision:dead.vision};
  const x=dead.homeX||dead.x,y=dead.homeY||dead.y;
  setTimeout(()=>{
