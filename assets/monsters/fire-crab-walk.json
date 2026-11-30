@@ -1,0 +1,26 @@
+{
+  "image": "fire-crab-walk.webp",
+  "cellWidth": 128,
+  "cellHeight": 128,
+  "columns": 4,
+  "rows": 8,
+  "anchor": [
+    64,
+    120
+  ],
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "walkFPS": 8,
+  "ecoFPS": 6,
+  "attackFrameMs": 120,
+  "deathFrameMs": 220,
+  "source": "approved B concept board; NE mirrored from NW; visual effects generated in code"
+}
