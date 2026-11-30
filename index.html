@@ -589,9 +589,9 @@ skillAttackBtn.addEventListener('pointerdown',e=>{
 // Ignore synthesized click following pointerdown, so a single tap cannot attack twice.
 normalAttackBtn.onclick=()=>{if(Date.now()-lastAttackPointerDown>550)attack(false)};
 skillAttackBtn.onclick=()=>{if(Date.now()-lastSkillPointerDown>550)attack(true)};
-// Shared AGI combat clock. Base single sword 500ms, +5 AGI = +0.5% speed.
-const FD_ATTACK_TIMING=Object.freeze({baseMs:500,hitPhase:165/380,minRate:.5,maxRate:3});
-const FD_WEAPON_MS=Object.freeze({unarmed:380,sword:500,dagger:280,dual:320,bow:450,spear:500,greatsword:650,scythe:700,staff:500,axe:650,other:500});
+// Shared AGI combat clock. Base single sword 700ms, +5 AGI = +0.5% speed.
+const FD_ATTACK_TIMING=Object.freeze({baseMs:700,hitPhase:165/380,minRate:.5,maxRate:3});
+const FD_WEAPON_MS=Object.freeze({unarmed:380,sword:700,dagger:280,dual:320,bow:450,spear:500,greatsword:650,scythe:700,staff:500,axe:650,other:500});
 function fdAGISpeed(ch=p){
  const agi=Number(ch?.stats?.AGI),extra=Math.max(0,(Number.isFinite(agi)?agi:5)-5);
  return Math.min(FD_ATTACK_TIMING.maxRate,1+extra/1000);
