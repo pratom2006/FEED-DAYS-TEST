@@ -7,7 +7,7 @@ fdTownImage.src='./assets/maps/town-v200.webp?v=200';
 const R=(x1,y1,x2,y2)=>[[x1,y1],[x2,y1],[x2,y2],[x1,y2]];
 const FD_TOWN_POLYS=[
  [[0,0],[677,0],[677,118],[635,123],[563,100],[493,87],[405,52],[225,64],[182,125],[0,177]],
- [[820,0],[1438,0],[1464,63],[1415,94],[1320,77],[1270,105],[1190,111],[1190,156],[1066,220],[1015,159],[965,102],[820,119]],
+ [[820,0],[1438,0],[1464,63],[1415,94],[1320,77],[1270,105],[1190,111],[1135,102],[1065,103],[1015,109],[965,102],[820,119]],
  [[1564,0],[1648,0],[1648,181],[1607,148],[1582,87]],
  [[221,91],[318,77],[373,45],[460,79],[535,167],[550,251],[503,295],[416,299],[390,321],[263,302],[200,264],[194,195]],
  R(121,225,187,335),R(544,117,604,246),R(814,162,940,204),
@@ -16,10 +16,10 @@ const FD_TOWN_POLYS=[
  [[0,184],[47,200],[88,227],[122,260],[143,306],[101,349],[96,378],[0,416]],
  [[0,475],[73,455],[91,474],[123,480],[138,496],[206,474],[218,506],[206,538],[232,586],[269,628],[299,673],[307,708],[327,748],[357,780],[386,818],[389,857],[340,912],[0,928]],
  [[645,372],[680,356],[699,365],[716,339],[749,326],[789,349],[805,375],[837,364],[860,401],[859,468],[829,502],[780,505],[752,518],[705,504],[665,509],[640,478],[660,443]],
- [[235,479],[285,456],[337,459],[377,483],[401,522],[384,555],[348,569],[340,612],[282,621],[265,594],[230,566],[214,524]],
+ R(287,577,331,610),
  R(409,482,492,593),R(364,578,433,620),
- [[374,680],[406,643],[467,628],[524,645],[559,689],[556,738],[511,767],[500,818],[432,823],[420,769],[385,755],[363,718]],
- [[936,660],[978,635],[1040,640],[1091,665],[1118,715],[1101,758],[1055,777],[1049,822],[991,824],[977,778],[940,764],[921,721]],
+ R(444,777,483,810),
+ R(997,782,1039,813),
  R(880,574,964,630),R(839,630,879,653),
  R(617,690,701,835),R(802,690,880,835),R(400,818,694,871),R(810,818,1220,870),R(1367,818,1482,872),
  [[1059,475],[1103,464],[1120,505],[1119,552],[1140,578],[1175,585],[1210,615],[1211,667],[1182,690],[1115,671],[1070,635],[1040,597],[1047,549]],
@@ -27,7 +27,7 @@ const FD_TOWN_POLYS=[
  [[1288,440],[1316,393],[1350,367],[1394,347],[1432,369],[1473,394],[1492,448],[1482,515],[1448,551],[1310,551],[1281,517]],
  [[1492,399],[1542,407],[1600,447],[1630,481],[1648,535],[1648,680],[1607,709],[1512,736],[1465,715],[1459,671],[1508,645],[1523,598],[1537,556],[1502,535]],
  R(1221,671,1270,723),R(1445,675,1490,727),R(1295,107,1389,178),R(1502,186,1570,240),
- [[1510,265],[1557,243],[1598,274],[1648,270],[1648,362],[1610,379],[1557,369],[1525,333]],
+ [[1510,265],[1557,243],[1598,274],[1572,306],[1525,333]],R(1578,359,1611,384),R(1101,177,1145,210),
  [[1477,790],[1545,765],[1606,752],[1648,770],[1648,928],[1484,928],[1456,885]],
  R(1409,875,1475,928),R(0,908,390,928)
 ].map(points=>({points,minX:Math.min(...points.map(p=>p[0])),maxX:Math.max(...points.map(p=>p[0])),minY:Math.min(...points.map(p=>p[1])),maxY:Math.max(...points.map(p=>p[1]))}));
@@ -91,5 +91,47 @@ function fdTownPath(start,goal){
 function fdTownSetTarget(q){if(p.map!=='town')return q;fdTownRoute=fdTownPath(p,q);fdTownRouteTarget=fdTownRoute.length?fdTownRoute.at(-1):null;return fdTownRouteTarget}
 function fdTownWaypoint(target){if(p.map!=='town'||target!==fdTownRouteTarget)return target;while(fdTownRoute.length&&Math.hypot(p.x-fdTownRoute[0].x,p.y-fdTownRoute[0].y)<3)fdTownRoute.shift();return fdTownRoute[0]||target}
 function fdTownEnsurePosition(ch){if(ch.map==='town'&&(ch.fdTownMapVersion!==FD_TOWN_VERSION||fdTownBlocked(ch.x,ch.y))){Object.assign(ch,FD_TOWN_DEFAULT);ch.fdTownMapVersion=FD_TOWN_VERSION}}
-function fdTownDrawGround(map){if(map!=='town'||!fdTownImage.complete||!fdTownImage.naturalWidth)return false;ctx.drawImage(fdTownImage,0,0,FD_TOWN_W,FD_TOWN_H);return true}
+
+// The original map is the exact source for the cut-out art. A small repair atlas
+// removes the five trees from the ground before they are redrawn in depth order.
+const FD_TOWN_TREES=[{"points":[[1010,58],[1020,36],[1052,18],[1096,8],[1134,18],[1162,40],[1194,70],[1210,98],[1202,124],[1188,144],[1164,158],[1144,164],[1146,186],[1172,212],[1150,218],[1126,208],[1108,216],[1086,208],[1100,190],[1100,164],[1066,156],[1036,144],[1020,122],[1006,90]],"patch":[1003,5,211,217,0],"foot":210},{"points":[[220,500],[230,478],[258,462],[290,454],[320,460],[358,474],[386,496],[398,524],[386,548],[368,562],[334,572],[332,588],[348,606],[334,620],[306,610],[290,620],[274,610],[290,592],[290,570],[264,562],[240,554],[224,536],[216,518]],"patch":[213,451,189,173,217],"foot":609},{"points":[[366,694],[380,666],[412,644],[442,630],[474,628],[504,644],[534,664],[552,690],[560,716],[546,740],[526,756],[494,766],[486,788],[504,804],[486,818],[462,806],[440,816],[426,810],[444,792],[440,764],[410,756],[386,742],[368,718]],"patch":[363,625,201,197,390],"foot":809},{"points":[[924,692],[940,662],[974,644],[1006,634],[1042,638],[1070,656],[1096,680],[1116,704],[1114,732],[1098,752],[1070,766],[1040,768],[1038,790],[1060,812],[1042,828],[1018,814],[996,826],[976,816],[998,796],[994,768],[960,760],[936,744],[920,720]],"patch":[917,631,203,201,587],"foot":820},{"points":[[1546,300],[1560,286],[1582,282],[1606,292],[1626,314],[1636,340],[1626,356],[1610,364],[1608,378],[1622,386],[1604,394],[1586,384],[1572,390],[1562,382],[1574,368],[1554,358],[1540,338],[1540,316]],"patch":[1537,279,103,119,788],"foot":387}];
+const fdTownTreeGround=new Image();
+fdTownTreeGround.onload=()=>{perfForceRender=true};
+fdTownTreeGround.src='./assets/maps/town-tree-ground-v201.webp?v=201';
+function fdTownLayersReady(){return fdTownImage.complete&&fdTownImage.naturalWidth&&fdTownTreeGround.complete&&fdTownTreeGround.naturalWidth}
+function fdTownTreeClip(t){
+ ctx.beginPath();t.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.clip();
+}
+function fdTownDrawGround(map){
+ if(map!=='town'||!fdTownImage.complete||!fdTownImage.naturalWidth)return false;
+ ctx.drawImage(fdTownImage,0,0,FD_TOWN_W,FD_TOWN_H);
+ if(fdTownLayersReady())for(const t of FD_TOWN_TREES){
+  const [x,y,w,h,sy]=t.patch;
+  if(!perfVisibleInCamera(x+w/2,y+h/2,Math.max(w,h)))continue;
+  ctx.save();fdTownTreeClip(t);ctx.drawImage(fdTownTreeGround,0,sy,w,h,x,y,w,h);ctx.restore();
+ }
+ return true;
+}
+function fdTownTreeOpacity(t,player){
+ const [x,y,w,h]=t.patch,foot=player.y+26;
+ // Fade only when the player is behind and their body overlaps the tree.
+ return foot<t.foot&&player.x+20>x&&player.x-20<x+w&&player.y+30>y&&player.y-40<y+h?.35:1;
+}
+function fdTownDrawTree(t){
+ const [x,y,w,h]=t.patch;
+ if(!perfVisibleInCamera(x+w/2,y+h/2,Math.max(w,h)))return;
+ ctx.save();fdTownTreeClip(t);ctx.globalAlpha=fdTownTreeOpacity(t,p);
+ const sx=fdTownImage.naturalWidth/FD_TOWN_W,sy=fdTownImage.naturalHeight/FD_TOWN_H;
+ ctx.drawImage(fdTownImage,x*sx,y*sy,w*sx,h*sy,x,y,w,h);ctx.restore();
+}
+function fdTownDrawEntities(){
+ const layers=[];
+ if(fdTownLayersReady())for(const t of FD_TOWN_TREES)layers.push({y:t.foot,draw:()=>fdTownDrawTree(t)});
+ for(const n of NPCS)if(perfVisibleInCamera(n.x,n.y))layers.push({y:n.y+24,draw:()=>drawNPC(n)});
+ fdActivePets().forEach((c,i)=>{const q=fdCompanionPosition(c);layers.push({y:q.y+16,draw:()=>fdPetBody(c,i,false)})});
+ const mount=fdActiveMount();if(mount){const q=fdCompanionPosition(mount);layers.push({y:p.riding?p.y+25:q.y+16,draw:()=>fdPetBody(mount,0,true)})}
+ layers.push({y:p.y+26,draw:()=>{if(typeof window.fdDrawGuardAura==='function')window.fdDrawGuardAura();drawPlayer()}});
+ layers.sort((a,b)=>a.y-b.y);for(const l of layers)l.draw();
+}
+
 function fdTownDrawPortal(g){ctx.save();ctx.strokeStyle=g.color;ctx.lineWidth=2.5;ctx.globalAlpha=.68+Math.sin(Date.now()/300)*.18;ctx.beginPath();ctx.ellipse(g.x,g.y,28,14,0,0,Math.PI*2);ctx.stroke();ctx.restore();textLabel(g.label,g.x===42?100:g.x,g.y-32,'#fff4c5',14)}
