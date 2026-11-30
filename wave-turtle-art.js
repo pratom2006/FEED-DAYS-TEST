@@ -58,7 +58,7 @@
   const x=d.x,y=d.y+17,size=72;
   const f=(now-d.start-phase*deathMs)/deathMs;
   ctx.save();ctx.globalAlpha=[1,.83,.48,.15][phase];
-  const rx=22*[1,.83,.65,.3][phase];deathEllipse(ctx,x,y,rx,rx/3,'#10253077');ctx.globalAlpha=1;
+  const rx=22*[1,.83,.65,.3][phase];deathEllipse(ctx,x,y,rx,rx/3,'#102530A6');ctx.globalAlpha=1;
   const ready=atlas.complete&&atlas.naturalWidth===512&&atlas.naturalHeight===1024;
   // The shell remains visible during the main wave burst, disappearing only in frame 4.
   if(phase<3){
@@ -122,7 +122,7 @@
    else{attacks.delete(e);phase=-1;}
   }
   const size=72,w=size*sx,h=size*sy;
-  ctx.save();ctx.fillStyle='#10253077';ctx.beginPath();ctx.ellipse(e.x,e.y+17,22,22/3,0,0,Math.PI*2);ctx.fill();
+  ctx.save();ctx.fillStyle='#102530A6';ctx.beginPath();ctx.ellipse(e.x,e.y+17,22,22/3,0,0,Math.PI*2);ctx.fill();
   ctx.imageSmoothingEnabled=true;ctx.drawImage(atlas,frame*128,s.row*128,128,128,e.x+ox-w/2,e.y+17+oy-h*120/128,w,h);
   // Small moving highlight on the shell while idle; walking frames already animate the crest.
   if(phase<0&&now-s.moved>200){
