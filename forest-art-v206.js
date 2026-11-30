@@ -171,6 +171,7 @@ function fdForestDrawTree(t){
 function fdForestDrawEntities(){
  if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();
  const layers=[];
+ window.fdSlimeDeathLayers?.(layers,p,ctx,perfVisibleInCamera);
  if(fdForestLayersReady())for(const t of FD_FOREST_TREES){
   if(fdForestTreeVisible(t))layers.push({y:t.foot,draw:()=>fdForestDrawTree(t)});
  }

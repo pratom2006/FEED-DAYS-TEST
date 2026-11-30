@@ -87,6 +87,68 @@
     const row=d>.01?direction(dx,dy):(states.get(e)?.row??0);
     attacks.set(e,{start:performance.now(),row,ux:d>.01?dx/d:0,uy:d>.01?dy/d:0,reach:Math.min(1,d/32)});
   };
+  // Short, purely visual death snapshots. Never retain enemies in combat or delay rewards.
+  const deaths=[],seenDeaths=new WeakSet();
+  const colors={'สไลม์':'#69c8f0','สไลม์เขียว':'#86ce66','สไลม์หนาม':'#e99a48','ราชาสไลม์':'#69c8f0'};
+  window.fdSlimeClearDeaths=()=>{deaths.length=0;};
+  window.fdSlimeDeath=function(e,owner){
+    if(!eligible(e)||!owner||owner.map!=='left'||seenDeaths.has(e))return;
+    seenDeaths.add(e);
+    const now=performance.now();
+    for(let i=deaths.length-1;i>=0;i--)if(now-deaths[i].start>=deaths[i].ms*4||deaths[i].owner!==owner)deaths.splice(i,1);
+    if(deaths.length>=24)deaths.shift();
+    const king=isKing(e);
+    deaths.push({owner,x:e.x,y:e.y,name:e.name,king,row:attacks.get(e)?.row??states.get(e)?.row??0,start:now,ms:king?220:150});
+    attacks.delete(e);
+  };
+  function deathCrown(ctx,x,y,angle,alpha){
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=alpha;
+    ctx.fillStyle='#edbd52';ctx.strokeStyle='#8c5527';ctx.lineWidth=1.2;ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(-13,5);ctx.lineTo(-16,-8);ctx.lineTo(-7,-4);ctx.lineTo(0,-13);ctx.lineTo(7,-4);ctx.lineTo(16,-8);ctx.lineTo(13,5);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#d92d68';ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(4,0);ctx.lineTo(0,4);ctx.lineTo(-4,0);ctx.closePath();ctx.fill();ctx.restore();
+  }
+  function drawDeath(d,ctx,now){
+    const phase=Math.floor((now-d.start)/d.ms);
+    if(phase<0||phase>3)return;
+    const color=colors[d.name],size=d.king?96:d.name==='สไลม์หนาม'?60:54,anchor=d.king?120:112;
+    const source=d.king?kingAtlas:atlas;
+    const ready=source.complete&&source.naturalWidth===512&&source.naturalHeight===1024;
+    ctx.save();
+    // Keep the approved 3:1 ground shadow; shrink as jelly disappears.
+    const shadowScale=[1,.9,.65,.3][phase],rx=(d.king?24:15)*shadowScale;
+    ctx.globalAlpha=[1,.8,.5,.18][phase];
+    ctx.fillStyle=d.king?'rgba(10,25,38,.45)':'#10253077';ctx.beginPath();ctx.ellipse(d.x,d.y+17,rx,rx/3,0,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=1;
+    if(phase<2&&ready){
+      const sprite=d.king?kingAtlas:d.name==='สไลม์หนาม'?thornSprite():d.name==='สไลม์เขียว'?greenSprite():atlas;
+      const sx=phase===0?1:1.22,sy=phase===0?.96:.48,w=size*sx,h=size*sy;
+      const shake=phase===0?((Math.floor((now-d.start)/40)%2)*2-1)*2:0;
+      ctx.imageSmoothingEnabled=true;ctx.drawImage(sprite,(phase===0?0:1)*128,d.row*128,128,128,d.x+shake-w/2,d.y+17-h*anchor/128,w,h);
+    }else{
+      const count=d.king?8:5;
+      const spread=(phase===3?1.45:.85)*size*.32;
+      ctx.globalAlpha=phase===3?.24:phase===2?.88:.9;
+      ctx.fillStyle=color;
+      ctx.beginPath();ctx.ellipse(d.x,d.y+13,size*(phase===3?.16:.31),size*(phase===3?.035:.085),0,0,Math.PI*2);ctx.fill();
+      for(let i=0;i<count;i++){
+        const a=i*Math.PI*2/count+.35,r=size*(i%2?.065:.085)*(phase===3?.55:1);
+        const x=d.x+Math.cos(a)*spread,y=d.y+12+Math.sin(a)*spread*.42-(phase===2?6:0);
+        ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,r,r*.72,0,0,Math.PI*2);ctx.fill();
+        if(phase!==3){ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(x-r*.25,y-r*.22,r*.28,r*.2,0,0,Math.PI*2);ctx.fill();}
+      }
+      ctx.globalAlpha=1;
+      if(d.king&&phase>=2)deathCrown(ctx,d.x+size*(phase===2?.18:.27),d.y+(phase===2?-12:12),phase===2?.35:.72,phase===3?.42:1);
+    }
+    ctx.restore();
+  }
+  window.fdSlimeDeathLayers=function(layers,owner,ctx,visible){
+    const now=performance.now();
+    for(let i=deaths.length-1;i>=0;i--){
+      const d=deaths[i];
+      if(d.owner!==owner||owner.map!=='left'||now-d.start>=d.ms*4){deaths.splice(i,1);continue;}
+      if(visible(d.x,d.y,110))layers.push({y:d.y+17,draw:()=>drawDeath(d,ctx,now)});
+    }
+  };
   window.fdSlimeDraw=function(e,ctx){
     if(!eligible(e))return false;
     const king=isKing(e),source=king?kingAtlas:atlas;
