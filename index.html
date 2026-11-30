@@ -310,7 +310,7 @@ SHOP.push(
 );
 SHOP.push({name:'อาหารสัตว์',icon:'🍖',type:'hatchFood',price:25,desc:'ใช้ฟักไข่ 1 ฟอง · 5 นาที / ไข่บอส 10 นาที'}, {name:'ชาบำรุงไข่',icon:'🍵',type:'hatchTea',price:50,desc:'ใช้ฟักไข่เร็วขึ้น · 3 นาที / ไข่บอส 6 นาที'});
 const SLOTS={head:'🎩 หมวก',armor:'🥋 เกราะ',arms:'🧤 ปลอกแขน',feet:'🥾 รองเท้า',right:'⚔️ มือขวา',left:'🗡️ มือซ้าย'};
-const STATS={STR:'พลังโจมตี',AGI:'ความเร็วเคลื่อนที่ / ASPD / ลดเวลาหยุดฟัน',VIT:'HP สูงสุด',DEX:'ความแม่นยำ',INT:'พลังสกิล / MP',LUX:'โชค / คริ'};
+const STATS={STR:'พลังโจมตี',AGI:'ความเร็วเคลื่อนที่ / ASPD / ความเร็วสกิล / ลดเวลาหยุดฟัน',VIT:'HP สูงสุด',DEX:'ความแม่นยำ',INT:'พลังสกิล / MP',LUX:'โชค / คริ'};
 const MILESTONES=[10,30,60,80,100,120,135,150];
 const ITEM_ICONS={potionHP:'❤️',potionMP:'💧',enhCrystal:'💠',starCrystal:'🌟',skillScroll:'📜',material:'🧱',petToken:'🐣',mountToken:'🐴'};
 function makeItem(src,qty=1){let item={...clone(src),uid:guid(),qty,enh:src.enh||0,stars:src.stars||0};delete item.price;return item}
@@ -395,7 +395,7 @@ function refreshWindow(){if(!ui)return;if(ui==='🎒 กระเป๋า')show
 function showBag(){selectedItem=clamp(selectedItem,-1,p.items.length-1);let it=p.items[selectedItem],detail=it?`<div style="font-size:30px">${it.icon||ITEM_ICONS[it.type]||'📦'}</div><b>${esc(itemName(it))}</b><div class="dim tiny">${esc(it.type==='skillScroll'?'ประเภท: '+(typeof FD_SKILLS!=='undefined'&&FD_SKILLS[it.skill]?FD_SKILLS[it.skill].type:'สกิล')+' · กดใช้เพื่อเรียนรู้':it.desc||it.type)} | จำนวน ${it.qty||1}</div>${it.type==='gear'?`<div class="tiny">ATK +${it.atk||0} · DEF +${it.def||0} · +ตีบวก ${it.enh} · ดาว ${it.stars}</div>`:''}<div class="stack" style="margin-top:10px">${it.type==='gear'?(['right','left'].includes(it.slot)?`<div class="line"><button id="equipNow" class="button gold sm">มือขวา</button><button id="equipLeft" class="button gold sm">มือซ้าย</button></div><small>แตะ 2 ครั้งเพื่อสวมในช่องตั้งต้น</small>`:`<button id="equipNow" class="button gold sm">สวมใส่ (หรือแตะ 2 ครั้ง)</button>`):''}${it.type.startsWith('potion')?`<button id="useNow" class="button gold sm">ใช้ยา</button>`:''}${it.type==='skillScroll'?`<button id="fdUseScroll" class="button gold sm">📜 ใช้คัมภีร์</button>`:''}${it.type==='petEgg'?`<button id="fdHatchEgg" class="button gold sm">🥚 ฟักไข่</button>`:''}</div>`:'แตะไอเทมหนึ่งครั้งเพื่อดูรายละเอียด แตะสองครั้งเพื่อสวมใส่';openModal('🎒 กระเป๋า',`<div class="line space"><b>ช่อง ${p.items.length}/80</b><span class="coin">🪙 ${p.coins.toLocaleString('th-TH')}</span></div><p class="dim tiny" style="margin:5px 0">แสดง 4 คอลัมน์ เลื่อนลงเพื่อดูได้ครบ 80 ช่อง</p><div class="invLayout"><div class="inventoryViewport"><div class="grid4" id="bagCells">${Array.from({length:80},(_,i)=>{let it=p.items[i];return `<button class="itemCell ${selectedItem===i?'sel':''}" data-i="${i}" ${!it?'disabled':''}>${it?`<span>${it.icon||ITEM_ICONS[it.type]||'📦'}</span><span class="qty">${it.qty>1?'×'+it.qty:''}</span>${it.enh?`<span class="enh">+${it.enh}</span>`:''}`:''}</button>`}).join('')}</div></div><div class="detail" id="bagDetail">${detail}</div></div>`);$('bagCells').querySelectorAll('button:not([disabled])').forEach(b=>b.onclick=()=>{let i=Number(b.dataset.i),now=Date.now();if(lastItemTap.uid===p.items[i].uid&&now-lastItemTap.at<480){lastItemTap={uid:null,at:0};let it=p.items[i];if(it.type==='gear'){equipItem(i);return}if(it.type.startsWith('potion')){usePotion(i);return}if(it.type==='skillScroll'){fdUseScroll(i);return}if(it.type==='petEgg'){fdHatch(i);return}}lastItemTap={uid:p.items[i].uid,at:now};selectedItem=i;showBag()});if($('equipNow'))$('equipNow').onclick=()=>equipItem(selectedItem,(it&&['right','left'].includes(it.slot))?'right':null);if($('equipLeft'))$('equipLeft').onclick=()=>equipItem(selectedItem,'left');if($('useNow'))$('useNow').onclick=()=>usePotion(selectedItem);if($('fdUseScroll'))$('fdUseScroll').onclick=()=>fdUseScroll(selectedItem);if($('fdHatchEgg'))$('fdHatchEgg').onclick=()=>fdHatch(selectedItem)}
 function equipItem(index,prefer=null){let it=p.items[index];if(!it||it.type!=='gear')return;if(!Object.prototype.hasOwnProperty.call(SLOTS,it.slot)){toast('อุปกรณ์สัตว์: ย้ายไปกระเป๋าสัตว์ก่อนสวม');return}let slot=(['right','left'].includes(it.slot)&&['right','left'].includes(prefer))?prefer:it.slot;let already=p.equip[slot]===it.uid;if(!already){for(let k of ['right','left'])if(p.equip[k]===it.uid)p.equip[k]=null}p.equip[slot]=already?null:it.uid;save();toast(p.equip[slot]?'สวมใส่ '+it.name:'ถอด '+it.name);showBag();refreshHUD()}
 function showEquip(){recheckEquipment();openModal('🛡️ อุปกรณ์',`<div class="twocol"><div class="section" style="text-align:center"><div style="font-size:75px">${p.gender==='male'?'🧑‍🎤':'👩‍🎤'}</div><b>${esc(p.name)}</b><div>Lv.${p.lvl} · ไม่มีอาชีพ</div><div class="notice">พลังโจมตี ${attackPower()} · ป้องกัน ${defense()}</div><div class="dim tiny">แตะช่องอุปกรณ์เพื่อถอด</div></div><div class="equipSlots">${Object.entries(SLOTS).map(([k,name])=>{let it=getEq(p.equip[k]);return `<button class="equipSlot" data-slot="${k}"><span>${name}</span><br><b>${it?esc(itemName(it)):'ว่าง'}</b></button>`}).join('')}</div></div>`);$('modalBody').querySelectorAll('[data-slot]').forEach(el=>el.onclick=()=>{let k=el.dataset.slot;if(p.equip[k]){p.equip[k]=null;save();showEquip()}})}
-function showStats(){openModal('💪 สเตตัส',`<div class="line space"><div><b>${esc(p.name)}</b> · Lv.${p.lvl}<div class="dim tiny">แต้มสถานะ +10 ต่อเลเวล</div></div><span class="pill">แต้มคงเหลือ <b>${p.sp}</b></span></div><div class="section">${Object.entries(STATS).map(([k,desc])=>`<div class="statrow"><div><b>${k} ${p.stats[k]}</b><div class="dim tiny">${desc}</div></div><button class="button sm" data-stat="${k}" ${p.sp<1?'disabled':''}>+1</button></div>`).join('')}</div><div class="notice">HP ${maxHP()} · MP ${maxMP()} · ATK ${attackPower()} · DEF ${defense()}<br>ASPD ${Math.round(fdNormalTiming().rate*100)}% · ${(1000/fdNormalTiming().duration).toFixed(2)} ครั้ง/วินาที<br>หยุดเดินเมื่อฟันดาบ ${(fdSwordMoveLockMs(p)/1000).toFixed(3)} วินาที<br>AGI เพิ่มทุก 5 แต้ม ลด 0.001 วินาที (ต่ำสุด 0.001)<br>ไม่มีขีดจำกัดเลเวลในโครงสร้างเกม</div>`);$('modalBody').querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>{if(p.sp<1)return;p.stats[b.dataset.stat]++;p.sp--;p.hp=clamp(p.hp,0,maxHP());p.mp=clamp(p.mp,0,maxMP());save();showStats();refreshHUD()})}
+function showStats(){openModal('💪 สเตตัส',`<div class="line space"><div><b>${esc(p.name)}</b> · Lv.${p.lvl}<div class="dim tiny">แต้มสถานะ +10 ต่อเลเวล</div></div><span class="pill">แต้มคงเหลือ <b>${p.sp}</b></span></div><div class="section">${Object.entries(STATS).map(([k,desc])=>`<div class="statrow"><div><b>${k} ${p.stats[k]}</b><div class="dim tiny">${desc}</div></div><button class="button sm" data-stat="${k}" ${p.sp<1?'disabled':''}>+1</button></div>`).join('')}</div><div class="notice">HP ${maxHP()} · MP ${maxMP()} · ATK ${attackPower()} · DEF ${defense()}<br>ASPD ${Math.round(fdNormalTiming().rate*100)}% · ${(1000/fdNormalTiming().duration).toFixed(2)} ครั้ง/วินาที · ${(fdNormalTiming().duration/1000).toFixed(3)} วิ/ครั้ง<br>ความเร็วสกิล ${(fdAGISpeed(p)*100).toFixed(1)}%<br>หยุดเดินเมื่อฟันดาบ ${(fdSwordMoveLockMs(p)/1000).toFixed(3)} วินาที<br>AGI เพิ่มทุก 5 แต้ม ลด 0.001 วินาที (ต่ำสุด 0.001)<br>ไม่มีขีดจำกัดเลเวลในโครงสร้างเกม</div>`);$('modalBody').querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>{if(p.sp<1)return;p.stats[b.dataset.stat]++;p.sp--;p.hp=clamp(p.hp,0,maxHP());p.mp=clamp(p.mp,0,maxMP());save();showStats();refreshHUD()})}
 function showSkills(){let lvl=p.skills.slash,mat=p.items.find(it=>it.type==='skillScroll'&&it.skill==='slash');let stone=p.items.find(it=>it.type==='material');openModal('📜 สกิล',`<div class="section stack"><div class="line space"><b>⚔️ ฟันสายลม Lv.${lvl}</b><span class="pill">MP ${15+Math.floor(lvl/5)*3}</span></div><p class="dim" style="margin:0">สกิลโจมตีที่ต้องสวมอาวุธมือขวา · เพิ่มพลังตามเลเวลสกิล ไม่จำกัดเลเวล</p><div class="notice">อัปเกรดใช้ คัมภีร์ฟัน 1 ชิ้น + วัสดุพัฒนา ${Math.max(1,Math.ceil(lvl/3))} ชิ้น ทุกครั้ง</div><div>คัมภีร์: ${mat?.qty||0} · วัสดุ: ${stone?.qty||0}</div><button id="skillUp" class="button gold" ${(mat?.qty||0)<1||(stone?.qty||0)<Math.max(1,Math.ceil(lvl/3))?'disabled':''}>เพิ่มระดับสกิลเป็น Lv.${lvl+1}</button></div><div class="notice">ฆ่ามอนสเตอร์เพื่อรับวัสดุพัฒนา หรือซื้อคัมภีร์เพิ่มเติมที่ร้านค้า</div>`);if($('skillUp'))$('skillUp').onclick=()=>{let m=p.items.findIndex(it=>it.type==='skillScroll'&&it.skill==='slash'),s=p.items.findIndex(it=>it.type==='material');if(m<0||s<0)return;let need=Math.max(1,Math.ceil(lvl/3));if(p.items[s].qty<need)return;consume(p.items,s,need);m=p.items.findIndex(it=>it.type==='skillScroll'&&it.skill==='slash');consume(p.items,m,1);p.skills.slash++;save();showSkills();toast('สกิลเพิ่มเป็น Lv.'+p.skills.slash)}}
 function showShop(tab='buy'){
  let body=`<div class="tabs"><button id="buyTab" class="button ${tab==='buy'?'selected':'ghost'}">ซื้อไอเทม</button><button id="sellTab" class="button ${tab==='sell'?'selected':'ghost'}">ขายไอเทม</button></div><p class="coin" style="margin:10px 0">🪙 เงินสะสม ${p.coins.toLocaleString('th-TH')}</p>`;
@@ -589,8 +589,34 @@ skillAttackBtn.addEventListener('pointerdown',e=>{
 // Ignore synthesized click following pointerdown, so a single tap cannot attack twice.
 normalAttackBtn.onclick=()=>{if(Date.now()-lastAttackPointerDown>550)attack(false)};
 skillAttackBtn.onclick=()=>{if(Date.now()-lastSkillPointerDown>550)attack(true)};
-// Shared normal attack clock. AGI 5 preserves 380ms; diminishing returns.
-const FD_ATTACK_TIMING=Object.freeze({baseMs:380,hitPhase:165/380,minRate:.5,maxRate:1.5});
+// Shared AGI combat clock. Base single sword 500ms, +5 AGI = +0.5% speed.
+const FD_ATTACK_TIMING=Object.freeze({baseMs:500,hitPhase:165/380,minRate:.5,maxRate:3});
+const FD_WEAPON_MS=Object.freeze({unarmed:380,sword:500,dagger:280,dual:320,bow:450,spear:500,greatsword:650,scythe:700,staff:500,axe:650,other:500});
+function fdAGISpeed(ch=p){
+ const agi=Number(ch?.stats?.AGI),extra=Math.max(0,(Number.isFinite(agi)?agi:5)-5);
+ return Math.min(FD_ATTACK_TIMING.maxRate,1+extra/1000);
+}
+function fdSkillCooldownMs(sk,ch=p){return Math.max(1,Math.round(sk.cd/fdAGISpeed(ch)))}
+function fdTimingGear(ch,uid){if(!uid)return null;return Object.values(ch?.equippedItems||{}).find(it=>it?.uid===uid)||ch?.items?.find(it=>it.uid===uid)||null}
+function fdWeaponKind(it){
+ const n=String(it?.name||'');if(!it)return 'unarmed';
+ if(/โล่|shield/i.test(n))return 'shield';
+ if(/ดาบคู่|dual.sword|twin.blade/i.test(n))return 'dual';
+ if(/เคียว|scythe/i.test(n))return 'scythe';
+ if(/ธนู|bow/i.test(n))return 'bow';
+ if(/หอก|spear|lance/i.test(n))return 'spear';
+ if(/มีด|dagger/i.test(n))return 'dagger';
+ if(/ไม้เท้า|คทา|staff|wand/i.test(n))return 'staff';
+ if(/ขวาน|axe/i.test(n))return 'axe';
+ if(/ดาบใหญ่|ดาบสองมือ|ดาบสอง|greatsword|two.hand.*sword/i.test(n)||(it.twoHanded||it.hands===2||it.grip==='twoHanded')&&/ดาบ|sword/i.test(n))return 'greatsword';
+ if(/ดาบ|sword/i.test(n))return 'sword';return 'other';
+}
+function fdWeaponBaseMs(ch=p){
+ const r=fdWeaponKind(fdTimingGear(ch,ch?.equip?.right)),l=fdWeaponKind(fdTimingGear(ch,ch?.equip?.left));
+ if(['sword','dagger','dual'].includes(r)&&['sword','dagger','dual'].includes(l))return FD_WEAPON_MS.dual;
+ const kind=r==='unarmed'||r==='shield'?l:r;
+ return FD_WEAPON_MS[kind]||FD_WEAPON_MS.unarmed;
+}
 // Short movement-only wind-up lock; keep joystick, keyboard and tap target intact.
 const FD_SWORD_MOVE_LOCK=Object.freeze({baseMs:400,baseAGI:5,agiPerMs:5,minMs:1});
 function fdSwordMoveLockMs(ch=p){
@@ -599,14 +625,13 @@ function fdSwordMoveLockMs(ch=p){
  return Math.max(FD_SWORD_MOVE_LOCK.minMs,FD_SWORD_MOVE_LOCK.baseMs-Math.floor(extra/FD_SWORD_MOVE_LOCK.agiPerMs));
 }
 function fdNormalTiming(ch=p){
- const agi=Number(ch?.stats?.AGI),extra=Math.max(0,(Number.isFinite(agi)?agi:5)-5);
  const gear=[...new Set(Object.values(ch?.equip||{}).filter(Boolean))].reduce((sum,uid)=>{
-  const n=Number(ch?.items?.find(it=>it.uid===uid)?.aspdBonusPct);
+  const n=Number(fdTimingGear(ch,uid)?.aspdBonusPct);
   return sum+(Number.isFinite(n)?clamp(n,-100,100):0);
  },0);
  const modifier=Number(ch?.aspdBonusPct);
- const rate=clamp(1+.5*extra/(100+extra)+(gear+(Number.isFinite(modifier)?clamp(modifier,-100,100):0))/100,FD_ATTACK_TIMING.minRate,FD_ATTACK_TIMING.maxRate);
- return {rate,duration:Math.round(FD_ATTACK_TIMING.baseMs/rate)};
+ const rate=clamp(fdAGISpeed(ch)+(gear+(Number.isFinite(modifier)?clamp(modifier,-100,100):0))/100,FD_ATTACK_TIMING.minRate,FD_ATTACK_TIMING.maxRate);
+ return {rate,duration:Math.round(fdWeaponBaseMs(ch)/rate)};
 }
 function fdCancelNormalAttack(resetCooldown=false){
  fdNormalPending=null;fdSwordMoveUntil=0;
@@ -1166,11 +1191,11 @@ requestAnimationFrame(loop);
 window.addEventListener('beforeunload',()=>{if(p)save()});
 load();toggleMode('login');
 </script>
-<script src="./systems.js?v=140"></script>
-<script src="./v09.js?v=160"></script>
+<script src="./systems.js?v=187"></script>
+<script src="./v09.js?v=187"></script>
 <script src="./v095.js?v=95"></script>
 <script src="./v096.js?v=97"></script>
-<script src="./combat-art.js?v=160"></script>
+<script src="./combat-art.js?v=187"></script>
 <script src="./wolf-art.js?v=140"></script>
 <script src="./east-chibi.js?v=180"></script>
 </body>

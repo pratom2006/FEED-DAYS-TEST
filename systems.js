@@ -184,8 +184,9 @@ function fdCastSkill(id,silent=false){
    if(!close.length){if(!silent)toast('ไม่มีศัตรูในระยะ '+sk.name);return false}
    targets=sk.aoe?close.slice(0,4):[close.find(e=>e.uid===targetEnemy)||close[0]];
  }
- p.mp-=cost;p.skillTimes[id]=now+sk.cd;
- if(isSupport&&typeof window.fdCombatVfx==='function')window.fdCombatVfx(id,p.x,p.y,p.x,p.y);
+ const skillRate=fdAGISpeed(p),skillCd=fdSkillCooldownMs(sk,p),fallbackFxMs=Math.max(1,Math.round(290/skillRate));
+ p.mp-=cost;p.skillTimes[id]=now+skillCd;
+ if(isSupport&&typeof window.fdCombatVfx==='function')window.fdCombatVfx(id,p.x,p.y,p.x,p.y,undefined,skillRate);
  if(sk.type==='รักษา'){
    const heal=Math.round(30+lvl*1.5+p.stats.INT*2.5);
    p.hp=Math.min(maxHP(),p.hp+heal);
@@ -198,7 +199,7 @@ function fdCastSkill(id,silent=false){
    for(const t of targets){
      let dmg=Math.max(1,Math.round((attackPower()*.35+p.stats.INT*1.7+10+lvl*2.8)*sk.power+(sk.type.includes('เวท')&&typeof fd95MagicBonus==='function'?fd95MagicBonus():0)));
      t.hp-=dmg;if(typeof window.fd96MarkMonsterHit==='function')window.fd96MarkMonsterHit(t);pushCombatNumber(t.x,t.y-26,dmg,sk.type.includes('เวท')?'magic':'physical');
-     if(typeof window.fdCombatVfx!=='function'||!window.fdCombatVfx(id,p.x,p.y,t.x,t.y))effects.push({kind:'swing',x:t.x,y:t.y,life:290,max:290,color:'#8ae2ff'});
+     if(typeof window.fdCombatVfx!=='function'||!window.fdCombatVfx(id,p.x,p.y,t.x,t.y,undefined,skillRate))effects.push({kind:'swing',x:t.x,y:t.y,life:fallbackFxMs,max:fallbackFxMs,color:'#8ae2ff'});
      if(t.hp<=0)killEnemy(t);
    }
  }
@@ -211,7 +212,7 @@ function fdShowSkills(){
  const bar=Array.from({length:6},(_,i)=>{const id=p.skillSlots[i],sk=FD_SKILLS[id];return `<button class="fd-slot ${fdSkillSelect===i?'fd-chosen':''}" data-choose="${i}">${sk?sk.icon:'＋'}<small>ช่อง ${i+1}</small></button>`}).join('');
  const rows=known.map(id=>{
    const sk=FD_SKILLS[id],lvl=p.skills[id],xp=p.skillExp[id]||0,need=fdSkillNeed(lvl);
-   return `<div class="section fd-row"><div class="line space"><b>${sk.icon} ${esc(sk.name)} · ขั้น ${lvl}</b><span>${esc(sk.type)}</span></div><div class="dim tiny">EXP ${Math.floor(xp)}/${need} · MP ${sk.mp+Math.floor(lvl/8)}</div><div class="fd-bar"><span style="width:${clamp(xp/need*100,0,100)}%"></span></div><button class="button gold sm" data-skill="${id}">ใส่ช่อง ${fdSkillSelect+1}</button></div>`;
+   return `<div class="section fd-row"><div class="line space"><b>${sk.icon} ${esc(sk.name)} · ขั้น ${lvl}</b><span>${esc(sk.type)}</span></div><div class="dim tiny">EXP ${Math.floor(xp)}/${need} · MP ${sk.mp+Math.floor(lvl/8)} · CD ${(fdSkillCooldownMs(sk,p)/1000).toFixed(3)} วิ</div><div class="fd-bar"><span style="width:${clamp(xp/need*100,0,100)}%"></span></div><button class="button gold sm" data-skill="${id}">ใส่ช่อง ${fdSkillSelect+1}</button></div>`;
  }).join('');
  openModal('📜 สกิล',`<div class="stack"><div class="notice">คัมภีร์ที่ยังไม่ได้ใช้จะไม่ปรากฏที่นี่ · เรียนสกิลได้ไม่จำกัด · เปลี่ยนช่องได้ทุกเวลา รวมถึงระหว่างการต่อสู้ · คูลดาวน์ติดตามแต่ละสกิล</div><div class="fd-hot-choose">${bar}</div><div class="line space"><b>คลังสกิลที่ค้นพบ ${known.length}</b><button id="fdClearSlot" class="button sm ghost">ล้างช่อง ${fdSkillSelect+1}</button></div>${rows||'<div class="notice">ยังไม่ได้เรียนสกิล เปิดกระเป๋าและกดใช้คัมภีร์ก่อนครับ!</div>'}</div>`);
  $('modalBody').querySelectorAll('[data-choose]').forEach(b=>b.onclick=()=>{fdSkillSelect=Number(b.dataset.choose);fdShowSkills()});
