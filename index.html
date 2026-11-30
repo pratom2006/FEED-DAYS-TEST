@@ -592,7 +592,7 @@ skillAttackBtn.onclick=()=>{if(Date.now()-lastSkillPointerDown>550)attack(true)}
 // Shared normal attack clock. AGI 5 preserves 380ms; diminishing returns.
 const FD_ATTACK_TIMING=Object.freeze({baseMs:380,hitPhase:165/380,minRate:.5,maxRate:1.5});
 // Short movement-only wind-up lock; keep joystick, keyboard and tap target intact.
-const FD_SWORD_MOVE_LOCK=Object.freeze({baseMs:1200,baseAGI:5,agiPerMs:5,minMs:1});
+const FD_SWORD_MOVE_LOCK=Object.freeze({baseMs:950,baseAGI:5,agiPerMs:5,minMs:1});
 function fdSwordMoveLockMs(ch=p){
  const agi=Number(ch?.stats?.AGI);
  const extra=Math.max(0,(Number.isFinite(agi)?agi:FD_SWORD_MOVE_LOCK.baseAGI)-FD_SWORD_MOVE_LOCK.baseAGI);
