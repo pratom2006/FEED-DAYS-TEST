@@ -126,7 +126,62 @@ function fdForestWaypoint(target){if(p.map!=='left'||target!==fdForestRouteTarge
 function fdForestEnsurePosition(ch){
  if(ch.map==='left'&&(ch.fdForestMapVersion!==FD_FOREST_VERSION||fdForestBlocked(ch.x,ch.y))){Object.assign(ch,FD_FOREST_ENTRY);ch.fdForestMapVersion=FD_FOREST_VERSION}
 }
-function fdForestDrawGround(map){if(map!=='left'||!fdForestImage.complete||!fdForestImage.naturalWidth)return false;ctx.drawImage(fdForestImage,0,0,FD_FOREST_W,FD_FOREST_H);return true}
+
+// v2.0.7: six independently sorted forest tree silhouettes.
+const FD_FOREST_TREES=[{"id":"north-tree","points":[[589,0],[765,0],[785,23],[796,52],[785,72],[771,88],[755,99],[730,111],[703,117],[704,139],[713,159],[730,173],[716,182],[701,179],[686,184],[674,179],[660,184],[645,182],[635,175],[649,162],[657,143],[657,119],[632,113],[614,104],[601,91],[588,74],[580,52],[583,24]],"patch":[578,0,221,189,0],"foot":172},{"id":"west-tree","points":[[288,159],[305,153],[327,156],[347,166],[357,177],[371,188],[378,208],[370,226],[356,236],[338,240],[334,256],[343,271],[334,281],[322,277],[311,284],[302,279],[290,284],[281,276],[294,264],[300,249],[299,239],[281,236],[267,227],[256,211],[251,196],[261,182],[277,174]],"patch":[249,151,132,136,189],"foot":273},{"id":"center-tree","points":[[741,353],[759,350],[773,352],[786,360],[805,353],[824,363],[838,374],[852,384],[868,397],[874,414],[866,432],[856,443],[837,449],[812,448],[800,454],[798,471],[790,487],[780,496],[772,508],[763,507],[751,499],[738,504],[724,498],[727,488],[743,479],[752,464],[752,450],[734,446],[719,436],[708,421],[710,402],[718,387],[730,379]],"patch":[706,348,171,163,325],"foot":495},{"id":"middle-south-tree","points":[[459,504],[473,499],[492,503],[509,511],[522,523],[533,541],[540,557],[536,572],[526,582],[508,588],[500,590],[499,604],[506,616],[518,624],[507,630],[493,626],[482,633],[472,626],[459,631],[445,623],[456,613],[464,598],[463,588],[445,585],[430,578],[420,566],[417,549],[424,532],[438,520]],"patch":[415,497,128,139,488],"foot":619},{"id":"south-tree","points":[[955,693],[971,688],[988,690],[1002,699],[1019,707],[1033,722],[1042,737],[1050,752],[1042,768],[1033,779],[1018,783],[1000,785],[999,799],[1007,814],[1018,823],[1006,831],[993,827],[980,833],[967,827],[953,831],[939,824],[950,814],[957,803],[958,785],[942,783],[927,775],[916,763],[910,748],[916,729],[929,715],[940,705]],"patch":[908,686,145,150,627],"foot":819},{"id":"northeast-tree","points":[[1257,0],[1414,0],[1429,22],[1437,48],[1426,73],[1414,89],[1395,101],[1375,110],[1369,125],[1372,145],[1382,160],[1391,173],[1381,183],[1369,178],[1355,185],[1344,178],[1330,185],[1317,180],[1310,171],[1325,157],[1330,137],[1330,112],[1312,107],[1293,98],[1278,88],[1262,73],[1252,55],[1248,32]],"patch":[1246,0,194,190,777],"foot":179}];
+const fdForestTreeGround=new Image();
+fdForestTreeGround.onload=()=>{perfForceRender=true};
+fdForestTreeGround.src='./assets/maps/slime-tree-ground-v207.webp?v=207';
+function fdForestLayersReady(){
+ return !!(fdForestImage.complete&&fdForestImage.naturalWidth&&fdForestTreeGround.complete&&fdForestTreeGround.naturalWidth>=221&&fdForestTreeGround.naturalHeight>=967);
+}
+function fdForestTreeVisible(t){
+ const [x,y,w,h]=t.patch;
+ return perfVisibleInCamera(x+w/2,y+h/2,Math.max(w,h));
+}
+function fdForestTreeClip(t){
+ ctx.beginPath();t.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.clip();
+}
+function fdForestDrawGround(map){
+ if(map!=='left'||!fdForestImage.complete||!fdForestImage.naturalWidth)return false;
+ ctx.drawImage(fdForestImage,0,0,FD_FOREST_W,FD_FOREST_H);
+ if(fdForestLayersReady())for(const t of FD_FOREST_TREES){
+  if(!fdForestTreeVisible(t))continue;
+  const [x,y,w,h,sy]=t.patch;
+  ctx.save();fdForestTreeClip(t);ctx.drawImage(fdForestTreeGround,0,sy,w,h,x,y,w,h);ctx.restore();
+ }
+ return true;
+}
+function fdForestTreeOpacity(t,player){
+ const [x,y,w,h]=t.patch,foot=player.y+FD_FOREST_FOOT;
+ if(foot>=t.foot||player.x+22<x||player.x-22>x+w||player.y+30<y||player.y-45>y+h)return 1;
+ for(const dx of [-18,0,18])for(const dy of [-40,-20,0,20]){
+  if(fdForestInside(player.x+dx,player.y+dy,t.points))return .35;
+ }
+ if(t.points.some(([px,py])=>Math.abs(px-player.x)<=18&&py>=player.y-40&&py<=player.y+20))return .35;
+ return 1;
+}
+function fdForestDrawTree(t){
+ const [x,y,w,h]=t.patch;
+ const sx=fdForestImage.naturalWidth/FD_FOREST_W,sy=fdForestImage.naturalHeight/FD_FOREST_H;
+ ctx.save();fdForestTreeClip(t);ctx.globalAlpha=fdForestTreeOpacity(t,p);
+ ctx.drawImage(fdForestImage,x*sx,y*sy,w*sx,h*sy,x,y,w,h);ctx.restore();
+}
+function fdForestDrawEntities(){
+ if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();
+ const layers=[];
+ if(fdForestLayersReady())for(const t of FD_FOREST_TREES){
+  if(fdForestTreeVisible(t))layers.push({y:t.foot,draw:()=>fdForestDrawTree(t)});
+ }
+ for(const mob of enemies)if(perfVisibleInCamera(mob.x,mob.y)){
+  layers.push({y:mob.y+17,draw:()=>{if(!(typeof window.fd96DrawEnemy==='function'&&window.fd96DrawEnemy(mob)))drawMonster(mob)}});
+ }
+ fdActivePets().forEach((c,i)=>{const q=fdCompanionPosition(c);layers.push({y:q.y+16,draw:()=>fdPetBody(c,i,false)})});
+ const mount=fdActiveMount();if(mount){const q=fdCompanionPosition(mount);layers.push({y:p.riding?p.y+FD_FOREST_FOOT-1:q.y+16,draw:()=>fdPetBody(mount,0,true)})}
+ layers.push({y:p.y+FD_FOREST_FOOT,draw:()=>{if(typeof window.fdDrawGuardAura==='function')window.fdDrawGuardAura();drawPlayer()}});
+ layers.sort((a,b)=>a.y-b.y);for(const l of layers)l.draw();
+}
+
 function fdForestSpawnValid(q,player){return !fdForestBlocked(q.x,q.y)&&Math.hypot(q.x-1595,q.y-445)>150&&(!player||Math.hypot(q.x-player.x,q.y-player.y)>135)}
 function fdForestSpawn(around=null,player=null){
  for(let i=0;i<80;i++){const q=around&&i<40?{x:clamp(around.x+(Math.random()-.5)*430,40,FD_FOREST_W-40),y:clamp(around.y+(Math.random()-.5)*350,45,FD_FOREST_H-45)}:{x:45+Math.random()*(FD_FOREST_W-90),y:50+Math.random()*(FD_FOREST_H-100)};if(fdForestSpawnValid(q,player))return q}
