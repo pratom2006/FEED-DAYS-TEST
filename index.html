@@ -1339,6 +1339,7 @@ function loop(t){
    while(perfSimAccumulator>=PERF_SIM_STEP&&steps<3){
      step(PERF_SIM_STEP);perfSimAccumulator-=PERF_SIM_STEP;steps++;
    }
+   if(typeof fdValleyPumpRoutes==='function')fdValleyPumpRoutes();
    perfRenderAccumulator=Math.min(100,perfRenderAccumulator+elapsed);
  }
  const renderInterval=1000/perfConfig().fps;
@@ -1367,11 +1368,11 @@ load();toggleMode('login');
 <script src="./forest-art-v206.js?v=225"></script>
 <script src="./forest-environment-v208.js?v=208"></script>
 <script src="./beach-art-v216.js?v=224"></script>
-<script src="./valley-art-v225.js?v=225"></script>
+<script src="./valley-art-v225.js?v=226"></script>
 <script src="./systems.js?v=225"></script>
 <script src="./v09.js?v=224"></script>
 <script src="./v095.js?v=197"></script>
-<script src="./v096.js?v=225"></script>
+<script src="./v096.js?v=226"></script>
 <script src="./combat-art.js?v=187"></script>
 <script src="./wolf-art.js?v=140"></script>
 <script src="./east-chibi.js?v=180"></script>

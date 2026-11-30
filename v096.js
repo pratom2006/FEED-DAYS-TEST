@@ -182,6 +182,13 @@ function monsterTick(dt){
  for(const m of enemies){
   if(m.hp<=0||!m.fd96)continue;
   const d=dist(m,p);
+  let moveElapsed=elapsed;
+  if(p.map==='right'&&d>360&&!perfVisibleInCamera(m.x,m.y,90)&&now>=m.aggroUntil&&now>=m.hitUntil){
+   const interval=d>650?750:250;
+   if(m.fdValleyAIAt&&now-m.fdValleyAIAt<interval)continue;
+   moveElapsed=Math.min(interval/1000,Math.max(elapsed,(now-(m.fdValleyAIAt||now))/1000));
+  }
+  m.fdValleyAIAt=now;
   // Only simulate detailed wandering/combat near the player; distant monsters
   // stay alive, wait in their spots, and wake when players approach.
   if(d>820)continue;
@@ -189,7 +196,7 @@ function monsterTick(dt){
   const leash=m.boss?480:365;
   if(homeDist>leash){
    m.aggroUntil=0;
-   moveToward(m,m.homeX,m.homeY,m.speed,elapsed);
+   moveToward(m,m.homeX,m.homeY,m.speed,moveElapsed);
    continue;
   }
   const aggressive=m.mood==='aggressive';
@@ -198,7 +205,7 @@ function monsterTick(dt){
                 peaceful&&now<m.aggroUntil;
   if(alerted){
    if(aggressive&&d<=m.vision)m.aggroUntil=now+3200;
-   if(d>54)moveToward(m,p.x,p.y,m.speed,elapsed);
+   if(d>54)moveToward(m,p.x,p.y,m.speed,moveElapsed);
   }else{
    // Roam 35–110 units from the original spawn, then rest 1–4s.
    if(!m.wanderUntil){m.wanderUntil=now+600+Math.random()*1200}
@@ -209,7 +216,7 @@ function monsterTick(dt){
     m.wanderUntil=now+2200+Math.random()*3200;
    }
    if(now<m.wanderUntil-650&&Math.hypot(m.wanderX-m.x,m.wanderY-m.y)>5)
-     moveToward(m,m.wanderX,m.wanderY,m.speed*.58,elapsed);
+     moveToward(m,m.wanderX,m.wanderY,m.speed*.58,moveElapsed);
   }
   // A creature struck by a nearby companion can retaliate at its actual location.
   const companion=typeof fdCompanionThreat==='function'?fdCompanionThreat(m):null;
@@ -232,7 +239,7 @@ function monsterTick(dt){
    }
   }
  }
- if(now-mapLastPaint>=190)updateMinimap();
+ if(now-mapLastPaint>=(p.map==='right'?330:190))updateMinimap();
 }
 function scheduleRespawn(dead,map){
  if(!p||!dead)return;
@@ -441,7 +448,7 @@ function drawEnemy(m){
 }
 function updateMinimap(force=false){
  if(!p||!mapUIOpen||!mapCanvasCtx)return;
- const now=Date.now();if(!force&&now-mapLastPaint<180)return;
+ const now=Date.now();if(!force&&now-mapLastPaint<(p.map==='right'?330:180))return;
  mapLastPaint=now;
  const width=mapCanvas.width,height=mapCanvas.height;
  const z=ZONES[p.map],colors=z?COLORS[z.biome]:null;

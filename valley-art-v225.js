@@ -34,9 +34,13 @@ const FD_VALLEY_SOLIDS=[
  [[674,143],[711,137],[738,149],[740,169],[690,177]],
  [[1390,178],[1415,179],[1437,190],[1433,202],[1394,203]]
 ];
+// Compile static bounds once; exact polygon geometry is unchanged.
+function fdValleyBounds(points){return {minX:Math.min(...points.map(q=>q[0])),maxX:Math.max(...points.map(q=>q[0])),minY:Math.min(...points.map(q=>q[1])),maxY:Math.max(...points.map(q=>q[1]))}}
+const fdValleyRegions=[...FD_VALLEY_STAIRS,...FD_VALLEY_FLOORS].map(r=>({r,...fdValleyBounds(r.points)}));
+const fdValleySolids=FD_VALLEY_SOLIDS.map(points=>({points,...fdValleyBounds(points)}));
 function fdValleyRegion(x,fy){
- for(const s of FD_VALLEY_STAIRS)if(fdForestInside(x,fy,s.points))return s;
- return FD_VALLEY_FLOORS.find(s=>fdForestInside(x,fy,s.points))||null;
+ for(const b of fdValleyRegions)if(x>=b.minX&&x<=b.maxX&&fy>=b.minY&&fy<=b.maxY&&fdForestInside(x,fy,b.r.points))return b.r;
+ return null;
 }
 function fdValleyLevel(a){
  const fy=a.y+FD_VALLEY_FOOT,r=fdValleyRegion(a.x,fy);if(!r)return -1;
@@ -45,11 +49,13 @@ function fdValleyLevel(a){
 function fdValleyBlocked(x,y,r=FD_VALLEY_RADIUS){
  if(!Number.isFinite(x)||!Number.isFinite(y)||x<25||x>FD_VALLEY_W-25||y<38||y>FD_VALLEY_H-36)return true;
  const fy=y+FD_VALLEY_FOOT;
- // Four foot-radius samples guarantee that the actor stays on the tread or flat ground.
- for(const [dx,dy] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]])if(!fdValleyRegion(x+dx,fy+dy))return true;
- if(FD_VALLEY_ROOTS.some(t=>((x-t.x)/(t.rx+r))**2+((fy-t.y)/(t.ry+r))**2<=1))return true;
- for(const poly of FD_VALLEY_SOLIDS){if(fdForestInside(x,fy,poly))return true;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [ax,ay]=poly[j],[bx,by]=poly[i],dx=bx-ax,dy=by-ay,k=Math.max(0,Math.min(1,((x-ax)*dx+(fy-ay)*dy)/(dx*dx+dy*dy||1)));if((x-ax-k*dx)**2+(fy-ay-k*dy)**2<r*r)return true}}
- return false;
+ if(!fdValleyRegion(x,fy)||!fdValleyRegion(x+r,fy)||!fdValleyRegion(x-r,fy)||!fdValleyRegion(x,fy+r)||!fdValleyRegion(x,fy-r))return true;
+ for(const t of FD_VALLEY_ROOTS){const dx=x-t.x,dy=fy-t.y,rx=t.rx+r,ry=t.ry+r;if(Math.abs(dx)<=rx&&Math.abs(dy)<=ry&&(dx/rx)**2+(dy/ry)**2<=1)return true}
+ for(const b of fdValleySolids){
+  if(x<b.minX-r||x>b.maxX+r||fy<b.minY-r||fy>b.maxY+r)continue;
+  const poly=b.points;if(fdForestInside(x,fy,poly))return true;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [ax,ay]=poly[j],[bx,by]=poly[i],dx=bx-ax,dy=by-ay,k=Math.max(0,Math.min(1,((x-ax)*dx+(fy-ay)*dy)/(dx*dx+dy*dy||1)));if((x-ax-k*dx)**2+(fy-ay-k*dy)**2<r*r)return true}
+ }return false;
 }
 function fdValleyLineClear(a,b){
  const count=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/4));
@@ -67,34 +73,68 @@ function fdValleySlide(actor,dx,dy){
  actor.valleyZ=fdValleyLevel(actor);
 }
 const FD_VALLEY_COLS=Math.floor((FD_VALLEY_W-50)/FD_VALLEY_GRID)+1,FD_VALLEY_ROWS=Math.floor((FD_VALLEY_H-74)/FD_VALLEY_GRID)+1;
+const FD_VALLEY_N=FD_VALLEY_COLS*FD_VALLEY_ROWS;
+// 0=unknown, 1=walkable, 2=blocked. Cache exact geometry only at fixed grid nodes/edges.
+const fdValleyNodeState=new Uint8Array(FD_VALLEY_N),fdValleyEdgeKnown=new Uint8Array(FD_VALLEY_N),fdValleyEdgeOpen=new Uint8Array(FD_VALLEY_N);
+const FD_VALLEY_DIRS=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
 let fdValleyNav=null,fdValleyRoute=[],fdValleyRouteTarget=null;
 function fdValleyNode(i){return {x:25+(i%FD_VALLEY_COLS)*FD_VALLEY_GRID,y:38+Math.floor(i/FD_VALLEY_COLS)*FD_VALLEY_GRID}}
-function fdValleyGrid(){if(!fdValleyNav){fdValleyNav=new Uint8Array(FD_VALLEY_COLS*FD_VALLEY_ROWS);for(let i=0;i<fdValleyNav.length;i++){const q=fdValleyNode(i);fdValleyNav[i]=fdValleyBlocked(q.x,q.y)?0:1}}return fdValleyNav}
-function fdValleyNearestNode(q,accept=null){const nav=fdValleyGrid();let best=-1,bestD=Infinity;for(let i=0;i<nav.length;i++){if(!nav[i])continue;const a=fdValleyNode(i),d=(a.x-q.x)**2+(a.y-q.y)**2;if(d<bestD&&(!accept||accept(a))){bestD=d;best=i}}return best}
+function fdValleyNodeOpen(i){
+ if(!fdValleyNodeState[i]){const q=fdValleyNode(i);fdValleyNodeState[i]=fdValleyBlocked(q.x,q.y)?2:1}
+ return fdValleyNodeState[i]===1;
+}
+function fdValleyGrid(){if(!fdValleyNav){fdValleyNav=new Uint8Array(FD_VALLEY_N);for(let i=0;i<FD_VALLEY_N;i++)fdValleyNav[i]=fdValleyNodeOpen(i)?1:0}return fdValleyNav}
+function fdValleyEdge(i,ni,k){
+ const bit=1<<k;if(fdValleyEdgeKnown[i]&bit)return !!(fdValleyEdgeOpen[i]&bit);
+ const [dx,dy]=FD_VALLEY_DIRS[k],c=i%FD_VALLEY_COLS,r=Math.floor(i/FD_VALLEY_COLS);
+ const ok=fdValleyNodeOpen(i)&&fdValleyNodeOpen(ni)&&(!dx||!dy||(fdValleyNodeOpen(r*FD_VALLEY_COLS+c+dx)&&fdValleyNodeOpen((r+dy)*FD_VALLEY_COLS+c)))&&fdValleyLineClear(fdValleyNode(i),fdValleyNode(ni));
+ fdValleyEdgeKnown[i]|=bit;fdValleyEdgeKnown[ni]|=1<<(7-k);
+ if(ok){fdValleyEdgeOpen[i]|=bit;fdValleyEdgeOpen[ni]|=1<<(7-k)}return ok;
+}
+function fdValleyNearestNode(q,accept=null){
+ const col=Math.max(0,Math.min(FD_VALLEY_COLS-1,Math.round((q.x-25)/FD_VALLEY_GRID))),row=Math.max(0,Math.min(FD_VALLEY_ROWS-1,Math.round((q.y-38)/FD_VALLEY_GRID)));
+ let best=-1,bestD=Infinity;
+ // Search outwards from the actual position, instead of testing long lines from the opposite map edge.
+ for(let ring=0;ring<Math.max(FD_VALLEY_COLS,FD_VALLEY_ROWS);ring++){
+  for(let r=Math.max(0,row-ring);r<=Math.min(FD_VALLEY_ROWS-1,row+ring);r++)for(let c=Math.max(0,col-ring);c<=Math.min(FD_VALLEY_COLS-1,col+ring);c++){
+   if(Math.max(Math.abs(c-col),Math.abs(r-row))!==ring)continue;
+   const i=r*FD_VALLEY_COLS+c,a=fdValleyNode(i),d=(a.x-q.x)**2+(a.y-q.y)**2;
+   if(d<bestD&&fdValleyNodeOpen(i)&&(!accept||accept(a))){bestD=d;best=i}
+  }
+  if(best>=0&&Math.sqrt(bestD)<(ring+.5)*FD_VALLEY_GRID)break;
+  // A valid actor always has a nearby connection; avoid pathological full-map line searches.
+  if(accept&&ring>=5&&best<0)break;
+ }return best;
+}
 function fdValleyPath(start,goal){
+ if(fdValleyBlocked(start.x,start.y))return [];
  if(!fdValleyBlocked(goal.x,goal.y)&&fdValleyLineClear(start,goal))return [goal];
- const nav=fdValleyGrid(),begin=fdValleyNearestNode(start,q=>fdValleyLineClear(start,q)),end=fdValleyNearestNode(goal);
+ const begin=fdValleyNearestNode(start,q=>fdValleyLineClear(start,q)),end=fdValleyNearestNode(goal);
  if(begin<0||end<0)return [];
- const parent=new Int32Array(nav.length).fill(-1),cost=new Float64Array(nav.length).fill(Infinity),closed=new Uint8Array(nav.length),open=[begin];
- const endPos=fdValleyNode(end),heur=i=>{const q=fdValleyNode(i);return Math.hypot(q.x-endPos.x,q.y-endPos.y)/FD_VALLEY_GRID};
- cost[begin]=0;let best=begin,bestH=heur(begin);
- while(open.length){
-  let j=0;for(let k=1;k<open.length;k++)if(cost[open[k]]+heur(open[k])<cost[open[j]]+heur(open[j]))j=k;
-  const i=open[j];open[j]=open[open.length-1];open.pop();if(closed[i])continue;closed[i]=1;
+ const parent=new Int32Array(FD_VALLEY_N).fill(-1),cost=new Float64Array(FD_VALLEY_N).fill(Infinity),closed=new Uint8Array(FD_VALLEY_N),heap=[];
+ const ec=end%FD_VALLEY_COLS,er=Math.floor(end/FD_VALLEY_COLS);
+ const heur=i=>{const x=Math.abs(i%FD_VALLEY_COLS-ec),y=Math.abs(Math.floor(i/FD_VALLEY_COLS)-er);return Math.max(x,y)+(Math.SQRT2-1)*Math.min(x,y)};
+ function push(i,score){let j=heap.length;heap.push({i,score});while(j>0){const p=(j-1)>>1;if(heap[p].score<=score)break;heap[j]=heap[p];j=p;heap[j]={i,score}}}
+ function pop(){const first=heap[0],last=heap.pop();if(heap.length){let j=0;heap[0]=last;while(true){let k=j*2+1;if(k>=heap.length)break;if(k+1<heap.length&&heap[k+1].score<heap[k].score)k++;if(heap[k].score>=last.score)break;heap[j]=heap[k];j=k;heap[j]=last}}return first.i}
+ cost[begin]=0;push(begin,heur(begin));let best=begin,bestH=heur(begin);
+ while(heap.length){
+  const i=pop();if(closed[i])continue;closed[i]=1;
   const hh=heur(i);if(hh<bestH){best=i;bestH=hh}if(i===end){best=i;break}
   const c=i%FD_VALLEY_COLS,r=Math.floor(i/FD_VALLEY_COLS);
-  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-   if(!dx&&!dy)continue;const nc=c+dx,nr=r+dy;if(nc<0||nc>=FD_VALLEY_COLS||nr<0||nr>=FD_VALLEY_ROWS)continue;
-   const ni=nr*FD_VALLEY_COLS+nc;if(!nav[ni]||closed[ni])continue;
-   if(dx&&dy&&(!nav[r*FD_VALLEY_COLS+nc]||!nav[nr*FD_VALLEY_COLS+c]))continue;
-   if(!fdValleyLineClear(fdValleyNode(i),fdValleyNode(ni)))continue;
-   const g=cost[i]+(dx&&dy?Math.SQRT2:1);if(g<cost[ni]){cost[ni]=g;parent[ni]=i;open.push(ni)}
+  for(let k=0;k<8;k++){const [dx,dy]=FD_VALLEY_DIRS[k],nc=c+dx,nr=r+dy;if(nc<0||nc>=FD_VALLEY_COLS||nr<0||nr>=FD_VALLEY_ROWS)continue;
+   const ni=nr*FD_VALLEY_COLS+nc;if(closed[ni])continue;
+   const g=cost[i]+(dx&&dy?Math.SQRT2:1);if(g>=cost[ni]||!fdValleyEdge(i,ni,k))continue;
+   cost[ni]=g;parent[ni]=i;push(ni,g+heur(ni));
   }
  }
  const raw=[];for(let i=best;i>=0;i=parent[i])raw.push(fdValleyNode(i));raw.reverse();
  if(best===end&&!fdValleyBlocked(goal.x,goal.y)&&fdValleyLineClear(raw.at(-1),goal))raw.push(goal);
  const route=[];let from=start;
- for(let i=0;i<raw.length;){let j=raw.length-1;while(j>i&&!fdValleyLineClear(from,raw[j]))j--;if(!fdValleyLineClear(from,raw[j]))break;route.push(raw[j]);from=raw[j];i=j+1}return route;
+ // Skip along short visible sections, never bypass an exact collision test.
+ for(let i=0;i<raw.length;){let j=i;if(!fdValleyLineClear(from,raw[j]))break;
+  while(j+1<raw.length&&fdValleyLineClear(from,raw[j+1]))j++;
+  route.push(raw[j]);from=raw[j];i=j+1;
+ }return route;
 }
 function fdValleySetTarget(q){if(p.map!=='right')return q;fdValleyRoute=fdValleyPath(p,q);fdValleyRouteTarget=fdValleyRoute.length?fdValleyRoute.at(-1):null;return fdValleyRouteTarget}
 function fdValleyWaypoint(target){if(p.map!=='right'||target!==fdValleyRouteTarget)return target;while(fdValleyRoute.length&&Math.hypot(p.x-fdValleyRoute[0].x,p.y-fdValleyRoute[0].y)<.5)fdValleyRoute.shift();return fdValleyRoute[0]||target}
@@ -110,17 +150,37 @@ function fdValleySpawn(around=null,player=null){
 }
 function fdValleySafeMob(q,player){return fdValleySpawnValid(q,player)?q:fdValleySpawn(q,player)}
 const fdValleyActorRoutes=new WeakMap();
+let fdValleyQueue=[],fdValleyQueueOwner=null,fdValleyNextJob=0;
+function fdValleySyncQueue(){
+ const owner=p?.map==='right'?p:null;
+ if(owner!==fdValleyQueueOwner){for(const job of fdValleyQueue)job.cache.pending=false;fdValleyQueue=[];fdValleyQueueOwner=owner;fdValleyNextJob=0}
+}
+function fdValleyPumpRoutes(now=Date.now()){
+ fdValleySyncQueue();if(!fdValleyQueueOwner||now<fdValleyNextJob||!fdValleyQueue.length)return false;
+ const job=fdValleyQueue.shift(),{actor,cache}=job;cache.pending=false;
+ fdValleyNextJob=now+80;
+ if(actor.hp!==undefined&&actor.hp<=0)return false;
+ cache.route=fdValleyPath(actor,{x:cache.x,y:cache.y});cache.at=now;return true;
+}
 function fdValleyTravel(actor,goal,step){
  if(fdValleyBlocked(actor.x,actor.y))return;
  const d=Math.hypot(goal.x-actor.x,goal.y-actor.y);if(d<.5||step<=0)return;
+ fdValleySyncQueue();const now=Date.now();
+ let cache=fdValleyActorRoutes.get(actor);
+ if(!cache||cache.owner!==p){cache={owner:p,x:goal.x,y:goal.y,at:-Infinity,route:[],pending:false,probeAt:-Infinity,direct:false};fdValleyActorRoutes.set(actor,cache)}
+ if(now-cache.probeAt>=140||Math.hypot(goal.x-cache.probeX,goal.y-cache.probeY)>24){
+  cache.direct=fdValleyLineClear(actor,goal);cache.probeAt=now;cache.probeX=goal.x;cache.probeY=goal.y;
+ }
  let next=goal;
- if(!fdValleyLineClear(actor,goal)){
-  let cache=fdValleyActorRoutes.get(actor),now=Date.now();
-  if(!cache||now-cache.at>1600||Math.hypot(goal.x-cache.x,goal.y-cache.y)>65){cache={at:now,x:goal.x,y:goal.y,route:fdValleyPath(actor,goal)};fdValleyActorRoutes.set(actor,cache)}
+ if(!cache.direct){
+  if(!cache.pending&&(now-cache.at>1600||Math.hypot(goal.x-cache.x,goal.y-cache.y)>65)){
+   cache.x=goal.x;cache.y=goal.y;cache.pending=true;fdValleyQueue.push({actor,cache});
+  }
   while(cache.route.length&&Math.hypot(actor.x-cache.route[0].x,actor.y-cache.route[0].y)<1)cache.route.shift();
   next=cache.route[0];if(!next)return;
  }
- const dx=next.x-actor.x,dy=next.y-actor.y,dist=Math.hypot(dx,dy);if(dist>.01)fdValleySlide(actor,dx/dist*Math.min(step,dist),dy/dist*Math.min(step,dist));
+ const dx=next.x-actor.x,dy=next.y-actor.y,distance=Math.hypot(dx,dy);
+ if(distance>.01)fdValleySlide(actor,dx/distance*Math.min(step,distance),dy/distance*Math.min(step,distance));
 }
 function fdValleyDrawGround(map){if(map!=='right'||!fdValleyImage.complete||!fdValleyImage.naturalWidth)return false;ctx.drawImage(fdValleyImage,0,0,FD_VALLEY_W,FD_VALLEY_H);fdValleyDrawFlames();return true}
 function fdValleyDrawFlames(){
