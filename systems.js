@@ -4,13 +4,13 @@
 const FD_PET_COOLDOWN=10*60*1000,FD_BREED_COOLDOWN=5*60*60*1000;
 const FD_SKILLS={
  slash:{name:'ฟันสายลม',type:'โจมตี',icon:'⚔️',mp:13,cd:650,range:125,power:1.4},
- fire:{name:'ลูกไฟน้อย',type:'เวทโจมตี',icon:'🔥',mp:11,cd:850,range:175,power:1.25},
- ice:{name:'เข็มน้ำแข็ง',type:'เวทโจมตี',icon:'❄️',mp:13,cd:1000,range:180,power:1.4},
- thunder:{name:'ประกายอัสนี',type:'เวทโจมตี',icon:'⚡',mp:17,cd:1250,range:190,power:1.7},
+ fire:{name:'ลูกไฟน้อย',type:'เวทโจมตี',castMs:500,icon:'🔥',mp:11,cd:850,range:175,power:1.25},
+ ice:{name:'เข็มน้ำแข็ง',type:'เวทโจมตี',castMs:500,icon:'❄️',mp:13,cd:1000,range:180,power:1.4},
+ thunder:{name:'ประกายอัสนี',type:'เวทโจมตี',castMs:500,icon:'⚡',mp:17,cd:1250,range:190,power:1.7},
  wind:{name:'พายุหมุน',type:'โจมตีหมู่',icon:'🌪️',mp:22,cd:2100,range:145,power:1.06,aoe:true},
  heal:{name:'แสงเยียวยา',type:'รักษา',icon:'💚',mp:14,cd:1700,power:1},
  guard:{name:'เกราะพลัง',type:'บัฟ',icon:'🛡️',mp:16,cd:5500,power:1},
- poison:{name:'ละอองพิษ',type:'เวทโจมตี',icon:'☠️',mp:16,cd:1600,range:170,power:1.5},
+ poison:{name:'ละอองพิษ',type:'เวทโจมตี',castMs:500,icon:'☠️',mp:16,cd:1600,range:170,power:1.5},
  roar:{name:'คำรามราชัน',type:'โจมตีหมู่',icon:'🐺',mp:21,cd:2100,range:140,power:1.35,aoe:true},
  wave:{name:'คลื่นสมุทร',type:'โจมตีหมู่',icon:'🌊',mp:20,cd:1900,range:150,power:1.15,aoe:true}
 };
@@ -170,9 +170,28 @@ function fdGainSkillExp(id,amount){
  }
  if(leveled)toast('🌟 '+FD_SKILLS[id].name+' ขั้น '+p.skills[id]+'!');
 }
+let fdPendingSkillCast=null;
+function fdSkillCastActive(){return !!fdPendingSkillCast}
+function fdCancelSkillCast(){fdPendingSkillCast=null}
+function fdDrawSkillCast(){
+ const a=fdPendingSkillCast;if(!a||a.ch!==p)return;
+ const progress=clamp((Date.now()-a.start)/(a.finish-a.start),0,1),x=p.x-25,y=p.y-54;
+ ctx.save();ctx.fillStyle='#14243a';ctx.fillRect(x,y,50,6);ctx.fillStyle='#83d8fa';ctx.fillRect(x,y,50*progress,6);ctx.restore();
+ textLabel('ร่ายเวท',p.x,y-5,'#bceaff',12);
+}
+function fdResolveSkillCast(now=Date.now()){
+ const a=fdPendingSkillCast;if(!a)return false;
+ if(!p||a.ch!==p||a.map!==p.map||p.hp<=0||gamePaused||ui||document.hidden){fdCancelSkillCast();return false}
+ if(now<a.finish)return false;
+ fdPendingSkillCast=null;
+ const targets=a.targets.filter(t=>enemies.includes(t)&&t.hp>0&&dist(t,p)<a.sk.range);
+ if(!targets.length){if(!a.silent)toast('ยกเลิกร่าย: ศัตรูพ้นระยะ');return false}
+ if(p.mp<a.cost||now<(p.skillTimes[a.id]||0))return false;
+ return fdApplySkill(a.id,a.sk,a.lvl,a.cost,false,targets,now);
+}
 function fdCastSkill(id,silent=false){
  fdInit();const sk=FD_SKILLS[id];
- if(!p||!sk||!p.skills[id]||gamePaused||ui)return false;
+ if(!p||!sk||!p.skills[id]||gamePaused||ui||document.hidden||p.hp<=0||fdSkillCastActive())return false;
  const now=Date.now(),lvl=p.skills[id],cost=sk.mp+Math.floor(lvl/8);
  if(now<(p.skillTimes[id]||0))return false;
  if(p.mp<cost){if(!silent)toast('MP ไม่พอสำหรับ '+sk.name);return false}
@@ -184,6 +203,15 @@ function fdCastSkill(id,silent=false){
    if(!close.length){if(!silent)toast('ไม่มีศัตรูในระยะ '+sk.name);return false}
    targets=sk.aoe?close.slice(0,4):[close.find(e=>e.uid===targetEnemy)||close[0]];
  }
+ const castMs=fdDEXCastMs(sk.castMs||0,p);
+ if(castMs>0){
+   if(typeof fdNormalPending!=='undefined'&&fdNormalPending)return false;
+   fdPendingSkillCast={ch:p,map:p.map,id,sk,lvl,cost,targets,start:now,finish:now+castMs,silent};
+   return true;
+ }
+ return fdApplySkill(id,sk,lvl,cost,isSupport,targets,now);
+}
+function fdApplySkill(id,sk,lvl,cost,isSupport,targets,now){
  const skillRate=fdAGISpeed(p),skillCd=fdSkillCooldownMs(sk,p),fallbackFxMs=Math.max(1,Math.round(290/skillRate));
  p.mp-=cost;p.skillTimes[id]=now+skillCd;
  if(isSupport&&typeof window.fdCombatVfx==='function')window.fdCombatVfx(id,p.x,p.y,p.x,p.y,undefined,skillRate);
@@ -197,6 +225,7 @@ function fdCastSkill(id,silent=false){
    effects.push({x:p.x,y:p.y-32,text:'🛡️ บัฟ',life:850,max:850,color:'#8ee8fb'});
  }else{
    for(const t of targets){
+     if(!fdPlayerHit(t))continue;
      let dmg=Math.max(1,Math.round((attackPower()*.35+p.stats.INT*1.7+10+lvl*2.8)*sk.power+(sk.type.includes('เวท')&&typeof fd95MagicBonus==='function'?fd95MagicBonus():0)));
      t.hp-=dmg;if(typeof window.fd96MarkMonsterHit==='function')window.fd96MarkMonsterHit(t);pushCombatNumber(t.x,t.y-26,dmg,sk.type.includes('เวท')?'magic':'physical');
      if(typeof window.fdCombatVfx!=='function'||!window.fdCombatVfx(id,p.x,p.y,t.x,t.y,undefined,skillRate))effects.push({kind:'swing',x:t.x,y:t.y,life:fallbackFxMs,max:fallbackFxMs,color:'#8ae2ff'});
@@ -212,7 +241,7 @@ function fdShowSkills(){
  const bar=Array.from({length:6},(_,i)=>{const id=p.skillSlots[i],sk=FD_SKILLS[id];return `<button class="fd-slot ${fdSkillSelect===i?'fd-chosen':''}" data-choose="${i}">${sk?sk.icon:'＋'}<small>ช่อง ${i+1}</small></button>`}).join('');
  const rows=known.map(id=>{
    const sk=FD_SKILLS[id],lvl=p.skills[id],xp=p.skillExp[id]||0,need=fdSkillNeed(lvl);
-   return `<div class="section fd-row"><div class="line space"><b>${sk.icon} ${esc(sk.name)} · ขั้น ${lvl}</b><span>${esc(sk.type)}</span></div><div class="dim tiny">EXP ${Math.floor(xp)}/${need} · MP ${sk.mp+Math.floor(lvl/8)} · CD ${(fdSkillCooldownMs(sk,p)/1000).toFixed(3)} วิ</div><div class="fd-bar"><span style="width:${clamp(xp/need*100,0,100)}%"></span></div><button class="button gold sm" data-skill="${id}">ใส่ช่อง ${fdSkillSelect+1}</button></div>`;
+   return `<div class="section fd-row"><div class="line space"><b>${sk.icon} ${esc(sk.name)} · ขั้น ${lvl}</b><span>${esc(sk.type)}</span></div><div class="dim tiny">EXP ${Math.floor(xp)}/${need} · MP ${sk.mp+Math.floor(lvl/8)} · CD ${(fdSkillCooldownMs(sk,p)/1000).toFixed(3)} วิ · ร่าย ${(fdDEXCastMs(sk.castMs||0,p)/1000).toFixed(3)} วิ</div><div class="fd-bar"><span style="width:${clamp(xp/need*100,0,100)}%"></span></div><button class="button gold sm" data-skill="${id}">ใส่ช่อง ${fdSkillSelect+1}</button></div>`;
  }).join('');
  openModal('📜 สกิล',`<div class="stack"><div class="notice">คัมภีร์ที่ยังไม่ได้ใช้จะไม่ปรากฏที่นี่ · เรียนสกิลได้ไม่จำกัด · เปลี่ยนช่องได้ทุกเวลา รวมถึงระหว่างการต่อสู้ · คูลดาวน์ติดตามแต่ละสกิล</div><div class="fd-hot-choose">${bar}</div><div class="line space"><b>คลังสกิลที่ค้นพบ ${known.length}</b><button id="fdClearSlot" class="button sm ghost">ล้างช่อง ${fdSkillSelect+1}</button></div>${rows||'<div class="notice">ยังไม่ได้เรียนสกิล เปิดกระเป๋าและกดใช้คัมภีร์ก่อนครับ!</div>'}</div>`);
  $('modalBody').querySelectorAll('[data-choose]').forEach(b=>b.onclick=()=>{fdSkillSelect=Number(b.dataset.choose);fdShowSkills()});
