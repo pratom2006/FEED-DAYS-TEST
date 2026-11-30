@@ -537,7 +537,7 @@ function fdMobHitsCompanion(mob,preferred=null){
  const dmg=Math.max(1,mob.atk-Math.floor(fdPetDefense(c)*.4));
  c.hp-=dmg;
  const a=fdCompanionPosition(c);
- window.fdSlimeAttack?.(mob,a);
+ window.fdSlimeAttack?.(mob,a);window.fdWaveTurtleAttack?.(mob,a);
  pushCombatNumber(a.x,a.y-20,dmg,'monsterPet');
  if(c.hp<=0){
    c.hp=0;c.knockedUntil=Date.now()+FD_PET_COOLDOWN;

@@ -471,7 +471,7 @@ function fdMonsterFLEE(m){
  return FD_HIT_MATCHUP.monsterBaseFlee+extra*rate;
 }
 function fdPlayerEvades(attacker){
- if(p&&p.hp>0)window.fdSlimeAttack?.(attacker,p);
+ if(p&&p.hp>0){window.fdSlimeAttack?.(attacker,p);window.fdWaveTurtleAttack?.(attacker,p);}
  if(!p||p.hp<=0||Math.random()*100<fdHitChancePct(fdMonsterHIT(attacker),fdFLEEValue(p)))return false;
  effects.push({x:p.x,y:p.y-30,text:'หลบหลีก!',life:650,max:650,color:'#99f3db'});
  return true;
@@ -1367,13 +1367,14 @@ load();toggleMode('login');
 <script src="./forest-art-v206.js?v=216"></script>
 <script src="./forest-environment-v208.js?v=208"></script>
 <script src="./beach-art-v216.js?v=219"></script>
-<script src="./systems.js?v=216"></script>
+<script src="./systems.js?v=217"></script>
 <script src="./v09.js?v=215"></script>
 <script src="./v095.js?v=197"></script>
-<script src="./v096.js?v=216"></script>
+<script src="./v096.js?v=217"></script>
 <script src="./combat-art.js?v=187"></script>
 <script src="./wolf-art.js?v=140"></script>
 <script src="./east-chibi.js?v=180"></script>
 <script src="./slime-art.js?v=6"></script>
+<script src="./wave-turtle-art.js?v=1"></script>
 </body>
 </html>
