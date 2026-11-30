@@ -28,7 +28,7 @@
   ctx.restore();
  }
  // Four death stages, purely visual. Combat removal and loot are immediate.
- const deaths=[],seen=new WeakSet(),deathMs=180;
+ const deaths=[],seen=new WeakSet(),deathMs=220;
  window.fdWaveTurtleClearDeaths=()=>{deaths.length=0;};
  window.fdWaveTurtleDeath=function(e,owner){
   if(!eligible(e)||!owner||owner.map!=='bottom'||seen.has(e))return;
@@ -42,36 +42,57 @@
  function deathEllipse(ctx,x,y,rx,ry,color){
   ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();
  }
+ // Option D: royal water energy release, four visual phases.
+ function deathStar(ctx,x,y,r){
+  ctx.fillStyle='#dfffff';ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r*.22,y-r*.22);ctx.lineTo(x+r*.65,y);ctx.lineTo(x+r*.22,y+r*.22);ctx.lineTo(x,y+r);ctx.lineTo(x-r*.22,y+r*.22);ctx.lineTo(x-r*.65,y);ctx.lineTo(x-r*.22,y-r*.22);ctx.closePath();ctx.fill();
+ }
+ function deathCrest(ctx,x,y,k,flip){
+  ctx.save();ctx.translate(x,y);ctx.scale(k*flip,k);
+  ctx.fillStyle='#1289d1';ctx.strokeStyle='#68eaff';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(-20,7);ctx.bezierCurveTo(-17,-7,-8,-28,10,-29);ctx.bezierCurveTo(23,-29,27,-16,18,-11);ctx.bezierCurveTo(18,-21,5,-19,3,-10);ctx.bezierCurveTo(0,-2,12,4,20,7);ctx.quadraticCurveTo(0,15,-20,7);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#edffff';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-11,-4);ctx.bezierCurveTo(-6,-20,7,-29,17,-22);ctx.stroke();ctx.restore();
+ }
  function drawDeath(d,ctx,now){
   const phase=Math.floor((now-d.start)/deathMs);
   if(phase<0||phase>=4)return;
   const x=d.x,y=d.y+17,size=72;
-  ctx.save();ctx.globalAlpha=[1,.8,.5,.18][phase];
-  const rx=22*[1,.83,.65,.3][phase];
-  deathEllipse(ctx,x,y,rx,rx/3,'#10253077');
-  ctx.globalAlpha=1;
+  const f=(now-d.start-phase*deathMs)/deathMs;
+  ctx.save();ctx.globalAlpha=[1,.83,.48,.15][phase];
+  const rx=22*[1,.83,.65,.3][phase];deathEllipse(ctx,x,y,rx,rx/3,'#10253077');ctx.globalAlpha=1;
   const ready=atlas.complete&&atlas.naturalWidth===512&&atlas.naturalHeight===1024;
-  if(phase<2&&ready){
-   const w=size*(phase===0?1:.76),h=size*(phase===0?.96:.52);
-   const shake=phase===0?(Math.floor((now-d.start)/45)%2?2:-2):0;
-   ctx.imageSmoothingEnabled=true;
-   ctx.drawImage(atlas,phase*128,d.row*128,128,128,x+shake-w/2,y-h*120/128,w,h);
-  }else if(phase<2){
-   deathEllipse(ctx,x,y-8,phase===0?22:16,phase===0?15:7,'#2586bb');
+  // The shell remains visible during the main wave burst, disappearing only in frame 4.
+  if(phase<3){
+   const w=size*[1,.86,.74][phase],h=size*[.96,.65,.47][phase],shake=phase===0?(Math.floor((now-d.start)/45)%2?2:-2):0;
+   ctx.globalAlpha=phase===2?.8:1;
+   if(ready){ctx.imageSmoothingEnabled=true;ctx.drawImage(atlas,phase*128,d.row*128,128,128,x+shake-w/2,y-h*120/128,w,h);}
+   else deathEllipse(ctx,x,y-8,22*(w/size),15*(h/size),'#2586bb');
+   ctx.globalAlpha=1;
   }
-  if(phase>=1){
-   const spread=[0,14,29,37][phase],alpha=[0,.75,.95,.23][phase];
-   ctx.globalAlpha=alpha;
-   ctx.strokeStyle='#36c6ef';ctx.lineWidth=phase===2?3:1.8;
-   ctx.beginPath();ctx.ellipse(x,y,spread,spread*.34,0,0,Math.PI*2);ctx.stroke();
-   if(phase>=2){
-    deathEllipse(ctx,x,y-2,phase===2?17:9,phase===2?5:2,'#51c9ef');
-    for(let j=0;j<7;j++){
-     const a=j*Math.PI*2/7+.3,px=x+Math.cos(a)*spread,py=y+Math.sin(a)*spread*.42-(phase===2?7:2);
-     const r=phase===2?3.5+(j%2):2;
-     deathEllipse(ctx,px,py,r,r*.7,'#63dfff');
-     if(phase===2)deathEllipse(ctx,px-r*.25,py-r*.2,r*.3,r*.2,'#e4ffff');
-    }
+  if(phase===0){
+   ctx.globalAlpha=.8;deathStar(ctx,x-23,y-37,4);deathStar(ctx,x+22,y-36,4);ctx.globalAlpha=1;
+  }else{
+   const radius=[0,19,32,38][phase]+(phase===3?4*f:0);
+   ctx.globalAlpha=[0,.78,1,.86*(1-f)][phase];
+   // Bright two-tone rings; no blur, shaders, or per-frame image processing.
+   for(const [c,l] of [['#1479bc',5],['#40dfff',3],['#dcffff',1]]){
+    ctx.strokeStyle=c;ctx.lineWidth=l;ctx.beginPath();ctx.ellipse(x,y,radius,radius*.32,0,0,Math.PI*2);ctx.stroke();
+   }
+   if(phase<3){
+    deathCrest(ctx,x-16,y-5,phase===1?.67:1.02,1);
+    deathCrest(ctx,x+17,y-7,phase===1?.58:.91,-1);
+    if(phase===2)deathCrest(ctx,x+2,y-19,1.04,1);
+   }
+   const count=phase===1?4:7;
+   for(let j=0;j<count;j++){
+    const angle=j*Math.PI*2/count+.35,px=x+Math.cos(angle)*(radius+3),py=y+Math.sin(angle)*radius*.4-(phase===2?12:5),r=phase===3?1.7:2.7+j%2;
+    deathEllipse(ctx,px,py,r,r*.72,'#63dfff');
+    deathEllipse(ctx,px-r*.2,py-r*.22,r*.28,r*.22,'#e4ffff');
+   }
+   if(phase===3){
+    // Light beams and four-point sparkles, inspired by the approved option D.
+    ctx.fillStyle='#57d9ff';ctx.globalAlpha=.24*(1-f);
+    for(const side of [-1,0,1]){ctx.beginPath();ctx.moveTo(x+side*7,y-2);ctx.lineTo(x+side*23-3,y-31-12*(1-Math.abs(side)));ctx.lineTo(x+side*23+3,y-31-12*(1-Math.abs(side)));ctx.closePath();ctx.fill();}
+    ctx.globalAlpha=.92*(1-f);deathStar(ctx,x,y-42-4*f,8);deathStar(ctx,x-24,y-27,5);deathStar(ctx,x+23,y-33,6);deathStar(ctx,x+10,y-18,3);
    }
   }
   ctx.restore();
