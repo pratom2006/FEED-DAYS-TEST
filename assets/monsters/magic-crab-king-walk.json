@@ -1,0 +1,26 @@
+{
+  "image": "magic-crab-king-walk.webp",
+  "cellWidth": 192,
+  "cellHeight": 192,
+  "columns": 4,
+  "rows": 8,
+  "anchor": [
+    96,
+    166
+  ],
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "walkFPS": 8,
+  "ecoFPS": 6,
+  "attackFrameMs": 150,
+  "deathFrameMs": 260,
+  "source": "approved image at native resolution; mirrored NW and SE; code-based attack and death effects"
+}

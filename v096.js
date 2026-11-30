@@ -400,6 +400,17 @@ function drawEnemy(m){
    if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-r-6,y-60,r*2+12,13)}
    return true;
  }
+ // Magic Crab King: preserve boss stats and target indicators.
+ if(m.boss&&m.name==='ราชาปูเวท'&&window.fdCrabKingDraw?.(m,ctx)){
+   const {x,y}=m,r=38;
+   rect(x-r-3,y-83,(r+3)*2,7,'#283744');
+   rect(x-r,y-81,r*2*clamp(m.hp/m.max,0,1),3,'#ffbf6c');
+   const mood=MOOD[m.mood]||MOOD.normal;
+   textLabel('👑 '+m.name+' · Lv.'+(m.level||1),x,y-96,'#ffdaa4',13);
+   textLabel(mood.symbol,x+r+7,y-81,mood.color,10);
+   if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-r-6,y-86,r*2+12,13)}
+   return true;
+ }
  // Preserve the detailed legacy art for familiar original species.
  if((m.name==='สไลม์'||m.name==='สไลม์เขียว'||m.name==='สไลม์หนาม'||m.name==='หมาป่า'||m.name==='ปูเวท')&&!m.boss){
    drawMonster(m);
