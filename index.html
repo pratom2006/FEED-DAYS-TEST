@@ -338,7 +338,7 @@ function fdPlayerEvades(){
  effects.push({x:p.x,y:p.y-30,text:'หลบหลีก!',life:650,max:650,color:'#99f3db'});
  return true;
 }
-const FD_DEX_TIMING=Object.freeze({baseDEX:5,baseHitPct:95,hitStep:2,hitPct:.05,castStep:5,minCastMs:100});
+const FD_DEX_TIMING=Object.freeze({baseDEX:5,baseHitPct:60,hitStep:2,hitPct:.05,castStep:5,minCastMs:100});
 function fdExtraDEX(ch=p){const dex=Number(ch?.stats?.DEX);return Math.max(0,(Number.isFinite(dex)?dex:FD_DEX_TIMING.baseDEX)-FD_DEX_TIMING.baseDEX)}
 function fdDEXHitPct(ch=p){return Math.min(100,FD_DEX_TIMING.baseHitPct+Math.floor(fdExtraDEX(ch)/FD_DEX_TIMING.hitStep)*FD_DEX_TIMING.hitPct)}
 function fdDEXCastMs(baseMs,ch=p){return baseMs>0?Math.max(FD_DEX_TIMING.minCastMs,baseMs-Math.floor(fdExtraDEX(ch)/FD_DEX_TIMING.castStep)):0}
