@@ -4,6 +4,8 @@ const FD_TOWN_FOOT_OFFSET=30,FD_TOWN_FOOT_RADIUS=6;
 const FD_TOWN_ROOTS=[{id:'market-tree',x:1121,y:202,rx:20,ry:10},{id:'bridge-tree',x:310,y:601,rx:21,ry:10},{id:'southwest-tree',x:463,y:800,rx:22,ry:11},{id:'wolf-path-tree',x:1018,y:808,rx:23,ry:11},{id:'east-tree',x:1596,y:369,rx:16,ry:9}];
 // Standing lamps: physical bases only, no upper-body collision.
 const FD_TOWN_LAMP_BASES=[{id:'west-lamp',x:630,y:334,rx:17,ry:9},{id:'east-lamp',x:873,y:334,rx:17,ry:9}];
+// South exit arch: only its two stone feet occupy ground space.
+const FD_TOWN_GATE_BASES=[{id:'south-gate-west',x:680,y:810,rx:24,ry:15},{id:'south-gate-east',x:825,y:810,rx:24,ry:15}];
 const FD_TOWN_DEFAULT={x:753,y:616},FD_TOWN_VERSION=200;
 const fdTownImage=new Image();
 fdTownImage.onload=()=>{perfForceRender=true};
@@ -22,7 +24,7 @@ const FD_TOWN_POLYS=[
  [[645,372],[680,356],[699,365],[716,339],[749,326],[789,349],[805,375],[837,364],[860,401],[859,468],[829,502],[780,505],[752,518],[705,504],[665,509],[640,478],[660,443]],
  R(409,482,492,593),R(364,578,433,620),
  R(880,574,964,630),R(839,630,879,653),
- R(617,690,701,835),R(802,690,880,835),R(400,818,694,871),R(810,818,1220,870),R(1367,818,1482,872),
+ R(400,818,665,871),R(850,818,1220,870),R(1367,818,1482,872),
  [[1059,475],[1103,464],[1120,505],[1119,552],[1140,578],[1175,585],[1210,615],[1211,667],[1182,690],[1115,671],[1070,635],[1040,597],[1047,549]],
  [[1131,418],[1175,391],[1245,374],[1295,367],[1307,393],[1298,469],[1264,489],[1225,471],[1197,513],[1168,522],[1137,503]],
  [[1288,440],[1316,393],[1350,367],[1394,347],[1432,369],[1473,394],[1492,448],[1482,515],[1448,551],[1310,551],[1281,517]],
@@ -35,6 +37,7 @@ const FD_TOWN_POLYS=[
 function fdTownFootprintBlocked(list,x,y,r=FD_TOWN_FOOT_RADIUS){const footY=y+FD_TOWN_FOOT_OFFSET;return list.some(t=>((x-t.x)/(t.rx+r))**2+((footY-t.y)/(t.ry+r))**2<=1)}
 function fdTownRootBlocked(x,y,r=FD_TOWN_FOOT_RADIUS){return fdTownFootprintBlocked(FD_TOWN_ROOTS,x,y,r)}
 function fdTownLampBlocked(x,y,r=FD_TOWN_FOOT_RADIUS){return fdTownFootprintBlocked(FD_TOWN_LAMP_BASES,x,y,r)}
+function fdTownGateBlocked(x,y,r=FD_TOWN_FOOT_RADIUS){return fdTownFootprintBlocked(FD_TOWN_GATE_BASES,x,y,r)}
 function fdTownBlocked(x,y,r=FD_TOWN_RADIUS){
  if(!Number.isFinite(x)||!Number.isFinite(y)||x<25||x>FD_TOWN_W-25||y<38||y>FD_TOWN_H-36)return true;
  for(const b of FD_TOWN_POLYS){
@@ -46,7 +49,7 @@ function fdTownBlocked(x,y,r=FD_TOWN_RADIUS){
    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
    if((x-ax-t*dx)**2+(y-ay-t*dy)**2<r*r)return true;
   }if(inside)return true;
- }return fdTownRootBlocked(x,y)||fdTownLampBlocked(x,y);
+ }return fdTownRootBlocked(x,y)||fdTownLampBlocked(x,y)||fdTownGateBlocked(x,y);
 }
 function fdTownLineClear(a,b){
  const count=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/7));
@@ -100,6 +103,11 @@ function fdTownEnsurePosition(ch){if(ch.map==='town'&&(ch.fdTownMapVersion!==FD_
 // removes the five trees from the ground before they are redrawn in depth order.
 const FD_TOWN_TREES=[{"points":[[1010,58],[1020,36],[1052,18],[1096,8],[1134,18],[1162,40],[1194,70],[1210,98],[1202,124],[1188,144],[1164,158],[1144,164],[1146,186],[1172,212],[1150,218],[1126,208],[1108,216],[1086,208],[1100,190],[1100,164],[1066,156],[1036,144],[1020,122],[1006,90]],"patch":[1003,5,211,217,0],"foot":210},{"points":[[220,500],[230,478],[258,462],[290,454],[320,460],[358,474],[386,496],[398,524],[386,548],[368,562],[334,572],[332,588],[348,606],[334,620],[306,610],[290,620],[274,610],[290,592],[290,570],[264,562],[240,554],[224,536],[216,518]],"patch":[213,451,189,173,217],"foot":609},{"points":[[366,694],[380,666],[412,644],[442,630],[474,628],[504,644],[534,664],[552,690],[560,716],[546,740],[526,756],[494,766],[486,788],[504,804],[486,818],[462,806],[440,816],[426,810],[444,792],[440,764],[410,756],[386,742],[368,718]],"patch":[363,625,201,197,390],"foot":809},{"points":[[924,692],[940,662],[974,644],[1006,634],[1042,638],[1070,656],[1096,680],[1116,704],[1114,732],[1098,752],[1070,766],[1040,768],[1038,790],[1060,812],[1042,828],[1018,814],[996,826],[976,816],[998,796],[994,768],[960,760],[936,744],[920,720]],"patch":[917,631,203,201,587],"foot":820},{"points":[[1546,300],[1560,286],[1582,282],[1606,292],[1626,314],[1636,340],[1626,356],[1610,364],[1608,378],[1622,386],[1604,394],[1586,384],[1572,390],[1562,382],[1574,368],[1554,358],[1540,338],[1540,316]],"patch":[1537,279,103,119,788],"foot":387}];
 const FD_TOWN_LAMPS=[{"points":[[629,231],[636,239],[638,247],[644,250],[651,259],[651,265],[643,269],[642,282],[648,286],[646,291],[637,296],[636,310],[641,314],[647,319],[650,337],[630,347],[610,338],[611,323],[619,317],[623,312],[624,297],[616,294],[614,286],[618,280],[615,270],[608,266],[608,259],[616,251],[623,248],[623,240]],"patch":[602,227,56,124,0],"foot":334},{"points":[[872,231],[879,239],[881,247],[887,250],[894,259],[894,265],[886,269],[885,282],[891,286],[889,291],[880,296],[879,310],[884,314],[890,319],[893,337],[873,347],[853,338],[854,323],[862,317],[866,312],[867,297],[859,294],[857,286],[861,280],[858,270],[851,266],[851,259],[859,251],[866,248],[866,240]],"patch":[845,227,56,124,124],"foot":334}];
+const FD_TOWN_GATES=[{"points":[[617,694],[622,684],[637,683],[639,680],[644,680],[649,685],[653,685],[654,674],[680,665],[699,678],[705,684],[705,702],[721,704],[725,703],[732,710],[777,710],[781,704],[788,705],[800,705],[800,685],[806,678],[826,666],[845,681],[852,685],[852,695],[862,695],[865,683],[872,684],[880,684],[885,692],[884,711],[879,717],[867,717],[867,724],[878,731],[879,737],[873,745],[871,755],[865,764],[858,765],[850,756],[848,746],[841,737],[848,729],[853,724],[853,716],[846,716],[846,787],[850,795],[849,808],[838,810],[830,807],[819,807],[813,818],[804,824],[800,815],[799,797],[804,787],[804,740],[783,728],[778,728],[778,751],[771,761],[753,777],[738,767],[727,757],[727,730],[722,728],[702,742],[702,790],[706,797],[705,819],[697,828],[681,828],[674,820],[664,820],[657,808],[657,792],[661,787],[661,722],[651,716],[648,716],[648,724],[658,732],[658,738],[652,747],[651,756],[644,766],[638,765],[631,758],[628,747],[624,738],[627,731],[635,724],[635,716],[620,716],[617,710]],"patch":[610,660,280,172,0],"foot":810}];
+const fdTownGateGround=new Image();
+fdTownGateGround.onload=()=>{perfForceRender=true};
+fdTownGateGround.src='./assets/maps/town-gate-ground-v204.webp?v=204';
+function fdTownGateLayersReady(){return fdTownImage.complete&&fdTownImage.naturalWidth&&fdTownGateGround.complete&&fdTownGateGround.naturalWidth}
 const fdTownLampGround=new Image();
 fdTownLampGround.onload=()=>{perfForceRender=true};
 fdTownLampGround.src='./assets/maps/town-lamp-ground-v203.webp?v=203';
@@ -116,6 +124,7 @@ function fdTownDrawGround(map){
  ctx.drawImage(fdTownImage,0,0,FD_TOWN_W,FD_TOWN_H);
  if(fdTownLayersReady())fdTownRepairGround(FD_TOWN_TREES,fdTownTreeGround);
  if(fdTownLampLayersReady())fdTownRepairGround(FD_TOWN_LAMPS,fdTownLampGround);
+ if(fdTownGateLayersReady())fdTownRepairGround(FD_TOWN_GATES,fdTownGateGround);
  return true;
 }
 function fdTownRepairGround(list,atlas){
@@ -141,6 +150,7 @@ function fdTownDrawEntities(){
  const layers=[];
  if(fdTownLayersReady())for(const t of FD_TOWN_TREES)layers.push({y:t.foot,draw:()=>fdTownDrawTree(t)});
  if(fdTownLampLayersReady())for(const t of FD_TOWN_LAMPS)layers.push({y:t.foot,draw:()=>fdTownDrawTree(t)});
+ if(fdTownGateLayersReady())for(const t of FD_TOWN_GATES)layers.push({y:t.foot,draw:()=>fdTownDrawTree(t)});
  for(const n of NPCS)if(perfVisibleInCamera(n.x,n.y))layers.push({y:n.y+24,draw:()=>drawNPC(n)});
  fdActivePets().forEach((c,i)=>{const q=fdCompanionPosition(c);layers.push({y:q.y+16,draw:()=>fdPetBody(c,i,false)})});
  const mount=fdActiveMount();if(mount){const q=fdCompanionPosition(mount);layers.push({y:p.riding?p.y+25:q.y+16,draw:()=>fdPetBody(mount,0,true)})}
@@ -155,6 +165,7 @@ function fdTownDrawCollisionDebug(){
  for(const b of FD_TOWN_POLYS){ctx.beginPath();b.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();ctx.stroke()}
  for(const t of FD_TOWN_ROOTS){ctx.fillStyle='#ff9a324c';ctx.strokeStyle='#ff9a32';ctx.beginPath();ctx.ellipse(t.x,t.y,t.rx,t.ry,0,0,Math.PI*2);ctx.fill();ctx.stroke()}
  for(const t of FD_TOWN_LAMP_BASES){ctx.fillStyle='#55dbe64c';ctx.strokeStyle='#55dbe6';ctx.beginPath();ctx.ellipse(t.x,t.y,t.rx,t.ry,0,0,Math.PI*2);ctx.fill();ctx.stroke()}
+ for(const t of FD_TOWN_GATE_BASES){ctx.fillStyle='#b996ff55';ctx.strokeStyle='#b996ff';ctx.beginPath();ctx.ellipse(t.x,t.y,t.rx,t.ry,0,0,Math.PI*2);ctx.fill();ctx.stroke()}
  ctx.strokeStyle='#ffffff';ctx.beginPath();ctx.arc(p.x,p.y+FD_TOWN_FOOT_OFFSET,FD_TOWN_FOOT_RADIUS,0,Math.PI*2);ctx.stroke();ctx.restore();
 }
 function fdTownDrawPortal(g){ctx.save();ctx.strokeStyle=g.color;ctx.lineWidth=2.5;ctx.globalAlpha=.68+Math.sin(Date.now()/300)*.18;ctx.beginPath();ctx.ellipse(g.x,g.y,28,14,0,0,Math.PI*2);ctx.stroke();ctx.restore();textLabel(g.label,g.x===42?100:g.x,g.y-32,'#fff4c5',14)}
