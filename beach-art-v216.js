@@ -7,16 +7,19 @@ fdBeachImage.src='./assets/maps/magic-beach-v215.webp?v=216';
 fdBeachWaveImage.src='./assets/maps/magic-beach-waves-v215.webp?v=216';
 const FD_BEACH_SHORE=[[690,928],[740,908],[800,889],[850,875],[900,842],[960,817],[1010,800],[1070,789],[1130,766],[1190,737],[1250,702],[1310,689],[1370,660],[1430,623],[1490,607],[1550,584],[1600,555],[1648,530]];
 const FD_BEACH_POLYS=[
- [[0,0],[814,0],[814,62],[760,89],[680,98],[599,119],[551,154],[493,172],[425,172],[365,147],[305,150],[247,197],[233,256],[193,291],[162,322],[0,337]],
- [[942,0],[1648,0],[1648,197],[1590,207],[1510,207],[1450,180],[1390,155],[1358,107],[1285,99],[1209,106],[1155,93],[1094,73],[1010,71],[942,61]],
- [[0,740],[68,749],[122,760],[174,782],[217,818],[258,839],[306,880],[359,928],[0,928]],
- [[0,0],[25,0],[25,928],[0,928]],[[0,502],[42,497],[63,516],[57,545],[35,565],[0,568]],
+ [[0,0],[814,0],[814,62],[760,89],[680,98],[599,108],[551,110],[493,102],[425,126],[365,147],[305,145],[250,120],[210,115],[160,120],[100,150],[0,168]],
+ [[0,249],[65,244],[102,254],[135,268],[151,295],[138,321],[70,331],[0,337]],
+ [[942,0],[1648,0],[1648,128],[1580,111],[1522,103],[1475,92],[1400,91],[1358,107],[1285,99],[1209,106],[1155,93],[1094,73],[1010,71],[942,61]],
+ [[1484,171],[1512,165],[1540,175],[1552,194],[1535,204],[1497,203],[1480,191]],
+ [[0,800],[68,805],[101,774],[143,764],[183,780],[218,814],[246,845],[291,856],[322,885],[359,928],[0,928]],
+ [[0,0],[25,0],[25,928],[0,928]],
  [[955,153],[982,137],[1038,134],[1086,148],[1109,175],[1082,187],[1000,192],[959,183]],
  [[1323,323],[1351,314],[1382,320],[1403,334],[1381,343],[1334,344]],
  [[241,471],[265,460],[301,469],[330,483],[308,498],[250,496]],
  [[647,202],[666,198],[683,207],[674,221],[645,220]],[[1540,452],[1580,445],[1616,450],[1624,471],[1589,484],[1544,478]]
 ].map(points=>({points,minX:Math.min(...points.map(q=>q[0])),maxX:Math.max(...points.map(q=>q[0])),minY:Math.min(...points.map(q=>q[1])),maxY:Math.max(...points.map(q=>q[1]))}));
-const FD_BEACH_ROOTS=[{x:147,y:290,rx:24,ry:13},{x:482,y:151,rx:23,ry:12},{x:1513,y:180,rx:21,ry:12},{x:1567,y:187,rx:19,ry:11},{x:43,y:818,rx:25,ry:15}];
+// Trunks use foot-level ellipses, independent from the visible canopy.
+const FD_BEACH_ROOTS=[{id:'west-palm',x:121,y:241,rx:19,ry:11},{id:'north-palm',x:459,y:143,rx:18,ry:10},{id:'east-palm-a',x:1520,y:165,rx:18,ry:10},{id:'east-palm-b',x:1570,y:181,rx:17,ry:10},{id:'southwest-palm',x:45,y:820,rx:21,ry:12}];
 function fdBeachShoreY(x){if(x<FD_BEACH_SHORE[0][0])return 960;for(let i=1;i<FD_BEACH_SHORE.length;i++){const [a,b]=FD_BEACH_SHORE[i-1],[c,d]=FD_BEACH_SHORE[i];if(x<=c)return b+(d-b)*(x-a)/(c-a)}return 530}
 function fdBeachBlocked(x,y,r=FD_BEACH_RADIUS){
  if(!Number.isFinite(x)||!Number.isFinite(y)||x<25||x>FD_BEACH_W-25||y<38||y>FD_BEACH_H-36)return true;
@@ -85,12 +88,48 @@ function fdBeachSpawn(around=null,player=null){
 function fdBeachSafeMob(q,player){return fdBeachSpawnValid(q,player)?q:fdBeachSpawn(q,player)}
 const FD_BEACH_WAVE_FRAME_MS=320;
 function fdBeachWaveFrame(now){return Math.floor(now/FD_BEACH_WAVE_FRAME_MS)%8}
+const FD_BEACH_PALMS=[{"id":"west-palm","patch":[0,0,355,252,0],"spriteY":950,"foot":241},{"id":"north-palm","patch":[365,0,285,157,252],"spriteY":1202,"foot":143},{"id":"east-palms","patch":[1363,0,285,187,409],"spriteY":1359,"foot":181},{"id":"southwest-palm","patch":[0,482,294,354,596],"spriteY":1546,"foot":820}];
+const fdBeachPalmAtlas=new Image();
+let fdBeachPalmAlpha=null;
+fdBeachPalmAtlas.onload=()=>{
+ // Read alpha once for silhouette-based occlusion. A failed read only falls back to box checks.
+ try{const c=document.createElement('canvas');c.width=355;c.height=950;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(fdBeachPalmAtlas,0,950,355,950,0,0,355,950);const rgba=g.getImageData(0,0,355,950).data;fdBeachPalmAlpha=new Uint8Array(355*950);for(let i=0;i<fdBeachPalmAlpha.length;i++)fdBeachPalmAlpha[i]=rgba[i*4+3]}catch(e){}
+ perfForceRender=true;
+};
+fdBeachPalmAtlas.src='./assets/maps/beach-palms-v218.webp?v=218';
+function fdBeachPalmReady(){return !!(fdBeachPalmAtlas.complete&&fdBeachPalmAtlas.naturalWidth===355&&fdBeachPalmAtlas.naturalHeight===1900)}
+function fdBeachPalmVisible(t){const [x,y,w,h]=t.patch;return perfVisibleInCamera(x+w/2,y+h/2,Math.max(w,h))}
+function fdBeachPalmOpacity(t,player){
+ const [x,y,w,h,sy]=t.patch;
+ if(player.y+FD_BEACH_FOOT>=t.foot||player.x+20<x||player.x-20>=x+w||player.y+22<y||player.y-40>=y+h)return 1;
+ if(!fdBeachPalmAlpha)return .35;
+ for(const dx of [-18,-9,0,9,18])for(const dy of [-40,-25,-10,5,20]){
+  const px=Math.round(player.x+dx-x),py=Math.round(player.y+dy-y);
+  if(px>=0&&px<w&&py>=0&&py<h&&fdBeachPalmAlpha[(sy+py)*355+px]>96)return .35;
+ }return 1;
+}
+function fdBeachDrawPalm(t){
+ const [x,y,w,h]=t.patch;
+ ctx.save();ctx.globalAlpha=fdBeachPalmOpacity(t,p);ctx.drawImage(fdBeachPalmAtlas,0,t.spriteY,w,h,x,y,w,h);ctx.restore();
+}
+function fdBeachDrawEntities(){
+ if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();
+ const layers=[];
+ if(fdBeachPalmReady())for(const t of FD_BEACH_PALMS)if(fdBeachPalmVisible(t))layers.push({y:t.foot,draw:()=>fdBeachDrawPalm(t)});
+ for(const mob of enemies)if(perfVisibleInCamera(mob.x,mob.y))layers.push({y:mob.y+17,draw:()=>{if(!(typeof window.fd96DrawEnemy==='function'&&window.fd96DrawEnemy(mob)))drawMonster(mob)}});
+ fdActivePets().forEach((c,i)=>{const q=fdCompanionPosition(c);layers.push({y:q.y+16,draw:()=>fdPetBody(c,i,false)})});
+ const mount=fdActiveMount();if(mount){const q=fdCompanionPosition(mount);layers.push({y:p.riding?p.y+FD_BEACH_FOOT-1:q.y+16,draw:()=>fdPetBody(mount,0,true)})}
+ layers.push({y:p.y+FD_BEACH_FOOT,draw:()=>{if(typeof window.fdDrawGuardAura==='function')window.fdDrawGuardAura();drawPlayer()}});
+ layers.sort((a,b)=>a.y-b.y);for(const l of layers)l.draw();
+}
 function fdBeachDrawGround(map){
  if(map!=='bottom'||!fdBeachImage.complete||!fdBeachImage.naturalWidth)return false;
  ctx.drawImage(fdBeachImage,0,0,FD_BEACH_W,FD_BEACH_H);
  if(fdBeachWaveImage.complete&&fdBeachWaveImage.naturalWidth===1996&&fdBeachWaveImage.naturalHeight===448&&perfVisibleInCamera(1149,704,500)){
  const frame=fdBeachWaveFrame(Date.now());ctx.drawImage(fdBeachWaveImage,(frame%4)*499,Math.floor(frame/4)*224,499,224,650,480,998,448);
- }return true;
+ }
+ if(fdBeachPalmReady())for(const t of FD_BEACH_PALMS){if(!fdBeachPalmVisible(t))continue;const [x,y,w,h,sy]=t.patch;ctx.drawImage(fdBeachPalmAtlas,0,sy,w,h,x,y,w,h)}
+ return true;
 }
 function fdBeachDrawDebug(){
  if(!fdTownDebugCollision||p?.map!=='bottom')return;
