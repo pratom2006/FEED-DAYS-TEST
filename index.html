@@ -233,7 +233,7 @@ const guid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 let db={accounts:{}},accountId=null,selectedSlot=-1,p=null,mode='login',ui=null,selectedItem=-1,sellSelected=new Set(),pendingNpc=null,lastItemTap={uid:null,at:0};
 let enemies=[],effects=[],lastFrame=0,tick=0,attackTime=0,portalLock=0,walkTarget=null,moveDir={x:0,y:0},joyPointer=null,toastTimer=null;
 let heldAttackPointer=null,lastAttackPointerDown=0,lastSkillPointerDown=0;
-let fdNormalPending=null,fdNormalReadyAt=0;
+let fdNormalPending=null,fdNormalReadyAt=0,fdSwordMoveUntil=0;
 let gamePaused=false,fullscreenManaged=false,exitInProgress=false;
 /* FEED DAYS v0.9.4: graphics mode is device-local; player saves remain untouched. */
 const PERF_STORE='feed_days_performance_v1';
@@ -591,6 +591,8 @@ normalAttackBtn.onclick=()=>{if(Date.now()-lastAttackPointerDown>550)attack(fals
 skillAttackBtn.onclick=()=>{if(Date.now()-lastSkillPointerDown>550)attack(true)};
 // Shared normal attack clock. AGI 5 preserves 380ms; diminishing returns.
 const FD_ATTACK_TIMING=Object.freeze({baseMs:380,hitPhase:165/380,minRate:.5,maxRate:1.5});
+// Short movement-only wind-up lock; keep joystick, keyboard and tap target intact.
+const FD_SWORD_MOVE_LOCK_MS=120;
 function fdNormalTiming(ch=p){
  const agi=Number(ch?.stats?.AGI),extra=Math.max(0,(Number.isFinite(agi)?agi:5)-5);
  const gear=[...new Set(Object.values(ch?.equip||{}).filter(Boolean))].reduce((sum,uid)=>{
@@ -602,7 +604,7 @@ function fdNormalTiming(ch=p){
  return {rate,duration:Math.round(FD_ATTACK_TIMING.baseMs/rate)};
 }
 function fdCancelNormalAttack(resetCooldown=false){
- fdNormalPending=null;
+ fdNormalPending=null;fdSwordMoveUntil=0;
  if(resetCooldown){fdNormalReadyAt=0;attackTime=0}
  if(typeof window.fdCancelSwordAttack==='function')window.fdCancelSwordAttack();
 }
@@ -637,6 +639,7 @@ function attack(skill,silent=false){
  if(!t){if(!silent)toast('ไม่มีมอนสเตอร์ในระยะโจมตี');return false}
  const {duration}=fdNormalTiming();
  attackTime=now;fdNormalReadyAt=now+duration;
+ if(weapon&&/ดาบ|sword/i.test(String(weapon.name||'')))fdSwordMoveUntil=now+FD_SWORD_MOVE_LOCK_MS;
  let dmg=Math.max(1,Math.round(attackPower()*(.88+Math.random()*.24)));
  const critical=Math.random()<Math.min(.4,p.stats.LUX*.007+(typeof fd95CritBonus==='function'?fd95CritBonus():0));
  if(critical)dmg=Math.round(dmg*1.5);
@@ -645,7 +648,7 @@ function attack(skill,silent=false){
  return true;
 }
 function killEnemy(t){if(typeof v09KillEnemy==='function')return v09KillEnemy(t);let i=enemies.findIndex(x=>x.uid===t.uid);if(i>=0)enemies.splice(i,1);p.coins+=t.coin;gainExp(t.xp);if(p.quest.active&&!p.quest.done)p.quest.kills++;if(Math.random()<.75)addItem(p.items,{name:'วัสดุพัฒนา',type:'material',icon:'🧱',desc:'ใช้เพิ่มระดับสกิล'},1);if(Math.random()<.22)addItem(p.items,SHOP[8],1);if(Math.random()<.08)addItem(p.items,SHOP[9],1);fdDropLoot(t);save();effects.push({x:t.x,y:t.y-50,text:'EXP +'+t.xp,life:1100,max:1100,color:'#f9da8a'});toast('กำจัด '+t.name+' ได้ '+t.coin+' เหรียญ');setTimeout(()=>{if(p&&p.map!=='town'&&enemies.length<7){let map=p.map;enemies.push({uid:guid(),x:rand(120,830),y:rand(145,510),hp:map==='left'?40:map==='right'?80:60,max:map==='left'?40:map==='right'?80:60,name:map==='left'?'สไลม์':map==='right'?'หมาป่า':'ปูเวท',color:map==='left'?'#5de0a4':map==='right'?'#a9a2a3':'#ee9c76',atk:map==='left'?4:map==='right'?9:6,xp:map==='left'?28:map==='right'?47:38,coin:map==='left'?16:map==='right'?30:24,lastAttack:0})}},2400)}
-function step(dt){if(!p||(ui&&ui!=='📜 สกิล'))return;if(typeof v09Tick==='function')v09Tick(dt);fdTickPets(dt);if(heldAttackPointer!==null)attack(false,true);let px=moveDir.x,py=moveDir.y,kx=(keydown['d']||keydown['arrowright']?1:0)-(keydown['a']||keydown['arrowleft']?1:0),ky=(keydown['s']||keydown['arrowdown']?1:0)-(keydown['w']||keydown['arrowup']?1:0);px+=kx;py+=ky;if(Math.hypot(px,py)<.02&&walkTarget){let dx=walkTarget.x-p.x,dy=walkTarget.y-p.y,n=Math.hypot(dx,dy);if(n<8){walkTarget=null}else{px=dx/n;py=dy/n}}let n=Math.hypot(px,py);const fdEastBeforeX=p.x,fdEastBeforeY=p.y;if(n>.02){let speed=(138+p.stats.AGI*1.5)*(p.riding&&fdActiveMount()?1.45:1)*dt/1000,travel=Math.min(speed,walkTarget?dist(p,walkTarget):999);p.x=clamp(p.x+px/n*travel,25,WORLD.w-25);p.y=clamp(p.y+py/n*travel,38,WORLD.h-36)}
+function step(dt){if(!p||(ui&&ui!=='📜 สกิล'))return;if(typeof v09Tick==='function')v09Tick(dt);fdTickPets(dt);if(heldAttackPointer!==null)attack(false,true);let px=moveDir.x,py=moveDir.y,kx=(keydown['d']||keydown['arrowright']?1:0)-(keydown['a']||keydown['arrowleft']?1:0),ky=(keydown['s']||keydown['arrowdown']?1:0)-(keydown['w']||keydown['arrowup']?1:0);px+=kx;py+=ky;if(Math.hypot(px,py)<.02&&walkTarget){let dx=walkTarget.x-p.x,dy=walkTarget.y-p.y,n=Math.hypot(dx,dy);if(n<8){walkTarget=null}else{px=dx/n;py=dy/n}}let n=Math.hypot(px,py);const fdEastBeforeX=p.x,fdEastBeforeY=p.y;if(n>.02&&Date.now()>=fdSwordMoveUntil){let speed=(138+p.stats.AGI*1.5)*(p.riding&&fdActiveMount()?1.45:1)*dt/1000,travel=Math.min(speed,walkTarget?dist(p,walkTarget):999);p.x=clamp(p.x+px/n*travel,25,WORLD.w-25);p.y=clamp(p.y+py/n*travel,38,WORLD.h-36)}
  if(typeof window.fdEastMotion==='function')window.fdEastMotion(p, p.x-fdEastBeforeX,p.y-fdEastBeforeY,dt);
  if(pendingNpc&&p.map==='town'){let npc=NPCS.find(n=>n.id===pendingNpc);if(npc&&dist(p,npc)<91){pendingNpc=null;walkTarget=null;npcOpen(npc.id)}}
  if(Date.now()>portalLock){
