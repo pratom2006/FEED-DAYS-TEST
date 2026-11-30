@@ -83,7 +83,8 @@ function fdBeachSpawn(around=null,player=null){
  const nav=fdBeachGrid();for(let i=0;i<nav.length;i++){if(!nav[i])continue;const q=fdBeachNode(i);if(fdBeachSpawnValid(q,player))return q}return {x:650,y:450};
 }
 function fdBeachSafeMob(q,player){return fdBeachSpawnValid(q,player)?q:fdBeachSpawn(q,player)}
-function fdBeachWaveFrame(now){return Math.floor(now/160)%8}
+const FD_BEACH_WAVE_FRAME_MS=320;
+function fdBeachWaveFrame(now){return Math.floor(now/FD_BEACH_WAVE_FRAME_MS)%8}
 function fdBeachDrawGround(map){
  if(map!=='bottom'||!fdBeachImage.complete||!fdBeachImage.naturalWidth)return false;
  ctx.drawImage(fdBeachImage,0,0,FD_BEACH_W,FD_BEACH_H);
