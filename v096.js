@@ -70,8 +70,8 @@ extendMaps();
 function configureWorld(){
  if(!p)return;
  const z=ZONES[p.map];
- WORLD.w=p.map==='town'?FD_TOWN_W:p.map==='left'?FD_FOREST_W:(z?.w||960);WORLD.h=p.map==='town'?FD_TOWN_H:p.map==='left'?FD_FOREST_H:(z?.h||600);
- if(p.map==='town')fdTownEnsurePosition(p);if(p.map==='left')fdForestEnsurePosition(p);
+ WORLD.w=p.map==='town'?FD_TOWN_W:p.map==='left'?FD_FOREST_W:p.map==='bottom'?FD_BEACH_W:(z?.w||960);WORLD.h=p.map==='town'?FD_TOWN_H:p.map==='left'?FD_FOREST_H:p.map==='bottom'?FD_BEACH_H:(z?.h||600);
+ if(p.map==='town')fdTownEnsurePosition(p);if(p.map==='left')fdForestEnsurePosition(p);if(p.map==='bottom')fdBeachEnsurePosition(p);
  if(Number.isFinite(p.x))p.x=clamp(p.x,25,WORLD.w-25);
  if(Number.isFinite(p.y))p.y=clamp(p.y,38,WORLD.h-36);
  aiAccumulator=0;
@@ -85,7 +85,7 @@ function nearGate(x,y){
  return (MAP_PORTALS[p?.map]||[]).some(g=>Math.hypot(g.x-x,g.y-y)<130);
 }
 function findSpawn(spec,around=null){
- if(p.map==='left')return fdForestSpawn(around,p);
+ if(p.map==='left')return fdForestSpawn(around,p);if(p.map==='bottom')return fdBeachSpawn(around,p);
  let x=0,y=0;
  for(let attempt=0;attempt<24;attempt++){
   if(around){x=clamp(around.x+(Math.random()-.5)*550,95,WORLD.w-95);
@@ -96,7 +96,7 @@ function findSpawn(spec,around=null){
  return {x,y};
 }
 function makeMob(spec,x,y,boss=false){
- if(p.map==='left'){const q=fdForestSafeMob({x,y},boss?null:p);x=q.x;y=q.y;}
+ if(p.map==='left'){const q=fdForestSafeMob({x,y},boss?null:p);x=q.x;y=q.y;}else if(p.map==='bottom'){const q=fdBeachSafeMob({x,y},boss?null:p);x=q.x;y=q.y;}
  const e={uid:guid(),name:spec.name,emoji:spec.emoji||'👾',
   mood:spec.mood||'normal',group:spec.name,level:spec.level||1,
   hp:spec.hp,max:spec.hp,atk:spec.atk,damageType:fdMonsterDamageType(spec),armor:fdMonsterArmor({...spec,boss}),hit:fdMonsterHIT({...spec,boss}),flee:fdMonsterFLEE({...spec,boss}),crit:fdMonsterCRIT({...spec,boss}),critRes:fdMonsterCRITRes({...spec,boss}),xp:spec.xp,coin:spec.coin,color:spec.color,
@@ -136,8 +136,8 @@ function spawnInitial(){
  while(enemies.length<z.count){spawnOne(chooseSpec(z))}
 
  if(z.boss){
-  const x=p.map==='left'?665:ZONES[p.map]?WORLD.w*.72:WORLD.w*.62;
-  const y=p.map==='left'?685:ZONES[p.map]?WORLD.h*.6:WORLD.h*.77;
+  const x=p.map==='left'?665:p.map==='bottom'?1110:ZONES[p.map]?WORLD.w*.72:WORLD.w*.62;
+  const y=p.map==='left'?685:p.map==='bottom'?440:ZONES[p.map]?WORLD.h*.6:WORLD.h*.77;
   enemies.push(makeMob(z.boss,x,y,true));
  }
  updateMinimap(true);
@@ -168,7 +168,7 @@ function moveToward(e,x,y,speed,seconds){
  const dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);
  if(d<3)return;
  const step=Math.min(d,speed*seconds);
- if(p.map==='left'){fdForestSlide(e,dx/d*step,dy/d*step);return;}
+ if(p.map==='left'){fdForestSlide(e,dx/d*step,dy/d*step);return;}if(p.map==='bottom'){fdBeachSlide(e,dx/d*step,dy/d*step);return;}
  e.x=clamp(e.x+dx/d*step,35,WORLD.w-35);
  e.y=clamp(e.y+dy/d*step,48,WORLD.h-48);
 }
@@ -217,7 +217,7 @@ function monsterTick(dt){
   }
   const normalCanFight=m.mood==='normal'&&now<m.hitUntil;
   const isThreat=alerted||normalCanFight;
-  if(isThreat&&d<=62&&(p.map!=='left'||fdForestLineClear(m,p))&&now-m.lastAttack>=Math.max(1100,1950-(m.level||1)*7)){
+  if(isThreat&&d<=62&&(p.map!=='left'||fdForestLineClear(m,p))&&(p.map!=='bottom'||fdBeachLineClear(m,p))&&now-m.lastAttack>=Math.max(1100,1950-(m.level||1)*7)){
    m.lastAttack=now;
    if(typeof fdMobHitsCompanion==='function'&&fdMobHitsCompanion(m))continue;
    if(fdPlayerEvades(m))continue;
@@ -406,6 +406,7 @@ function updateMinimap(force=false){
  mapCanvasCtx.fillRect(0,0,width,height);
  if(p.map==='town'&&fdTownImage.complete&&fdTownImage.naturalWidth)mapCanvasCtx.drawImage(fdTownImage,0,0,width,height);
  if(p.map==='left'&&fdForestImage.complete&&fdForestImage.naturalWidth)mapCanvasCtx.drawImage(fdForestImage,0,0,width,height);
+ if(p.map==='bottom'&&fdBeachImage.complete&&fdBeachImage.naturalWidth)mapCanvasCtx.drawImage(fdBeachImage,0,0,width,height);
  mapCanvasCtx.strokeStyle='#d7e4d22b';mapCanvasCtx.lineWidth=1;
  for(let i=1;i<5;i++){
   mapCanvasCtx.beginPath();mapCanvasCtx.moveTo(width*i/5,0);mapCanvasCtx.lineTo(width*i/5,height);mapCanvasCtx.stroke();
