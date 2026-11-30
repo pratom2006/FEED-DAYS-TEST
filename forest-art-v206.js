@@ -145,6 +145,7 @@ function fdForestTreeClip(t){
 function fdForestDrawGround(map){
  if(map!=='left'||!fdForestImage.complete||!fdForestImage.naturalWidth)return false;
  ctx.drawImage(fdForestImage,0,0,FD_FOREST_W,FD_FOREST_H);
+ if(typeof fdForestEnvironmentDraw==='function')fdForestEnvironmentDraw();
  if(fdForestLayersReady())for(const t of FD_FOREST_TREES){
   if(!fdForestTreeVisible(t))continue;
   const [x,y,w,h,sy]=t.patch;
