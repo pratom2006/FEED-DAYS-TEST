@@ -310,7 +310,7 @@ SHOP.push(
 );
 SHOP.push({name:'อาหารสัตว์',icon:'🍖',type:'hatchFood',price:25,desc:'ใช้ฟักไข่ 1 ฟอง · 5 นาที / ไข่บอส 10 นาที'}, {name:'ชาบำรุงไข่',icon:'🍵',type:'hatchTea',price:50,desc:'ใช้ฟักไข่เร็วขึ้น · 3 นาที / ไข่บอส 6 นาที'});
 const SLOTS={head:'🎩 หมวก',armor:'🥋 เกราะ',arms:'🧤 ปลอกแขน',feet:'🥾 รองเท้า',right:'⚔️ มือขวา',left:'🗡️ มือซ้าย'};
-const STATS={STR:'ATK กายภาพ / ดาเมจสกิลกายภาพ / DEF / คริแรง / เจาะเกราะ / HP',AGI:'ความเร็วเคลื่อนที่ / ASPD / ความเร็วสกิล / ลดเวลาหยุดฟัน / หลบหลีก / DEF',VIT:'HP สูงสุด / ต้านคริติคอล',DEX:'ความแม่นยำ / ลดเวลาร่ายเวท',INT:'พลังสกิล / MP',LUX:'โชค / CRIT / ดรอปไอเทม / ความหายาก / คัมภีร์'};
+const STATS={STR:'ATK กายภาพ / ดาเมจสกิลกายภาพ / DEF / คริแรง / เจาะเกราะ / HP',AGI:'ความเร็วเคลื่อนที่ / ASPD / ความเร็วสกิล / ลดเวลาหยุดฟัน / หลบหลีก / DEF',VIT:'HP สูงสุด / ต้านคริติคอล',DEX:'ความแม่นยำ / ลดเวลาร่ายเวท',INT:'พลังสกิล / MP / ความแรงคริเวท',LUX:'โชค / CRIT / ดรอปไอเทม / ความหายาก / คัมภีร์'};
 const MILESTONES=[10,30,60,80,100,120,135,150];
 const ITEM_ICONS={potionHP:'❤️',potionMP:'💧',enhCrystal:'💠',starCrystal:'🌟',skillScroll:'📜',material:'🧱',petToken:'🐣',mountToken:'🐴'};
 function makeItem(src,qty=1){let item={...clone(src),uid:guid(),qty,enh:src.enh||0,stars:src.stars||0};delete item.price;return item}
@@ -325,6 +325,12 @@ function fdSTRCritBonusPct(ch=p){return Math.floor(fdExtraSTR(ch)/5)/10}
 function fdSTRPenPct(ch=p){return Math.min(100,Math.floor(fdExtraSTR(ch)/10)/10)}
 function fdSTRHP(ch=p){return Math.floor(fdExtraSTR(ch)/4)*6}
 function fdCritMultiplier(ch=p){return 1.5+fdSTRCritBonusPct(ch)/100}
+function fdINTCritBonusPct(ch=p){
+ const n=Number(ch?.stats?.INT),extra=Math.max(0,(Number.isFinite(n)?n:5)-5);
+ return Math.floor(extra/5)/10;
+}
+function fdMagicCritMultiplier(ch=p){return 1.5+fdINTCritBonusPct(ch)/100}
+function fdSkillCritMultiplier(magic,ch=p){return magic?fdMagicCritMultiplier(ch):fdCritMultiplier(ch)}
 // Uncapped opposing critical ratings. No artificial cap on the resulting probability.
 const FD_CRIT_RULES=Object.freeze({baseLUX:5,pointsPerLUX:.7,baseRes:96.5,vitStep:2,resPerStep:.5});
 function fdCRITValue(ch=p){
@@ -381,7 +387,7 @@ function fdLootStatsHtml(ch=p){
  return 'LUX ดรอป +'+fdLUXDropBonusPct(ch).toFixed(2)+'% · โอกาสดรอปจริง '+(fdLootDropChance(.4,ch)*100).toFixed(2)+'%<br>โบนัสความหายาก +'+fdLUXRarityBonusPct(ch).toFixed(2)+'% · คัมภีร์ +'+fdLUXScrollBonusPct(ch).toFixed(2)+'% (ถ่วงน้ำหนัก)<br>LUX +5: ดรอป +0.01% / ความหายาก +0.05% · +10: คัมภีร์ +0.01%';
 }
 function fdCritStatsHtml(ch=p){
- return 'CRIT '+fdCRITValue(ch).toFixed(1)+' · CRIT RES '+fdCRITResValue(ch).toFixed(1)+'<br>LUX +1: CRIT +0.7 · VIT +2: CRIT RES +0.5<br>โอกาสคริขึ้นกับ CRIT RES คู่ต่อสู้ · ไม่จำกัดค่า CRIT/RES';
+ return 'CRIT '+fdCRITValue(ch).toFixed(1)+' · CRIT RES '+fdCRITResValue(ch).toFixed(1)+'<br>LUX +1: CRIT +0.7 · VIT +2: CRIT RES +0.5<br>ความแรงคริเวท '+(fdMagicCritMultiplier(ch)*100).toFixed(1)+'% · INT +5: คริเวทแรง +0.1%<br>โอกาสคริขึ้นกับ CRIT RES คู่ต่อสู้ · ไม่จำกัดค่า CRIT/RES';
 }
 // Use the same 0.4 DEF mitigation coefficient as incoming physical damage.
 // Default monster armor is level-based; explicit armor/def values take precedence.
@@ -396,7 +402,7 @@ function fdSkillRawDamage(sk,lvl,ch=p,atk=attackPower(),magicBonus=0){
  const magic=sk.type.includes('เวท');
  return ((atk-fdSTRPhysicalATK(ch))*.35+ch.stats.INT*1.7+10+lvl*2.8)*sk.power+(magic?magicBonus:fdSTRPhysicalSkill(ch));
 }
-function fdSTRStatsHtml(ch=p){return 'STR: ATK +'+fdSTRPhysicalATK(ch).toFixed(1)+' · สกิลกายภาพ +'+fdSTRPhysicalSkill(ch).toFixed(1)+' · HP +'+fdSTRHP(ch)+'<br>ความแรงคริ '+(fdCritMultiplier(ch)*100).toFixed(1)+'% · เจาะเกราะ '+fdSTRPenPct(ch).toFixed(1)+'%<br>STR +2: ATK +0.5 · +1: สกิลกายภาพ +0.2<br>STR +3: DEF +0.1 · +5: คริแรง +0.1%<br>STR +10: เจาะเกราะ +0.1% · +4: HP +6'}
+function fdSTRStatsHtml(ch=p){return 'STR: ATK +'+fdSTRPhysicalATK(ch).toFixed(1)+' · สกิลกายภาพ +'+fdSTRPhysicalSkill(ch).toFixed(1)+' · HP +'+fdSTRHP(ch)+'<br>ความแรงคริกายภาพ '+(fdCritMultiplier(ch)*100).toFixed(1)+'% · เจาะเกราะ '+fdSTRPenPct(ch).toFixed(1)+'%<br>STR +2: ATK +0.5 · +1: สกิลกายภาพ +0.2<br>STR +3: DEF +0.1 · +5: คริแรง +0.1%<br>STR +10: เจาะเกราะ +0.1% · +4: HP +6'}
 function maxHP(ch=p){return 60+(ch?.lvl||1)*10+(ch?.stats?.VIT||5)*6+fdSTRHP(ch);}
 function maxMP(ch=p){return 30+(ch?.lvl||1)*5+(ch?.stats?.INT||5)*5;}
 function itemName(it){return it.name+(it.enh?' +'+it.enh:'')+(it.stars?' ⭐'+it.stars:'');}
@@ -833,6 +839,7 @@ const COMBAT_NUMBER_STYLES=Object.freeze({
  physical:{color:'#fff4d5',icon:'⚔️',size:18,sign:'-'},
  critical:{color:'#ffd052',icon:'💥',size:24,sign:'-'},
  magic:{color:'#bfa8ff',icon:'🔮',size:19,sign:'-'},
+ magicCritical:{color:'#d8a1ff',icon:'🔮',size:24,sign:'-'},
  pet:{color:'#79f0e0',icon:'🐾',size:18,sign:'-'},
  mount:{color:'#88dfff',icon:'🐾',size:19,sign:'-'},
  monster:{color:'#ff7777',icon:'👹',size:19,sign:'-'},
@@ -851,16 +858,16 @@ function pushCombatNumber(x,y,amount,kind='physical',ownerIcon=''){
  const number=Math.max(0,Math.round(Number(amount)||0));
  effects.push({kind:'combatNumber',category:kind,x:nx,y:ny,originX:x,originY:y,
    createdAt:now,text:style.sign+number+' '+(ownerIcon||style.icon),
-   life:['critical','monsterCritical'].includes(kind)?1050:900,max:['critical','monsterCritical'].includes(kind)?1050:900,
+   life:['critical','magicCritical','monsterCritical'].includes(kind)?1050:900,max:['critical','magicCritical','monsterCritical'].includes(kind)?1050:900,
    color:style.color,size:style.size});
 }
 function drawCombatNumber(e){
  const progress=1-e.life/e.max;
  const y=e.y-progress*40;
  ctx.save();
- ctx.shadowColor=e.color;ctx.shadowBlur=['critical','monsterCritical'].includes(e.category)?8:3;
+ ctx.shadowColor=e.color;ctx.shadowBlur=['critical','magicCritical','monsterCritical'].includes(e.category)?8:3;
  textLabel(e.text,e.x,y,e.color,e.size||18);
- if(['critical','monsterCritical'].includes(e.category)){
+ if(['critical','magicCritical','monsterCritical'].includes(e.category)){
    ctx.shadowBlur=3;
    textLabel('CRIT!',e.x,y-25,'#fff6ca',12);
  }
@@ -1318,7 +1325,7 @@ requestAnimationFrame(loop);
 window.addEventListener('beforeunload',()=>{if(p)save()});
 load();toggleMode('login');
 </script>
-<script src="./systems.js?v=194"></script>
+<script src="./systems.js?v=198"></script>
 <script src="./v09.js?v=197"></script>
 <script src="./v095.js?v=197"></script>
 <script src="./v096.js?v=196"></script>

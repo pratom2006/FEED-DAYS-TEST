@@ -227,8 +227,10 @@ function fdApplySkill(id,sk,lvl,cost,isSupport,targets,now){
    for(const t of targets){
      if(!fdPlayerHit(t))continue;
      const magic=sk.type.includes('เวท'),raw=fdSkillRawDamage(sk,lvl,p,attackPower(),magic&&typeof fd95MagicBonus==='function'?fd95MagicBonus():0);
-     const dmg=magic?Math.max(1,Math.round(raw)):fdPhysicalDamage(raw,t,p);
-     t.hp-=dmg;if(typeof window.fd96MarkMonsterHit==='function')window.fd96MarkMonsterHit(t);pushCombatNumber(t.x,t.y-26,dmg,sk.type.includes('เวท')?'magic':'physical');
+     const critical=fdPlayerCritical(t,p);
+     const hitDamage=raw*(critical?fdSkillCritMultiplier(magic,p):1);
+     const dmg=magic?Math.max(1,Math.round(hitDamage)):fdPhysicalDamage(hitDamage,t,p);
+     t.hp-=dmg;if(typeof window.fd96MarkMonsterHit==='function')window.fd96MarkMonsterHit(t);pushCombatNumber(t.x,t.y-26,dmg,magic?(critical?'magicCritical':'magic'):(critical?'critical':'physical'));
      if(typeof window.fdCombatVfx!=='function'||!window.fdCombatVfx(id,p.x,p.y,t.x,t.y,undefined,skillRate))effects.push({kind:'swing',x:t.x,y:t.y,life:fallbackFxMs,max:fallbackFxMs,color:'#8ae2ff'});
      if(t.hp<=0)killEnemy(t);
    }
