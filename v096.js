@@ -357,7 +357,7 @@ function drawEnemy(m){
  // King artwork: retain the old boss ring, HP, target and level indicators.
  if(m.boss&&m.name==='ราชาสไลม์'&&typeof window.fdSlimeDraw==='function'){
    const {x,y}=m;
-   ctx.save();ctx.globalAlpha=.45;circle(x,y+17,24,'#0a1926');ctx.globalAlpha=1;
+   ctx.save();ctx.globalAlpha=.45;ctx.fillStyle='#0a1926';ctx.beginPath();ctx.ellipse(x,y+17,24,8,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
    ctx.strokeStyle='#ffd37b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,39,0,Math.PI*2);ctx.stroke();ctx.restore();
    if(window.fdSlimeDraw(m,ctx)){
      rect(x-35,y-99,70,7,'#283744');
@@ -380,7 +380,7 @@ function drawEnemy(m){
  const wave=Math.sin(Date.now()/360+x)*2;
  ctx.save();
  ctx.globalAlpha=.45;
- circle(x,y+17,m.boss&&m.name==='ราชาสไลม์'?24:r+4,'#0a1926');
+ if(m.boss&&m.name==='ราชาสไลม์'){ctx.fillStyle='#0a1926';ctx.beginPath();ctx.ellipse(x,y+17,24,8,0,0,Math.PI*2);ctx.fill();}else circle(x,y+17,r+4,'#0a1926');
  ctx.globalAlpha=1;
  circle(x,y+wave,r,m.color||'#8cc6a2');
  ctx.fillStyle='#ffffff44';ctx.beginPath();ctx.arc(x-r*.35,y-r*.25,r*.29,0,Math.PI*2);ctx.fill();
