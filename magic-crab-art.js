@@ -52,7 +52,7 @@
  function drawDeath(d,ctx,now){
   const phase=Math.floor((now-d.start)/deathMs);if(phase<0||phase>=4)return;
   const x=d.x,y=d.y+17,size=68,f=(now-d.start-phase*deathMs)/deathMs;
-  ctx.save();ctx.globalAlpha=[1,.8,.45,.15][phase];const rx=20*[1,.85,.65,.3][phase];deathEllipse(ctx,x,y,rx,rx/3,'rgba(16,37,48,0.25)');ctx.globalAlpha=1;
+  ctx.save();ctx.globalAlpha=[1,.8,.45,.15][phase];const rx=28*[1,.85,.65,.3][phase];deathEllipse(ctx,x,y,rx,rx/3,'rgba(16,37,48,0.25)');ctx.globalAlpha=1;
   if(phase<3){
    const w=size*[1,.9,.72][phase],h=size*[.96,.72,.43][phase],shake=phase===0?(Math.floor((now-d.start)/45)%2?2:-2):0;
    ctx.globalAlpha=phase===2?.7:1;
@@ -95,7 +95,7 @@
    else{attacks.delete(e);phase=-1;}
   }
   const size=68,w=size*sx,h=size*sy;
-  ctx.save();ctx.fillStyle='rgba(16,37,48,0.25)';ctx.beginPath();ctx.ellipse(e.x,e.y+17,20,20/3,0,0,Math.PI*2);ctx.fill();
+  ctx.save();ctx.fillStyle='rgba(16,37,48,0.25)';ctx.beginPath();ctx.ellipse(e.x,e.y+17,28,28/3,0,0,Math.PI*2);ctx.fill();
   ctx.imageSmoothingEnabled=true;ctx.drawImage(atlas,frame*128,s.row*128,128,128,e.x+ox-w/2,e.y+17+oy-h*120/128,w,h);
   // Small pulsing crystal highlight on the shell while idle.
   if(phase<0&&now-s.moved>200){
