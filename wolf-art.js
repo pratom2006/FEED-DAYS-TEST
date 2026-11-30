@@ -41,6 +41,24 @@
   for(let i=deaths.length-1;i>=0;i--)if(deaths[i].owner!==owner||now-deaths[i].start>=deathMs*4)deaths.splice(i,1);
   if(deaths.length>=24)deaths.shift();deaths.push({owner,x:e.x,y:e.y,row:attacks.get(e)?.row??states.get(e)?.row??0,start:now});attacks.delete(e);
  };
+ // Option C: recoil, roll onto the side, settle, then dissolve.
+ // Use the side-facing native sprite during the roll, with no alpha masking.
+ function drawFall(g,d,phase,f){
+  const side=[1,2,3,4].includes(d.row)?-1:1;
+  const row=phase===0?d.row:side<0?2:6;
+  const frame=[0,1,2,0][phase];
+  const sx=[1,1.02,1.04,1.04][phase],sy=[1,.97,.62,.38][phase];
+  const angle=side*[0,-.32,.68,.12][phase],lift=[0,7,2,0][phase];
+  const x=d.x+side*[0,4,10,11][phase]+(phase===0?(Math.floor(f*4)%2?2:-2):0);
+  const y=d.y+17;
+  const w=size*sx,h=size*sy;
+  // Rotate about the visible body's middle, not the padded cell center.
+  const bodyCenter=-h*(feet[row][frame]/192-.36);
+  g.save();g.translate(x,y+bodyCenter-lift);g.rotate(angle);
+  g.imageSmoothingEnabled=true;
+  g.drawImage(atlas,frame*192,row*192,192,192,-w/2,-h*.36,w,h);
+  g.restore();
+ }
  window.fdWolfDrawDeaths=function(owner,g,visible){
   const now=performance.now();
   for(let i=deaths.length-1;i>=0;i--){const d=deaths[i],phase=Math.floor((now-d.start)/deathMs);
@@ -48,7 +66,7 @@
    if(phase<0||!visible(d.x,d.y,110))continue;
    const f=(now-d.start-phase*deathMs)/deathMs,alpha=phase===3?1-f:1;
    g.save();g.globalAlpha=alpha;shadow(g,d.x,d.y+17,[1,.95,.85,.75][phase]);
-   if(ready())sprite(g,d.x+(phase===0?(Math.floor(f*4)%2?2:-2):0),d.y+17,d.row,[0,1,2,2][phase],[1,1.02,1.1,1.1][phase],[1,.78,.40,.32][phase]);
+   if(ready())drawFall(g,d,phase,f);
    else ellipse(g,d.x,d.y+10,22,7,'#626780');
    g.restore();
   }

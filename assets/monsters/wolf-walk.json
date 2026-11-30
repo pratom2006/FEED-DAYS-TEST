@@ -68,5 +68,6 @@
   "ecoFPS": 6,
   "attackFrameMs": 110,
   "deathFrameMs": 220,
-  "source": "approved 32-frame sheet; scaled down with padding, no background color removal; code-driven attack, breathing and death"
+  "source": "approved 32-frame sheet; scaled down with padding, no background color removal; code-driven attack, breathing and death",
+  "deathAnimation": "C: recoil, side roll, settle, fade; visual transforms of approved walk sprites"
 }
