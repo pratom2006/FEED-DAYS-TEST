@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 const ZONES={
- meadow:{name:'🌿 ทุ่งเขียวคราม · Lv18–32',w:2300,h:1500,level:[18,32],count:32,biome:'meadow',
+ meadow:{name:'🌿 ทุ่งเขียวคราม · Lv18–32',w:2300,h:1295,level:[18,32],count:32,biome:'meadow',
    mobs:[
     {name:'กระต่ายเขา',emoji:'🐇',mood:'normal',level:19,hp:125,atk:9,xp:300,coin:45,color:'#d7cba2',speed:23},
     {name:'กวางเรืองแสง',emoji:'🦌',mood:'peaceful',level:24,hp:210,atk:13,xp:510,coin:65,color:'#88c5c9',speed:35},
@@ -58,11 +58,11 @@ function extendMaps(){
  const gate=(x,y,side,to,label,color='#a9eddb')=>({x,y,side,to,label,color});
  // Existing town + three legacy areas remain reachable exactly as before.
  MAP_PORTALS.right.push({...gate(1597,513,'east','meadow','🌿 ทุ่ง Lv18–32'),radius:30});
- MAP_PORTALS.meadow=[gate(48,750,'west','right','หุบเขาหมาป่า'),gate(2252,750,'east','ruins','🏛️ ซากนคร Lv30–48','#e4c19c')];
+ MAP_PORTALS.meadow=[{...gate(FD_MEADOW_GATES[0].x,FD_MEADOW_GATES[0].y,'west','right','หุบเขาหมาป่า'),radius:32},{...gate(FD_MEADOW_GATES[1].x,FD_MEADOW_GATES[1].y,'east','ruins','🏛️ ซากนคร Lv30–48','#e4c19c'),radius:32}];
  MAP_PORTALS.ruins=[gate(48,900,'west','meadow','ทุ่งเขียวคราม'),gate(2832,900,'east','ashlands','🌋 แดนเถ้า Lv45–65','#f6b38d')];
  MAP_PORTALS.ashlands=[gate(48,1050,'west','ruins','ซากนครอาคม')];
  MAP_ENTRIES.right.meadow={x:1480,y:553};
- MAP_ENTRIES.meadow={right:{x:164,y:750},ruins:{x:2136,y:750},default:{x:164,y:750}};
+ MAP_ENTRIES.meadow={right:FD_MEADOW_ENTRY,ruins:FD_MEADOW_EAST_ENTRY,default:FD_MEADOW_ENTRY};
  MAP_ENTRIES.ruins={meadow:{x:170,y:900},ashlands:{x:2690,y:900},default:{x:170,y:900}};
  MAP_ENTRIES.ashlands={ruins:{x:164,y:1050},default:{x:164,y:1050}};
 }
@@ -71,7 +71,7 @@ function configureWorld(){
  if(!p)return;
  const z=ZONES[p.map];
  WORLD.w=p.map==='town'?FD_TOWN_W:p.map==='left'?FD_FOREST_W:p.map==='bottom'?FD_BEACH_W:p.map==='right'?FD_VALLEY_W:(z?.w||960);WORLD.h=p.map==='town'?FD_TOWN_H:p.map==='left'?FD_FOREST_H:p.map==='bottom'?FD_BEACH_H:p.map==='right'?FD_VALLEY_H:(z?.h||600);
- if(p.map==='town')fdTownEnsurePosition(p);if(p.map==='left')fdForestEnsurePosition(p);if(p.map==='bottom')fdBeachEnsurePosition(p);if(p.map==='right')fdValleyEnsurePosition(p);
+ if(p.map==='town')fdTownEnsurePosition(p);if(p.map==='left')fdForestEnsurePosition(p);if(p.map==='bottom')fdBeachEnsurePosition(p);if(p.map==='right')fdValleyEnsurePosition(p);if(p.map==='meadow')fdMeadowEnsurePosition(p);
  if(Number.isFinite(p.x))p.x=clamp(p.x,25,WORLD.w-25);
  if(Number.isFinite(p.y))p.y=clamp(p.y,38,WORLD.h-36);
  aiAccumulator=0;
@@ -85,7 +85,7 @@ function nearGate(x,y){
  return (MAP_PORTALS[p?.map]||[]).some(g=>Math.hypot(g.x-x,g.y-y)<130);
 }
 function findSpawn(spec,around=null){
- if(p.map==='left')return fdForestSpawn(around,p);if(p.map==='bottom')return fdBeachSpawn(around,p);if(p.map==='right')return fdValleySpawn(around,p);
+ if(p.map==='left')return fdForestSpawn(around,p);if(p.map==='bottom')return fdBeachSpawn(around,p);if(p.map==='right')return fdValleySpawn(around,p);if(p.map==='meadow')return fdMeadowSpawn(around,p);
  let x=0,y=0;
  for(let attempt=0;attempt<24;attempt++){
   if(around){x=clamp(around.x+(Math.random()-.5)*550,95,WORLD.w-95);
@@ -96,7 +96,7 @@ function findSpawn(spec,around=null){
  return {x,y};
 }
 function makeMob(spec,x,y,boss=false){
- if(p.map==='left'){const q=fdForestSafeMob({x,y},boss?null:p);x=q.x;y=q.y;}else if(p.map==='bottom'){const q=fdBeachSafeMob({x,y},boss?null:p);x=q.x;y=q.y;}else if(p.map==='right'){const q=fdValleySafeMob({x,y},boss?null:p);x=q.x;y=q.y;}
+ if(p.map==='left'){const q=fdForestSafeMob({x,y},boss?null:p);x=q.x;y=q.y;}else if(p.map==='bottom'){const q=fdBeachSafeMob({x,y},boss?null:p);x=q.x;y=q.y;}else if(p.map==='right'){const q=fdValleySafeMob({x,y},boss?null:p);x=q.x;y=q.y;}else if(p.map==='meadow'){const q=fdMeadowSafeMob({x,y},boss?null:p);x=q.x;y=q.y;}
  const e={uid:guid(),name:spec.name,emoji:spec.emoji||'👾',
   mood:spec.mood||'normal',group:spec.name,level:spec.level||1,
   hp:spec.hp,max:spec.hp,atk:spec.atk,damageType:fdMonsterDamageType(spec),armor:fdMonsterArmor({...spec,boss}),hit:fdMonsterHIT({...spec,boss}),flee:fdMonsterFLEE({...spec,boss}),crit:fdMonsterCRIT({...spec,boss}),critRes:fdMonsterCRITRes({...spec,boss}),xp:spec.xp,coin:spec.coin,color:spec.color,
@@ -137,8 +137,8 @@ function spawnInitial(){
  while(enemies.length<z.count){spawnOne(chooseSpec(z))}
 
  if(z.boss){
-  const x=p.map==='left'?665:p.map==='bottom'?1110:p.map==='right'?1385:ZONES[p.map]?WORLD.w*.72:WORLD.w*.62;
-  const y=p.map==='left'?685:p.map==='bottom'?440:p.map==='right'?253:ZONES[p.map]?WORLD.h*.6:WORLD.h*.77;
+  const x=p.map==='left'?665:p.map==='bottom'?1110:p.map==='right'?1385:p.map==='meadow'?fdMeadowPoint(1140,580).x:ZONES[p.map]?WORLD.w*.72:WORLD.w*.62;
+  const y=p.map==='left'?685:p.map==='bottom'?440:p.map==='right'?253:p.map==='meadow'?fdMeadowPoint(1140,580).y:ZONES[p.map]?WORLD.h*.6:WORLD.h*.77;
   enemies.push(makeMob(z.boss,x,y,true));
  }
  updateMinimap(true);
@@ -157,7 +157,7 @@ function markHit(mon){
   // Peaceful mobs defend the SAME species nearby as a pack.
   for(const other of enemies){
    if(other.fd96&&other.hp>0&&other.mood==='peaceful'&&other.group===mon.group&&
-      dist(mon,other)<265&&fdValleyCombatClear(mon,other)){other.aggroUntil=now+10500}
+      dist(mon,other)<265&&fdWorldCombatClear(mon,other)){other.aggroUntil=now+10500}
   }
  }else if(mon.mood==='aggressive'){
   mon.aggroUntil=now+10500;
@@ -169,7 +169,7 @@ function moveToward(e,x,y,speed,seconds){
  const dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);
  if(d<3)return;
  const step=Math.min(d,speed*seconds);
- if(p.map==='left'){fdForestSlide(e,dx/d*step,dy/d*step);return;}if(p.map==='bottom'){fdBeachSlide(e,dx/d*step,dy/d*step);return;}if(p.map==='right'){fdValleyTravel(e,{x,y},step);return;}
+ if(p.map==='left'){fdForestSlide(e,dx/d*step,dy/d*step);return;}if(p.map==='bottom'){fdBeachSlide(e,dx/d*step,dy/d*step);return;}if(p.map==='right'){fdValleyTravel(e,{x,y},step);return;}if(p.map==='meadow'){fdMeadowTravel(e,{x,y},step);return;}
  e.x=clamp(e.x+dx/d*step,35,WORLD.w-35);
  e.y=clamp(e.y+dy/d*step,48,WORLD.h-48);
 }
@@ -183,7 +183,7 @@ function monsterTick(dt){
   if(m.hp<=0||!m.fd96)continue;
   const d=dist(m,p);
   let moveElapsed=elapsed;
-  if(p.map==='right'&&d>360&&!perfVisibleInCamera(m.x,m.y,90)&&now>=m.aggroUntil&&now>=m.hitUntil){
+  if((p.map==='right'||p.map==='meadow')&&d>360&&!perfVisibleInCamera(m.x,m.y,90)&&now>=m.aggroUntil&&now>=m.hitUntil){
    const interval=d>650?750:250;
    if(m.fdValleyAIAt&&now-m.fdValleyAIAt<interval)continue;
    moveElapsed=Math.min(interval/1000,Math.max(elapsed,(now-(m.fdValleyAIAt||now))/1000));
@@ -225,7 +225,7 @@ function monsterTick(dt){
   }
   const normalCanFight=m.mood==='normal'&&now<m.hitUntil;
   const isThreat=alerted||normalCanFight;
-  if(isThreat&&d<=62&&(p.map!=='left'||fdForestLineClear(m,p))&&(p.map!=='bottom'||fdBeachLineClear(m,p))&&fdValleyCombatClear(m,p)&&now-m.lastAttack>=Math.max(1100,1950-(m.level||1)*7)){
+  if(isThreat&&d<=62&&(p.map!=='left'||fdForestLineClear(m,p))&&(p.map!=='bottom'||fdBeachLineClear(m,p))&&fdWorldCombatClear(m,p)&&now-m.lastAttack>=Math.max(1100,1950-(m.level||1)*7)){
    m.lastAttack=now;
    if(typeof fdMobHitsCompanion==='function'&&fdMobHitsCompanion(m))continue;
    if(fdPlayerEvades(m))continue;
@@ -239,7 +239,7 @@ function monsterTick(dt){
    }
   }
  }
- if(now-mapLastPaint>=(p.map==='right'?330:190))updateMinimap();
+ if(now-mapLastPaint>=((p.map==='right'||p.map==='meadow')?330:190))updateMinimap();
 }
 function scheduleRespawn(dead,map){
  if(!p||!dead)return;
@@ -342,6 +342,7 @@ function chunkFor(map,cx,cy){
  return surface;
 }
 function drawLandscape(map){
+ if(map==='meadow')return fdMeadowDrawGround(map);
  if(!ZONES[map])return false;
  const z=ZONES[map],scale=view.scale||1;
  const left=clamp(Math.floor((-view.x/scale)/CHUNK),0,Math.ceil(z.w/CHUNK)-1);
@@ -481,7 +482,7 @@ function drawEnemy(m){
 }
 function updateMinimap(force=false){
  if(!p||!mapUIOpen||!mapCanvasCtx)return;
- const now=Date.now();if(!force&&now-mapLastPaint<(p.map==='right'?330:180))return;
+ const now=Date.now();if(!force&&now-mapLastPaint<((p.map==='right'||p.map==='meadow')?330:180))return;
  mapLastPaint=now;
  const width=mapCanvas.width,height=mapCanvas.height;
  const z=ZONES[p.map],colors=z?COLORS[z.biome]:null;
@@ -491,6 +492,7 @@ function updateMinimap(force=false){
  if(p.map==='left'&&fdForestImage.complete&&fdForestImage.naturalWidth)mapCanvasCtx.drawImage(fdForestImage,0,0,width,height);
  if(p.map==='bottom'&&fdBeachImage.complete&&fdBeachImage.naturalWidth)mapCanvasCtx.drawImage(fdBeachImage,0,0,width,height);
  if(p.map==='right'&&fdValleyImage.complete&&fdValleyImage.naturalWidth)mapCanvasCtx.drawImage(fdValleyImage,0,0,width,height);
+ if(p.map==='meadow'&&fdMeadowImage.complete&&fdMeadowImage.naturalWidth)mapCanvasCtx.drawImage(fdMeadowImage,0,0,width,height);
  mapCanvasCtx.strokeStyle='#d7e4d22b';mapCanvasCtx.lineWidth=1;
  for(let i=1;i<5;i++){
   mapCanvasCtx.beginPath();mapCanvasCtx.moveTo(width*i/5,0);mapCanvasCtx.lineTo(width*i/5,height);mapCanvasCtx.stroke();
