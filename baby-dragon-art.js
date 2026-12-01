@@ -10,8 +10,9 @@
  const seatX=[0,9,15,10,0,-10,-15,-9],seatY=[-30,-33,-32,-35,-32,-35,-32,-33];
  function shadow(g,x,y,size,k=1){g.fillStyle='rgba(16,37,48,0.25)';const r=size*.30*k;g.beginPath();g.ellipse(x,y,r,r/3,0,0,Math.PI*2);g.fill();}
  function sprite(g,img,x,y,row,f,w,h){g.imageSmoothingEnabled=true;g.drawImage(img,f*192,row*192,192,192,x-w/2,y-h*feet[row][f]/192,w,h);}
- const mountSize=e=>e.owner?.activeMount===e.id?116:72;
- const riding=e=>!!(e.owner?.riding&&e.owner.activeMount===e.id);
+ const isMob=e=>!!e&&!e.boss&&e.name==='ลูกมังกรอัคคี';
+ const mountSize=e=>isMob(e)?92:e.owner&&e.owner.activeMount===e.id?116:72;
+ const riding=e=>!!(!isMob(e)&&e.owner?.riding&&e.owner.activeMount===e.id);
  window.fdDragonAttack=(e,target)=>{
   if(!e||!target)return;const dx=target.x-e.x,dy=target.y-e.y,d=Math.hypot(dx,dy);if(!Number.isFinite(d))return;
   attacks.set(e,{start:performance.now(),row:d>.01?rowFor(dx,dy):states.get(e)?.row??0,angle:d>.01?Math.atan2(dy,dx):Math.PI/2,reach:Math.min(1,d/40)});
@@ -45,6 +46,20 @@
   return true;
  };
  window.fdDragonSeat=owner=>{const s=owner&&seats.get(owner);return s&&owner.riding&&owner.activeMount===s.id&&owner.map===s.map&&performance.now()-s.at<200?s:null;};
+ window.fdDragonMonsterAttack=(e,target)=>{if(isMob(e))window.fdDragonAttack(e,target);};
+ window.fdDragonMonsterDraw=(e,g)=>isMob(e)&&window.fdDragonDraw(e,g);
+ const deaths=[],seen=new WeakSet();
+ window.fdDragonMonsterClear=()=>{deaths.length=0;};
+ window.fdDragonMonsterDeath=(e,owner)=>{
+  if(!isMob(e)||!owner||owner.map!=='ashlands'||seen.has(e))return;
+  seen.add(e);const now=performance.now();
+  for(let i=deaths.length-1;i>=0;i--)if(deaths[i].owner!==owner||now-deaths[i].data.start>=deathMs*4)deaths.splice(i,1);
+  if(deaths.length>=24)deaths.shift();
+  deaths.push({owner,map:owner.map,data:window.fdDragonPetSnapshot(e)});
+ };
+ window.fdDragonMonsterDrawDeaths=(owner,g,visible)=>{
+  const now=performance.now();for(let i=deaths.length-1;i>=0;i--){const d=deaths[i],a=d.data;if(d.owner!==owner||d.map!==owner.map||now-a.start>=deathMs*4){deaths.splice(i,1);continue;}if(visible(a.x,a.y,130))window.fdDragonPetRenderFall(a,g,now);}
+ };
  window.fdDragonPetSnapshot=e=>{const d={x:e.x,y:e.y,row:attacks.get(e)?.row??states.get(e)?.row??0,start:performance.now(),ms:deathMs,size:mountSize(e),mounted:riding(e)};attacks.delete(e);states.delete(e);if(e.owner)seats.delete(e.owner);return d;};
  window.fdDragonPetRenderFall=(d,g,now)=>{
   const age=now-d.start,phase=Math.floor(age/deathMs);if(phase<0||phase>=4)return;const img=source();if(!img)return;

@@ -419,6 +419,17 @@ function drawEnemy(m){
    if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-r-6,y-86,r*2+12,13)}
    return true;
  }
+ // Fire dragon uses the companion atlas without sharing entity animation state.
+ if(window.fdDragonMonsterDraw?.(m,ctx)){
+   const {x,y}=m,r=30;
+   rect(x-r-3,y-83,(r+3)*2,7,'#283744');
+   rect(x-r,y-81,r*2*clamp(m.hp/m.max,0,1),3,'#f17e7b');
+   const mood=MOOD[m.mood]||MOOD.normal;
+   textLabel(m.name+' · Lv.'+(m.level||1),x,y-94,'#fff4d7',11);
+   textLabel(mood.symbol,x+r+5,y-81,mood.color,10);
+   if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-r-6,y-86,r*2+12,13)}
+   return true;
+ }
  // Wolf King: independent gold atlas, existing boss properties.
  if(m.boss&&m.name==='ราชาหมาป่า'&&window.fdWolfDraw?.(m,ctx)){
    const {x,y}=m,r=38;
