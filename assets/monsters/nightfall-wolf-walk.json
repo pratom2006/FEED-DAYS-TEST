@@ -1,0 +1,23 @@
+{
+  "image": "nightfall-wolf-walk.webp",
+  "cellWidth": 192,
+  "cellHeight": 192,
+  "columns": 4,
+  "rows": 8,
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "footBaseline": 182,
+  "walkFPS": 10,
+  "ecoWalkFPS": 7,
+  "attackFrameMs": 110,
+  "fallFrameMs": 220,
+  "notes": "Approved 1024x1536 RGB source; checkerboard isolated with chroma mask, rows 5-7 mirrored, uniform scale 0.7652, no upscaling. Attack and fall use visual transforms; combat unchanged."
+}
