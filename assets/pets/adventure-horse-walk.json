@@ -1,0 +1,45 @@
+{
+  "image": "adventure-horse-walk.webp",
+  "cellWidth": 192,
+  "cellHeight": 192,
+  "columns": 4,
+  "rows": 8,
+  "footAnchor": 182,
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "walkFPS": 8,
+  "mountedFPS": 12,
+  "ecoWalkFPS": 6,
+  "ecoMountedFPS": 8,
+  "attackFrameMs": 120,
+  "deathFrameMs": 220,
+  "seatOffsetsX": [
+    0,
+    9,
+    13,
+    10,
+    0,
+    -10,
+    -13,
+    -9
+  ],
+  "seatOffsetsY": [
+    -29,
+    -32,
+    -32,
+    -34,
+    -30,
+    -34,
+    -32,
+    -32
+  ],
+  "notes": "Approved original 32 frames; alpha background cleaned, resized down and padded; run/attack/fall derived from walk art, approximate rider anchors only"
+}

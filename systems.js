@@ -560,7 +560,8 @@ function fdPetBody(c,index,mount=false){
    return;
  }
  if(window.fdSmallPetDraw?.(c,a,ctx,p)){
-   const width=34,labelY=y-(c.species==='slime'?31:c.species==='fox'?54:45);
+   const mountedHorse=c.species==='horse'&&mount&&p.riding&&p.activeMount===c.id;
+   const width=mount?46:34,labelY=mountedHorse?y+19:y-(c.species==='slime'?31:c.species==='fox'?54:c.species==='horse'?(mount?100:60):45);
    textLabel(c.name.slice(0,15),x,labelY,'#fff5c8',10);
    rect(x-width/2,labelY+6,width,4,'#173746');
    rect(x-width/2,labelY+6,width*clamp(c.hp/fdPetMaxHP(c),0,1),4,'#6ed3a3');

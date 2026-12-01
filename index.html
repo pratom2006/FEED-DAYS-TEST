@@ -1210,6 +1210,8 @@ function drawNPC(n){
 
 function drawPlayer(){
  if(!p)return;
+ const horseSeat=window.fdHorseSeat?.(p);
+ ctx.save();if(horseSeat)ctx.translate(horseSeat.x,horseSeat.y);
  const x=p.x,y=p.y;
  const moving=Math.hypot(moveDir.x,moveDir.y)>.08||!!walkTarget;
  const anim=moving?Math.sin(Date.now()/94)*3:0;
@@ -1217,7 +1219,7 @@ function drawPlayer(){
  const armor=getEq(p.equip.armor),head=getEq(p.equip.head),right=getEq(p.equip.right),left=getEq(p.equip.left);
  const strongest=Math.max(0,...Object.values(p.equip).map(uid=>(getEq(uid)?.enh||0)));
  ctx.save();
- circle(x,y+21,21,'#091d3280');
+ if(!horseSeat)circle(x,y+21,21,'#091d3280');
  if(strongest>=10&&typeof window.fdRedBlackAura==='function')window.fdRedBlackAura(x,y,Date.now());
  else if(strongest>=7){
    let col=strongest>=10?'#ff354c':strongest===9?'#65caff':'#ffdc66';
@@ -1267,6 +1269,7 @@ function drawPlayer(){
  ctx.restore();
  textLabel(p.name,x,y-50-bob,'#fff5dc',13);
  textLabel('Lv.'+p.lvl,x,y-66-bob,'#f9df84',11);
+ ctx.restore();
 }
 
 function drawMonster(e){
@@ -1369,7 +1372,7 @@ load();toggleMode('login');
 <script src="./forest-environment-v208.js?v=208"></script>
 <script src="./beach-art-v216.js?v=224"></script>
 <script src="./valley-art-v225.js?v=227"></script>
-<script src="./systems.js?v=233"></script>
+<script src="./systems.js?v=234"></script>
 <script src="./v09.js?v=227"></script>
 <script src="./v095.js?v=197"></script>
 <script src="./v096.js?v=230"></script>
@@ -1383,6 +1386,7 @@ load();toggleMode('login');
 <script src="./crab-king-art.js?v=1"></script>
 <script src="./wolf-art.js?v=6"></script>
 <script src="./magic-fox-art.js?v=1"></script>
-<script src="./small-pet-art.js?v=2"></script>
+<script src="./adventure-horse-art.js?v=1"></script>
+<script src="./small-pet-art.js?v=3"></script>
 </body>
 </html>

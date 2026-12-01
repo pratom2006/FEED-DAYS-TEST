@@ -2,12 +2,12 @@
 (()=>{
  'use strict';
  const proxies=new WeakMap(),casts=new WeakMap(),falls=[],auras=[];
- const cfg={slime:{name:'สไลม์',scale:.83,rx:15,draw:'fdSlimeDraw',attack:'fdSlimeAttack',snapshot:'fdSlimePetSnapshot',fall:'fdSlimePetRenderFall',color:'#7aefac'},crab:{name:'ปูเวท',scale:.82,rx:28,draw:'fdMagicCrabDraw',attack:'fdMagicCrabAttack',snapshot:'fdCrabPetSnapshot',fall:'fdCrabPetRenderFall',color:'#c18aff'},fox:{name:'จิ้งจอกเวท',scale:1,rx:20,draw:'fdFoxDraw',attack:'fdFoxAttack',snapshot:'fdFoxPetSnapshot',fall:'fdFoxPetRenderFall',color:'#7aefac'}};
+ const cfg={slime:{name:'สไลม์',scale:.83,rx:15,draw:'fdSlimeDraw',attack:'fdSlimeAttack',snapshot:'fdSlimePetSnapshot',fall:'fdSlimePetRenderFall',color:'#7aefac'},crab:{name:'ปูเวท',scale:.82,rx:28,draw:'fdMagicCrabDraw',attack:'fdMagicCrabAttack',snapshot:'fdCrabPetSnapshot',fall:'fdCrabPetRenderFall',color:'#c18aff'},fox:{name:'จิ้งจอกเวท',scale:1,rx:20,draw:'fdFoxDraw',attack:'fdFoxAttack',snapshot:'fdFoxPetSnapshot',fall:'fdFoxPetRenderFall',color:'#7aefac'},horse:{name:'ม้าผจญภัย',scale:1,rx:22,draw:'fdHorseDraw',attack:'fdHorseAttack',snapshot:'fdHorsePetSnapshot',fall:'fdHorsePetRenderFall',color:'#ffe2a0'}};
  const config=c=>c&&Object.prototype.hasOwnProperty.call(cfg,c.species)?cfg[c.species]:null;
  function proxy(c,a,owner){
   const k=config(c);if(!k||!a||!owner||!Number.isFinite(a.x)||!Number.isFinite(a.y))return null;
   let e=proxies.get(c);
-  if(!e||e.owner!==owner||e.map!==owner.map||Math.hypot(a.x-e.x,a.y-e.y)>90){e={name:k.name,boss:false,owner,map:owner.map,x:a.x,y:a.y};proxies.set(c,e);}
+  if(!e||e.owner!==owner||e.map!==owner.map||Math.hypot(a.x-e.x,a.y-e.y)>90){e={name:k.name,boss:false,id:c.id,owner,map:owner.map,x:a.x,y:a.y};proxies.set(c,e);}
   e.x=a.x;e.y=a.y;return e;
  }
  function scaleAt(g,x,y,k){g.translate(x,y+17);g.scale(k,k);g.translate(-x,-y-17);}
