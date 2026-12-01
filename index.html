@@ -170,6 +170,9 @@ html,body{height:100%;height:100dvh;overscroll-behavior:none}
 </style>
 </head>
 <body>
+<div id="fdSaveGuard" class="hide" role="alertdialog" aria-modal="true" aria-labelledby="fdSaveGuardTitle" style="position:fixed;inset:0;z-index:10000;background:#07121df5;display:grid;place-items:center;padding:20px;overflow:auto">
+ <div class="panel stack"><h2 id="fdSaveGuardTitle">⚠️ ป้องกันข้อมูลสูญหาย</h2><p id="fdSaveGuardMessage" class="notice"></p><button id="fdSaveMemory" class="button gold">ส่งออกความคืบหน้าในหน่วยความจำ</button><button id="fdSaveDisk" class="button">ดาวน์โหลดเซฟที่บันทึกอยู่</button><button id="fdSavePrevious" class="button">ดาวน์โหลดสำเนาก่อนหน้า (ถ้ามี)</button><button id="fdSaveRetry" class="button ghost">ลองบันทึกอีกครั้ง</button><small>ไฟล์มีข้อมูลบัญชีทดลองและตัวละคร เก็บไว้เป็นส่วนตัว อย่าเผยแพร่หรืออัปโหลดสาธารณะ เมื่อมีเซฟขัดแย้ง ให้เก็บทั้งสองไฟล์ก่อนโหลดหน้าใหม่</small></div>
+</div>
 <section id="login" class="screen">
   <div class="glow"></div>
   <div class="panel stack">
@@ -178,6 +181,7 @@ html,body{height:100%;height:100dvh;overscroll-behavior:none}
     <label class="stack" style="gap:4px"><b>ID ผู้เล่น</b><input id="loginId" class="input" type="text" maxlength="20" placeholder="ตั้งชื่อ ID 3–20 ตัวอักษร" autocomplete="username" /></label>
     <label class="stack" style="gap:4px"><b>Password</b><input id="loginPass" class="input" type="password" maxlength="60" placeholder="รหัสผ่านสำหรับทดสอบอย่างน้อย 4 ตัว" autocomplete="off" /></label>
     <button id="authGo" class="button gold full">เข้าสู่ระบบ</button><div id="authErr" class="err"></div>
+    <div class="line" style="flex-wrap:wrap"><button id="fdExportLogin" class="button ghost sm">💾 ส่งออกเซฟ</button><button id="fdExportPreviousLogin" class="button ghost sm">สำเนาก่อนหน้า</button></div><small>ไฟล์สำรองเก็บไว้เป็นส่วนตัว มีข้อมูลบัญชีทดลองและตัวละคร</small>
     <p class="notice" style="margin:0">⚠️ เวอร์ชันทดลองทำงานแบบออฟไลน์บนอุปกรณ์นี้เท่านั้น ID/Password นี้ไม่ใช่บัญชีออนไลน์จริง และโปรดอย่าใช้รหัสผ่านจริงของคุณ ข้อมูลจะอยู่ในเบราว์เซอร์ของอุปกรณ์นี้ การเข้ารหัสรหัสผ่านนี้เป็นเพียงตัวจำลองสำหรับทดลอง ไม่ใช่ระบบบัญชีปลอดภัยสำหรับเปิดให้ผู้เล่นสมัครจริง</p>
   </div>
 </section>
@@ -482,8 +486,73 @@ function fdHITValue(ch=p){return FD_DEX_TIMING.baseHit+Math.floor(fdExtraDEX(ch)
 function fdDEXCastMs(baseMs,ch=p){return baseMs>0?Math.max(FD_DEX_TIMING.minCastMs,baseMs-Math.floor(fdExtraDEX(ch)/FD_DEX_TIMING.castStep)):0}
 function fdPlayerHit(target,ch=p){if(Math.random()*100<fdHitChancePct(fdHITValue(ch),fdMonsterFLEE(target)))return true;effects.push({x:target.x,y:target.y-30,text:'พลาด!',life:650,max:650,color:'#d5e0ed'});return false}
 function defense(){return fdAGIDefenseBonus(p)+fdSTRDefense(p)+fdVITDefense(p)+Object.values(p.equip).reduce((sum,uid)=>{let it=uid?getEq(uid):null;return sum+(it?((it.def||0)+it.enh+it.stars):0)},0)}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('บันทึกไม่ได้: โหมด Private อาจปิดการบันทึก')}}
-function load(){try{let raw=localStorage.getItem(KEY);if(raw){let val=JSON.parse(raw);if(val?.accounts)db=val}}catch(e){console.warn(e)}}
+// Stability: keep the original save key/format for compatibility with existing characters.
+const FD_SAVE_BACKUP=KEY+'_previous_good';
+let fdSaveBase=null,fdSaveReady=false,fdSaveBlocked=false,fdBackupAttempted=false,fdSavePaused=false;
+function fdValidSave(raw){
+ if(raw===null)return true;
+ try{const v=JSON.parse(raw);return !!v&&typeof v==='object'&&!!v.accounts&&typeof v.accounts==='object'&&!Array.isArray(v.accounts)&&Object.values(v.accounts).every(a=>a&&typeof a==='object'&&Array.isArray(a.characters)&&a.characters.length===6)}catch(e){return false}
+}
+function fdSaveWarning(message,blocked=false){
+ if(blocked)fdSaveBlocked=true;
+ const box=$('fdSaveGuard'),msg=$('fdSaveGuardMessage');
+ if(msg)msg.textContent=message;
+ if(box)box.classList.remove('hide');
+ if($('fdSaveRetry'))$('fdSaveRetry').disabled=fdSaveBlocked;
+ if($('fdSaveMemory'))$('fdSaveMemory').disabled=!fdSaveReady;
+ if(p&&!gamePaused){gamePaused=true;fdSavePaused=true;heldAttackPointer=null;walkTarget=null;moveDir={x:0,y:0}}
+}
+function fdSaveRecovered(){
+ $('fdSaveGuard')?.classList.add('hide');
+ if(fdSavePaused){fdSavePaused=false;if(p&&!document.hidden){showPauseOverlay()}}
+}
+function save(){
+ if(!fdSaveReady||fdSaveBlocked)return false;
+ try{
+  const current=localStorage.getItem(KEY);
+  if(current!==fdSaveBase){fdSaveWarning('พบข้อมูลบันทึกจากอีกแท็บหรือมีการเปลี่ยนแปลงภายนอก เกมหยุดบันทึกเพื่อป้องกันการเขียนทับ กรุณาส่งออกข้อมูลแล้วโหลดหน้าใหม่',true);return false}
+  const next=JSON.stringify(db);
+  if(!fdValidSave(next)){fdSaveWarning('ข้อมูลในหน่วยความจำไม่ผ่านการตรวจสอบ จึงไม่เขียนทับเซฟเดิม',true);return false}
+  if(next!==current){
+   // One previous known-good snapshot per page session, best effort. Do not double the writes every tick.
+   if(!fdBackupAttempted&&current!==null){
+    try{localStorage.setItem(FD_SAVE_BACKUP,current)}catch(e){console.warn('FEED DAYS: previous snapshot backup unavailable',e)}
+    fdBackupAttempted=true;
+   }
+   if(localStorage.getItem(KEY)!==current){fdSaveWarning('พบการบันทึกจากอีกแท็บ กรุณาส่งออกข้อมูลและโหลดใหม่',true);return false}
+   localStorage.setItem(KEY,next);fdSaveBase=next;
+  }
+  fdSaveRecovered();return true;
+ }catch(e){console.warn('FEED DAYS save failed',e);fdSaveWarning('บันทึกไม่สำเร็จ ความคืบหน้าล่าสุดยังอาจอยู่ในหน่วยความจำเท่านั้น กรุณาส่งออกไฟล์สำรองก่อนปิดหน้า แล้วลองบันทึกใหม่');return false}
+}
+function load(){
+ try{
+  const raw=localStorage.getItem(KEY);
+  if(!fdValidSave(raw)){fdSaveWarning('เซฟเดิมอ่านไม่ได้หรือโครงสร้างไม่ถูกต้อง ระบบจะไม่เขียนทับ กรุณาดาวน์โหลดเซฟเดิมและไฟล์สำรองก่อนแก้ไข',true);return false}
+  if(raw!==null)db=JSON.parse(raw);
+  fdSaveBase=raw;fdSaveReady=true;return true;
+ }catch(e){console.warn('FEED DAYS load failed',e);fdSaveWarning('ไม่สามารถอ่านพื้นที่บันทึกได้ กรุณาตรวจสอบสิทธิ์เบราว์เซอร์และโหลดหน้าใหม่',true);return false}
+}
+function fdDownloadSave(kind){
+ try{
+  const raw=kind==='memory'?(fdSaveReady?JSON.stringify(db):null):localStorage.getItem(kind==='previous'?FD_SAVE_BACKUP:KEY);
+  if(raw===null){alert('ยังไม่มีไฟล์บันทึกประเภทนี้');return}
+  const blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='feed-days-'+kind+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }catch(e){alert('ส่งออกข้อมูลไม่สำเร็จ: '+e.message)}
+}
+window.addEventListener('storage',e=>{
+ if(e.storageArea===localStorage&&(e.key===KEY||e.key===null)&&fdSaveReady&&!fdSaveBlocked){
+  try{if(localStorage.getItem(KEY)!==fdSaveBase)fdSaveWarning('เซฟถูกเปลี่ยนจากอีกแท็บ กรุณาส่งออกข้อมูลและโหลดหน้าใหม่เพื่อป้องกันการเขียนทับ',true)}catch(err){fdSaveWarning('ไม่สามารถตรวจสอบข้อมูลจากอีกแท็บได้',true)}
+ }
+});
+$('fdSaveRetry').onclick=()=>save();
+$('fdSaveMemory').onclick=()=>fdDownloadSave('memory');
+$('fdSaveDisk').onclick=()=>fdDownloadSave('saved');
+$('fdSavePrevious').onclick=()=>fdDownloadSave('previous');
+$('fdExportLogin').onclick=()=>fdDownloadSave('saved');
+$('fdExportPreviousLogin').onclick=()=>fdDownloadSave('previous');
 function account(){return db.accounts[accountId]}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function error(s){$('authErr').textContent=s}
@@ -514,7 +583,7 @@ function sha256(str){
  return h.map(v=>v.toString(16).padStart(8,'0')).join('');
 }
 async function hash(pass,salt){return sha256(salt+'|'+pass)}
-$('authGo').onclick=async()=>{let id=$('loginId').value.trim(),pass=$('loginPass').value;error('');if(!/^\S{3,20}$/u.test(id)||pass.length<4){error('กรอก ID 3–20 ตัว และรหัสผ่านอย่างน้อย 4 ตัว');return}try{if(mode==='register'){if(db.accounts[id]){error('ID นี้มีแล้ว');return}let salt=guid();db.accounts[id]={salt,digest:await hash(pass,salt),characters:Array(6).fill(null),sharedBank:{items:[],coins:0}};save();}else{let a=db.accounts[id];if(!a||a.digest!==await hash(pass,a.salt)){error('ID หรือ Password ไม่ถูกต้อง');return}}accountId=id;selectedSlot=-1;renderChars();showScreen('chars');$('loginPass').value='';}catch(e){error(e.message)}};
+$('authGo').onclick=async()=>{let id=$('loginId').value.trim(),pass=$('loginPass').value;error('');if(!/^\S{3,20}$/u.test(id)||pass.length<4){error('กรอก ID 3–20 ตัว และรหัสผ่านอย่างน้อย 4 ตัว');return}try{if(mode==='register'){if(db.accounts[id]){error('ID นี้มีแล้ว');return}let salt=guid();db.accounts[id]={salt,digest:await hash(pass,salt),characters:Array(6).fill(null),sharedBank:{items:[],coins:0}};if(!save()){delete db.accounts[id];error('สร้างบัญชีไม่สำเร็จ: ไม่สามารถบันทึกข้อมูล');return}}else{let a=db.accounts[id];if(!a||a.digest!==await hash(pass,a.salt)){error('ID หรือ Password ไม่ถูกต้อง');return}}accountId=id;selectedSlot=-1;renderChars();showScreen('chars');$('loginPass').value='';}catch(e){error(e.message)}};
 $('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')$('authGo').click()});
 function renderChars(){let a=account();$('accountName').textContent='ID: '+accountId+' · สร้างได้ 6 ตัวละคร';$('charSlots').innerHTML=a.characters.map((ch,i)=>`<button class="slot ${ch?'on':''} ${selectedSlot===i?'active':''}" data-i="${i}">${ch?`<div class="miniChar">${ch.gender==='male'?'🧑‍🎤':'👩‍🎤'}</div><b>${esc(ch.name)}</b><span class="lvl">Lv.${ch.lvl}</span>`:`<span class="plus">＋</span><b>ช่องที่ ${i+1}</b><span class="lvl">สร้างตัวละคร</span>`}</button>`).join('');$('charSlots').querySelectorAll('.slot').forEach(el=>el.onclick=()=>{let i=Number(el.dataset.i);if(!a.characters[i])openCreate(i);else{selectedSlot=i;renderChars();}});$('play').disabled=selectedSlot<0;$('selectedInfo').textContent=selectedSlot>=0?'เลือก: '+a.characters[selectedSlot].name:'แตะตัวละคร หรือเครื่องหมาย + เพื่อสร้าง';}
 $('logout').onclick=()=>{accountId=null;selectedSlot=-1;showScreen('login')};
@@ -1365,6 +1434,7 @@ function loop(t){
 }
 requestAnimationFrame(loop);
 window.addEventListener('beforeunload',()=>{if(p)save()});
+window.addEventListener('pagehide',()=>{if(p)save()});
 load();toggleMode('login');
 </script>
 <script src="./town-art-v200.js?v=205"></script>
@@ -1375,7 +1445,7 @@ load();toggleMode('login');
 <script src="./meadow-art-v237.js?v=246"></script>
 <script src="./ruins-art-v246.js?v=252"></script>
 <script src="./systems.js?v=257"></script>
-<script src="./v09.js?v=252"></script>
+<script src="./v09.js?v=258-stability"></script>
 <script src="./v095.js?v=197"></script>
 <script src="./v096.js?v=257"></script>
 <script src="./combat-art.js?v=187"></script>
