@@ -1,29 +1,49 @@
-/* FEED DAYS: Ancient Stone Golem — approved eight-direction walk atlas. */
+/* FEED DAYS: Ancient Stone Golem — eight-direction walk and ground smash. */
 (()=>{
 'use strict';
 const ROWS=[6,7,0,1,2,3,4,5], CELL=256, SIZE=144, FRAME_MS=230;
-const states=new WeakMap();
-let atlas=null;
-function source(){
- if(!atlas){atlas=new Image();atlas.onload=()=>{if(typeof perfForceRender!=='undefined')perfForceRender=true;};atlas.src='./assets/monsters/ancient-stone-golem-walk.webp?v=250';}
- return atlas.complete&&atlas.naturalWidth===1024&&atlas.naturalHeight===2048?atlas:null;
+const states=new WeakMap(), attacks=new WeakMap();
+let atlas=null, attackAtlas=null;
+const eligible=e=>!!e&&!e.boss&&e.name==='โกเลมหินโบราณ';
+const rowFor=(dx,dy)=>ROWS[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+function makeImage(path){const img=new Image();img.onload=()=>{if(typeof perfForceRender!=='undefined')perfForceRender=true;};img.src=path;return img;}
+function source(attack=false){
+ const img=attack?(attackAtlas??=makeImage('./assets/monsters/ancient-stone-golem-attack.webp?v=251')):(atlas??=makeImage('./assets/monsters/ancient-stone-golem-walk.webp?v=250'));
+ return img.complete&&img.naturalWidth===1024&&img.naturalHeight===2048?img:null;
+}
+window.fdGolemAttack=(e,target)=>{
+ if(!eligible(e)||!target)return;const dx=target.x-e.x,dy=target.y-e.y;if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
+ const dist=Math.hypot(dx,dy),angle=dist>.01?Math.atan2(dy,dx):Math.PI/2;
+ attacks.set(e,{start:performance.now(),row:dist>.01?rowFor(dx,dy):(states.get(e)?.row??0),angle});
+};
+function fx(g,x,y,age){
+ const t=Math.max(0,Math.min(1,(age-440)/500));if(t>=1)return;
+ g.save();g.translate(x,y);g.globalAlpha=(1-t)*.85;
+ const r=9+t*45;g.strokeStyle='#62ff32';g.lineWidth=3*(1-t)+.5;g.beginPath();g.ellipse(0,0,r,r*.34,0,0,Math.PI*2);g.stroke();
+ g.strokeStyle='#ecffc0';g.lineWidth=1;g.beginPath();g.ellipse(0,0,r*.77,r*.26,0,0,Math.PI*2);g.stroke();
+ for(let i=0;i<6;i++){const a=i*Math.PI/3+.3,dx=Math.cos(a)*(9+25*t),dy=Math.sin(a)*(5+10*t)-Math.sin(t*Math.PI)*(14+i%3*4);g.fillStyle=i%2?'#8f8067':'#c0ae87';g.beginPath();g.moveTo(dx-2,dy);g.lineTo(dx,dy-3);g.lineTo(dx+3,dy-1);g.lineTo(dx+2,dy+2);g.closePath();g.fill();}
+ g.restore();
 }
 window.fdGolemDraw=(e,g)=>{
- if(!e||e.boss||e.name!=='โกเลมหินโบราณ')return false;
- const img=source();if(!img)return false;
+ if(!eligible(e))return false;
+ const img=source();if(!img)return false;const atk=source(true);
  const now=performance.now();
  let s=states.get(e);
  if(!s){s={x:e.x,y:e.y,row:0,last:now,moved:-Infinity,start:now};states.set(e,s);}
  const dx=e.x-s.x,dy=e.y-s.y;
  if(now-s.last>500||dx*dx+dy*dy>8100){s.moved=-Infinity;s.start=now;}
- else if(dx*dx+dy*dy>.0025){if(now-s.moved>320)s.start=now;s.row=ROWS[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];s.moved=now;}
+ else if(dx*dx+dy*dy>.0025){if(now-s.moved>320)s.start=now;s.row=rowFor(dx,dy);s.moved=now;}
  s.x=e.x;s.y=e.y;s.last=now;
- const moving=now-s.moved<=320,f=moving?Math.floor((now-s.start)/FRAME_MS)%4:1;
+ const moving=now-s.moved<=320;let f=moving?Math.floor((now-s.start)/FRAME_MS)%4:1,chosen=img;
+ const a=attacks.get(e),age=a?now-a.start:-1;
+ if(a&&age>=940)attacks.delete(e);
+ else if(a&&age>=0){s.row=a.row;if(atk){chosen=atk;f=age<180?0:age<440?1:age<620?2:3;}}
  const y=e.y+17;
  g.save();
  g.fillStyle='rgba(16,37,48,.25)';g.beginPath();g.ellipse(e.x,y,30,10,0,0,Math.PI*2);g.fill();
  g.imageSmoothingEnabled=true;
- g.drawImage(img,f*CELL,s.row*CELL,CELL,CELL,e.x-SIZE/2,y-SIZE*240/CELL,SIZE,SIZE);
+ g.drawImage(chosen,f*CELL,s.row*CELL,CELL,CELL,e.x-SIZE/2,y-SIZE*240/CELL,SIZE,SIZE);
+ if(a&&atk&&age>=440&&age<940)fx(g,e.x+Math.cos(a.angle)*22,y+Math.sin(a.angle)*12,age);
  g.restore();return true;
 };
 })();

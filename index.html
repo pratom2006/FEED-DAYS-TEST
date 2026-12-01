@@ -471,7 +471,7 @@ function fdMonsterFLEE(m){
  return FD_HIT_MATCHUP.monsterBaseFlee+extra*rate;
 }
 function fdPlayerEvades(attacker){
- if(p&&p.hp>0){window.fdSlimeAttack?.(attacker,p);window.fdWaveTurtleAttack?.(attacker,p);window.fdMagicCrabAttack?.(attacker,p);window.fdFireCrabAttack?.(attacker,p);window.fdCrabKingAttack?.(attacker,p);window.fdWolfAttack?.(attacker,p);window.fdDragonMonsterAttack?.(attacker,p);window.fdRabbitAttack?.(attacker,p);window.fdDeerAttack?.(attacker,p);window.fdNightWolfAttack?.(attacker,p);window.fdShadowLordAttack?.(attacker,p);}
+ if(p&&p.hp>0){window.fdSlimeAttack?.(attacker,p);window.fdWaveTurtleAttack?.(attacker,p);window.fdMagicCrabAttack?.(attacker,p);window.fdFireCrabAttack?.(attacker,p);window.fdCrabKingAttack?.(attacker,p);window.fdWolfAttack?.(attacker,p);window.fdDragonMonsterAttack?.(attacker,p);window.fdRabbitAttack?.(attacker,p);window.fdDeerAttack?.(attacker,p);window.fdNightWolfAttack?.(attacker,p);window.fdShadowLordAttack?.(attacker,p);window.fdGolemAttack?.(attacker,p);}
  if(!p||p.hp<=0||Math.random()*100<fdHitChancePct(fdMonsterHIT(attacker),fdFLEEValue(p)))return false;
  effects.push({x:p.x,y:p.y-30,text:'หลบหลีก!',life:650,max:650,color:'#99f3db'});
  return true;
@@ -1394,7 +1394,7 @@ load();toggleMode('login');
 <script src="./luminous-deer-art.js?v=1"></script>
 <script src="./nightfall-wolf-art.js?v=1"></script>
 <script src="./shadow-wolf-lord-art.js?v=1"></script>
-<script src="./ancient-stone-golem-art.js?v=250"></script>
+<script src="./ancient-stone-golem-art.js?v=251"></script>
 <script src="./small-pet-art.js?v=5"></script>
 </body>
 </html>
