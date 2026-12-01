@@ -449,7 +449,7 @@ function fdLootPriority(c){
 }
 function fdCompanionStrike(c,foe,damage,kind){
  const now=Date.now(),spec=FD_WOLVES[c.species],pos=fdCompanionPosition(c);
- fdWolfAttackAt.set(c,now);window.fdWolfPetAttack?.(c,pos,foe);
+ fdWolfAttackAt.set(c,now);window.fdWolfPetAttack?.(c,pos,foe);window.fdSmallPetAttack?.(c,pos,foe,p);
  if(spec&&c.species!=='wolf'&&c.skills.includes(spec.skill)&&now>=(fdWolfSkillAt.get(c)||0)&&c.mp>=5){
    c.mp-=5;fdWolfSkillAt.set(c,now+3000);
    damage=Math.round(damage*(['wolfFire','wolfVolt','wolfCrimson'].includes(c.species)?1.25:1.15));
@@ -511,12 +511,12 @@ function fdTickPets(dt){
      fdPetGainExp(c,4);fdCompanionStrike(c,foe,Math.floor(fdPetPower(c)*1.7),'mount');save();continue;
    }
    if(c.skills.includes('heal')&&p.hp/maxHP()<.65&&c.mp>=cost){
-     c.mp-=cost;const heal=fdReceiveHeal(Math.round(15+fdPetPower(c)*.7),p);
+     c.mp-=cost;const heal=fdReceiveHeal(Math.round(15+fdPetPower(c)*.7),p);window.fdSmallPetCast?.(c,a,p,p,'heal');
      pushCombatNumber(p.x,p.y-40,heal,'petHeal',(c.icon||'🐾')+'💚');
      c.lastAttack=now+2500;fdPetGainExp(c,2);refreshHUD();continue;
    }
    if(c.skills.includes('buff')&&p.petBuffUntil<now&&c.mp>=cost){
-     c.mp-=cost;p.petBuffUntil=now+10000;
+     c.mp-=cost;p.petBuffUntil=now+10000;window.fdSmallPetCast?.(c,a,p,p,'buff');
      effects.push({x:p.x,y:p.y-42,text:'✨ บัฟ',life:850,max:850,color:'#d2f2a5'});
      c.lastAttack=now+2600;fdPetGainExp(c,2);continue;
    }
@@ -540,7 +540,7 @@ function fdMobHitsCompanion(mob,preferred=null){
  window.fdSlimeAttack?.(mob,a);window.fdWaveTurtleAttack?.(mob,a);window.fdMagicCrabAttack?.(mob,a);window.fdFireCrabAttack?.(mob,a);window.fdCrabKingAttack?.(mob,a);window.fdWolfAttack?.(mob,a);
  pushCombatNumber(a.x,a.y-20,dmg,'monsterPet');
  if(c.hp<=0){
-   window.fdWolfPetFall?.(c,a,p,p.activeMount===c.id);
+   window.fdWolfPetFall?.(c,a,p,p.activeMount===c.id);window.fdSmallPetFall?.(c,a,p);
    c.hp=0;c.knockedUntil=Date.now()+FD_PET_COOLDOWN;
    p.activePets=p.activePets.filter(id=>id!==c.id);
    if(p.activeMount===c.id){p.activeMount=null;p.riding=false}
@@ -554,6 +554,13 @@ function fdPetBody(c,index,mount=false){
  if(window.fdWolfPetDraw?.(c,a,ctx,mount,p)){
    const mounted=mount&&p.riding&&p.activeMount===c.id;
    const width=mount?46:34,labelY=mounted?y+18:y-(mount?92:53);
+   textLabel(c.name.slice(0,15),x,labelY,'#fff5c8',10);
+   rect(x-width/2,labelY+6,width,4,'#173746');
+   rect(x-width/2,labelY+6,width*clamp(c.hp/fdPetMaxHP(c),0,1),4,'#6ed3a3');
+   return;
+ }
+ if(window.fdSmallPetDraw?.(c,a,ctx,p)){
+   const width=34,labelY=y-(c.species==='slime'?31:45);
    textLabel(c.name.slice(0,15),x,labelY,'#fff5c8',10);
    rect(x-width/2,labelY+6,width,4,'#173746');
    rect(x-width/2,labelY+6,width*clamp(c.hp/fdPetMaxHP(c),0,1),4,'#6ed3a3');

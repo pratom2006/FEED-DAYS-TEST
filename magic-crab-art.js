@@ -70,6 +70,8 @@
   }
   ctx.restore();
  }
+ window.fdCrabPetSnapshot=e=>({x:e.x,y:e.y,row:attacks.get(e)?.row??states.get(e)?.row??0,start:performance.now(),ms:deathMs});
+ window.fdCrabPetRenderFall=(d,g,now)=>drawDeath(d,g,now);
  window.fdMagicCrabDeathLayers=function(layers,owner,ctx,visible){
   const now=performance.now();
   for(let i=deaths.length-1;i>=0;i--){

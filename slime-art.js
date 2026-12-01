@@ -141,6 +141,9 @@
     }
     ctx.restore();
   }
+  // Companion snapshots share art, without entering the monster death queue.
+  window.fdSlimePetSnapshot=e=>({x:e.x,y:e.y,name:'สไลม์',king:false,row:attacks.get(e)?.row??states.get(e)?.row??0,start:performance.now(),ms:150});
+  window.fdSlimePetRenderFall=(d,g,now)=>drawDeath(d,g,now);
   window.fdSlimeDeathLayers=function(layers,owner,ctx,visible){
     const now=performance.now();
     for(let i=deaths.length-1;i>=0;i--){
