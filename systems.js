@@ -537,7 +537,7 @@ function fdMobHitsCompanion(mob,preferred=null){
  const dmg=Math.max(1,mob.atk-Math.floor(fdPetDefense(c)*.4));
  c.hp-=dmg;
  const a=fdCompanionPosition(c);
- window.fdSlimeAttack?.(mob,a);window.fdWaveTurtleAttack?.(mob,a);window.fdMagicCrabAttack?.(mob,a);window.fdFireCrabAttack?.(mob,a);window.fdCrabKingAttack?.(mob,a);window.fdWolfAttack?.(mob,a);window.fdDragonMonsterAttack?.(mob,a);window.fdRabbitAttack?.(mob,a);window.fdDeerAttack?.(mob,a);window.fdNightWolfAttack?.(mob,a);
+ window.fdSlimeAttack?.(mob,a);window.fdWaveTurtleAttack?.(mob,a);window.fdMagicCrabAttack?.(mob,a);window.fdFireCrabAttack?.(mob,a);window.fdCrabKingAttack?.(mob,a);window.fdWolfAttack?.(mob,a);window.fdDragonMonsterAttack?.(mob,a);window.fdRabbitAttack?.(mob,a);window.fdDeerAttack?.(mob,a);window.fdNightWolfAttack?.(mob,a);window.fdShadowLordAttack?.(mob,a);
  pushCombatNumber(a.x,a.y-20,dmg,'monsterPet');
  if(c.hp<=0){
    window.fdWolfPetFall?.(c,a,p,p.activeMount===c.id);window.fdSmallPetFall?.(c,a,p);

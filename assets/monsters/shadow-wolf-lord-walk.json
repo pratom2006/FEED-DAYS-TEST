@@ -1,0 +1,23 @@
+{
+  "image": "shadow-wolf-lord-walk.webp",
+  "cellWidth": 192,
+  "cellHeight": 192,
+  "columns": 4,
+  "rows": 8,
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "footBaseline": 183,
+  "walkFPS": 8,
+  "ecoWalkFPS": 6,
+  "attackFrameMs": 145,
+  "fallFrameMs": 260,
+  "notes": "Approved independent boss 1024x1536 RGBA source; per-frame alpha cleaned, rows 5-7 mirrored, uniform scale .735, no upscaling. Attack and fall use visual transforms; combat unchanged."
+}
