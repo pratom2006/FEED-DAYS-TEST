@@ -421,6 +421,17 @@ function drawEnemy(m){
    return true;
  }
  // Fire dragon uses the companion atlas without sharing entity animation state.
+ // Ancient Stone Golem: visual-only upgrade; retain existing ruins AI and stats.
+ if(window.fdGolemDraw?.(m,ctx)){
+   const {x,y}=m,r=34;
+   rect(x-r-3,y-127,(r+3)*2,7,'#283744');
+   rect(x-r,y-125,r*2*clamp(m.hp/m.max,0,1),3,'#f17e7b');
+   const mood=MOOD[m.mood]||MOOD.normal;
+   textLabel(m.name+' · Lv.'+(m.level||1),x,y-139,'#fff4d7',11);
+   textLabel(mood.symbol,x+r+5,y-125,mood.color,10);
+   if(targetEnemy===m.uid){ctx.strokeStyle='#fff3a8';ctx.lineWidth=2;ctx.strokeRect(x-r-6,y-130,r*2+12,13)}
+   return true;
+ }
  if(window.fdRabbitDraw?.(m,ctx)){
    const {x,y}=m,r=24;
    rect(x-r-3,y-58,(r+3)*2,7,'#283744');
