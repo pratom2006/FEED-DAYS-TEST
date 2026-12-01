@@ -1,4 +1,4 @@
-/* FEED DAYS: Ancient Stone Golem — eight-direction walk and ground smash. */
+/* FEED DAYS: Ancient Stone Golem — idle, walk, ground smash and death. */
 (()=>{
 'use strict';
 const ROWS=[6,7,0,1,2,3,4,5], CELL=256, SIZE=144, FRAME_MS=230;
@@ -49,6 +49,25 @@ window.fdGolemAttack=(e,target)=>{
  const dist=Math.hypot(dx,dy),angle=dist>.01?Math.atan2(dy,dx):Math.PI/2;
  attacks.set(e,{start:performance.now(),row:dist>.01?rowFor(dx,dy):(states.get(e)?.row??0),angle});
 };
+// Eight reusable 128px emerald masks, generated once from existing ready poses.
+const idleGlowMasks=new Map(), IDLE_STRETCH=[1,1.008,1.016,1.008], IDLE_LIGHT=[.08,.20,.34,.20];
+function idleGlow(img,row){
+ if(idleGlowMasks.has(row))return idleGlowMasks.get(row);
+ let mask=null;
+ try{
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.drawImage(img,0,row*CELL,CELL,CELL,0,0,128,128);
+  const data=g.getImageData(0,0,128,128),p=data.data;
+  for(let i=0;i<p.length;i+=4){
+   const r=p[i],green=p[i+1],b=p[i+2],a=p[i+3];
+   const weight=Math.max(0,Math.min(1,(green-Math.max(r,b)-34)/75))*Math.max(0,Math.min(1,(green-115)/90));
+   p[i]=177;p[i+1]=255;p[i+2]=110;p[i+3]=Math.round(a*weight);
+  }
+  g.putImageData(data,0,0);mask=c;
+ }catch(e){/* Browser restrictions: retain normal idle sprite. */}
+ idleGlowMasks.set(row,mask);return mask;
+}
 function fx(g,x,y,age){
  const t=Math.max(0,Math.min(1,(age-440)/500));if(t>=1)return;
  g.save();g.translate(x,y);g.globalAlpha=(1-t)*.85;
@@ -71,11 +90,19 @@ window.fdGolemDraw=(e,g)=>{
  const a=attacks.get(e),age=a?now-a.start:-1;
  if(a&&age>=940)attacks.delete(e);
  else if(a&&age>=0){s.row=a.row;if(atk){chosen=atk;f=age<180?0:age<440?1:age<620?2:3;}}
+ const idle=!!atk&&!moving&&!(a&&age>=0&&age<940);
+ if(idle){chosen=atk;f=0;}
+ const phase=Math.floor((now+((Math.round(e.x*7+e.y*11)%2000+2000)%2000))/500)%4;
+ const h=SIZE*(idle?IDLE_STRETCH[phase]:1);
  const y=e.y+17;
  g.save();
  g.fillStyle='rgba(16,37,48,.25)';g.beginPath();g.ellipse(e.x,y,30,10,0,0,Math.PI*2);g.fill();
  g.imageSmoothingEnabled=true;
- g.drawImage(chosen,f*CELL,s.row*CELL,CELL,CELL,e.x-SIZE/2,y-SIZE*240/CELL,SIZE,SIZE);
+ g.drawImage(chosen,f*CELL,s.row*CELL,CELL,CELL,e.x-SIZE/2,y-h*240/CELL,SIZE,h);
+ if(idle){
+  const mask=idleGlow(atk,s.row);
+  if(mask){g.save();g.globalAlpha*=IDLE_LIGHT[phase];g.drawImage(mask,e.x-SIZE/2,y-h*240/CELL,SIZE,h);g.restore();}
+ }
  if(a&&atk&&age>=440&&age<940)fx(g,e.x+Math.cos(a.angle)*22,y+Math.sin(a.angle)*12,age);
  g.restore();return true;
 };
