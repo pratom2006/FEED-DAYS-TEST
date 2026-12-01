@@ -3,7 +3,8 @@
 'use strict';
 const ROWS=[6,7,0,1,2,3,4,5], CELL=256, SIZE=144, FRAME_MS=230;
 const states=new WeakMap(), attacks=new WeakMap();
-let atlas=null, attackAtlas=null;
+let atlas=null, attackAtlas=null, deathAtlas=null;
+const deaths=[], deathSeen=new WeakSet();
 const eligible=e=>!!e&&!e.boss&&e.name==='โกเลมหินโบราณ';
 const rowFor=(dx,dy)=>ROWS[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
 function makeImage(path){const img=new Image();img.onload=()=>{if(typeof perfForceRender!=='undefined')perfForceRender=true;};img.src=path;return img;}
@@ -11,6 +12,38 @@ function source(attack=false){
  const img=attack?(attackAtlas??=makeImage('./assets/monsters/ancient-stone-golem-attack.webp?v=251')):(atlas??=makeImage('./assets/monsters/ancient-stone-golem-walk.webp?v=250'));
  return img.complete&&img.naturalWidth===1024&&img.naturalHeight===2048?img:null;
 }
+function deathSource(){
+ const img=deathAtlas??=makeImage('./assets/monsters/ancient-stone-golem-death.webp?v=252');
+ return img.complete&&img.naturalWidth===1024&&img.naturalHeight===2048?img:null;
+}
+window.fdGolemClear=()=>{deaths.length=0;};
+window.fdGolemDeath=(e,owner)=>{
+ if(!eligible(e)||owner?.map!=='ruins'||deathSeen.has(e))return;
+ deathSeen.add(e);deathSource();
+ const now=performance.now();
+ for(let i=deaths.length-1;i>=0;i--)if(deaths[i].owner!==owner||now-deaths[i].start>=1600)deaths.splice(i,1);
+ if(deaths.length>=24)deaths.shift();
+ deaths.push({owner,x:e.x,y:e.y,row:attacks.get(e)?.row??states.get(e)?.row??0,start:now});
+ attacks.delete(e);states.delete(e);
+};
+window.fdGolemDeathLayers=(layers,owner,g,visible)=>{
+ const now=performance.now();
+ for(let i=deaths.length-1;i>=0;i--){
+  const d=deaths[i],age=now-d.start;
+  if(d.owner!==owner||owner?.map!=='ruins'||age>=1600){deaths.splice(i,1);continue;}
+  if(age<0||!visible(d.x,d.y,160))continue;
+  const img=deathSource();if(!img)continue;
+  const frame=age<240?0:age<520?1:age<820?2:3;
+  const fade=age<1160?1:Math.max(0,1-(age-1160)/440),y=d.y+17;
+  layers.push({y,draw:()=>{
+   g.save();g.globalAlpha*=fade;g.fillStyle='rgba(16,37,48,.25)';
+   g.beginPath();g.ellipse(d.x,y,30,10,0,0,Math.PI*2);g.fill();
+   g.imageSmoothingEnabled=true;
+   g.drawImage(img,frame*CELL,d.row*CELL,CELL,CELL,d.x-SIZE/2,y-SIZE*240/CELL,SIZE,SIZE);
+   g.restore();
+  }});
+ }
+};
 window.fdGolemAttack=(e,target)=>{
  if(!eligible(e)||!target)return;const dx=target.x-e.x,dy=target.y-e.y;if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
  const dist=Math.hypot(dx,dy),angle=dist>.01?Math.atan2(dy,dx):Math.PI/2;
@@ -26,7 +59,7 @@ function fx(g,x,y,age){
 }
 window.fdGolemDraw=(e,g)=>{
  if(!eligible(e))return false;
- const img=source();if(!img)return false;const atk=source(true);
+ const img=source();if(!img)return false;const atk=source(true);deathSource();
  const now=performance.now();
  let s=states.get(e);
  if(!s){s={x:e.x,y:e.y,row:0,last:now,moved:-Infinity,start:now};states.set(e,s);}

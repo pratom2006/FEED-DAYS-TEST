@@ -518,7 +518,7 @@ function v09DropMonsterLoot(mon){
 }
 function v09KillEnemy(mon){
  const idx=enemies.findIndex(e=>e.uid===mon.uid);
- if(idx>=0){window.fdSlimeDeath?.(mon,p);window.fdWaveTurtleDeath?.(mon,p);window.fdMagicCrabDeath?.(mon,p);window.fdFireCrabDeath?.(mon,p);window.fdCrabKingDeath?.(mon,p);window.fdWolfDeath?.(mon,p);window.fdDragonMonsterDeath?.(mon,p);window.fdRabbitDeath?.(mon,p);window.fdDeerDeath?.(mon,p);window.fdNightWolfDeath?.(mon,p);window.fdShadowLordDeath?.(mon,p);enemies.splice(idx,1);}
+ if(idx>=0){window.fdSlimeDeath?.(mon,p);window.fdWaveTurtleDeath?.(mon,p);window.fdMagicCrabDeath?.(mon,p);window.fdFireCrabDeath?.(mon,p);window.fdCrabKingDeath?.(mon,p);window.fdWolfDeath?.(mon,p);window.fdDragonMonsterDeath?.(mon,p);window.fdRabbitDeath?.(mon,p);window.fdDeerDeath?.(mon,p);window.fdNightWolfDeath?.(mon,p);window.fdShadowLordDeath?.(mon,p);window.fdGolemDeath?.(mon,p);enemies.splice(idx,1);}
  p.coins+=mon.coin; // Keep the original v0.8 automatic coin reward until the owner decides.
  gainExp(mon.xp);
  if(p.quest.active&&!p.quest.done)p.quest.kills++;
