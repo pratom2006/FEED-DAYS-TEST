@@ -1,0 +1,23 @@
+{
+  "image": "luminous-deer-walk.webp",
+  "cellWidth": 192,
+  "cellHeight": 192,
+  "columns": 4,
+  "rows": 8,
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "footBaseline": 180,
+  "walkFPS": 8,
+  "ecoWalkFPS": 6,
+  "attackFrameMs": 120,
+  "fallFrameMs": 220,
+  "notes": "Approved 1024x1536 source, cleaned alpha and uniform 0.85 scale, no upscaling. Attack and fall use visual transforms; combat unchanged."
+}
