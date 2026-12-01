@@ -228,6 +228,7 @@ function monsterTick(dt){
   if(isThreat&&d<=62&&(p.map!=='left'||fdForestLineClear(m,p))&&(p.map!=='bottom'||fdBeachLineClear(m,p))&&fdWorldCombatClear(m,p)&&now-m.lastAttack>=Math.max(1100,1950-(m.level||1)*7)){
    m.lastAttack=now;
    if(typeof fdMobHitsCompanion==='function'&&fdMobHitsCompanion(m))continue;
+   window.fdStoneGuardianAttack?.(m,p);
    if(fdPlayerEvades(m))continue;
    const {damage,critical,magic}=fdIncomingMonsterDamage(m);
    p.hp-=damage;
