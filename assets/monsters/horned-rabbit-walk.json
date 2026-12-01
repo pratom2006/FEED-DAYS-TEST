@@ -1,0 +1,32 @@
+{
+  "image": "horned-rabbit-walk.webp",
+  "cellWidth": 192,
+  "cellHeight": 192,
+  "columns": 4,
+  "rows": 8,
+  "directions": [
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE",
+    "E",
+    "SE"
+  ],
+  "rowFootBaseline": [
+    176,
+    170,
+    171,
+    169,
+    173,
+    174,
+    173,
+    181
+  ],
+  "walkFPS": 9,
+  "ecoWalkFPS": 6,
+  "attackFrameMs": 110,
+  "fallFrameMs": 180,
+  "notes": "Approved 32 walking frames; attack and fall use visual transforms of walk frames; no combat change."
+}
