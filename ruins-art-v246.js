@@ -168,6 +168,37 @@ function fdRuinsTravel(actor,goal,step){
 }
 
 
-function fdRuinsDrawGround(map){if(map!=='ruins'||!fdRuinsImage.complete||!fdRuinsImage.naturalWidth)return false;ctx.drawImage(fdRuinsImage,0,0,FD_RUINS_W,FD_RUINS_H);return true}
+// Phase 2: eight extracted foreground objects, with matching clean-background patches.
+const FD_RUINS_LAYERS=[{"id":"crystal-nw","x":698,"y":218,"w":63,"h":126,"sy":2,"foot":329,"z":0},{"id":"crystal-ne","x":967,"y":219,"w":60,"h":124,"sy":135,"foot":329,"z":0},{"id":"crystal-sw","x":677,"y":465,"w":67,"h":132,"sy":266,"foot":578,"z":0},{"id":"crystal-se","x":983,"y":466,"w":66,"h":129,"sy":405,"foot":584,"z":0},{"id":"gate-north-pillar","x":183,"y":279,"w":65,"h":165,"sy":541,"foot":426,"z":0},{"id":"gate-south-pillar","x":307,"y":409,"w":65,"h":182,"sy":713,"foot":571,"z":0},{"id":"south-column","x":690,"y":658,"w":56,"h":121,"sy":902,"foot":758,"z":0},{"id":"west-tree","x":0,"y":127,"w":113,"h":182,"sy":1030,"foot":291,"z":0}],FD_RUINS_ATLAS_HALF=1217;
+const fdRuinsAtlas=new Image();fdRuinsAtlas.onload=()=>{perfForceRender=true};fdRuinsAtlas.src='./assets/maps/ruins-layers-sd-v246.webp?v=247';
+function fdRuinsLayersReady(){return fdRuinsAtlas.complete&&fdRuinsAtlas.naturalWidth===119&&fdRuinsAtlas.naturalHeight===2434}
+function fdRuinsAtlasDraw(g,sx,sy,sw,sh,dx,dy,dw,dh){g.drawImage(fdRuinsAtlas,sx,sy,sw,sh,dx,dy,dw,dh)}
+function fdRuinsLayerVisible(l){return perfVisibleInCamera((l.x+l.w/2)*FD_RUINS_S,(l.y+l.h/2)*FD_RUINS_S,Math.max(l.w,l.h)*FD_RUINS_S)}
+let fdRuinsAlpha=null;
+function fdRuinsReadAlpha(){if(fdRuinsAlpha!==null||!fdRuinsLayersReady())return;try{const c=document.createElement('canvas');c.width=119;c.height=1217;const g=c.getContext('2d',{willReadFrequently:true});fdRuinsAtlasDraw(g,0,1217,119,1217,0,0,119,1217);const rgba=g.getImageData(0,0,119,1217).data;fdRuinsAlpha=new Uint8Array(119*1217);for(let i=0;i<fdRuinsAlpha.length;i++)fdRuinsAlpha[i]=rgba[i*4+3]}catch(e){fdRuinsAlpha=false}}
+function fdRuinsOpacity(l,ch){
+ const s=FD_RUINS_S,x=ch.x/s,y=ch.y/s;
+ if((ch.y+FD_RUINS_FOOT)/s>=l.foot||x+18<l.x||x-18>l.x+l.w||y+16<l.y||y-32>l.y+l.h)return 1;
+ if(!fdRuinsAlpha)return .35;
+ for(const dx of [-12,0,12])for(const dy of [-25,-12,0,12]){const px=Math.round(x+dx-l.x),py=Math.round(y+dy-l.y);if(px>=0&&px<l.w&&py>=0&&py<l.h&&fdRuinsAlpha[(l.sy+py)*119+px]>96)return .35}return 1;
+}
+function fdRuinsDrawLayer(l){ctx.save();ctx.scale(FD_RUINS_S,FD_RUINS_S);ctx.globalAlpha=fdRuinsOpacity(l,p);fdRuinsAtlasDraw(ctx,0,l.sy+1217,l.w,l.h,l.x,l.y,l.w,l.h);ctx.restore()}
+function fdRuinsDrawGround(map){
+ if(map!=='ruins'||!fdRuinsImage.complete||!fdRuinsImage.naturalWidth)return false;
+ ctx.drawImage(fdRuinsImage,0,0,FD_RUINS_W,FD_RUINS_H);
+ if(fdRuinsLayersReady()){fdRuinsReadAlpha();ctx.save();ctx.scale(FD_RUINS_S,FD_RUINS_S);for(const l of FD_RUINS_LAYERS)if(fdRuinsLayerVisible(l))fdRuinsAtlasDraw(ctx,0,l.sy,l.w,l.h,l.x,l.y,l.w,l.h);ctx.restore()}
+ return true;
+}
+function fdRuinsDrawEntities(){
+ if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();
+ const layers=[];
+ if(fdRuinsLayersReady())for(const l of FD_RUINS_LAYERS)if(fdRuinsLayerVisible(l))layers.push({y:l.foot*FD_RUINS_S,draw:()=>fdRuinsDrawLayer(l)});
+ for(const mob of enemies)if(perfVisibleInCamera(mob.x,mob.y))layers.push({y:mob.y+17,draw:()=>{if(!(typeof window.fd96DrawEnemy==='function'&&window.fd96DrawEnemy(mob)))drawMonster(mob)}});
+ fdActivePets().forEach((c,i)=>{const q=fdCompanionPosition(c);layers.push({y:q.y+16,draw:()=>fdPetBody(c,i,false)})});
+ const mount=fdActiveMount();if(mount){const q=fdCompanionPosition(mount);layers.push({y:p.riding?p.y+FD_RUINS_FOOT-1:q.y+16,draw:()=>fdPetBody(mount,0,true)})}
+ layers.push({y:p.y+FD_RUINS_FOOT,draw:()=>{if(typeof window.fdDrawGuardAura==='function')window.fdDrawGuardAura();drawPlayer()}});
+ layers.sort((a,b)=>a.y-b.y);for(const l of layers)l.draw();
+}
+
 function fdRuinsDrawPortal(g){ctx.save();ctx.strokeStyle=g.color;ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(g.x,g.y+FD_RUINS_FOOT,25,12,0,0,Math.PI*2);ctx.stroke();ctx.restore();textLabel(g.label,g.x<150?140:g.x-70,g.y-32,'#fff4c5',14)}
 function fdRuinsDrawDebug(){if(!fdTownDebugCollision||p?.map!=='ruins')return;ctx.save();ctx.scale(FD_RUINS_S,FD_RUINS_S);ctx.lineWidth=1.5;const poly=(points,fill,stroke)=>{ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();ctx.stroke()};for(const f of FD_RUINS_FLOORS)poly(f.points,f.z?'#6b99ff44':'#5fe38820','#55dc8d');for(const s of FD_RUINS_STAIRS)poly(s.points,'#46e58566','#54ed98');for(const q of FD_RUINS_SOLIDS)poly(q,'#ff343455','#ff4545');for(const t of FD_RUINS_ROOTS){ctx.fillStyle='#ff9a3255';ctx.strokeStyle='#ff9a32';ctx.beginPath();ctx.ellipse(t.x,t.y,t.rx,t.ry,0,0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.restore();ctx.save();ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y+FD_RUINS_FOOT,FD_RUINS_RADIUS,0,Math.PI*2);ctx.stroke();textLabel('Z '+fdRuinsLevel(p).toFixed(2),p.x,p.y+48,'#fff',13);ctx.restore()}
