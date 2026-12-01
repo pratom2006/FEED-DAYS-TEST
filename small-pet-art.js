@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const proxies=new WeakMap(),casts=new WeakMap(),falls=[],auras=[];
- const cfg={slime:{name:'สไลม์',scale:.83,rx:15,draw:'fdSlimeDraw',attack:'fdSlimeAttack',snapshot:'fdSlimePetSnapshot',fall:'fdSlimePetRenderFall',color:'#7aefac'},crab:{name:'ปูเวท',scale:.82,rx:28,draw:'fdMagicCrabDraw',attack:'fdMagicCrabAttack',snapshot:'fdCrabPetSnapshot',fall:'fdCrabPetRenderFall',color:'#c18aff'},fox:{name:'จิ้งจอกเวท',scale:1,rx:20,draw:'fdFoxDraw',attack:'fdFoxAttack',snapshot:'fdFoxPetSnapshot',fall:'fdFoxPetRenderFall',color:'#7aefac'},horse:{name:'ม้าผจญภัย',scale:1,rx:22,draw:'fdHorseDraw',attack:'fdHorseAttack',snapshot:'fdHorsePetSnapshot',fall:'fdHorsePetRenderFall',color:'#ffe2a0'}};
+ const cfg={slime:{name:'สไลม์',scale:.83,rx:15,draw:'fdSlimeDraw',attack:'fdSlimeAttack',snapshot:'fdSlimePetSnapshot',fall:'fdSlimePetRenderFall',color:'#7aefac'},crab:{name:'ปูเวท',scale:.82,rx:28,draw:'fdMagicCrabDraw',attack:'fdMagicCrabAttack',snapshot:'fdCrabPetSnapshot',fall:'fdCrabPetRenderFall',color:'#c18aff'},fox:{name:'จิ้งจอกเวท',scale:1,rx:20,draw:'fdFoxDraw',attack:'fdFoxAttack',snapshot:'fdFoxPetSnapshot',fall:'fdFoxPetRenderFall',color:'#7aefac'},horse:{name:'ม้าผจญภัย',scale:1,rx:22,draw:'fdHorseDraw',attack:'fdHorseAttack',snapshot:'fdHorsePetSnapshot',fall:'fdHorsePetRenderFall',color:'#ffe2a0'},dragon:{name:'ลูกมังกร',scale:1,rx:22,draw:'fdDragonDraw',attack:'fdDragonAttack',snapshot:'fdDragonPetSnapshot',fall:'fdDragonPetRenderFall',color:'#ffcc69'}};
  const config=c=>c&&Object.prototype.hasOwnProperty.call(cfg,c.species)?cfg[c.species]:null;
  function proxy(c,a,owner){
   const k=config(c);if(!k||!a||!owner||!Number.isFinite(a.x)||!Number.isFinite(a.y))return null;

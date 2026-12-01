@@ -1210,7 +1210,7 @@ function drawNPC(n){
 
 function drawPlayer(){
  if(!p)return;
- const horseSeat=window.fdHorseSeat?.(p);
+ const horseSeat=window.fdDragonSeat?.(p)||window.fdHorseSeat?.(p);
  ctx.save();if(horseSeat)ctx.translate(horseSeat.x,horseSeat.y);
  const x=p.x,y=p.y;
  const moving=Math.hypot(moveDir.x,moveDir.y)>.08||!!walkTarget;
@@ -1372,7 +1372,7 @@ load();toggleMode('login');
 <script src="./forest-environment-v208.js?v=208"></script>
 <script src="./beach-art-v216.js?v=224"></script>
 <script src="./valley-art-v225.js?v=227"></script>
-<script src="./systems.js?v=234"></script>
+<script src="./systems.js?v=235"></script>
 <script src="./v09.js?v=227"></script>
 <script src="./v095.js?v=197"></script>
 <script src="./v096.js?v=230"></script>
@@ -1387,6 +1387,7 @@ load();toggleMode('login');
 <script src="./wolf-art.js?v=6"></script>
 <script src="./magic-fox-art.js?v=1"></script>
 <script src="./adventure-horse-art.js?v=1"></script>
-<script src="./small-pet-art.js?v=3"></script>
+<script src="./baby-dragon-art.js?v=1"></script>
+<script src="./small-pet-art.js?v=4"></script>
 </body>
 </html>
