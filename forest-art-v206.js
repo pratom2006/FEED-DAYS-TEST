@@ -199,5 +199,5 @@ function fdForestDrawDebug(){
  for(const t of FD_FOREST_ROOTS){ctx.fillStyle='#ff9a324c';ctx.strokeStyle='#ff9a32';ctx.beginPath();ctx.ellipse(t.x,t.y,t.rx,t.ry,0,0,Math.PI*2);ctx.fill();ctx.stroke()}
  ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y+FD_FOREST_FOOT,FD_FOREST_RADIUS,0,Math.PI*2);ctx.stroke();ctx.restore();
 }
-function fdWorldSetTarget(q){return p.map==='left'?fdForestSetTarget(q):p.map==='bottom'?fdBeachSetTarget(q):p.map==='right'?fdValleySetTarget(q):p.map==='meadow'?fdMeadowSetTarget(q):fdTownSetTarget(q)}
-function fdWorldWaypoint(q){return p.map==='left'?fdForestWaypoint(q):p.map==='bottom'?fdBeachWaypoint(q):p.map==='right'?fdValleyWaypoint(q):p.map==='meadow'?fdMeadowWaypoint(q):fdTownWaypoint(q)}
+function fdWorldSetTarget(q){return p.map==='left'?fdForestSetTarget(q):p.map==='bottom'?fdBeachSetTarget(q):p.map==='right'?fdValleySetTarget(q):p.map==='meadow'?fdMeadowSetTarget(q):p.map==='ruins'?fdRuinsSetTarget(q):fdTownSetTarget(q)}
+function fdWorldWaypoint(q){return p.map==='left'?fdForestWaypoint(q):p.map==='bottom'?fdBeachWaypoint(q):p.map==='right'?fdValleyWaypoint(q):p.map==='meadow'?fdMeadowWaypoint(q):p.map==='ruins'?fdRuinsWaypoint(q):fdTownWaypoint(q)}

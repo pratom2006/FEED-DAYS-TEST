@@ -128,7 +128,7 @@ function fdMeadowEnsurePosition(ch){if(ch.map==='meadow'&&(ch.fdMeadowMapVersion
 function fdMeadowSpawnValid(q,player){return !fdMeadowBlocked(q.x,q.y)&&FD_MEADOW_GATES.every(g=>Math.hypot(q.x-g.x,q.y-g.y)>145)&&(!player||Math.hypot(q.x-player.x,q.y-player.y)>135)}
 function fdMeadowSpawn(around=null,player=null){for(let i=0;i<100;i++){const q=around&&i<45?{x:clamp(around.x+(Math.random()-.5)*520,40,FD_MEADOW_W-40),y:clamp(around.y+(Math.random()-.5)*430,45,FD_MEADOW_H-45)}:{x:45+Math.random()*(FD_MEADOW_W-90),y:50+Math.random()*(FD_MEADOW_H-100)};if(fdMeadowSpawnValid(q,player))return q}const grid=fdMeadowGrid();for(let i=0;i<grid.length;i++){if(!grid[i])continue;const q=fdMeadowNode(i);if(fdMeadowSpawnValid(q,player))return q}return fdMeadowPoint(800,550)}
 function fdMeadowSafeMob(q,player){return fdMeadowSpawnValid(q,player)?q:fdMeadowSpawn(q,player)}
-function fdWorldCombatClear(a,b){return fdValleyCombatClear(a,b)&&(p?.map!=='meadow'||fdMeadowLineClear(a,b))}
+function fdWorldCombatClear(a,b){return fdValleyCombatClear(a,b)&&(p?.map!=='meadow'||fdMeadowLineClear(a,b))&&fdRuinsCombatClear(a,b)}
 const fdMeadowActorRoutes=new WeakMap();
 let fdMeadowQueue=[],fdMeadowQueueOwner=null,fdMeadowNextJob=0;
 function fdMeadowSyncQueue(){

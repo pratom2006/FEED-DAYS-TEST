@@ -402,7 +402,7 @@ function fdFollowPoint(c){
  const mount=p.activeMount===c.id,index=p.activePets.indexOf(c.id);
  const q={x:clamp(p.x+(mount?0:index===0?-52:52),25,WORLD.w-25),
  y:clamp(p.y+(mount?65:38),38,WORLD.h-36)};
- if((p.map==='left'&&(fdForestBlocked(q.x,q.y)||!fdForestLineClear(p,q)))||(p.map==='bottom'&&(fdBeachBlocked(q.x,q.y)||!fdBeachLineClear(p,q)))||(p.map==='right'&&(fdValleyBlocked(q.x,q.y)||!fdValleyLineClear(p,q)))||(p.map==='meadow'&&(fdMeadowBlocked(q.x,q.y)||!fdMeadowLineClear(p,q))))return {x:p.x,y:p.y};return q;
+ if((p.map==='left'&&(fdForestBlocked(q.x,q.y)||!fdForestLineClear(p,q)))||(p.map==='bottom'&&(fdBeachBlocked(q.x,q.y)||!fdBeachLineClear(p,q)))||(p.map==='right'&&(fdValleyBlocked(q.x,q.y)||!fdValleyLineClear(p,q)))||(p.map==='meadow'&&(fdMeadowBlocked(q.x,q.y)||!fdMeadowLineClear(p,q)))||(p.map==='ruins'&&(fdRuinsBlocked(q.x,q.y)||!fdRuinsLineClear(p,q))))return {x:p.x,y:p.y};return q;
 }
 function fdMotion(c){
  if(fdMotionOwner!==p||fdMotionMap!==p.map){
@@ -424,7 +424,7 @@ function fdMoveCompanion(a,goal,speed,dt,stop=0){
  a.moving=travel>.05;
  if(travel>0){
    if(Math.abs(goal.x-a.x)>.1)a.facing=goal.x<a.x?-1:1;
-   if(p.map==='left'){fdForestSlide(a,(goal.x-a.x)/d*travel,(goal.y-a.y)/d*travel);return;}if(p.map==='bottom'){fdBeachSlide(a,(goal.x-a.x)/d*travel,(goal.y-a.y)/d*travel);return;}if(p.map==='right'){fdValleyTravel(a,goal,travel);return;}if(p.map==='meadow'){fdMeadowTravel(a,goal,travel);return;}
+   if(p.map==='left'){fdForestSlide(a,(goal.x-a.x)/d*travel,(goal.y-a.y)/d*travel);return;}if(p.map==='bottom'){fdBeachSlide(a,(goal.x-a.x)/d*travel,(goal.y-a.y)/d*travel);return;}if(p.map==='right'){fdValleyTravel(a,goal,travel);return;}if(p.map==='meadow'){fdMeadowTravel(a,goal,travel);return;}if(p.map==='ruins'){fdRuinsTravel(a,goal,travel);return;}
    a.x=clamp(a.x+(goal.x-a.x)/d*travel,25,WORLD.w-25);
    a.y=clamp(a.y+(goal.y-a.y)/d*travel,38,WORLD.h-36);
  }
