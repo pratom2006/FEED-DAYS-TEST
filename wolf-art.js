@@ -87,7 +87,79 @@
   const a=attacks.get(e);if(a){phase=Math.floor((now-a.start)/attackFor(kind));if(phase>=0&&phase<4){const q=poses[phase];s.row=a.row;frame=q.frame;sx=q.sx;sy=q.sy;angle=a.angle;ox=Math.cos(angle)*q.reach*a.reach;oy=Math.sin(angle)*q.reach*a.reach-q.lift;}else{attacks.delete(e);phase=-1;}}
   g.save();shadow(g,e.x,e.y+17,kind===3?1.65:1);sprite(g,e.x+ox,e.y+17+oy,s.row,frame,sx,sy,kind);if(phase>=2)slash(g,e.x+ox,e.y+5+oy,angle,phase,kind);g.restore();return true;
  };
- window.fdWolfClearDeaths=()=>{deaths.length=0;};
+
+ // Companion art uses the monster's original atlas; derived palettes are bounded.
+ const petColors={
+  wolf:[0xff5360,0xffd34e],wolfIce:[0x67dbff,0x9ef5ff],wolfThunder:[0xa47aff,0xe0b6ff],
+  wolfFire:[0xff9030,0xffd458],wolfBlood:[0xcf2051,0xff426c],wolfStorm:[0x42c7ea,0xc1aeff],
+  wolfVolt:[0xffc23c,0xefd4ff],wolfCrimson:[0xf53b2d,0xff9845]
+ };
+ const petStates=new WeakMap(),petAttacks=new WeakMap(),petCache=new Map(),petFalls=[];
+ const isWolfPet=c=>!!c&&Object.prototype.hasOwnProperty.call(petColors,c.species);
+ const rgb=n=>[(n>>16)&255,(n>>8)&255,n&255];
+ function petSource(spec){
+  if(!ready())return null;
+  if(spec==='wolf')return atlas;
+  if(petCache.has(spec)){const a=petCache.get(spec);petCache.delete(spec);petCache.set(spec,a);return a;}
+  try{
+   const cv=document.createElement('canvas');cv.width=768;cv.height=1536;
+   const g=cv.getContext('2d',{willReadFrequently:true});if(!g)return null;
+   g.drawImage(atlas,0,0);const im=g.getImageData(0,0,768,1536),a=im.data;
+   const mark=rgb(petColors[spec][0]),eye=rgb(petColors[spec][1]);
+   for(let i=0;i<a.length;i+=4){
+    if(!a[i+3])continue;
+    const r=a[i],v=a[i+1],b=a[i+2];let color=null,k=0;
+    if(r>95&&r-v>42&&r-b>35&&v<r*.65&&b<r*.72){color=mark;k=Math.min(1,(r-Math.max(v,b))/85);}
+    else if(r>100&&v>85&&r-b>55&&v-b>45&&v>r*.67){color=eye;k=.92;}
+    if(color){const intensity=Math.min(1.2,.45+Math.max(r,v,b)/255*.7);for(let j=0;j<3;j++)a[i+j]=Math.round(a[i+j]*(1-k)+color[j]*intensity*k);}
+   }
+   g.putImageData(im,0,0);
+   if(petCache.size>=3){const key=petCache.keys().next().value;petCache.delete(key);}
+   petCache.set(spec,cv);return cv;
+  }catch(e){return null;}
+ }
+ function petSprite(g,img,x,y,row,frame,w,h){
+  g.imageSmoothingEnabled=true;g.drawImage(img,frame*192,row*192,192,192,x-w/2,y-h*feet[row][frame]/192,w,h);
+ }
+ window.fdWolfPetAttack=function(c,a,target){
+  if(!isWolfPet(c)||!a||!target)return;const dx=target.x-a.x,dy=target.y-a.y,d=Math.hypot(dx,dy);if(!Number.isFinite(d))return;
+  petAttacks.set(c,{start:performance.now(),row:d>.01?rowFor(dx,dy):petStates.get(c)?.row??0,angle:d>.01?Math.atan2(dy,dx):Math.PI/2,reach:Math.min(1,d/40)});
+ };
+ window.fdWolfPetDraw=function(c,a,g,mount,owner){
+  if(!isWolfPet(c)||!a||!owner)return false;const img=petSource(c.species);if(!img)return false;
+  const now=performance.now(),mounted=!!(mount&&owner.riding&&owner.activeMount===c.id),fps=typeof perfConfig==='function'&&perfConfig().fps===30?6:8;
+  let s=petStates.get(c);if(!s||s.owner!==owner||s.map!==owner.map||s.mounted!==mounted){s={owner,map:owner.map,mounted,x:a.x,y:a.y,row:a.facing===-1?2:0,last:now,moved:-Infinity,start:now};petStates.set(c,s);}
+  const dx=a.x-s.x,dy=a.y-s.y,d=Math.hypot(dx,dy);
+  if(now-s.last>280||d>90){s.moved=-Infinity;s.start=now;}
+  else if(d>.05){if(now-s.moved>200)s.start=now;s.row=rowFor(dx,dy);s.moved=now;}
+  s.x=a.x;s.y=a.y;s.last=now;
+  const walking=now-s.moved<=200;
+  let frame=walking?Math.floor((now-s.start)*fps/1000)%4:0,sx=1,sy=walking?1:1+Math.sin(now/420)*.018,ox=0,oy=0,phase=-1,angle=0;
+  const attack=petAttacks.get(c);if(attack){phase=Math.floor((now-attack.start)/110);if(phase>=0&&phase<4){const q=poses[phase];angle=attack.angle;if(!mounted){s.row=attack.row;frame=q.frame;sx=q.sx;sy=q.sy;ox=Math.cos(angle)*q.reach*attack.reach;oy=Math.sin(angle)*q.reach*attack.reach-q.lift;}}else{petAttacks.delete(c);phase=-1;}}
+  const size=mount?112:64,foot=a.y+(mounted?10:16);
+  g.save();shadow(g,a.x,foot,mount?1.5:.82);petSprite(g,img,a.x+ox,foot+oy,s.row,frame,size*sx,size*sy);
+  if(phase>=2){g.save();g.translate(a.x+ox,foot-16+oy);g.rotate(angle);g.globalAlpha=phase===2?.85:.22;g.lineCap='round';for(const [color,width,r] of [['#43304c',5,24],['#'+petColors[c.species][0].toString(16).padStart(6,'0'),3,26],['#fff4e2',1,28]]){g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.arc(0,0,r,-.85,.85);g.stroke();}g.restore();}
+  g.restore();return true;
+ };
+ window.fdWolfPetFall=function(c,a,owner,mount){
+  if(!isWolfPet(c)||!a||!owner)return;
+  const now=performance.now(),row=petAttacks.get(c)?.row??petStates.get(c)?.row??0;
+  if(petFalls.some(d=>d.c===c&&now-d.start<880))return;
+  if(petFalls.length>=8)petFalls.shift();
+  petFalls.push({c,spec:c.species,owner,map:owner.map,x:a.x,y:a.y,row,mount,start:now});
+  petAttacks.delete(c);petStates.delete(c);
+ };
+ window.fdWolfPetDrawFalls=function(owner,g,visible){
+  const now=performance.now();
+  for(let i=petFalls.length-1;i>=0;i--){const d=petFalls[i],age=now-d.start,phase=Math.floor(age/220);
+   if(d.owner!==owner||d.map!==owner.map||phase>=4){petFalls.splice(i,1);continue;}
+   if(phase<0||!visible(d.x,d.y,110))continue;const img=petSource(d.spec);if(!img)continue;
+   const side=[1,2,3,4].includes(d.row)?-1:1,row=phase===0?d.row:side<0?2:6,frame=[0,1,2,0][phase],size=d.mount?112:64,w=size*[1,1.02,1.04,1.04][phase],h=size*[1,.97,.62,.38][phase],y=d.y+16;
+   g.save();g.globalAlpha=phase===3?1-(age%220)/220:1;shadow(g,d.x,y,(d.mount?1.5:.82)*[1,.95,.85,.75][phase]);
+   g.translate(d.x+side*[0,4,10,11][phase],y-h*(feet[row][frame]/192-.36)-[0,7,2,0][phase]);g.rotate(side*[0,-.32,.68,.12][phase]);g.imageSmoothingEnabled=true;g.drawImage(img,frame*192,row*192,192,192,-w/2,-h*.36,w,h);g.restore();
+  }
+ };
+ window.fdWolfClearDeaths=()=>{deaths.length=0;petFalls.length=0;};
  window.fdWolfDeath=function(e,owner){
   if(!eligible(e)||!owner||owner.map!=='right'||seen.has(e))return;seen.add(e);const now=performance.now();
   for(let i=deaths.length-1;i>=0;i--)if(deaths[i].owner!==owner||now-deaths[i].start>=deathFor(deaths[i].pack)*4)deaths.splice(i,1);

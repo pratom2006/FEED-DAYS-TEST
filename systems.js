@@ -449,7 +449,7 @@ function fdLootPriority(c){
 }
 function fdCompanionStrike(c,foe,damage,kind){
  const now=Date.now(),spec=FD_WOLVES[c.species],pos=fdCompanionPosition(c);
- fdWolfAttackAt.set(c,now);
+ fdWolfAttackAt.set(c,now);window.fdWolfPetAttack?.(c,pos,foe);
  if(spec&&c.species!=='wolf'&&c.skills.includes(spec.skill)&&now>=(fdWolfSkillAt.get(c)||0)&&c.mp>=5){
    c.mp-=5;fdWolfSkillAt.set(c,now+3000);
    damage=Math.round(damage*(['wolfFire','wolfVolt','wolfCrimson'].includes(c.species)?1.25:1.15));
@@ -540,6 +540,7 @@ function fdMobHitsCompanion(mob,preferred=null){
  window.fdSlimeAttack?.(mob,a);window.fdWaveTurtleAttack?.(mob,a);window.fdMagicCrabAttack?.(mob,a);window.fdFireCrabAttack?.(mob,a);window.fdCrabKingAttack?.(mob,a);window.fdWolfAttack?.(mob,a);
  pushCombatNumber(a.x,a.y-20,dmg,'monsterPet');
  if(c.hp<=0){
+   window.fdWolfPetFall?.(c,a,p,p.activeMount===c.id);
    c.hp=0;c.knockedUntil=Date.now()+FD_PET_COOLDOWN;
    p.activePets=p.activePets.filter(id=>id!==c.id);
    if(p.activeMount===c.id){p.activeMount=null;p.riding=false}
@@ -550,6 +551,14 @@ function fdMobHitsCompanion(mob,preferred=null){
 function fdPetBody(c,index,mount=false){
  const a=fdCompanionPosition(c),x=a.x,y=a.y,bob=a.moving?Math.sin(Date.now()/105+index)*3:0;
  if(typeof perfVisibleInCamera==='function'&&!perfVisibleInCamera(x,y))return;
+ if(window.fdWolfPetDraw?.(c,a,ctx,mount,p)){
+   const mounted=mount&&p.riding&&p.activeMount===c.id;
+   const width=mount?46:34,labelY=mounted?y+18:y-(mount?92:53);
+   textLabel(c.name.slice(0,15),x,labelY,'#fff5c8',10);
+   rect(x-width/2,labelY+6,width,4,'#173746');
+   rect(x-width/2,labelY+6,width*clamp(c.hp/fdPetMaxHP(c),0,1),4,'#6ed3a3');
+   return;
+ }
  if(typeof window.fdDrawWolf==='function'&&window.fdDrawWolf(c,a,index,mount))return;
  ctx.save();
  circle(x,y+11,17,mount?'#223d5080':'#0d2f3388');
