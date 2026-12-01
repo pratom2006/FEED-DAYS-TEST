@@ -149,14 +149,15 @@
   petFalls.push({c,spec:c.species,owner,map:owner.map,x:a.x,y:a.y,row,mount,start:now});
   petAttacks.delete(c);petStates.delete(c);
  };
- window.fdWolfPetDrawFalls=function(owner,g,visible){
+ window.fdWolfPetDrawFalls=function(owner,g,visible,enqueue){
   const now=performance.now();
   for(let i=petFalls.length-1;i>=0;i--){const d=petFalls[i],age=now-d.start,phase=Math.floor(age/220);
    if(d.owner!==owner||d.map!==owner.map||phase>=4){petFalls.splice(i,1);continue;}
    if(phase<0||!visible(d.x,d.y,110))continue;const img=petSource(d.spec);if(!img)continue;
    const side=[1,2,3,4].includes(d.row)?-1:1,row=phase===0?d.row:side<0?2:6,frame=[0,1,2,0][phase],size=d.mount?112:64,w=size*[1,1.02,1.04,1.04][phase],h=size*[1,.97,.62,.38][phase],y=d.y+16;
-   g.save();g.globalAlpha=phase===3?1-(age%220)/220:1;shadow(g,d.x,y,(d.mount?1.5:.82)*[1,.95,.85,.75][phase]);
-   g.translate(d.x+side*[0,4,10,11][phase],y-h*(feet[row][frame]/192-.36)-[0,7,2,0][phase]);g.rotate(side*[0,-.32,.68,.12][phase]);g.imageSmoothingEnabled=true;g.drawImage(img,frame*192,row*192,192,192,-w/2,-h*.36,w,h);g.restore();
+   const draw=()=>{g.save();g.globalAlpha=phase===3?1-(age%220)/220:1;shadow(g,d.x,y,(d.mount?1.5:.82)*[1,.95,.85,.75][phase]);
+   g.translate(d.x+side*[0,4,10,11][phase],y-h*(feet[row][frame]/192-.36)-[0,7,2,0][phase]);g.rotate(side*[0,-.32,.68,.12][phase]);g.imageSmoothingEnabled=true;g.drawImage(img,frame*192,row*192,192,192,-w/2,-h*.36,w,h);g.restore();};
+   if(enqueue)enqueue(d.x,d.y,16,draw);else draw();
   }
  };
  window.fdWolfClearDeaths=()=>{deaths.length=0;petFalls.length=0;};
@@ -183,16 +184,17 @@
   g.drawImage(source(d.pack)||atlas,frame*192,row*192,192,192,-w/2,-h*.36,w,h);
   g.restore();
  }
- window.fdWolfDrawDeaths=function(owner,g,visible){
+ window.fdWolfDrawDeaths=function(owner,g,visible,enqueue){
   const now=performance.now();
   for(let i=deaths.length-1;i>=0;i--){const d=deaths[i],duration=deathFor(d.pack),phase=Math.floor((now-d.start)/duration);
    if(d.owner!==owner||owner.map!=='right'||phase>=4){deaths.splice(i,1);continue;}
    if(phase<0||!visible(d.x,d.y,110))continue;
    const f=(now-d.start-phase*duration)/duration,alpha=phase===3?1-f:1;
-   g.save();g.globalAlpha=alpha;shadow(g,d.x,d.y+17,[1,.95,.85,.75][phase]*(d.pack===3?1.65:1));
+   const draw=()=>{g.save();g.globalAlpha=alpha;shadow(g,d.x,d.y+17,[1,.95,.85,.75][phase]*(d.pack===3?1.65:1));
    if(ready(d.pack)&&source(d.pack))drawFall(g,d,phase,f);
    else ellipse(g,d.x,d.y+10,22,7,'#626780');
-   g.restore();
+   g.restore();};
+   if(enqueue)enqueue(d.x,d.y,17,draw);else draw();
   }
  };
 })();

@@ -190,6 +190,40 @@ function fdValleyTravel(actor,goal,step){
  if(distance>.01)fdValleySlide(actor,dx/distance*Math.min(step,distance),dy/distance*Math.min(step,distance));
 }
 function fdValleyDrawGround(map){if(map!=='right'||!fdValleyImage.complete||!fdValleyImage.naturalWidth)return false;ctx.drawImage(fdValleyImage,0,0,FD_VALLEY_W,FD_VALLEY_H);fdValleyDrawFlames();return true}
+// Draw-only ordering. Never change collision, navigation, spawn or combat Z values.
+function fdValleyDepth(x,y,foot=17){
+ const z=fdValleyLevel({x,y});
+ // Screen Y is already projected; gently bias higher floors behind lower floors.
+ // Continuous stair levels avoid discrete jumps when crossing floor boundaries.
+ return y+foot-6*(Number.isFinite(z)&&z>=0?z:0);
+}
+function fdValleyDrawEntities(){
+ if(p?.map!=='right')return;
+ if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();
+ const layers=[];
+ const add=(x,y,foot,draw)=>{if(Number.isFinite(x)&&Number.isFinite(y))layers.push({depth:fdValleyDepth(x,y,foot),draw});};
+ const fall=(x,y,foot,draw)=>add(x,y,foot,draw);
+ window.fdWolfDrawDeaths?.(p,ctx,perfVisibleInCamera,fall);
+ window.fdWolfPetDrawFalls?.(p,ctx,perfVisibleInCamera,fall);
+ window.fdSmallPetDrawEffects?.(p,ctx,perfVisibleInCamera,fall);
+ for(const mob of enemies)if(mob.hp>0&&perfVisibleInCamera(mob.x,mob.y,130)){
+  add(mob.x,mob.y,17,()=>{if(!window.fd96DrawEnemy?.(mob))drawMonster(mob);});
+ }
+ const mount=fdActiveMount(),riding=!!(mount&&p.riding);
+ fdActivePets().forEach((c,i)=>{
+  if(c===mount||c.id===mount?.id)return;
+  const q=fdCompanionPosition(c);
+  if(perfVisibleInCamera(q.x,q.y,130))add(q.x,q.y,16,()=>fdPetBody(c,i,false));
+ });
+ if(mount&&!riding){const q=fdCompanionPosition(mount);if(perfVisibleInCamera(q.x,q.y,130))add(q.x,q.y,16,()=>fdPetBody(mount,0,true));}
+ // Rider and mount are one inseparable visual group; no mob can be drawn between them.
+ add(p.x,p.y,FD_VALLEY_FOOT,()=>{
+  if(riding)fdPetBody(mount,0,true);
+  window.fdDrawGuardAura?.();drawPlayer();
+ });
+ layers.sort((a,b)=>a.depth-b.depth);
+ for(const layer of layers)layer.draw();
+}
 function fdValleyDrawFlames(){
  const fps=typeof perfMode!=='undefined'&&perfMode==='eco'?8:12,t=Math.floor(Date.now()*fps/1000)/fps;
  for(const [i,x,y] of [[0,1320,176],[1,1474,184]]){if(!perfVisibleInCamera(x,y,48))continue;ctx.save();ctx.globalAlpha=.18+.07*Math.sin(t*6+i*2);ctx.fillStyle='#ffbb3d';ctx.beginPath();ctx.ellipse(x,y,13+2*Math.sin(t*4+i),17,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.55;ctx.fillStyle='#fff6b0';ctx.beginPath();ctx.moveTo(x-3,y+6);ctx.quadraticCurveTo(x-7,y-1,x+2*Math.sin(t*5+i),y-10-3*Math.sin(t*3+i));ctx.quadraticCurveTo(x+7,y-1,x+3,y+6);ctx.fill();ctx.restore()}
