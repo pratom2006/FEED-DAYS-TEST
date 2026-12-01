@@ -4,7 +4,11 @@ const fdMeadowPoint=(x,y)=>({x:Math.round(x*FD_MEADOW_S),y:Math.round(y*FD_MEADO
 const FD_MEADOW_ENTRY=fdMeadowPoint(220,431),FD_MEADOW_EAST_ENTRY=fdMeadowPoint(1420,475),FD_MEADOW_GATES=[fdMeadowPoint(56,414),fdMeadowPoint(1597,439)];
 const fdMeadowImage=new Image(),fdMeadowAtlas=new Image();
 fdMeadowImage.onload=fdMeadowAtlas.onload=()=>{perfForceRender=true};
-fdMeadowImage.src='./assets/maps/azure-meadow-v237.webp?v=237';fdMeadowAtlas.src='./assets/maps/azure-meadow-lanterns-v239.webp?v=239';
+// HD textures retain the original coordinate system. Only one quality pair is loaded.
+const FD_MEADOW_HD=!/(?:^|[?&])texture=sd(?:&|$)/.test(location.search);
+function fdMeadowLoadTexture(img,hd,sd){if(FD_MEADOW_HD){img.onerror=()=>{img.onerror=null;img.src=sd};img.src=hd}else img.src=sd}
+fdMeadowLoadTexture(fdMeadowImage,'./assets/maps/azure-meadow-hd-v240.webp?v=240','./assets/maps/azure-meadow-v237.webp?v=237');
+fdMeadowLoadTexture(fdMeadowAtlas,'./assets/maps/azure-meadow-layers-hd-v240.webp?v=240','./assets/maps/azure-meadow-lanterns-v239.webp?v=239');
 const FD_MEADOW_FLOOR=[[25,396],[80,397],[128,408],[204,380],[207,299],[227,246],[253,209],[286,202],[310,174],[325,161],[332,133],[391,124],[423,111],[477,108],[525,132],[576,126],[620,155],[646,171],[689,209],[770,205],[830,155],[913,153],[974,154],[1030,130],[1091,125],[1190,128],[1255,140],[1330,170],[1390,184],[1449,187],[1491,232],[1480,286],[1430,337],[1420,396],[1468,414],[1518,412],[1570,403],[1623,397],[1623,466],[1560,486],[1517,506],[1471,557],[1450,605],[1503,645],[1481,684],[1432,711],[1437,756],[1390,818],[1315,835],[1273,830],[1199,806],[1160,812],[1104,782],[1067,760],[1021,785],[973,775],[923,797],[863,801],[810,846],[742,823],[685,790],[629,796],[560,798],[490,768],[428,777],[382,794],[321,806],[265,812],[218,805],[173,760],[160,695],[188,634],[188,590],[164,547],[111,531],[110,477],[67,455],[25,454]];
 const FD_MEADOW_ROOTS=[[1174,188,29,16],[255,793,23,13],[346,153,14,9],[397,128,14,9],[505,127,14,9],[558,109,14,9],[614,125,13,9],[1409,176,12,9],[1459,176,12,9],[1228,784,13,9],[1302,770,16,9],[1390,767,15,10],[1183,796,12,8],[1447,763,12,8],[115,389,15,10],[162,411,9,7],[99,491,13,9],[1497,439,9,7],[1535,407,15,9],[1562,508,14,9]].map(([x,y,rx,ry])=>({x,y,rx,ry}));
 const FD_MEADOW_SOLIDS=[
@@ -187,20 +191,40 @@ function fdMeadowDrawLamps(t,time,opacity){
   ctx.save();ctx.translate(fdMeadowLampAnchor(t,l,time),py);ctx.rotate(fdMeadowLampAngle(l,time));
   const gx=cx-px,gy=cy-py,glow=fdMeadowGetLampGlow(),size=w<20?35:48;
   if(glow){ctx.globalAlpha=opacity*(.68+.12*Math.sin(time*4.1+l.phase));ctx.drawImage(glow,gx-size/2,gy-size/2,size,size)}
-  ctx.globalAlpha=opacity;ctx.drawImage(fdMeadowAtlas,l.sx,FD_MEADOW_LAMP_SPRITE_Y,w,h,x-px,y-py,w,h);ctx.restore();
+  ctx.globalAlpha=opacity;fdMeadowAtlasDraw(ctx,l.sx,FD_MEADOW_LAMP_SPRITE_Y,w,h,x-px,y-py,w,h);ctx.restore();
  }
 }
 
-function fdMeadowLayersReady(){return fdMeadowAtlas.complete&&fdMeadowAtlas.naturalWidth===331&&fdMeadowAtlas.naturalHeight===1810}
+function fdMeadowLayersReady(){return fdMeadowAtlas.complete&&((fdMeadowAtlas.naturalWidth===331&&fdMeadowAtlas.naturalHeight===1810)||(fdMeadowAtlas.naturalWidth===497&&fdMeadowAtlas.naturalHeight===2715))}
+function fdMeadowAtlasDraw(g,sx,sy,sw,sh,dx,dy,dw,dh){
+ const ax=fdMeadowAtlas.naturalWidth/331,ay=fdMeadowAtlas.naturalHeight/1810;
+ g.drawImage(fdMeadowAtlas,sx*ax,sy*ay,sw*ax,sh*ay,dx,dy,dw,dh);
+}
+function fdMeadowAtlasScale(){return fdMeadowAtlas.naturalHeight===2715?1.5:1}
+
 function fdMeadowVisible(t){const [x,y,w,h]=t.patch;return perfVisibleInCamera((x+w/2)*FD_MEADOW_S,(y+h/2)*FD_MEADOW_S,Math.max(w,h)*FD_MEADOW_S)}
 function fdMeadowTime(){const fps=typeof perfMode!=='undefined'&&perfMode==='eco'?8:12;return Math.floor(Date.now()*fps/1000)/fps}
 function fdMeadowWindShift(t,row,time){if(!t.wind)return 0;const flag=t.id.includes('banner'),k=flag?Math.min(1,Math.max(0,(row-20)/60)):Math.max(0,1-row/t.wind);return (flag?2:3)*k*k*Math.sin(time*1.45+(t.id.startsWith('north')?0:2.3)+row*.035)}
-function fdMeadowWind(t,time){const [x,y,w,h,sy]=t.patch;let e=fdMeadowWindCache.get(t.id);if(!e){const canvas=document.createElement('canvas');canvas.width=w+10;canvas.height=h;const g=canvas.getContext('2d');if(!g)return null;e={canvas,g,time:null};fdMeadowWindCache.set(t.id,e)}if(e.time===time)return e.canvas;const g=e.g;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w+10,h);for(let row=0;row<h;row+=8){const n=Math.min(8,h-row),d=fdMeadowWindShift(t,row,time),d2=fdMeadowWindShift(t,row+n,time),slope=(d2-d)/n;g.setTransform(1,0,slope,1,5+d-slope*row,0);g.drawImage(fdMeadowAtlas,0,sy+873+row,w,n,0,row,w,n)}g.setTransform(1,0,0,1,0,0);e.time=time;return e.canvas}
+function fdMeadowWind(t,time){
+ const [x,y,w,h,sy]=t.patch,scale=fdMeadowAtlasScale();let e=fdMeadowWindCache.get(t.id);
+ if(!e||e.scale!==scale){
+  const canvas=document.createElement('canvas');canvas.width=Math.ceil((w+10)*scale);canvas.height=Math.ceil(h*scale);
+  const g=canvas.getContext('2d');if(!g)return null;e={canvas,g,time:null,scale};fdMeadowWindCache.set(t.id,e)
+ }
+ if(e.time===time)return e.canvas;
+ const g=e.g,ax=e.canvas.width/(w+10),ay=e.canvas.height/h;
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,e.canvas.width,e.canvas.height);g.imageSmoothingEnabled=true;
+ for(let row=0;row<h;row+=8){
+  const n=Math.min(8,h-row),d=fdMeadowWindShift(t,row,time),d2=fdMeadowWindShift(t,row+n,time),slope=(d2-d)/n;
+  g.setTransform(ax,0,ax*slope,ay,ax*(5+d-slope*row),0);fdMeadowAtlasDraw(g,0,sy+873+row,w,n,0,row,w,n)
+ }
+ g.setTransform(1,0,0,1,0,0);e.time=time;return e.canvas
+}
 let fdMeadowAlpha=null;
-function fdMeadowReadAlpha(){if(fdMeadowAlpha!==null||!fdMeadowLayersReady())return;try{const c=document.createElement('canvas');c.width=331;c.height=873;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(fdMeadowAtlas,0,873,331,873,0,0,331,873);const rgba=g.getImageData(0,0,331,873).data;fdMeadowAlpha=new Uint8Array(331*873);for(let i=0;i<fdMeadowAlpha.length;i++)fdMeadowAlpha[i]=rgba[i*4+3]}catch(e){fdMeadowAlpha=false}}
+function fdMeadowReadAlpha(){if(fdMeadowAlpha!==null||!fdMeadowLayersReady())return;try{const c=document.createElement('canvas');c.width=331;c.height=873;const g=c.getContext('2d',{willReadFrequently:true});fdMeadowAtlasDraw(g,0,873,331,873,0,0,331,873);const rgba=g.getImageData(0,0,331,873).data;fdMeadowAlpha=new Uint8Array(331*873);for(let i=0;i<fdMeadowAlpha.length;i++)fdMeadowAlpha[i]=rgba[i*4+3]}catch(e){fdMeadowAlpha=false}}
 function fdMeadowOpacity(t,player,time){const [x,y,w,h,sy]=t.patch,s=FD_MEADOW_S,px=player.x/s,py=player.y/s;if((player.y+FD_MEADOW_FOOT)/s>=t.foot||px+20<x||px-20>x+w||py+20<y||py-40>y+h)return 1;if(!fdMeadowAlpha||fdMeadowLampOverlap(t,player,time))return .35;for(const dx of [-16,0,16])for(const dy of [-30,-15,0,15]){const ry=Math.round(py+dy-y),rx=Math.round(px+dx-x-fdMeadowWindShift(t,ry,time));if(rx>=0&&rx<w&&ry>=0&&ry<h&&fdMeadowAlpha[(sy+ry)*331+rx]>96)return .35}return 1}
-function fdMeadowDrawLayer(t){const [x,y,w,h,sy]=t.patch,time=fdMeadowTime();ctx.save();ctx.scale(FD_MEADOW_S,FD_MEADOW_S);const opacity=fdMeadowOpacity(t,p,time);ctx.globalAlpha=opacity;const sprite=t.wind?fdMeadowWind(t,time):null;if(sprite)ctx.drawImage(sprite,x-5,y);else ctx.drawImage(fdMeadowAtlas,0,sy+873,w,h,x,y,w,h);fdMeadowDrawLamps(t,time,opacity);ctx.restore()}
-function fdMeadowDrawGround(map){if(map!=='meadow'||!fdMeadowImage.complete||!fdMeadowImage.naturalWidth)return false;ctx.drawImage(fdMeadowImage,0,0,FD_MEADOW_W,FD_MEADOW_H);if(fdMeadowLayersReady()){fdMeadowReadAlpha();ctx.save();ctx.scale(FD_MEADOW_S,FD_MEADOW_S);for(const t of FD_MEADOW_LAYERS){if(!fdMeadowVisible(t))continue;const [x,y,w,h,sy]=t.patch;ctx.drawImage(fdMeadowAtlas,0,sy,w,h,x,y,w,h)}ctx.restore()}fdMeadowDrawMagic();return true}
+function fdMeadowDrawLayer(t){const [x,y,w,h,sy]=t.patch,time=fdMeadowTime();ctx.save();ctx.imageSmoothingEnabled=true;ctx.scale(FD_MEADOW_S,FD_MEADOW_S);const opacity=fdMeadowOpacity(t,p,time);ctx.globalAlpha=opacity;const sprite=t.wind?fdMeadowWind(t,time):null;if(sprite)ctx.drawImage(sprite,x-5,y,w+10,h);else fdMeadowAtlasDraw(ctx,0,sy+873,w,h,x,y,w,h);fdMeadowDrawLamps(t,time,opacity);ctx.restore()}
+function fdMeadowDrawGround(map){if(map!=='meadow'||!fdMeadowImage.complete||!fdMeadowImage.naturalWidth)return false;ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(fdMeadowImage,0,0,FD_MEADOW_W,FD_MEADOW_H);if(fdMeadowLayersReady()){fdMeadowReadAlpha();ctx.save();ctx.scale(FD_MEADOW_S,FD_MEADOW_S);for(const t of FD_MEADOW_LAYERS){if(!fdMeadowVisible(t))continue;const [x,y,w,h,sy]=t.patch;fdMeadowAtlasDraw(ctx,0,sy,w,h,x,y,w,h)}ctx.restore()}ctx.restore();fdMeadowDrawMagic();return true}
 function fdMeadowDrawMagic(){const t=fdMeadowTime(),s=FD_MEADOW_S;for(const [i,x,y] of [[0,202,130],[1,705,436],[2,1178,349],[3,1533,230],[4,139,586],[5,1123,786],[6,1515,738]]){if(!perfVisibleInCamera(x*s,y*s,55))continue;ctx.save();ctx.translate(x*s,y*s);ctx.globalAlpha=.12+.10*(.5+.5*Math.sin(t*1.9+i));ctx.fillStyle='#96eaff';ctx.beginPath();ctx.ellipse(0,0,20*s,26*s,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.55;ctx.fillStyle='#edffff';ctx.beginPath();ctx.arc(Math.sin(t+i)*10*s,-20*s-(t*6+i*7)%16,1.5*s,0,Math.PI*2);ctx.fill();ctx.restore()}for(const [i,x,y] of [[0,810,270],[1,490,540],[2,1040,640],[3,1330,520],[4,320,610]]){if(!perfVisibleInCamera(x*s,y*s,45))continue;ctx.save();ctx.fillStyle='#c9fcff';ctx.globalAlpha=.25+.45*(.5+.5*Math.sin(t*1.8+i));ctx.beginPath();ctx.arc((x+Math.sin(t*.7+i)*22)*s,(y+Math.cos(t*.8+i)*12)*s,1.6*s,0,Math.PI*2);ctx.fill();ctx.restore()}}
 function fdMeadowDrawEntities(){if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();const layers=[];if(fdMeadowLayersReady())for(const t of FD_MEADOW_LAYERS)if(fdMeadowVisible(t))layers.push({y:t.foot*FD_MEADOW_S,draw:()=>fdMeadowDrawLayer(t)});for(const mob of enemies)if(perfVisibleInCamera(mob.x,mob.y))layers.push({y:mob.y+17,draw:()=>{if(!(typeof window.fd96DrawEnemy==='function'&&window.fd96DrawEnemy(mob)))drawMonster(mob)}});fdActivePets().forEach((c,i)=>{const q=fdCompanionPosition(c);layers.push({y:q.y+16,draw:()=>fdPetBody(c,i,false)})});const mount=fdActiveMount();if(mount){const q=fdCompanionPosition(mount);layers.push({y:p.riding?p.y+FD_MEADOW_FOOT-1:q.y+16,draw:()=>fdPetBody(mount,0,true)})}layers.push({y:p.y+FD_MEADOW_FOOT,draw:()=>{if(typeof window.fdDrawGuardAura==='function')window.fdDrawGuardAura();drawPlayer()}});layers.sort((a,b)=>a.y-b.y);for(const l of layers)l.draw()}
 function fdMeadowDrawPortal(g){ctx.save();ctx.strokeStyle=g.color;ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(g.x,g.y+FD_MEADOW_FOOT,25,12,0,0,Math.PI*2);ctx.stroke();ctx.restore();textLabel(g.label,g.x<150?140:g.x-70,g.y-32,'#fff4c5',14)}
