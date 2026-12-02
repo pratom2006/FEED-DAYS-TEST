@@ -1,0 +1,202 @@
+{
+  "status": "review candidate, not integrated",
+  "canvas": [
+    96,
+    96
+  ],
+  "foot_anchor": [
+    48,
+    92
+  ],
+  "direction_order": [
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE"
+  ],
+  "layer_order": [
+    "neck",
+    "head",
+    "eyes",
+    "brows",
+    "mouth",
+    "hair"
+  ],
+  "hair_style_count_per_gender": 1,
+  "poses": {
+    "male": {
+      "E": {
+        "hair_source_cell": 2,
+        "mirrored": false,
+        "hair_rect": [
+          16,
+          1,
+          58,
+          40
+        ]
+      },
+      "SE": {
+        "hair_source_cell": 1,
+        "mirrored": false,
+        "hair_rect": [
+          18,
+          1,
+          58,
+          40
+        ]
+      },
+      "S": {
+        "hair_source_cell": 0,
+        "mirrored": false,
+        "hair_rect": [
+          20,
+          1,
+          58,
+          40
+        ]
+      },
+      "SW": {
+        "hair_source_cell": 7,
+        "mirrored": false,
+        "hair_rect": [
+          20,
+          1,
+          58,
+          40
+        ]
+      },
+      "W": {
+        "hair_source_cell": 6,
+        "mirrored": false,
+        "hair_rect": [
+          22,
+          1,
+          58,
+          40
+        ]
+      },
+      "NW": {
+        "hair_source_cell": 5,
+        "mirrored": false,
+        "hair_rect": [
+          22,
+          1,
+          58,
+          53
+        ]
+      },
+      "N": {
+        "hair_source_cell": 4,
+        "mirrored": false,
+        "hair_rect": [
+          19,
+          1,
+          58,
+          53
+        ]
+      },
+      "NE": {
+        "hair_source_cell": 5,
+        "mirrored": true,
+        "hair_rect": [
+          17,
+          1,
+          58,
+          53
+        ]
+      }
+    },
+    "female": {
+      "E": {
+        "hair_source_cell": 2,
+        "mirrored": false,
+        "hair_rect": [
+          15,
+          1,
+          61,
+          55
+        ]
+      },
+      "SE": {
+        "hair_source_cell": 1,
+        "mirrored": false,
+        "hair_rect": [
+          16,
+          1,
+          61,
+          55
+        ]
+      },
+      "S": {
+        "hair_source_cell": 0,
+        "mirrored": false,
+        "hair_rect": [
+          18,
+          1,
+          61,
+          55
+        ]
+      },
+      "SW": {
+        "hair_source_cell": 7,
+        "mirrored": false,
+        "hair_rect": [
+          19,
+          1,
+          61,
+          55
+        ]
+      },
+      "W": {
+        "hair_source_cell": 6,
+        "mirrored": false,
+        "hair_rect": [
+          20,
+          1,
+          61,
+          55
+        ]
+      },
+      "NW": {
+        "hair_source_cell": 5,
+        "mirrored": false,
+        "hair_rect": [
+          20,
+          3,
+          61,
+          57
+        ]
+      },
+      "N": {
+        "hair_source_cell": 4,
+        "mirrored": false,
+        "hair_rect": [
+          18,
+          3,
+          61,
+          57
+        ]
+      },
+      "NE": {
+        "hair_source_cell": 5,
+        "mirrored": true,
+        "hair_rect": [
+          16,
+          3,
+          61,
+          57
+        ]
+      }
+    }
+  },
+  "notes": [
+    "one hair overlay per direction, no duplicate back underlay",
+    "NE from mirrored NW of approved reference, rear facial layers blank",
+    "blush not included, previous facial layers unchanged",
+    "head-body connection not tested"
+  ]
+}
