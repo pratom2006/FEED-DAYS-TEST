@@ -1,0 +1,1 @@
+Male Head V4 review assets. Two PNG atlases (768x96), drawn head then hair. Open index.html to test. Facial features are baked into the base head; no separate neck or body. V2 untouched; no change to game renderer. Original full resolution sheets in local ZIP. Actual composites differ from independent visual reference.

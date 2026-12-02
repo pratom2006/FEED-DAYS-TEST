@@ -1,0 +1,38 @@
+{
+  "id": "FD-MALE-HEAD-001",
+  "version": "4",
+  "status": "review candidate; not active gameplay",
+  "canvas": [
+    96,
+    96
+  ],
+  "direction_order": [
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE"
+  ],
+  "foot_anchor": [
+    48,
+    92
+  ],
+  "head_bottom_target_y": 55,
+  "layer_order": [
+    "head",
+    "hair"
+  ],
+  "layers": {
+    "head": "head_atlas.png",
+    "hair": "hair_atlas.png"
+  },
+  "notes": [
+    "Head includes baked facial features; hair is independently removable.",
+    "NE and NW use their own rear-facing source images with no eyes.",
+    "Layer placements were adjusted to approximate independently generated reference; exact match not expected.",
+    "Neck and body connection not validated."
+  ]
+}
