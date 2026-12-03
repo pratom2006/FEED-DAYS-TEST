@@ -593,8 +593,9 @@ $('play').onclick=()=>{if(selectedSlot<0)return;window.fdSlimeClearDeaths?.();wi
   enterImmersiveFromGesture().then(ok=>{if(!ok&&!isStandalone())toast('เพื่อซ่อนแถบ Chrome แนะนำเปิดผ่าน Safari → เพิ่มไปยังหน้าจอโฮม')});
 };
 function finishExitGame(logout=false){
+  // Keep the character and exit dialog intact so a failed save can be retried or exported.
+  if(p&&!save())return;
   exitInProgress=true;fullscreenManaged=false;
-  if(p)save();
   fdCancelNormalAttack(true);p=null;walkTarget=null;pendingNpc=null;heldAttackPointer=null;moveDir={x:0,y:0};
   $('reenterOverlay').classList.add('hide');
   closeModal();gamePaused=false;

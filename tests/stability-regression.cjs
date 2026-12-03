@@ -12,5 +12,27 @@ for(const m of index.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]
 new Function(v09);
 const saveTests=new Function(`const KEY='save';let db={accounts:{}},p=null,gamePaused=false,heldAttackPointer=null,walkTarget=null,moveDir={};let mem=new Map(),fail=false;const localStorage={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>{if(fail&&k===KEY)throw Error('quota');mem.set(k,v)}};const handlers={};const window={addEventListener:(k,fn)=>handlers[k]=fn};const document={hidden:false};const els=new Map();const $=k=>{if(!els.has(k))els.set(k,{classList:{add(){},remove(){}},disabled:false,textContent:''});return els.get(k)};const console={warn(){}};const showPauseOverlay=()=>{};\n`+guard+`\nlet count=0;const assert=(v,m)=>{if(!v)throw Error(m);count++};const acc=()=>({characters:Array(6).fill(null)});assert(load(),'fresh load');db.accounts.a=acc();assert(save(),'first save');const old=mem.get(KEY);db.accounts.b=acc();assert(save(),'next save');assert(mem.get(FD_SAVE_BACKUP)===old,'previous copy');const current=mem.get(KEY);fail=true;db.accounts.c=acc();assert(!save()&&mem.get(KEY)===current,'quota failure preserves disk');fail=false;assert(save(),'retry works');const other=JSON.stringify({accounts:{z:acc()}});mem.set(KEY,other);assert(!save()&&mem.get(KEY)===other&&fdSaveBlocked,'stale save rejected');fdSaveReady=false;fdSaveBlocked=false;mem.set(KEY,'corrupt');assert(!load()&&!save()&&mem.get(KEY)==='corrupt','corrupt save never overwritten');fdSaveBlocked=false;mem.set(KEY,other);assert(load()&&db.accounts.z,'legacy save loads');mem.set(KEY,old);handlers.storage({storageArea:localStorage,key:KEY});assert(fdSaveBlocked&&!save()&&mem.get(KEY)===old,'storage event blocks overwrite');return count;`);
 const lootTests=new Function(`let p={map:'left',x:50,y:50,name:'test',items:[],groundLoot:[],coins:0,quest:{active:true,done:false,kills:0}};let accountId='a',RULES={ownerMs:60000,expireMs:180000,pickupRange:75,petRange:90},WORLD={w:1000,h:1000};let currentUid=null,seq=0,saves=[],enemies=[],effects=[],exp=0,respawns=0,drops=0;const window={fd96ScheduleRespawn:()=>respawns++};const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(a,b,c)=>Math.max(b,Math.min(c,a)),guid=()=>String(++seq),makeItem=(x,q)=>({...x,qty:q,uid:guid()}),v09Init=()=>{},toast=()=>{},v09Refresh=()=>{},v09ShowBag=()=>{},critical=()=>false,itemName=x=>x.name,isStack=()=>false,consume=(a,i,q)=>a.splice(i,1),save=()=>{saves.push(JSON.parse(JSON.stringify(p)));return true},addItem=(bag,it,q,cap)=>{if(bag.length>=cap)return false;bag.push({...it,qty:q});return true},gainExp=x=>{exp+=x},v09DropMonsterLoot=()=>{drops++;return false};\n`+pickup+drop+kill+`\nlet count=0;const assert=(v,m)=>{if(!v)throw Error(m);count++};const g=v09SpawnGround({name:'test',qty:1},50,50,'monster');assert(v09Pickup(g,null,true),'first pickup');assert(!v09Pickup(g,null,true)&&p.items.length===1&&p.groundLoot.length===0,'no stale duplicate');const g2=v09SpawnGround({name:'real',qty:1},50,50,'monster');assert(v09Pickup({...g2,item:{name:'fake',qty:99}},null,true)&&p.items[1].name==='real','canonical pickup');p.items=Array.from({length:80},()=>({name:'x',qty:1}));const g3=v09SpawnGround({name:'full',qty:1},50,50,'monster');assert(!v09Pickup(g3,null,true)&&p.groundLoot.some(x=>x.id===g3.id),'full bag preserves drop');p.items=[{name:'discard',qty:1}];p.groundLoot=[];saves=[];v09Discard(0);assert(saves.length===1&&saves[0].items.length===0&&saves[0].groundLoot.length===1,'single discard snapshot');let g4=p.groundLoot[0];g4.owner='other';assert(!v09Pickup(g4,null,true),'ownership protected');g4.owner='a';g4.expiresAt=0;assert(!v09Pickup(g4,null,true),'expired drop rejected');const mon={uid:'m1',coin:9,xp:11,name:'test monster',x:50,y:50};enemies=[mon];v09KillEnemy(mon);v09KillEnemy(mon);assert(p.coins===9&&exp===11&&p.quest.kills===1&&respawns===1&&drops===1,'duplicate death cannot reward or respawn twice');return count;`);
+// Check the actual exit handler without executing the rest of the game.
+const exitSource=extract(index,'function finishExitGame(', 'function openExitGame(');
+const exitTests=new Function(`
+ let p={name:'test'},accountId='test',selectedSlot=0,fullscreenManaged=true,exitInProgress=false;
+ let walkTarget={},pendingNpc={},heldAttackPointer=1,moveDir={},gamePaused=true;
+ let saved=false,screen='game',closed=false;
+ const save=()=>saved,fdCancelNormalAttack=()=>{},$=()=>({classList:{add(){}}});
+ const closeModal=()=>{closed=true},inFullscreen=()=>false,toggleMode=()=>{},renderChars=()=>{};
+ const showScreen=id=>{screen=id};
+ ${exitSource}
+ for(const logout of [false,true]){
+  finishExitGame(logout);
+  if(screen!=='game'||!p||closed||!gamePaused||!fullscreenManaged||exitInProgress||accountId!=='test'||selectedSlot!==0)throw Error('Failed save must leave the exit dialog and character intact');
+ }
+ saved=true;
+ finishExitGame(false);
+ if(screen!=='chars'||p||!closed||accountId!=='test')throw Error('Saved exit must return to character select');
+ p={name:'test'};screen='game';closed=false;
+ finishExitGame(true);
+ if(screen!=='login'||p||!closed||accountId!==null||selectedSlot!==-1)throw Error('Saved logout must return to login');
+ return 4;
+`)();
 const counts={save:saveTests(),loot:lootTests()};
-console.log('PASS: '+counts.save+' save checks, '+counts.loot+' loot checks; JS syntax OK');
+console.log('PASS: '+counts.save+' save checks, '+counts.loot+' loot checks, '+exitTests+' exit checks; JS syntax OK');
