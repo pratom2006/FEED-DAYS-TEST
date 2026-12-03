@@ -34,5 +34,26 @@ const exitTests=new Function(`
  if(screen!=='login'||p||!closed||accountId!==null||selectedSlot!==-1)throw Error('Saved logout must return to login');
  return 4;
 `)();
+const restoreSource=extract(index,'// Restore the original export format','let fdRestoreRaw');
+const restoreTests=new Function(`
+ const KEY='save',MAPS={town:{}};
+ let db={accounts:{}},fdSaveReady=true,fdSaveBlocked=false,fdSaveBase=null,fail=false;
+ const mem=new Map([['previous','untouched']]),localStorage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>{if(fail)throw Error('quota');mem.set(k,v)}};
+ const fdValidSave=raw=>{try{return Object.values(JSON.parse(raw).accounts).every(a=>Array.isArray(a.characters)&&a.characters.length===6)}catch(e){return false}};
+ const fdSaveRecovered=()=>{};
+ ${restoreSource}
+ const ch={name:'QA',gender:'male',map:'town',items:[{uid:'qi',name:'QA item',type:'material'}],equip:{},skills:{},quest:{},stats:{STR:5,AGI:5,VIT:5,DEX:5,INT:5},lvl:2,exp:0,hp:100,mp:60,coins:250,sp:0,x:1,y:2};
+ const data={accounts:{qachar:{digest:'a'.repeat(64),salt:'salt',characters:[ch,null,null,null,null,null]}}},raw=JSON.stringify(data);
+ if(fdReadRestore(raw)?.characters!==1||mem.has(KEY))throw Error('Preview must validate without writing');
+ if(fdCommitRestore('{')!=='invalid'||mem.has(KEY))throw Error('Invalid JSON must not write');
+ ch.map='missing';if(fdCommitRestore(JSON.stringify(data))!=='invalid'||mem.has(KEY))throw Error('Unknown map must not write');ch.map='town';
+ ch.name='<invalid>';if(fdCommitRestore(JSON.stringify(data))!=='invalid'||mem.has(KEY))throw Error('Non-plain imported text must not write');ch.name='QA';
+ fail=true;if(fdCommitRestore(raw)!=='failed'||mem.has(KEY)||fdSaveBase!==null||Object.keys(db.accounts).length)throw Error('Failed write must leave memory and disk unchanged');fail=false;
+ mem.set(KEY,'existing');if(fdCommitRestore(raw)!=='occupied'||mem.get(KEY)!=='existing')throw Error('Must not overwrite existing save');mem.delete(KEY);
+ fdSaveBlocked=true;if(fdCommitRestore(raw)!=='occupied'||mem.has(KEY))throw Error('Must honor blocked storage');fdSaveBlocked=false;
+ if(fdCommitRestore(raw)!=='ok'||mem.get(KEY)!==raw||fdSaveBase!==raw||db.accounts.qachar.characters[0].lvl!==2||mem.get('previous')!=='untouched')throw Error('Restore must preserve complete snapshot and prior backup');
+ if(fdCommitRestore(raw)!=='occupied')throw Error('Repeated import must not overwrite');
+ return 9;
+`)();
 const counts={save:saveTests(),loot:lootTests()};
-console.log('PASS: '+counts.save+' save checks, '+counts.loot+' loot checks, '+exitTests+' exit checks; JS syntax OK');
+console.log('PASS: '+counts.save+' save checks, '+counts.loot+' loot checks, '+exitTests+' exit checks, '+restoreTests+' restore checks; JS syntax OK');
