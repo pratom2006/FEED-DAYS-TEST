@@ -1,0 +1,111 @@
+{
+  "version": "7",
+  "status": "approved head-only assets; not integrated into live game",
+  "canvas": [
+    96,
+    96
+  ],
+  "master_canvas": [
+    384,
+    384
+  ],
+  "direction_order": [
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW",
+    "N",
+    "NE"
+  ],
+  "layer_order": [
+    "head",
+    "hair"
+  ],
+  "files": {
+    "head": "head_atlas.png",
+    "hair": "hair_atlas.png"
+  },
+  "foot_anchor_reserved": [
+    48,
+    92
+  ],
+  "provisional_head_bottom_y": 65,
+  "neck_socket_status": "not verified",
+  "alpha_measurement_threshold": 16,
+  "combined_bounds": {
+    "S": [
+      17,
+      3,
+      79,
+      65
+    ],
+    "SE": [
+      14,
+      3,
+      76,
+      65
+    ],
+    "E": [
+      13,
+      3,
+      76,
+      65
+    ],
+    "NE": [
+      13,
+      3,
+      75,
+      65
+    ],
+    "N": [
+      17,
+      3,
+      78,
+      65
+    ],
+    "NW": [
+      21,
+      3,
+      83,
+      65
+    ],
+    "W": [
+      21,
+      3,
+      83,
+      65
+    ],
+    "SW": [
+      20,
+      3,
+      82,
+      65
+    ]
+  },
+  "uniform_source_scale": {
+    "head": 0.15335463258785942,
+    "hair": 0.18562874251497005
+  },
+  "atlas_sha256": {
+    "head": "b43370df1ecede753ec96d8c65e29c463aabd16cd599f96f3bff10ec994b995a",
+    "hair": "5c29b0034fdd0ef99750316cd9d5ad53cf99d36ef9efe07d84a21cdd1d0e199f"
+  },
+  "source_zip_sha256": {
+    "S": "2042de83bff71f916529749e87427b1a89cff49252dc0b2aef788c52a4fec058",
+    "SE": "496813a34118fe6ad5370dfaf292b2e02c147b1fabfd1e4aeedbb6e2158cc0c5",
+    "E": "c9c0f8b958d263d5e7d8cd5e247937e41e34295dfc7119e2653dac6993b485e2",
+    "NE": "33146907d5d856c66a5866d493476e86090e9d075e80e92be964c7a4304c1e9f",
+    "N": "4b4663f249677dafeb9650e2bbb3b466bc33a7e037f15f2b27a7480f01330ea7",
+    "NW": "e72c42a971ac6d1e38cc2d9a92bcc7983958c78357af76ea90ae1b226d3e3d90",
+    "W": "f0ebe9833896ca191c9cc5435678be133a20876ae6db0a34f738b0106eaf6cae",
+    "SW": "3ea4e7e4b5034b9167586c82d169236f13163f3d18fa9eca2708c85f543e85d2"
+  },
+  "notes": [
+    "All eight approved runtime layers copied without resizing; alpha composite exactly matched all delivered combined PNGs.",
+    "SE chosen from delivered ZIP whose preview matches approved preview; alternate working copy retained in local audit.",
+    "N review used alternate SE for comparison only; final master uses approved ZIP.",
+    "No anatomical neck socket or live game verification yet."
+  ]
+}
