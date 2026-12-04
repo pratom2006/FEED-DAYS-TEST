@@ -1,0 +1,190 @@
+{
+  "master_canvas": [
+    384,
+    384
+  ],
+  "atlas_size": [
+    1536,
+    1152
+  ],
+  "cols": 4,
+  "rows": 3,
+  "cell_order": [
+    "open_0",
+    "open_1",
+    "open_2",
+    "open_3",
+    "open_4",
+    "open_5",
+    "open_6",
+    "open_7",
+    "half_phase2",
+    "near_phase2",
+    "closed_phase2"
+  ],
+  "segments": [
+    {
+      "cell": 0,
+      "duration_ms": 300
+    },
+    {
+      "cell": 1,
+      "duration_ms": 300
+    },
+    {
+      "cell": 2,
+      "duration_ms": 300
+    },
+    {
+      "cell": 3,
+      "duration_ms": 300
+    },
+    {
+      "cell": 4,
+      "duration_ms": 300
+    },
+    {
+      "cell": 5,
+      "duration_ms": 300
+    },
+    {
+      "cell": 6,
+      "duration_ms": 300
+    },
+    {
+      "cell": 7,
+      "duration_ms": 300
+    },
+    {
+      "cell": 0,
+      "duration_ms": 300
+    },
+    {
+      "cell": 1,
+      "duration_ms": 300
+    },
+    {
+      "cell": 8,
+      "duration_ms": 50
+    },
+    {
+      "cell": 9,
+      "duration_ms": 40
+    },
+    {
+      "cell": 10,
+      "duration_ms": 70
+    },
+    {
+      "cell": 9,
+      "duration_ms": 40
+    },
+    {
+      "cell": 8,
+      "duration_ms": 50
+    },
+    {
+      "cell": 2,
+      "duration_ms": 50
+    },
+    {
+      "cell": 3,
+      "duration_ms": 300
+    },
+    {
+      "cell": 4,
+      "duration_ms": 300
+    },
+    {
+      "cell": 5,
+      "duration_ms": 300
+    },
+    {
+      "cell": 6,
+      "duration_ms": 300
+    },
+    {
+      "cell": 7,
+      "duration_ms": 300
+    }
+  ],
+  "loop_ms": 4800,
+  "blink_ms": 250,
+  "hair_period_ms": 2400,
+  "world_draw_size": 80,
+  "neck_anchor_master_provisional": [
+    192,
+    182.32311516155758
+  ],
+  "foot_anchor_reserved_master": [
+    192,
+    368
+  ],
+  "id": "FD-HEAD-NW-IDLE-ATLAS-R02",
+  "status": "Owner-approved mirrored NW R02 atlas; active temporary idle preview, replacing NW R01 renderer asset selection.",
+  "direction": "NW",
+  "source_direction": "NE",
+  "source_ne_atlas_sha256": "7e2d2cee53240a105f8162592cc29c90e815a9e326de9445b0d3158682ff4025",
+  "source_ne_manifest_sha256": "e738d1e1c19af5bda385a1b4bd026c8a12cfe8d514d953d3e9b21914075e01ef",
+  "source_ne_transparent_sha256": "34493a0b358f815a6b8ca374ec150760832f5c7f9673f483d6ae39fafec24ece",
+  "previous_nw_atlas_sha256": "fdfe7cc882a6fb9a46bd9f51c4a18472476d7165a07de40341e7f1aa79a13946",
+  "transform": "Mirror each 384x384 cell independently, pixel x -> 383-x; canvas edge anchor x=192 remains 192. No interpolation or color adjustment.",
+  "source_transparent_sha256": "20ebf177e41f5ac0006a687a861ec24bcd09d898c1574e736b512ea245fddffa",
+  "visible_layer_sha256": {
+    "Ear_L_visible.png": "8eb319c1f344512dc2a9fcdf8c11d53587263a418ff2fe2e51b51263572f1ec0",
+    "Eye_L_visible.png": "f49467ab23c67df7a3e93b068e6599dd8d36043b7d1a10994c0e7edae9751796",
+    "Hair_Back_visible.png": "3647dfda1d31d67eab9b1ecc4c2af46787cad815f3b755a7a47ecd6b7c0f0656",
+    "Hair_Front_visible.png": "d6e2406c3ac0cf5a8865e4c1e6fc4310a2fa45ff9bbc2ef868c91900eb397a4f",
+    "Head_Base_visible.png": "6c6d821f5d7fca7bd6fc8e5b36513ced8c04e8a49e17a1776f1da1c12404e744"
+  },
+  "blink_source_sha256": {
+    "half": "d4d58d9c9e601c1cc1ecfbcf4d46a4439c02a637609fea84ee97171be7120dca",
+    "near": "7fd9d3e0380b6539fd0bdf34fae64741928d8848ac73b3416a82537abc6584d5",
+    "closed": "9ba62cb459592cfa2a1aff06ac2ace6eec0728828555ff46045b45b9a140b708"
+  },
+  "atlas_sha256": "1b4b04441076e75fc32dad2d2f39cedf1caff5adc72b2c2df9f64e9f2d8428e1",
+  "static_sha256": "92f8ce70b8b5e55f102f2966f452f9e7bb087a5aed11e9423bf50719abf0460b",
+  "bounds_alpha16_half_open": [
+    137,
+    34,
+    284,
+    191
+  ],
+  "tests": {
+    "all_11_cells_exact_RGBA_mirror": true,
+    "alpha_bounds_mirrored": true,
+    "png_roundtrip_exact_RGBA": true,
+    "gif_frames": 21,
+    "gif_duration_ms": 4800
+  },
+  "limitations": [
+    "Mirror reverses hair asymmetry and anatomical side labels; not an independent 3D rotation.",
+    "NE source alpha edges and visible masks and eyelids are approximate; hidden anatomy not reconstructed.",
+    "Neck anatomical fit and NW body not validated.",
+    "Review GIF is color-quantized and enlarged; game assets are PNG.",
+    "NW R01 remains unchanged in game.",
+    "Temporary S body; live device verification pending."
+  ],
+  "approval": {
+    "date": "2026-12-05",
+    "appearance": true,
+    "color": true,
+    "hair": true,
+    "blink": true,
+    "static_alignment": true,
+    "aligned_animation": true,
+    "neck_anatomical_fit": false,
+    "gameplay_enabled": true
+  },
+  "preview": {
+    "temporary": true,
+    "body": "../male-head-r4b/body_reference_384.png",
+    "scope": "Local male, standing NW, unarmed, no equipped head item, no open UI, unmounted",
+    "disable_query": "headnw=0",
+    "size": 80
+  },
+  "previous_version": {
+    "asset": "../male-head-nw-r01/head_idle_atlas_384.png",
+    "rollback_commit": "5f9313332ccdf6b1e75f8332419976363b8357d5"
+  }
+}
