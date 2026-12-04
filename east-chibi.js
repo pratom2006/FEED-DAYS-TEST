@@ -333,6 +333,7 @@ function drawAttack(ch,x,top,size,right,left){
 }
 
 function draw(ch,x,y,right,left){
+ draw.r4bNameLift=0;
  if(ch.gender!=='male'||ch!==owner||ch.map!==map||ch.riding)return false;
  const active=moving&&!gamePaused&&(!ui||ui==='📜 สกิล');
  const row=rows[dir],size=80,top=y+35-size*92/96;
@@ -340,7 +341,11 @@ function draw(ch,x,y,right,left){
  if(drawAttack(ch,x,top,size,right,left)){if(headIdle)headIdle.reset();return true;}
  // R4-B uses the matching reference body only for the approved south idle; all other poses fall back.
  if(headIdle){
-  if(dir===2&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&headIdle.draw(ctx,x,top,size))return true;
+  const idleSize=128,idleTop=y+35-idleSize*92/96;
+  if(dir===2&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&headIdle.draw(ctx,x,idleTop,idleSize)){
+   draw.r4bNameLift=46; // Preserve the gap above the larger sprite; feet stay at y+35.
+   return true;
+  }
   headIdle.reset();
  }
  if(active){
