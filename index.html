@@ -1382,7 +1382,8 @@ load();toggleMode('login');
 
 <script src="./male-head-r4b-idle.js?v=2"></script>
 <script src="./male-head-se-idle.js?v=2"></script>
-<script src="./east-chibi.js?v=185"></script>
+<script src="./male-head-e-idle.js?v=1"></script>
+<script src="./east-chibi.js?v=186"></script>
 <script src="./male-head-v7-trial.js?v=1"></script>
 <script src="./slime-art.js?v=7"></script>
 <script src="./wave-turtle-art.js?v=5"></script>
@@ -1410,9 +1411,9 @@ load();toggleMode('login');
  document.body.appendChild(box);
  const imageStatus=(s,w,h)=>!s?'missing':s.width===w&&s.height===h?'OK '+s.width+'x'+s.height:s.complete?'ERROR '+s.width+'x'+s.height:'loading';
  function tick(){
-  const a=window.fdHeadSEIdle,d=a?.diagnostic,m=window.fdEastDebugState?.();
+  const m=window.fdEastDebugState?.(),a=m?.direction==='E'?window.fdHeadEIdle:window.fdHeadSEIdle,d=a?.diagnostic;
   const v7=window.fdHeadV7Trial?.enabled?'ON (overrides renderer)':'off';
-  box.textContent=['FEED DAYS SE185','SE script: '+(a?'OK':'MISSING'),'Head PNG: '+imageStatus(d?.head,1536,1152),'Body PNG: '+imageStatus(d?.body,384,384),'SE enabled: '+(d?.enabled??'unknown'),'V7: '+v7,'Dir: '+(m?.direction??'unknown')+' / '+(m?.moving?'moving':'idle'),'Render: '+(m?.render??'renderer missing')].join('\n');
+  box.textContent=['FEED DAYS E186','Idle script: '+(a?'OK':'MISSING'),'Head PNG: '+imageStatus(d?.head,1536,1152),'Body PNG: '+imageStatus(d?.body,384,384),'Idle enabled: '+(d?.enabled??'unknown'),'V7: '+v7,'Dir: '+(m?.direction??'unknown')+' / '+(m?.moving?'moving':'idle'),'Render: '+(m?.render??'renderer missing')].join('\n');
  }
  tick();setInterval(tick,500);
 })();
