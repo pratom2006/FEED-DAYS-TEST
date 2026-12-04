@@ -1,6 +1,6 @@
 {
   "id": "FD-HEAD-SE-IDLE-ATLAS-R01",
-  "status": "Owner approved aligned idle atlas 2026-12-04; stored in game repository; not active in gameplay until SE body fit is validated.",
+  "status": "Owner-approved SE head atlas; enabled as temporary in-game idle preview with S reference body, not a validated SE body fit.",
   "master_canvas": [
     384,
     384
@@ -148,7 +148,7 @@
     "Master re-render applies approved crown motion formula at new uniform scale; not pixel-identical to prior enlarged review GIF.",
     "Neck anatomical fit and SE body not validated.",
     "Only head composite atlas; full hidden anatomy not reconstructed.",
-    "No game integration."
+    "In-game preview uses existing S reference body, not a newly created or validated SE body. No live device verification."
   ],
   "approval": {
     "date": "2026-12-04",
@@ -158,6 +158,13 @@
     "static_alignment": true,
     "aligned_animation": true,
     "neck_anatomical_fit": false,
-    "gameplay_enabled": false
+    "gameplay_enabled": true
+  },
+  "preview": {
+    "temporary": true,
+    "body": "../male-head-r4b/body_reference_384.png",
+    "scope": "Local male, standing SE, unarmed, no equipped head item, no open UI, unmounted",
+    "disable_query": "headse=0",
+    "size": 80
   }
 }

@@ -336,8 +336,13 @@ function draw(ch,x,y,right,left){
  if(ch.gender!=='male'||ch!==owner||ch.map!==map||ch.riding)return false;
  const active=moving&&!gamePaused&&(!ui||ui==='📜 สกิล');
  const row=rows[dir],size=80,top=y+35-size*92/96;
- const headIdle=window.fdHeadR4BIdle;
- if(drawAttack(ch,x,top,size,right,left)){if(headIdle)headIdle.reset();return true;}
+ const headIdle=window.fdHeadR4BIdle,seIdle=window.fdHeadSEIdle;
+ if(drawAttack(ch,x,top,size,right,left)){if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();return true;}
+ // Temporary SE head preview on the unchanged S reference body.
+ if(seIdle){
+  if(dir===1&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&seIdle.draw(ctx,x,top,size)){if(headIdle)headIdle.reset();return true;}
+  seIdle.reset();
+ }
  // R4-B uses the matching reference body only for the approved south idle; all other poses fall back.
  if(headIdle){
   if(dir===2&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&headIdle.draw(ctx,x,top,size))return true;
