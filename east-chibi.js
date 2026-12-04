@@ -332,15 +332,18 @@ function drawAttack(ch,x,top,size,right,left){
  return true;
 }
 
+let seDrawResult='not called';
+window.fdEastDebugState=()=>({direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
+ seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==1?'direction not SE':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!window.fdHeadSEIdle?'SE script missing':!window.fdHeadSEIdle.ready?'SE image not ready':'eligible';
  if(ch.gender!=='male'||ch!==owner||ch.map!==map||ch.riding)return false;
  const active=moving&&!gamePaused&&(!ui||ui==='📜 สกิล');
  const row=rows[dir],size=80,top=y+35-size*92/96;
  const headIdle=window.fdHeadR4BIdle,seIdle=window.fdHeadSEIdle;
- if(drawAttack(ch,x,top,size,right,left)){if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();return true;}
+ if(drawAttack(ch,x,top,size,right,left)){seDrawResult='attacking';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();return true;}
  // Temporary SE head preview on the unchanged S reference body.
  if(seIdle){
-  if(dir===1&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&seIdle.draw(ctx,x,top,size)){if(headIdle)headIdle.reset();return true;}
+  if(dir===1&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&seIdle.draw(ctx,x,top,size)){seDrawResult='SE DRAWN';if(headIdle)headIdle.reset();return true;}
   seIdle.reset();
  }
  // R4-B uses the matching reference body only for the approved south idle; all other poses fall back.

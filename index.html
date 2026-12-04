@@ -1381,8 +1381,8 @@ load();toggleMode('login');
 <script src="./combat-art.js?v=187"></script>
 
 <script src="./male-head-r4b-idle.js?v=2"></script>
-<script src="./male-head-se-idle.js?v=1"></script>
-<script src="./east-chibi.js?v=184"></script>
+<script src="./male-head-se-idle.js?v=2"></script>
+<script src="./east-chibi.js?v=185"></script>
 <script src="./male-head-v7-trial.js?v=1"></script>
 <script src="./slime-art.js?v=7"></script>
 <script src="./wave-turtle-art.js?v=5"></script>
@@ -1400,5 +1400,22 @@ load();toggleMode('login');
 <script src="./ancient-stone-golem-art.js?v=253"></script>
 <script src="./stone-guardian-art.js?v=257"></script>
 <script src="./small-pet-art.js?v=5"></script>
+<script>
+/* Read-only opt-in diagnostic; no save changes, no added render loop. */
+(function(){
+ if(new URLSearchParams(location.search).get('fddebug')!=='1')return;
+ const box=document.createElement('div');
+ box.id='fd-se-diagnostic';
+ box.style.cssText='position:fixed;left:8px;top:calc(120px + env(safe-area-inset-top));z-index:99999;padding:8px 10px;background:#081523ed;color:#fff;font:12px/1.4 monospace;border:1px solid #73bdce;border-radius:7px;white-space:pre-wrap;max-width:80vw;pointer-events:none';
+ document.body.appendChild(box);
+ const imageStatus=(s,w,h)=>!s?'missing':s.width===w&&s.height===h?'OK '+s.width+'x'+s.height:s.complete?'ERROR '+s.width+'x'+s.height:'loading';
+ function tick(){
+  const a=window.fdHeadSEIdle,d=a?.diagnostic,m=window.fdEastDebugState?.();
+  const v7=window.fdHeadV7Trial?.enabled?'ON (overrides renderer)':'off';
+  box.textContent=['FEED DAYS SE185','SE script: '+(a?'OK':'MISSING'),'Head PNG: '+imageStatus(d?.head,1536,1152),'Body PNG: '+imageStatus(d?.body,384,384),'SE enabled: '+(d?.enabled??'unknown'),'V7: '+v7,'Dir: '+(m?.direction??'unknown')+' / '+(m?.moving?'moving':'idle'),'Render: '+(m?.render??'renderer missing')].join('\n');
+ }
+ tick();setInterval(tick,500);
+})();
+</script>
 </body>
 </html>
