@@ -1,0 +1,179 @@
+{
+  "id": "FD-HEAD-NE-IDLE-ATLAS-R01",
+  "status": "Owner-approved NE head atlas; enabled as temporary in-game idle preview using unchanged S reference body.",
+  "master_canvas": [
+    384,
+    384
+  ],
+  "atlas_size": [
+    1536,
+    1152
+  ],
+  "cols": 4,
+  "rows": 3,
+  "cell_order": [
+    "open_0",
+    "open_1",
+    "open_2",
+    "open_3",
+    "open_4",
+    "open_5",
+    "open_6",
+    "open_7",
+    "half_phase2",
+    "near_phase2",
+    "closed_phase2"
+  ],
+  "segments": [
+    {
+      "cell": 0,
+      "duration_ms": 300
+    },
+    {
+      "cell": 1,
+      "duration_ms": 300
+    },
+    {
+      "cell": 2,
+      "duration_ms": 300
+    },
+    {
+      "cell": 3,
+      "duration_ms": 300
+    },
+    {
+      "cell": 4,
+      "duration_ms": 300
+    },
+    {
+      "cell": 5,
+      "duration_ms": 300
+    },
+    {
+      "cell": 6,
+      "duration_ms": 300
+    },
+    {
+      "cell": 7,
+      "duration_ms": 300
+    },
+    {
+      "cell": 0,
+      "duration_ms": 300
+    },
+    {
+      "cell": 1,
+      "duration_ms": 300
+    },
+    {
+      "cell": 8,
+      "duration_ms": 50
+    },
+    {
+      "cell": 9,
+      "duration_ms": 40
+    },
+    {
+      "cell": 10,
+      "duration_ms": 70
+    },
+    {
+      "cell": 9,
+      "duration_ms": 40
+    },
+    {
+      "cell": 8,
+      "duration_ms": 50
+    },
+    {
+      "cell": 2,
+      "duration_ms": 50
+    },
+    {
+      "cell": 3,
+      "duration_ms": 300
+    },
+    {
+      "cell": 4,
+      "duration_ms": 300
+    },
+    {
+      "cell": 5,
+      "duration_ms": 300
+    },
+    {
+      "cell": 6,
+      "duration_ms": 300
+    },
+    {
+      "cell": 7,
+      "duration_ms": 300
+    }
+  ],
+  "loop_ms": 4800,
+  "blink_ms": 250,
+  "hair_period_ms": 2400,
+  "world_draw_size": 80,
+  "neck_anchor_master_provisional": [
+    192,
+    182.32311516155758
+  ],
+  "foot_anchor_reserved_master": [
+    192,
+    368
+  ],
+  "source_to_master_uniform_scale": 0.15858585858585858,
+  "translation_master": [
+    75.5979797979798,
+    22.78574142418384
+  ],
+  "source_transparent_sha256": "34493a0b358f815a6b8ca374ec150760832f5c7f9673f483d6ae39fafec24ece",
+  "approved_color_sha256": "ca63d8e719dccbbb54b42811f045afd2df0e7c9e5d4fc093309473f1758952f7",
+  "approved_hair_atlas_sha256": "419593c4a8f5bf3ae80bc4348efc34ca6e9d37860b4f89162c71a00b04d2b0f8",
+  "approved_blink_preview_atlas_sha256": "cb5e7b180abf0d68186fb7d0bc45d3575a78088c89093e061893d8f981f47927",
+  "approved_blink_source_sha256": {
+    "half": "5daa48075aba2d4446a555819de7954e397283378afb5d7bb89ce4ae83d9c084",
+    "near": "a16c569a45e71d86355c9cea4b767916a45d63cb9ac6832c1a9cf7acf747120f",
+    "closed": "28d3e5758177854fb784383581b079e180ad9ea694866c2863c4f2a6b94ba64a"
+  },
+  "approved_alignment_manifest_sha256": "acf1221aa4901e3ccc900a0518fbba58309c27b98d16f3e5a9e8cd77340c99a4",
+  "approved_alignment_static_sha256": "17edd48e0dd91f80b64f0ecbe864faa9c536069394152fd33a39f88225428029",
+  "atlas_sha256": "7e2d2cee53240a105f8162592cc29c90e815a9e326de9445b0d3158682ff4025",
+  "tests": {
+    "frame0_equals_approved_static_RGBA": true,
+    "open_frames_face_region_exact": true,
+    "blink_frames_crown_equals_phase2": true,
+    "atlas_cells_roundtrip_exact_RGBA": true,
+    "blink_changed_master_pixels": {
+      "half": 26,
+      "near": 37,
+      "closed": 38
+    },
+    "gif_duration_ms": 4800,
+    "gif_frames": 21
+  },
+  "limitations": [
+    "Master re-render evaluates approved preview motion at uniform master scale; not pixel-identical to earlier enlarged GIF.",
+    "Approximate alpha edges and eyelid reconstruction retained.",
+    "Neck anatomical fit and NE body not validated.",
+    "Head-only atlas; no game integration.",
+    "Temporary S body; no live device verification."
+  ],
+  "approval": {
+    "date": "2026-12-04",
+    "appearance": true,
+    "hair": true,
+    "blink": true,
+    "static_alignment": true,
+    "aligned_animation": true,
+    "neck_anatomical_fit": false,
+    "gameplay_enabled": true
+  },
+  "preview": {
+    "temporary": true,
+    "body": "../male-head-r4b/body_reference_384.png",
+    "scope": "Local male, standing NE, unarmed, no equipped head item, no open UI, unmounted",
+    "disable_query": "headne=0",
+    "size": 80
+  }
+}

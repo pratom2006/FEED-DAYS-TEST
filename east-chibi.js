@@ -335,12 +335,17 @@ function drawAttack(ch,x,top,size,right,left){
 let seDrawResult='not called';
 window.fdEastDebugState=()=>({direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
- seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==0&&dir!==1?'direction not E/SE':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!(dir===0?window.fdHeadEIdle:window.fdHeadSEIdle)?'idle script missing':!(dir===0?window.fdHeadEIdle:window.fdHeadSEIdle).ready?'idle image not ready':'eligible';
+ seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==0&&dir!==1&&dir!==7?'direction not E/SE/NE':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!(dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle)?'idle script missing':!(dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle).ready?'idle image not ready':'eligible';
  if(ch.gender!=='male'||ch!==owner||ch.map!==map||ch.riding)return false;
  const active=moving&&!gamePaused&&(!ui||ui==='📜 สกิล');
  const row=rows[dir],size=80,top=y+35-size*92/96;
- const headIdle=window.fdHeadR4BIdle,seIdle=window.fdHeadSEIdle,eIdle=window.fdHeadEIdle;
- if(drawAttack(ch,x,top,size,right,left)){seDrawResult='attacking';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();return true;}
+ const headIdle=window.fdHeadR4BIdle,seIdle=window.fdHeadSEIdle,eIdle=window.fdHeadEIdle,neIdle=window.fdHeadNEIdle;
+ if(drawAttack(ch,x,top,size,right,left)){seDrawResult='attacking';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();if(neIdle)neIdle.reset();return true;}
+ // Temporary NE head preview on the unchanged S reference body.
+ if(neIdle){
+  if(dir===7&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&neIdle.draw(ctx,x,top,size)){seDrawResult='NE DRAWN';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();return true;}
+  neIdle.reset();
+ }
  // Temporary E head preview on the unchanged S reference body.
  if(eIdle){
   if(dir===0&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&eIdle.draw(ctx,x,top,size)){seDrawResult='E DRAWN';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();return true;}
