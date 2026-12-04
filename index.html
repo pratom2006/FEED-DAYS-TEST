@@ -1267,9 +1267,8 @@ function drawPlayer(){
    rect(x-35,y+4-bob,17,5,'#bba16e');
  }
  ctx.restore();
- const nameLift=eastSprite?(window.fdEastDraw?.r4bNameLift||0):0;
- textLabel(p.name,x,y-50-bob-nameLift,'#fff5dc',13);
- textLabel('Lv.'+p.lvl,x,y-66-bob-nameLift,'#f9df84',11);
+ textLabel(p.name,x,y-50-bob,'#fff5dc',13);
+ textLabel('Lv.'+p.lvl,x,y-66-bob,'#f9df84',11);
  ctx.restore();
 }
 
@@ -1382,7 +1381,7 @@ load();toggleMode('login');
 <script src="./combat-art.js?v=187"></script>
 
 <script src="./male-head-r4b-idle.js?v=2"></script>
-<script src="./east-chibi.js?v=182"></script>
+<script src="./east-chibi.js?v=183"></script>
 <script src="./male-head-v7-trial.js?v=1"></script>
 <script src="./slime-art.js?v=7"></script>
 <script src="./wave-turtle-art.js?v=5"></script>
