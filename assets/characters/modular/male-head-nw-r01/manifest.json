@@ -1,0 +1,115 @@
+{
+  "id": "FD-HEAD-NW-IDLE-ATLAS-R01",
+  "status": "Owner-approved NW head atlas; enabled as temporary in-game idle preview using unchanged S reference body.",
+  "master_canvas": [
+    384,
+    384
+  ],
+  "atlas_size": [
+    1536,
+    768
+  ],
+  "cols": 4,
+  "rows": 2,
+  "cell_order": [
+    "hair_0",
+    "hair_1",
+    "hair_2",
+    "hair_3",
+    "hair_4",
+    "hair_5",
+    "hair_6",
+    "hair_7"
+  ],
+  "segments": [
+    {
+      "cell": 0,
+      "duration_ms": 300
+    },
+    {
+      "cell": 1,
+      "duration_ms": 300
+    },
+    {
+      "cell": 2,
+      "duration_ms": 300
+    },
+    {
+      "cell": 3,
+      "duration_ms": 300
+    },
+    {
+      "cell": 4,
+      "duration_ms": 300
+    },
+    {
+      "cell": 5,
+      "duration_ms": 300
+    },
+    {
+      "cell": 6,
+      "duration_ms": 300
+    },
+    {
+      "cell": 7,
+      "duration_ms": 300
+    }
+  ],
+  "loop_ms": 2400,
+  "blink_ms": 0,
+  "eye_motion_status": "not required: rear three-quarter view, eyes occluded",
+  "hair_period_ms": 2400,
+  "world_draw_size": 80,
+  "neck_anchor_master_provisional": [
+    192,
+    182.32311516155758
+  ],
+  "foot_anchor_reserved_master": [
+    192,
+    368
+  ],
+  "source_to_master_uniform_scale": 0.1581067472306143,
+  "translation_master": [
+    92.39274924471299,
+    16.311030569412566
+  ],
+  "source_transparent_sha256": "c0bf43032a0e472c998f5322c5638b8c8b33e245e6dcd0f0d3c87da03cd6f000",
+  "approved_color_sha256": "c0bf43032a0e472c998f5322c5638b8c8b33e245e6dcd0f0d3c87da03cd6f000",
+  "approved_hair_atlas_sha256": "e0fe3869fe3688279b0db9028afffb30327553e16563d378a4dfc2420769aab2",
+  "approved_alignment_manifest_sha256": "87e67c7dd678671b0cf67d333e2e9ae98f769e3a2c31321d5dee0931efa6d4dc",
+  "approved_alignment_static_sha256": "957e97fb7cbcf942eda3185af49455e18e2fe66432f70c1eeef383e964bd97a1",
+  "atlas_sha256": "fdfe7cc882a6fb9a46bd9f51c4a18472476d7165a07de40341e7f1aa79a13946",
+  "tests": {
+    "frame0_equals_approved_static_RGBA": true,
+    "lower_region_exact": true,
+    "visible_skin_mask_exact": true,
+    "unique_frames": 8,
+    "atlas_cells_roundtrip_exact_RGBA": true,
+    "gif_duration_ms": 2400,
+    "gif_frames": 8
+  },
+  "limitations": [
+    "Re-evaluates approved hair motion at master scale; not pixel-identical to enlarged preview GIF.",
+    "Source alpha edges retained; visible layer masks are approximate.",
+    "Neck anatomical fit and NW body not validated.",
+    "Temporary S body; no live device verification."
+  ],
+  "approval": {
+    "date": "2026-12-04",
+    "appearance": true,
+    "color": true,
+    "hair": true,
+    "blink": null,
+    "static_alignment": true,
+    "aligned_animation": true,
+    "neck_anatomical_fit": false,
+    "gameplay_enabled": true
+  },
+  "preview": {
+    "temporary": true,
+    "body": "../male-head-r4b/body_reference_384.png",
+    "scope": "Local male, standing NW, unarmed, no equipped head item, no open UI, unmounted",
+    "disable_query": "headnw=0",
+    "size": 80
+  }
+}
