@@ -1,0 +1,1429 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no" />
+<meta name="theme-color" content="#111c2b" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="FEED DAYS" />
+
+<title>FEED DAYS — Character 4D Test V1</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif;color:#eff9ff;background:#0b1421;--gold:#eecb76;--muted:#a3b6ca;--card:#182a40;--border:#466079}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button,input{font:inherit}button{cursor:pointer;color:inherit;touch-action:manipulation}button:disabled{opacity:.4;cursor:not-allowed}.hide{display:none!important}
+.screen{position:absolute;inset:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse at 50% 22%,#284c5a 0,#17283e 42%,#08121d 100%)}
+.glow{position:absolute;top:8%;left:12%;width:76vw;height:48vw;max-height:400px;background:#4b927c25;filter:blur(80px);pointer-events:none}
+.panel{position:relative;background:#132539ec;border:1px solid #53677b;border-radius:20px;box-shadow:0 18px 70px #0009;padding:22px;width:min(510px,100%)}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(26px,6vw,38px);color:var(--gold);letter-spacing:1px;margin-bottom:5px}h2{font-size:21px;color:var(--gold)}h3{font-size:16px;color:var(--gold)}small,.dim{color:var(--muted)}.sub{color:#b3c9d8;font-size:14px}.line{display:flex;align-items:center;gap:8px}.line.space{justify-content:space-between}.stack{display:grid;gap:11px}.input{background:#081725;color:white;border:1px solid #57718b;border-radius:10px;width:100%;padding:13px;outline:none;min-width:0}.input:focus{border-color:#ecd08f}.button{padding:10px 13px;background:linear-gradient(#376f7a,#245364);border:1px solid #68a7ae;border-radius:11px;font-weight:750;box-shadow:inset 0 1px #ffffff29;min-height:42px}.button.gold{background:linear-gradient(#ddb775,#8e653a);border-color:#ffe0a0;color:#191c1c}.button.red{background:linear-gradient(#914e50,#63353a);border-color:#c78383}.button.ghost{background:#22364c;border-color:#4c637b}.button.selected{border:2px solid #ffdb8a;box-shadow:0 0 0 2px #ddaf544d}.button.full{width:100%}.button.sm{padding:7px 10px;min-height:34px;font-size:13px}.notice{font-size:13px;color:#c9d8ea;background:#0b1c2b;border-left:3px solid #d8b66c;padding:9px 11px;border-radius:4px}.err{color:#ff9a99;min-height:16px;font-size:13px}.tabs{display:flex;gap:7px;flex-wrap:wrap}.tabs button{flex:1}
+#chars{align-items:flex-start;padding-top:max(30px,env(safe-area-inset-top))}.chars-panel{width:min(830px,100%)}.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}.slot{height:158px;background:linear-gradient(#193a47,#102334);border:1px solid #52697b;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;padding:8px;position:relative}.slot .plus{font-size:42px;color:#87ceb5}.slot .miniChar{font-size:41px;line-height:1.2}.slot.on{border-color:#e9c477;background:linear-gradient(#2f4d4a,#122934)}.slot.active{outline:3px solid #ffe39c}.slot .lvl{font-size:13px;color:#b1c7d7}
+#game{position:absolute;inset:0;background:#122b35;display:flex;flex-direction:column;overflow:hidden}#topbar{height:63px;flex-shrink:0;background:#0a1523e8;display:flex;align-items:center;justify-content:space-between;padding:5px max(8px,env(safe-area-inset-left));gap:8px;border-bottom:1px solid #5a7689;z-index:3}.hudPlayer{display:flex;align-items:center;gap:9px;min-width:0}.avatar{height:46px;width:44px;border:1px solid #a4b5a7;border-radius:9px;background:#244b4e;display:grid;place-items:center;font-size:26px}.bars{width:min(260px,43vw);font-size:11px}.bar{height:10px;background:#07121e;border:1px solid #37556b;border-radius:5px;overflow:hidden;margin-top:3px}.fill{height:100%;transition:width .15s}.hp{background:linear-gradient(90deg,#b62f54,#ff5d64)}.mp{background:linear-gradient(90deg,#2d67bd,#69bcff)}.xp{background:linear-gradient(90deg,#bf963f,#f8d264)}.barlabel{display:flex;justify-content:space-between;line-height:12px}.hudActions{display:flex;align-items:center;gap:5px}.hudActions button{padding:8px;font-size:12px}
+#worldWrap{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}#world{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}.mapBadge{position:absolute;top:10px;left:50%;transform:translateX(-50%);border:1px solid #638693;background:#0a1827c9;border-radius:30px;padding:5px 13px;font-size:12px;pointer-events:none;white-space:nowrap}.hint{position:absolute;top:44px;left:50%;transform:translateX(-50%);color:#fff;background:#0a1726aa;border-radius:9px;padding:5px 11px;font-size:11px;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}.touchPad{position:absolute;bottom:21px;left:19px;width:118px;height:118px;opacity:.1;border:2px solid #fff;background:#fff4;border-radius:50%;touch-action:none}.touchPad .stick{position:absolute;top:34px;left:34px;width:46px;height:46px;background:white;border-radius:50%}.fightButtons{position:absolute;bottom:21px;right:14px;display:flex;gap:8px;align-items:flex-end}.fightBtn{width:73px;height:73px;border-radius:50%;background:#a63e53bd;border:2px solid #ffbb9d;color:#fff;text-shadow:0 1px 4px #000;font-weight:800;font-size:13px;box-shadow:0 0 20px #0007}.fightBtn.skill{background:#327abdc9;border-color:#a0d8ff;width:64px;height:64px}
+#bottom{height:68px;flex-shrink:0;z-index:3;display:flex;gap:5px;justify-content:center;align-items:center;background:#0b1827;border-top:1px solid #52657a;padding:5px max(4px,env(safe-area-inset-left));padding-bottom:max(5px,env(safe-area-inset-bottom));overflow-x:auto}#bottom .button{font-size:12px;min-width:58px;padding:7px 6px;min-height:50px;white-space:nowrap}#bottom .button span{display:block;font-size:19px;line-height:22px}
+#overlay{position:absolute;inset:0;z-index:8;background:#030d1dc9;display:flex;align-items:center;justify-content:center;padding:8px}#modal{width:min(800px,100%);max-height:95%;display:flex;flex-direction:column;background:#13263b;border:1px solid #7d8b8b;border-radius:16px;box-shadow:0 18px 70px #000c;overflow:hidden}#modalHead{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;border-bottom:1px solid #4b657e;background:#1c3547}#modalHead h2{margin:0;font-size:19px}#modalBody{padding:13px;overflow:auto;overscroll-behavior:contain;flex:1;min-height:0}.section{padding:12px;border:1px solid #3e6076;border-radius:11px;background:#0e2032;margin:9px 0}.vlist{display:grid;gap:7px}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}.threecol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tiny{font-size:12px}.shoprow,.itemline{padding:9px;border:1px solid #3d5669;background:#1a3146;border-radius:9px;display:flex;gap:9px;align-items:center;justify-content:space-between}.shoprow b{font-size:13px}.shoprow p{font-size:12px;color:#b5c7d8;margin:2px 0}.stackCount{color:var(--gold);font-size:12px}.invLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,230px);gap:12px}.inventoryViewport{height:375px;overflow:auto;border:1px solid #466274;background:#071b2b;padding:6px;border-radius:10px;overscroll-behavior:contain}.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.itemCell{border:1px solid #3a576f;border-radius:8px;background:#173047;min-height:54px;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:24px;position:relative}.itemCell.sel{outline:2px solid #f7d781}.itemCell .qty{position:absolute;bottom:1px;right:4px;font-size:10px;color:#fff;text-shadow:0 1px 3px black}.itemCell .enh{position:absolute;top:0;right:4px;font-size:10px;color:#ffe18d}.detail{padding:10px;background:#0c1c2c;border:1px solid #426177;border-radius:10px;min-height:140px}.coin{color:#ffd887;font-weight:800}.equipSlots{display:grid;grid-template-columns:1fr 1fr;gap:7px}.equipSlot{background:#1e3449;border:1px solid #4c7087;border-radius:8px;padding:10px;font-size:12px;min-height:72px}.equipSlot span{color:#9dbece}.statrow{display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #34516a}.statrow b{color:#f6d895}.questProgress{height:15px;background:#071827;border:1px solid #396177;border-radius:8px;overflow:hidden}.questProgress div{height:100%;background:#d8b869}.toast{position:absolute;bottom:145px;left:50%;transform:translateX(-50%);background:#081927ed;color:#ffefbb;border:1px solid #dabb78;border-radius:10px;padding:9px 14px;max-width:90%;text-align:center;font-size:13px;pointer-events:none;z-index:12;opacity:0;transition:opacity .2s}.toast.show{opacity:1}.pill{padding:5px 9px;border:1px solid #58788b;border-radius:50px;font-size:12px;background:#1f3c50}.warn{color:#ffb1a8}.okay{color:#a9e6b8}
+@media(max-width:620px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))}.slot{height:135px}.panel{padding:17px}#topbar{height:64px}.avatar{display:none}.bars{width:min(230px,48vw)}.hudActions button{font-size:10px;padding:6px}.invLayout,.twocol{grid-template-columns:1fr}.inventoryViewport{height:338px}.itemCell{min-height:48px}.fightBtn{width:64px;height:64px}.fightBtn.skill{width:58px;height:58px}#bottom .button{min-width:54px;font-size:10px}.touchPad{width:105px;height:105px}.touchPad .stick{left:30px;top:30px;width:41px;height:41px}}@media(max-height:560px){#topbar{height:52px}#bottom{height:55px}#bottom .button{min-height:42px}.touchPad{width:90px;height:90px}.touchPad .stick{left:25px;top:25px;width:36px;height:36px}}
+
+/* v0.2: use every available viewport pixel while keeping touch controls in safe areas */
+html,body{height:100%;height:100dvh;overscroll-behavior:none}
+#game{position:fixed;inset:0;display:block;width:100%;height:100vh;height:100dvh;min-height:0;overflow:hidden}
+#worldWrap{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+#topbar{position:absolute;left:0;right:0;top:0;height:auto;min-height:63px;padding:calc(5px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 5px max(8px,env(safe-area-inset-left));background:linear-gradient(180deg,#0a1523f5,#0a1523c8)}
+#bottom{position:absolute;left:0;right:0;bottom:0;height:auto;min-height:68px;padding:5px max(4px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));justify-content:flex-start;background:linear-gradient(0deg,#0b1827f8,#0b1827c8);scrollbar-width:none}
+#bottom::-webkit-scrollbar{display:none}
+#bottom .button{flex:0 0 auto}
+.mapBadge{top:calc(72px + env(safe-area-inset-top))}
+.hint{top:calc(110px + env(safe-area-inset-top))}
+.touchPad,.fightButtons{bottom:calc(86px + env(safe-area-inset-bottom))}
+.touchPad{left:calc(16px + env(safe-area-inset-left))}
+.fightButtons{right:calc(12px + env(safe-area-inset-right))}
+#fullscreenBtn{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(72px + env(safe-area-inset-top));z-index:5;min-width:38px;min-height:38px;background:#0a1827e6;border:1px solid #64859a;border-radius:10px;box-shadow:0 2px 10px #0008;font-size:21px;line-height:1}
+#overlay{position:fixed;inset:0;padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+#modal{max-height:calc(100dvh - 22px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+@media(max-width:620px){#topbar{min-height:60px}.mapBadge,#fullscreenBtn{top:calc(69px + env(safe-area-inset-top))}.hint{top:calc(104px + env(safe-area-inset-top))}.touchPad,.fightButtons{bottom:calc(80px + env(safe-area-inset-bottom))}}
+@media(max-height:500px){#topbar{min-height:50px}.mapBadge,#fullscreenBtn{top:calc(57px + env(safe-area-inset-top))}.hint{display:none}.touchPad,.fightButtons{bottom:calc(63px + env(safe-area-inset-bottom))}.touchPad{width:80px;height:80px}.touchPad .stick{top:22px;left:22px;width:32px;height:32px}.fightBtn{width:54px;height:54px}.fightBtn.skill{width:51px;height:51px}#bottom{min-height:52px}#bottom .button{min-height:38px;padding:4px 6px;font-size:10px}#bottom .button span{font-size:16px;line-height:18px}}
+
+/* v0.3 immersive: explicit exit, browser interruption pause, return-to-game */
+#reenterOverlay{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:#061321ee;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
+#reenterOverlay .reenterPanel{width:min(460px,100%);padding:24px;border:1px solid #668fa3;border-radius:18px;background:#152b40;box-shadow:0 20px 60px #000b;text-align:center}
+#reenterOverlay h2{margin:10px 0;color:#f1d48d}
+#reenterOverlay p{font-size:14px;line-height:1.7;color:#d3e2ee}
+#reenterOverlay .stack{margin-top:15px}
+#exitGameBtn{white-space:nowrap}
+#fullscreenBtn:disabled{opacity:.65}
+@media(max-width:620px){#exitGameBtn{font-size:11px;padding:5px 8px}#reenterOverlay .reenterPanel{padding:16px}}
+
+/* v0.4 - Full-bleed game canvas with the HUD floating over the map.
+   The 7 inventory/action buttons are an unobtrusive side dock, not a bottom bar. */
+#game{
+  position:fixed;inset:0;width:100%;height:100vh;height:100dvh;
+  overflow:hidden;background:#122b35;
+}
+#worldWrap{position:absolute;inset:0;width:100%;height:100%;min-height:0;overflow:hidden}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#topbar{
+  position:absolute;left:0;right:0;top:0;z-index:6;
+  height:auto;min-height:0;
+  padding:calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
+  background:transparent;border:0;box-shadow:none;
+  display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+  pointer-events:none;
+}
+#topbar .hudPlayer,#topbar .hudActions{
+  pointer-events:auto;
+  background:rgba(8,24,37,.58);
+  border:1px solid rgba(150,191,201,.23);
+  border-radius:12px;
+  padding:5px 9px;
+  box-shadow:0 2px 9px rgba(0,0,0,.22);
+}
+#topbar .hudPlayer{max-width:min(360px,56vw)}
+#topbar .bars{width:min(260px,43vw)}
+#topbar .hudActions{flex-shrink:0}
+#topbar .hudActions .coin{white-space:nowrap}
+#bottom{
+  position:absolute;z-index:6;
+  left:auto;right:calc(9px + env(safe-area-inset-right));
+  top:calc(124px + env(safe-area-inset-top));
+  bottom:calc(125px + env(safe-area-inset-bottom));
+  height:auto;min-height:0;width:75px;
+  padding:2px;gap:5px;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  background:transparent;border:0;border-radius:12px;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  touch-action:pan-y;scrollbar-width:none;
+}
+#bottom::-webkit-scrollbar{display:none}
+#bottom .button{
+  width:100%;min-width:0;min-height:54px;flex:0 0 auto;
+  padding:4px 2px;line-height:1.15;
+  font-size:11px;white-space:normal;text-align:center;
+  background:rgba(16,42,61,.76);border:1px solid rgba(140,179,198,.62);
+  color:#f0f7ff;backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:blur(3px);
+  box-shadow:0 2px 7px rgba(0,0,0,.28);
+}
+#bottom .button span{display:block;font-size:21px;line-height:24px}
+.touchPad{left:calc(16px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom))}
+.fightButtons{right:calc(12px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:4}
+.mapBadge{top:calc(74px + env(safe-area-inset-top));pointer-events:none}
+.hint{top:calc(107px + env(safe-area-inset-top));pointer-events:none}
+#fullscreenBtn{top:calc(79px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));z-index:7}
+@media(max-width:620px){
+  #topbar{gap:4px;padding-left:calc(5px + env(safe-area-inset-left));padding-right:calc(5px + env(safe-area-inset-right))}
+  #topbar .hudPlayer,#topbar .hudActions{padding:4px 5px;border-radius:9px}
+  #topbar .hudPlayer{max-width:54vw}
+  #topbar .bars{width:min(220px,45vw)}
+  #topbar .hudActions{gap:3px}
+  #topbar .hudActions button{font-size:10px;padding:5px}
+  #topbar .coin{font-size:11px}
+  #bottom{top:calc(116px + env(safe-area-inset-top));bottom:calc(105px + env(safe-area-inset-bottom));right:calc(5px + env(safe-area-inset-right));width:64px;gap:4px}
+  #bottom .button{min-height:49px;font-size:10px;padding:3px 1px}
+  #bottom .button span{font-size:19px;line-height:22px}
+  .mapBadge{top:calc(64px + env(safe-area-inset-top))}
+  .hint{top:calc(96px + env(safe-area-inset-top))}
+  #fullscreenBtn{top:calc(66px + env(safe-area-inset-top))}
+  .touchPad,.fightButtons{bottom:calc(14px + env(safe-area-inset-bottom))}
+  .fightButtons{right:calc(9px + env(safe-area-inset-right))}
+}
+@media(max-height:570px) and (orientation:landscape){
+  #topbar .hudPlayer,#topbar .hudActions{padding:2px 6px}
+  #bottom{
+    top:calc(68px + env(safe-area-inset-top));
+    bottom:calc(98px + env(safe-area-inset-bottom));
+    width:137px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-auto-rows:47px;gap:4px;align-content:start;
+  }
+  #bottom .button{min-width:0;min-height:47px;height:47px;font-size:10px;padding:2px 1px}
+  #bottom .button span{font-size:17px;line-height:18px}
+  #fullscreenBtn{top:calc(62px + env(safe-area-inset-top));right:calc(154px + env(safe-area-inset-right))}
+  .mapBadge{top:calc(56px + env(safe-area-inset-top))}
+  .hint{display:none}
+  .touchPad,.fightButtons{bottom:calc(9px + env(safe-area-inset-bottom))}
+}
+
+/* v0.5: independent multi-touch combat, keep joystick active while pressing attack/skill */
+#attackBtn,#skillBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#attackBtn:active,#skillBtn:active{filter:brightness(1.17);transform:scale(.96)}
+
+#damageLegendToggle{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(116px + env(safe-area-inset-top));z-index:5;
+ background:#102d3cdd;border:1px solid #7eabbc;border-radius:9px;color:#f2f8ff;font-size:12px;
+ padding:7px 9px;min-height:30px;touch-action:manipulation}
+#damageLegend{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(154px + env(safe-area-inset-top));z-index:6;
+ width:184px;max-width:55%;padding:9px;background:#0a1d2deb;border:1px solid #8cb6c5;border-radius:10px;
+ color:#fff;font-size:12px;line-height:1.75;box-shadow:0 4px 16px #0009;pointer-events:auto}
+#damageLegend b{color:#ffe2a3}
+@media(max-width:560px){#damageLegend{width:169px;font-size:11px;line-height:1.6}#damageLegendToggle{font-size:11px}}
+
+/* FEED DAYS v0.9.4: touch-friendly performance settings, off the game controls. */
+#perfToggle{position:absolute;top:calc(9px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
+ z-index:7;padding:7px 10px;min-height:34px;border:1px solid #7e9b9e;border-radius:9px;
+ background:#0b2734e6;color:#effff8;font-size:12px;touch-action:manipulation}
+#perfPanel{position:absolute;top:calc(51px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
+ z-index:7;width:245px;max-width:min(245px,85vw);border:1px solid #8aa8ac;border-radius:11px;
+ padding:11px;color:#eef8f5;background:#112a3cf2;box-shadow:0 5px 17px #0019;
+ font-size:12px;line-height:1.55;touch-action:manipulation}
+#perfPanel .perf-heading{font-weight:700;color:#f9e7ad;margin-bottom:6px}
+#perfPanel select{width:100%;min-height:42px;padding:7px;border-radius:8px;
+ background:#203c4f;color:white;border:1px solid #8eacb6;font-size:14px}
+#perfPanel .perf-metric{margin-top:9px;background:#0b1f2d;border-radius:7px;padding:7px;color:#ddf0f5}
+#perfPanel .perf-tip{margin-top:7px;color:#bfd2d8;font-size:11px}
+</style>
+</head>
+<body>
+<section id="login" class="screen">
+  <div class="glow"></div>
+  <div class="panel stack">
+    <div style="text-align:center"><div style="font-size:46px">⚔️🌲</div><h1>FANTASY REALM</h1><div class="sub">Feed Days · 2D MMORPG Prototype v0.9.6</div></div>
+    <div class="tabs"><button id="tabLogin" class="button selected">เข้าสู่ระบบ</button><button id="tabRegister" class="button ghost">สมัครบัญชี</button></div>
+    <label class="stack" style="gap:4px"><b>ID ผู้เล่น</b><input id="loginId" class="input" type="text" maxlength="20" placeholder="ตั้งชื่อ ID 3–20 ตัวอักษร" autocomplete="username" /></label>
+    <label class="stack" style="gap:4px"><b>Password</b><input id="loginPass" class="input" type="password" maxlength="60" placeholder="รหัสผ่านสำหรับทดสอบอย่างน้อย 4 ตัว" autocomplete="off" /></label>
+    <button id="authGo" class="button gold full">เข้าสู่ระบบ</button><div id="authErr" class="err"></div>
+    <p class="notice" style="margin:0">⚠️ เวอร์ชันทดลองทำงานแบบออฟไลน์บนอุปกรณ์นี้เท่านั้น ID/Password นี้ไม่ใช่บัญชีออนไลน์จริง และโปรดอย่าใช้รหัสผ่านจริงของคุณ ข้อมูลจะอยู่ในเบราว์เซอร์ของอุปกรณ์นี้ การเข้ารหัสรหัสผ่านนี้เป็นเพียงตัวจำลองสำหรับทดลอง ไม่ใช่ระบบบัญชีปลอดภัยสำหรับเปิดให้ผู้เล่นสมัครจริง</p>
+  </div>
+</section>
+<section id="chars" class="screen hide">
+ <div class="panel chars-panel"><div class="line space"><div><h1 style="font-size:28px">เลือกตัวละคร</h1><small id="accountName"></small></div><button id="logout" class="button ghost sm">ออกจากระบบ</button></div>
+ <div class="slots" id="charSlots"></div>
+ <div class="line" style="justify-content:flex-end;flex-wrap:wrap"><small id="selectedInfo" style="flex:1">เลือกตัวละครเพื่อเข้าเกม</small><button id="play" class="button gold" disabled>⚔️ เข้าเกม</button></div></div>
+</section>
+<section id="game" class="hide">
+ <div id="topbar"><div class="hudPlayer"><div class="avatar" id="hudAvatar">🧑</div><div class="bars"><div class="barlabel"><b id="hudName">-</b><b id="hudLevel">Lv.1</b></div><div class="bar"><div id="hpbar" class="fill hp"></div></div><div class="barlabel"><span id="hpnum">HP</span><span id="mpnum">MP</span></div><div class="bar" style="height:8px"><div id="mpbar" class="fill mp"></div></div><div class="barlabel"><span>EXP</span><span id="expnum">0%</span></div><div class="bar" style="height:7px"><div id="xpbar" class="fill xp"></div></div></div></div><div class="hudActions"><span class="coin" id="moneyhud">🪙 0</span><button class="button sm ghost" id="potionQuick">🧪 HP</button><button class="button sm ghost" id="exitGameBtn">🚪 ออกเกม</button></div></div>
+ <div id="worldWrap"><canvas id="world" width="960" height="600"></canvas>
+<button id="perfToggle" type="button" aria-controls="perfPanel" aria-expanded="false">🌿 ประหยัดเครื่อง</button>
+<div id="perfPanel" class="hide" role="group" aria-label="ตั้งค่าประสิทธิภาพเกม">
+ <div class="perf-heading">⚙️ ประสิทธิภาพ FEED DAYS</div>
+ <label for="perfModeSelect">โหมดการแสดงผล</label>
+ <select id="perfModeSelect">
+  <option value="eco">🌿 ประหยัด — 30 FPS</option>
+  <option value="balanced">⚖️ สมดุล — 45 FPS</option>
+  <option value="high">🔥 ลื่นไหล — 60 FPS</option>
+ </select>
+ <div class="perf-metric" id="perfStats" aria-live="off">FPS จริง: -- · วาดภาพ: -- ms</div>
+ <div class="perf-tip">FPS เป็นค่าที่วัดจากการวาดภาพ ไม่ใช่อุณหภูมิของเครื่อง · ลดความละเอียดภาพในโหมดประหยัด</div>
+</div><button id="fullscreenBtn" type="button" aria-label="ขยายเกมเต็มหน้าจอ" title="เต็มหน้าจอ">⛶</button><div class="mapBadge" id="mapName">เมืองเริ่มต้น</div><div class="hint" id="gameHint">แตะแผนที่เพื่อเดิน · เดินไปหา NPC เพื่อพูดคุย</div><button id="damageLegendToggle" type="button" aria-controls="damageLegend" aria-expanded="false">ℹ️ ตัวเลขโจมตี</button><div id="damageLegend" class="hide"><b>ความหมายของตัวเลข</b><div style="color:#fff4d5">⚔️ ปกติ (สีขาว)</div><div style="color:#ffd052">💥 CRIT! (สีทอง)</div><div style="color:#bfa8ff">🔮 เวท (สีม่วง)</div><div style="color:#79f0e0">🐺 🦊 🐉 สัตว์เลี้ยง / สัตว์ขี่</div><div style="color:#ff7777">👹 มอนสเตอร์โจมตี (สีแดง)</div><div style="color:#80ffac">💚 ฟื้นฟู HP (สีเขียว)</div><div class="dim tiny">สัญลักษณ์จะแสดงต่อท้ายตัวเลข</div></div><div class="touchPad" id="joy"><div class="stick" id="stick"></div></div><div class="fightButtons"><button id="skillBtn" class="fightBtn skill">✨ สกิล</button><button id="attackBtn" class="fightBtn">⚔️<br>โจมตี</button></div></div>
+ <div id="bottom"><button data-window="bag" class="button ghost"><span>🎒</span>กระเป๋า</button><button data-window="equip" class="button ghost"><span>🛡️</span>อุปกรณ์</button><button data-window="stats" class="button ghost"><span>💪</span>สเตตัส</button><button data-window="skills" class="button ghost"><span>📜</span>สกิล</button><button data-window="quest" class="button ghost"><span>📋</span>ภารกิจ</button><button data-window="pet" class="button ghost"><span>🐾</span>สัตว์เลี้ยง</button><button data-window="guide" class="button ghost"><span>🗺️</span>คู่มือ</button></div>
+ <div id="reenterOverlay" class="hide" role="dialog" aria-modal="true" aria-labelledby="reenterTitle">
+   <div class="reenterPanel">
+     <div style="font-size:39px">🛡️🎮</div>
+     <h2 id="reenterTitle">หยุดเกมชั่วคราว</h2>
+     <p>หน้าจอเกมถูกย่อหรือคุณสลับออกจากเกม เพื่อไม่ให้เสียจังหวะ ระบบได้หยุดการเคลื่อนไหวชั่วคราวแล้ว</p>
+     <div class="stack">
+       <button id="reenterBtn" type="button" class="button gold full">⛶ กลับเข้าเกมเต็มจอ</button>
+       <button id="continueWindowed" type="button" class="button ghost full">เล่นต่อในหน้าต่างปกติ</button>
+       <button id="pauseExit" type="button" class="button red full">🚪 ออกจากเกม</button>
+     </div>
+   </div>
+ </div>
+ <div id="toast" class="toast"></div>
+</section>
+<div id="overlay" class="hide"><div id="modal"><div id="modalHead"><h2 id="modalTitle">หน้าต่าง</h2><button id="closeModal" class="button ghost sm">✕ ปิด</button></div><div id="modalBody"></div></div></div>
+<script>
+'use strict';
+const KEY='feed_days_character4d_test_v1';
+const $=id=>document.getElementById(id);
+$('damageLegendToggle').addEventListener('click',()=>{
+ const legend=$('damageLegend'),btn=$('damageLegendToggle'),open=legend.classList.toggle('hide')===false;
+ btn.setAttribute('aria-expanded',String(open));
+});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const clamp=(a,l,h)=>Math.max(l,Math.min(h,a));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const guid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+let db={accounts:{}},accountId=null,selectedSlot=-1,p=null,mode='login',ui=null,selectedItem=-1,sellSelected=new Set(),pendingNpc=null,lastItemTap={uid:null,at:0};
+let enemies=[],effects=[],lastFrame=0,tick=0,attackTime=0,portalLock=0,walkTarget=null,moveDir={x:0,y:0},joyPointer=null,toastTimer=null;
+let heldAttackPointer=null,lastAttackPointerDown=0,lastSkillPointerDown=0;
+let fdNormalPending=null,fdNormalReadyAt=0,fdSwordMoveUntil=0;
+let gamePaused=false,fullscreenManaged=false,exitInProgress=false;
+/* FEED DAYS v0.9.4: graphics mode is device-local; player saves remain untouched. */
+const PERF_STORE='feed_days_character4d_perf_v1';
+const PERF_MODES=Object.freeze({
+ eco:{fps:30,dpr:1},
+ balanced:{fps:45,dpr:1.35},
+ high:{fps:60,dpr:2}
+});
+let perfMode='balanced';
+try{
+ const chosen=localStorage.getItem(PERF_STORE);
+ if(Object.prototype.hasOwnProperty.call(PERF_MODES,chosen))perfMode=chosen;
+}catch(e){}
+const perfConfig=()=>PERF_MODES[perfMode];
+const PERF_SIM_STEP=1000/30; // Gameplay update independent from the graphics FPS.
+let perfLastTime=0,perfLastRender=0,perfSimAccumulator=0,perfRenderAccumulator=0;
+let perfForceRender=true,perfStatsSince=0,perfDrawn=0,perfDrawTime=0,perfPausedDrawn=false;
+function perfResetFrameClock(){
+ perfLastTime=0;perfLastRender=0;perfSimAccumulator=0;perfRenderAccumulator=0;
+ perfForceRender=true;perfPausedDrawn=false;perfStatsSince=0;perfDrawn=0;perfDrawTime=0;
+}
+function setPerfMode(next){
+ if(!Object.prototype.hasOwnProperty.call(PERF_MODES,next))return;
+ perfMode=next;
+ try{localStorage.setItem(PERF_STORE,perfMode)}catch(e){}
+ $('perfModeSelect').value=perfMode;
+ $('perfToggle').textContent=perfMode==='eco'?'🌿 ประหยัด 30':perfMode==='high'?'🔥 ลื่น 60':'⚖️ สมดุล 45';
+ resizeCanvas();perfResetFrameClock();
+}
+$('perfModeSelect').value=perfMode;
+$('perfToggle').textContent=perfMode==='eco'?'🌿 ประหยัด 30':perfMode==='high'?'🔥 ลื่น 60':'⚖️ สมดุล 45';
+$('perfModeSelect').addEventListener('change',e=>setPerfMode(e.target.value));
+$('perfToggle').addEventListener('click',()=>{
+ const panel=$('perfPanel'),opened=panel.classList.toggle('hide')===false;
+ $('perfToggle').setAttribute('aria-expanded',String(opened));
+});
+const WORLD={w:960,h:600}, canvas=$('world'),ctx=canvas.getContext('2d');
+const NPCS=[{id:'shop',name:'ร้านค้า',icon:'🛒',x:1010,y:365,color:'#cfa66b'}, {id:'forge',name:'ช่างตีเหล็ก',icon:'🔨',x:487,y:351,color:'#d98e64'}, {id:'bank',name:'คลังเก็บของ',icon:'🏦',x:350,y:395,color:'#76b4d8'}, {id:'quest',name:'ภารกิจ',icon:'📜',x:997,y:500,color:'#b3a2e3'}, {id:'promote',name:'เลื่อนขั้น',icon:'🌟',x:753,y:565,color:'#f2ce7d'}];
+const MAPS={town:{name:'🏰 เมืองรุ่งอรุณ',color:'#52895b'},left:{name:'🌲 ป่าสไลม์',color:'#3a7652'},right:{name:'🪨 หุบเขาหมาป่า',color:'#697f65'},bottom:{name:'🌊 ชายหาดเวทมนตร์',color:'#638f9c'}};
+
+/* v0.6 directional warps: each map exit has a matching entry across the border.
+   An arrival is placed safely INSIDE the next map, outside the immediate warp trigger. */
+const MAP_PORTALS={
+  town:[
+    {x:42,y:435,radius:29,side:'west',to:'left',label:'ป่าสไลม์',color:'#8aeab8'},
+    {x:1390,y:610,radius:38,side:'east',to:'right',label:'หุบเขาหมาป่า',color:'#f4a17e'},
+    {x:753,y:871,radius:32,side:'south',to:'bottom',label:'ชายหาดเวทมนตร์',color:'#9bddff'}
+  ],
+  left:[{x:1595,y:445,radius:35,side:'east',to:'town',label:'กลับเมือง',color:'#f8e1a3'}],
+  right:[{x:62,y:441,radius:30,side:'west',to:'town',label:'กลับเมือง',color:'#f8e1a3'}],
+  bottom:[{x:875,y:92,radius:32,side:'north',to:'town',label:'กลับเมือง',color:'#f8e1a3'}]
+};
+const MAP_ENTRIES={
+  town:{left:{x:290,y:432},right:{x:1390,y:756},bottom:{x:753,y:650},default:{x:753,y:616}},
+  left:{town:{x:1360,y:443},default:{x:1360,y:443}},
+  right:{town:{x:148,y:492},default:{x:148,y:492}},
+  bottom:{town:{x:875,y:193},default:{x:875,y:193}}
+};
+function insidePortalArea(player,portal){
+  if(portal.radius)return Math.hypot(player.x-portal.x,player.y-portal.y)<portal.radius;
+  if(portal.side==='west')return player.x<98&&Math.abs(player.y-portal.y)<61;
+  if(portal.side==='east')return player.x>WORLD.w-98&&Math.abs(player.y-portal.y)<61;
+  if(portal.side==='north')return player.y<98&&Math.abs(player.x-portal.x)<63;
+  if(portal.side==='south')return player.y>WORLD.h-82&&Math.abs(player.x-portal.x)<63;
+  return false;
+}
+
+const SHOP=[{name:'ดาบไม้',icon:'🗡️',type:'gear',slot:'right',atk:5,price:80,desc:'อาวุธมือขวา'}, {name:'มีดสั้น',icon:'🔪',type:'gear',slot:'left',atk:3,price:65,desc:'อาวุธมือซ้าย'}, {name:'หมวกผ้า',icon:'🎩',type:'gear',slot:'head',def:2,price:45,desc:'สวมใส่หมวก'}, {name:'เกราะผ้า',icon:'🥋',type:'gear',slot:'armor',def:4,price:90,desc:'สวมใส่เกราะ'}, {name:'ปลอกแขนหนัง',icon:'🧤',type:'gear',slot:'arms',def:2,price:55,desc:'ปลอกแขน'}, {name:'รองเท้าหนัง',icon:'🥾',type:'gear',slot:'feet',def:2,price:50,desc:'รองเท้า'}, {name:'ยา HP',icon:'❤️',type:'potionHP',price:12,desc:'ฟื้น HP 50'}, {name:'ยา MP',icon:'💧',type:'potionMP',price:12,desc:'ฟื้น MP 30'}, {name:'ผลึกตีบวก',icon:'💠',type:'enhCrystal',price:50,desc:'ใช้ตีบวกอุปกรณ์'}, {name:'ผลึกดาว',icon:'🌟',type:'starCrystal',price:90,desc:'ใช้เพิ่มดาว'}, {name:'คัมภีร์ฟัน',icon:'📜',type:'skillScroll',skill:'slash',price:100,desc:'ประเภท: โจมตี · ใช้เพื่อเรียนรู้สกิล'}];
+SHOP.push(
+ {name:'เขี้ยวพิทักษ์',icon:'🗡️',type:'gear',slot:'petWeapon',atk:13,def:1,price:220,petOnly:true,desc:'อาวุธเฉพาะสัตว์'},
+ {name:'เกราะอสูร',icon:'🛡️',type:'gear',slot:'petArmor',atk:1,def:14,price:230,petOnly:true,desc:'เกราะเฉพาะสัตว์'},
+ {name:'ลูกแก้วจิตวิญญาณ',icon:'🔮',type:'gear',slot:'petOrb',atk:7,def:7,price:275,petOnly:true,desc:'ลูกแก้วสกิลเฉพาะสัตว์'},
+ {name:'คัมภีร์ลูกไฟน้อย',icon:'📜',type:'skillScroll',skill:'fire',price:130,desc:'ประเภท: เวทโจมตี · ใช้เพื่อเรียนรู้'},
+ {name:'คัมภีร์แสงเยียวยา',icon:'📜',type:'skillScroll',skill:'heal',price:150,desc:'ประเภท: รักษา · ใช้เพื่อเรียนรู้'}
+);
+SHOP.push({name:'อาหารสัตว์',icon:'🍖',type:'hatchFood',price:25,desc:'ใช้ฟักไข่ 1 ฟอง · 5 นาที / ไข่บอส 10 นาที'}, {name:'ชาบำรุงไข่',icon:'🍵',type:'hatchTea',price:50,desc:'ใช้ฟักไข่เร็วขึ้น · 3 นาที / ไข่บอส 6 นาที'});
+const SLOTS={head:'🎩 หมวก',armor:'🥋 เกราะ',arms:'🧤 ปลอกแขน',feet:'🥾 รองเท้า',right:'⚔️ มือขวา',left:'🗡️ มือซ้าย'};
+const STATS={STR:'ATK กายภาพ / ดาเมจสกิลกายภาพ / DEF / คริแรง / เจาะเกราะ / HP',AGI:'ความเร็วเคลื่อนที่ / ASPD / ความเร็วสกิล / ลดเวลาหยุดฟัน / หลบหลีก / DEF',VIT:'HP สูงสุด / ต้านคริ / DEF / MDEF / ฟื้นฟู HP / รับการรักษา',DEX:'ความแม่นยำ / ลดเวลาร่ายเวท',INT:'พลังสกิล / MP / ความแรงคริเวท',LUX:'โชค / CRIT / ดรอปไอเทม / ความหายาก / คัมภีร์'};
+const MILESTONES=[10,30,60,80,100,120,135,150];
+const ITEM_ICONS={potionHP:'❤️',potionMP:'💧',enhCrystal:'💠',starCrystal:'🌟',skillScroll:'📜',material:'🧱',petToken:'🐣',mountToken:'🐴'};
+function makeItem(src,qty=1){let item={...clone(src),uid:guid(),qty,enh:src.enh||0,stars:src.stars||0};delete item.price;return item}
+function gameStartChar(name,gender){return {name,gender,lvl:1,exp:0,hp:100,mp:60,coins:250,sp:0,stats:{STR:5,AGI:5,VIT:5,DEX:5,INT:5,LUX:5},items:[makeItem(SHOP[0]),makeItem(SHOP[6],5),makeItem(SHOP[7],3),makeItem(SHOP[8],2),makeItem(SHOP[10],1)],equip:{head:null,armor:null,arms:null,feet:null,right:null,left:null},bank:{items:[],coins:0},skills:{},quest:{active:false,kills:0,done:false},promotions:[],x:753,y:616,map:'town',fdTownMapVersion:200,pet:false,mount:false}}
+function xpNeed(l){return Math.round(45*Math.pow(l,1.48));}
+// STR progression is derived from points above the starter value (5).
+function fdExtraSTR(ch=p){const n=Number(ch?.stats?.STR);return Math.max(0,(Number.isFinite(n)?n:5)-5)}
+function fdSTRPhysicalATK(ch=p){return Math.floor(fdExtraSTR(ch)/2)*.5}
+function fdSTRPhysicalSkill(ch=p){return fdExtraSTR(ch)/5}
+function fdSTRDefense(ch=p){return Math.floor(fdExtraSTR(ch)/3)/10}
+function fdSTRCritBonusPct(ch=p){return Math.floor(fdExtraSTR(ch)/5)/10}
+function fdSTRPenPct(ch=p){return Math.min(100,Math.floor(fdExtraSTR(ch)/10)/10)}
+function fdSTRHP(ch=p){return Math.floor(fdExtraSTR(ch)/4)*6}
+function fdCritMultiplier(ch=p){return 1.5+fdSTRCritBonusPct(ch)/100}
+function fdINTCritBonusPct(ch=p){
+ const n=Number(ch?.stats?.INT),extra=Math.max(0,(Number.isFinite(n)?n:5)-5);
+ return Math.floor(extra/5)/10;
+}
+function fdMagicCritMultiplier(ch=p){return 1.5+fdINTCritBonusPct(ch)/100}
+function fdSkillCritMultiplier(magic,ch=p){return magic?fdMagicCritMultiplier(ch):fdCritMultiplier(ch)}
+// Uncapped opposing critical ratings. No artificial cap on the resulting probability.
+const FD_CRIT_RULES=Object.freeze({baseLUX:5,pointsPerLUX:.7,baseRes:96.5,vitStep:2,resPerStep:.5});
+function fdCRITValue(ch=p){
+ const lux=Number(ch?.stats?.LUX);
+ const gear=ch===p&&typeof fd95CritRating==='function'?fd95CritRating():0;
+ return Math.max(0,(Number.isFinite(lux)?lux:FD_CRIT_RULES.baseLUX)*FD_CRIT_RULES.pointsPerLUX+gear);
+}
+function fdCRITResValue(ch=p){
+ const vit=Number(ch?.stats?.VIT),extra=Math.max(0,(Number.isFinite(vit)?vit:5)-5);
+ return FD_CRIT_RULES.baseRes+Math.floor(extra/FD_CRIT_RULES.vitStep)*FD_CRIT_RULES.resPerStep;
+}
+function fdCritChancePct(crit,res){
+ const a=Math.max(0,Number(crit)||0),b=Math.max(0,Number(res)||0);
+ return a+b>0?100*a/(a+b):0;
+}
+function fdMonsterCRIT(m){
+ if(m?.crit!=null&&Number.isFinite(Number(m.crit)))return Math.max(0,Number(m.crit));
+ const extra=Math.max(0,(Number(m?.level)||2)-2);
+ return 3.5+extra*.35+(m?.boss?5:0);
+}
+function fdMonsterCRITRes(m){
+ if(m?.critRes!=null&&Number.isFinite(Number(m.critRes)))return Math.max(0,Number(m.critRes));
+ const extra=Math.max(0,(Number(m?.level)||2)-2);
+ return FD_CRIT_RULES.baseRes+extra*(m?.boss?1:.5);
+}
+function fdPlayerCritical(target,ch=p){return Math.random()*100<fdCritChancePct(fdCRITValue(ch),fdMonsterCRITRes(target))}
+// VIT bonuses grow from the starter value 5. Fractions are retained in HP.
+function fdExtraVIT(ch=p){const n=Number(ch?.stats?.VIT);return Math.max(0,(Number.isFinite(n)?n:5)-5)}
+function fdVITDefense(ch=p){return Math.floor(fdExtraVIT(ch)/2)}
+function fdVITMagicDefense(ch=p){return Math.floor(fdExtraVIT(ch)/3)*.5}
+function fdVITHPRegen(ch=p){return Math.floor(fdExtraVIT(ch)/5)/10}
+function fdVITHealingPct(ch=p){return Math.floor(fdExtraVIT(ch)/10)/10}
+function fdReceiveHeal(amount,ch=p){
+ if(!ch||ch.hp<=0)return 0;
+ const before=ch.hp;
+ ch.hp=Math.min(maxHP(ch),before+Math.max(0,Number(amount)||0)*(1+fdVITHealingPct(ch)/100));
+ return Math.max(0,ch.hp-before);
+}
+let fdRegenOwner=null,fdRegenElapsed=0;
+function fdTickVITRegen(dt){
+ if(fdRegenOwner!==p){fdRegenOwner=p;fdRegenElapsed=0}
+ if(!p||p.hp<=0||p.hp>=maxHP()||fdVITHPRegen(p)<=0){fdRegenElapsed=0;return}
+ fdRegenElapsed+=Math.max(0,dt);
+ if(fdRegenElapsed+1e-6<1000)return;
+ const seconds=Math.floor((fdRegenElapsed+1e-6)/1000);
+ fdRegenElapsed=Math.max(0,fdRegenElapsed-seconds*1000);
+ p.hp=Math.min(maxHP(),p.hp+seconds*fdVITHPRegen(p));
+ refreshHUD();
+}
+function fdVITStatsHtml(ch=p){
+ return 'VIT: HP +'+(fdExtraVIT(ch)*6)+' · DEF +'+fdVITDefense(ch).toFixed(1)+' · MDEF '+fdVITMagicDefense(ch).toFixed(1)+'<br>ฟื้น HP '+fdVITHPRegen(ch).toFixed(1)+'/วิ · รับการรักษา +'+fdVITHealingPct(ch).toFixed(1)+'%<br>VIT +2: DEF +1 · +3: MDEF +0.5<br>VIT +5: ฟื้น HP +0.1/วิ · +10: รับการรักษา +0.1%';
+}
+function fdMonsterDamageType(m){
+ if(m?.damageType==='magic'||m?.damageType==='physical')return m.damageType;
+ return ['กวางเรืองแสง','วิญญาณอาฆาต','ราชาวิญญาณ','ปูเวท','ปูเพลิง','ราชาปูเวท','ลูกมังกรอัคคี','ราชามังกรเถ้า'].includes(m?.name)?'magic':'physical';
+}
+function fdIncomingMonsterDamage(m){
+ const critical=Math.random()*100<fdCritChancePct(fdMonsterCRIT(m),fdCRITResValue(p));
+ const raw=m.atk*(critical?1.5:1);
+ const magic=fdMonsterDamageType(m)==='magic';
+ const mitigation=magic?fdVITMagicDefense(p):defense();
+ const damage=Math.max(1,Math.round(raw-Math.floor(mitigation*.4)-(p.petShieldUntil>Date.now()?6:0)));
+ return {damage,critical,magic};
+}
+// Loot luck is uncapped; probabilities are bounded and rare/category boosts saturate.
+function fdExtraLUX(ch=p){const lux=Number(ch?.stats?.LUX);return Math.max(0,(Number.isFinite(lux)?lux:5)-5)}
+function fdLUXDropBonusPct(ch=p){return Math.floor(fdExtraLUX(ch)/5)/100}
+function fdLUXRarityBonusPct(ch=p){return Math.floor(fdExtraLUX(ch)/5)*.05}
+function fdLUXScrollBonusPct(ch=p){return Math.floor(fdExtraLUX(ch)/10)/100}
+function fdLootDropChance(base=.4,ch=p){return Math.min(1,Math.max(0,base+fdLUXDropBonusPct(ch)/100))}
+function fdLootSaturatingShift(available,bonus){
+ return available>0&&bonus>0?available*(bonus/(available+bonus)):0;
+}
+// Transfer an absolute per-kill scroll bonus from the material pool, without extra drops.
+function fdLootScrollShift(dropChance,materialWeight,ch=p){
+ if(dropChance<=0)return 0;
+ return fdLootSaturatingShift(materialWeight*dropChance,fdLUXScrollBonusPct(ch)/100)/dropChance;
+}
+function fdLootRarityWeights(boss=false,ch=p){
+ const weights=boss?[20,30,26,18,6]:[60,25,10,4,1];
+ const low=weights[0]+weights[1],high=100-low;
+ const shift=fdLootSaturatingShift(low,fdLUXRarityBonusPct(ch));
+ return weights.map((w,i)=>i<2?w*(1-shift/low):w*(1+shift/high));
+}
+function fdLootStatsHtml(ch=p){
+ return 'LUX ดรอป +'+fdLUXDropBonusPct(ch).toFixed(2)+'% · โอกาสดรอปจริง '+(fdLootDropChance(.4,ch)*100).toFixed(2)+'%<br>โบนัสความหายาก +'+fdLUXRarityBonusPct(ch).toFixed(2)+'% · คัมภีร์ +'+fdLUXScrollBonusPct(ch).toFixed(2)+'% (ถ่วงน้ำหนัก)<br>LUX +5: ดรอป +0.01% / ความหายาก +0.05% · +10: คัมภีร์ +0.01%';
+}
+function fdCritStatsHtml(ch=p){
+ return 'CRIT '+fdCRITValue(ch).toFixed(1)+' · CRIT RES '+fdCRITResValue(ch).toFixed(1)+'<br>LUX +1: CRIT +0.7 · VIT +2: CRIT RES +0.5<br>ความแรงคริเวท '+(fdMagicCritMultiplier(ch)*100).toFixed(1)+'% · INT +5: คริเวทแรง +0.1%<br>โอกาสคริขึ้นกับ CRIT RES คู่ต่อสู้ · ไม่จำกัดค่า CRIT/RES';
+}
+// Use the same 0.4 DEF mitigation coefficient as incoming physical damage.
+// Default monster armor is level-based; explicit armor/def values take precedence.
+function fdMonsterArmor(target){
+ const explicit=target?.armor??target?.def;
+ if(explicit!=null&&Number.isFinite(Number(explicit)))return Math.max(0,Number(explicit));
+ const level=Math.max(0,Number(target?.level)||0);
+ return Math.round(level*(target?.boss?.75:.5)*10)/10;
+}
+function fdPhysicalDamage(raw,target,ch=p){return Math.max(1,Math.round(raw-fdMonsterArmor(target)*(1-fdSTRPenPct(ch)/100)*.4))}
+function fdSkillRawDamage(sk,lvl,ch=p,atk=attackPower(),magicBonus=0){
+ const magic=sk.type.includes('เวท');
+ return ((atk-fdSTRPhysicalATK(ch))*.35+ch.stats.INT*1.7+10+lvl*2.8)*sk.power+(magic?magicBonus:fdSTRPhysicalSkill(ch));
+}
+function fdSTRStatsHtml(ch=p){return 'STR: ATK +'+fdSTRPhysicalATK(ch).toFixed(1)+' · สกิลกายภาพ +'+fdSTRPhysicalSkill(ch).toFixed(1)+' · HP +'+fdSTRHP(ch)+'<br>ความแรงคริกายภาพ '+(fdCritMultiplier(ch)*100).toFixed(1)+'% · เจาะเกราะ '+fdSTRPenPct(ch).toFixed(1)+'%<br>STR +2: ATK +0.5 · +1: สกิลกายภาพ +0.2<br>STR +3: DEF +0.1 · +5: คริแรง +0.1%<br>STR +10: เจาะเกราะ +0.1% · +4: HP +6'}
+function maxHP(ch=p){return 60+(ch?.lvl||1)*10+(ch?.stats?.VIT||5)*6+fdSTRHP(ch);}
+function maxMP(ch=p){return 30+(ch?.lvl||1)*5+(ch?.stats?.INT||5)*5;}
+function itemName(it){return it.name+(it.enh?' +'+it.enh:'')+(it.stars?' ⭐'+it.stars:'');}
+function isStack(it){return it.type!=='gear'&&!it.breedData}
+function getEq(it){return p.items.find(x=>x.uid===it) || null}
+function attackPower(){return 15+fdSTRPhysicalATK(p)+(typeof fdCompanionBuffBonus==='function'?fdCompanionBuffBonus():0)+Object.values(p.equip).reduce((sum,uid)=>{let it=uid?getEq(uid):null;return sum+(it?((it.atk||0)+it.enh*2+it.stars*3):0)},0)}
+// Derived AGI bonuses; apply to existing characters without changing saves.
+// HIT and FLEE are uncapped ratings; only the matchup probability is bounded.
+const FD_AGI_DEFENSE=Object.freeze({baseAGI:5,evasionStep:2,evasionPoints:.5,defenseStep:3,defensePoints:.5});
+function fdAGIDefenseBonus(ch=p){
+ const agi=Number(ch?.stats?.AGI),extra=Math.max(0,(Number.isFinite(agi)?agi:FD_AGI_DEFENSE.baseAGI)-FD_AGI_DEFENSE.baseAGI);
+ return Math.floor(extra/FD_AGI_DEFENSE.defenseStep)*FD_AGI_DEFENSE.defensePoints;
+}
+const FD_HIT_MATCHUP=Object.freeze({minPct:5,maxPct:95,monsterBaseHit:60,monsterBaseFlee:40});
+function fdFLEEValue(ch=p){
+ const agi=Number(ch?.stats?.AGI),extra=Math.max(0,(Number.isFinite(agi)?agi:FD_AGI_DEFENSE.baseAGI)-FD_AGI_DEFENSE.baseAGI);
+ return Math.floor(extra/FD_AGI_DEFENSE.evasionStep)*FD_AGI_DEFENSE.evasionPoints;
+}
+function fdHitChancePct(hit,flee){
+ const a=Math.max(0,Number(hit)||0),b=Math.max(0,Number(flee)||0);
+ const chance=a+b>0?100*a/(a+b):50;
+ return Math.max(FD_HIT_MATCHUP.minPct,Math.min(FD_HIT_MATCHUP.maxPct,chance));
+}
+function fdMonsterHIT(m){
+ if(m?.hit!=null&&Number.isFinite(Number(m.hit)))return Math.max(0,Number(m.hit));
+ const extra=Math.max(0,(Number(m?.level)||2)-2);
+ return FD_HIT_MATCHUP.monsterBaseHit+extra+(m?.boss?10:0);
+}
+function fdMonsterFLEE(m){
+ if(m?.flee!=null&&Number.isFinite(Number(m.flee)))return Math.max(0,Number(m.flee));
+ const extra=Math.max(0,(Number(m?.level)||2)-2);
+ const rate=m?.mood==='aggressive'?1.5:m?.mood==='peaceful'?1:.5;
+ return FD_HIT_MATCHUP.monsterBaseFlee+extra*rate;
+}
+function fdPlayerEvades(attacker){
+ if(p&&p.hp>0){window.fdSlimeAttack?.(attacker,p);window.fdWaveTurtleAttack?.(attacker,p);window.fdMagicCrabAttack?.(attacker,p);window.fdFireCrabAttack?.(attacker,p);window.fdCrabKingAttack?.(attacker,p);window.fdWolfAttack?.(attacker,p);window.fdDragonMonsterAttack?.(attacker,p);window.fdRabbitAttack?.(attacker,p);window.fdDeerAttack?.(attacker,p);window.fdNightWolfAttack?.(attacker,p);window.fdShadowLordAttack?.(attacker,p);window.fdGolemAttack?.(attacker,p);}
+ if(!p||p.hp<=0||Math.random()*100<fdHitChancePct(fdMonsterHIT(attacker),fdFLEEValue(p)))return false;
+ effects.push({x:p.x,y:p.y-30,text:'หลบหลีก!',life:650,max:650,color:'#99f3db'});
+ return true;
+}
+const FD_DEX_TIMING=Object.freeze({baseDEX:5,baseHit:60,hitStep:2,hitPoints:.5,castStep:5,minCastMs:100});
+function fdExtraDEX(ch=p){const dex=Number(ch?.stats?.DEX);return Math.max(0,(Number.isFinite(dex)?dex:FD_DEX_TIMING.baseDEX)-FD_DEX_TIMING.baseDEX)}
+function fdHITValue(ch=p){return FD_DEX_TIMING.baseHit+Math.floor(fdExtraDEX(ch)/FD_DEX_TIMING.hitStep)*FD_DEX_TIMING.hitPoints}
+function fdDEXCastMs(baseMs,ch=p){return baseMs>0?Math.max(FD_DEX_TIMING.minCastMs,baseMs-Math.floor(fdExtraDEX(ch)/FD_DEX_TIMING.castStep)):0}
+function fdPlayerHit(target,ch=p){if(Math.random()*100<fdHitChancePct(fdHITValue(ch),fdMonsterFLEE(target)))return true;effects.push({x:target.x,y:target.y-30,text:'พลาด!',life:650,max:650,color:'#d5e0ed'});return false}
+function defense(){return fdAGIDefenseBonus(p)+fdSTRDefense(p)+fdVITDefense(p)+Object.values(p.equip).reduce((sum,uid)=>{let it=uid?getEq(uid):null;return sum+(it?((it.def||0)+it.enh+it.stars):0)},0)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('บันทึกไม่ได้: โหมด Private อาจปิดการบันทึก')}}
+function load(){try{let raw=localStorage.getItem(KEY);if(raw){let val=JSON.parse(raw);if(val?.accounts)db=val}}catch(e){console.warn(e)}}
+function account(){return db.accounts[accountId]}
+function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
+function error(s){$('authErr').textContent=s}
+function showScreen(id){for(let el of ['login','chars','game'])$(el).classList.toggle('hide',el!==id);}
+function toggleMode(m){mode=m;$('tabLogin').className='button '+(m==='login'?'selected':'ghost');$('tabRegister').className='button '+(m==='register'?'selected':'ghost');$('authGo').textContent=m==='login'?'เข้าสู่ระบบ':'สมัครบัญชีใหม่';error('')}
+$('tabLogin').onclick=()=>toggleMode('login');$('tabRegister').onclick=()=>toggleMode('register');
+// Self-contained SHA-256 keeps this offline demonstration working without HTTPS or external libraries.
+// Real multiplayer accounts MUST use a proper server-side authentication provider.
+const HASH_K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function rotr32(v,n){return (v>>>n)|(v<<(32-n))}
+function sha256(str){
+ const src=new TextEncoder().encode(str),len=Math.ceil((src.length+9)/64)*64,bytes=new Uint8Array(len);
+ bytes.set(src);bytes[src.length]=128;
+ const v=new DataView(bytes.buffer),bits=src.length*8;
+ v.setUint32(len-8,Math.floor(bits/4294967296));v.setUint32(len-4,bits>>>0);
+ const h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],w=new Uint32Array(64);
+ for(let offset=0;offset<len;offset+=64){
+  for(let i=0;i<16;i++)w[i]=v.getUint32(offset+i*4);
+  for(let i=16;i<64;i++){let a=w[i-15],b=w[i-2],s0=rotr32(a,7)^rotr32(a,18)^(a>>>3),s1=rotr32(b,17)^rotr32(b,19)^(b>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0}
+  let [a,b,c,d,e,f,g,j]=h;
+  for(let i=0;i<64;i++){
+   const s1=rotr32(e,6)^rotr32(e,11)^rotr32(e,25),ch=(e&f)^(~e&g),t1=(j+s1+ch+HASH_K[i]+w[i])>>>0;
+   const s0=rotr32(a,2)^rotr32(a,13)^rotr32(a,22),maj=(a&b)^(a&c)^(b&c),t2=(s0+maj)>>>0;
+   j=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+  }
+  const vals=[a,b,c,d,e,f,g,j];for(let i=0;i<8;i++)h[i]=(h[i]+vals[i])>>>0;
+ }
+ return h.map(v=>v.toString(16).padStart(8,'0')).join('');
+}
+async function hash(pass,salt){return sha256(salt+'|'+pass)}
+$('authGo').onclick=async()=>{let id=$('loginId').value.trim(),pass=$('loginPass').value;error('');if(!/^\S{3,20}$/u.test(id)||pass.length<4){error('กรอก ID 3–20 ตัว และรหัสผ่านอย่างน้อย 4 ตัว');return}try{if(mode==='register'){if(db.accounts[id]){error('ID นี้มีแล้ว');return}let salt=guid();db.accounts[id]={salt,digest:await hash(pass,salt),characters:Array(6).fill(null),sharedBank:{items:[],coins:0}};save();}else{let a=db.accounts[id];if(!a||a.digest!==await hash(pass,a.salt)){error('ID หรือ Password ไม่ถูกต้อง');return}}accountId=id;selectedSlot=-1;renderChars();showScreen('chars');$('loginPass').value='';}catch(e){error(e.message)}};
+$('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')$('authGo').click()});
+function renderChars(){let a=account();$('accountName').textContent='ID: '+accountId+' · สร้างได้ 6 ตัวละคร';$('charSlots').innerHTML=a.characters.map((ch,i)=>`<button class="slot ${ch?'on':''} ${selectedSlot===i?'active':''}" data-i="${i}">${ch?`<div class="miniChar">${ch.gender==='male'?'🧑‍🎤':'👩‍🎤'}</div><b>${esc(ch.name)}</b><span class="lvl">Lv.${ch.lvl}</span>`:`<span class="plus">＋</span><b>ช่องที่ ${i+1}</b><span class="lvl">สร้างตัวละคร</span>`}</button>`).join('');$('charSlots').querySelectorAll('.slot').forEach(el=>el.onclick=()=>{let i=Number(el.dataset.i);if(!a.characters[i])openCreate(i);else{selectedSlot=i;renderChars();}});$('play').disabled=selectedSlot<0;$('selectedInfo').textContent=selectedSlot>=0?'เลือก: '+a.characters[selectedSlot].name:'แตะตัวละคร หรือเครื่องหมาย + เพื่อสร้าง';}
+$('logout').onclick=()=>{accountId=null;selectedSlot=-1;showScreen('login')};
+function openCreate(i){openModal('✨ สร้างตัวละคร',`<div class="stack"><div>ช่องที่ ${i+1} / 6</div><label>ชื่อตัวละคร<input id="newCharName" maxlength="16" class="input" placeholder="ชื่อ 2–16 ตัวอักษร"></label><div>เลือกเพศ (เปลี่ยนได้เฉพาะตอนสร้าง)</div><div class="line"><button id="maleBtn" class="button selected" style="flex:1">🧑‍🎤 ชาย</button><button id="femaleBtn" class="button ghost" style="flex:1">👩‍🎤 หญิง</button></div><div class="notice">ตัวละครไม่มีอาชีพ เริ่ม Lv.1 พร้อมดาบไม้และยาเริ่มต้น</div><button id="createDone" class="button gold">สร้างตัวละคร</button></div>`);let gender='male';$('maleBtn').onclick=()=>{gender='male';$('maleBtn').className='button selected';$('femaleBtn').className='button ghost'};$('femaleBtn').onclick=()=>{gender='female';$('femaleBtn').className='button selected';$('maleBtn').className='button ghost'};$('createDone').onclick=()=>{let name=$('newCharName').value.trim();if(name.length<2||name.length>16){alert('ชื่อต้องมี 2–16 ตัวอักษร');return}if(account().characters.some(c=>c&&c.name===name)){alert('ชื่อตัวละครซ้ำในบัญชีนี้');return}account().characters[i]=gameStartChar(name,gender);selectedSlot=i;save();closeModal();renderChars()}}
+$('play').onclick=()=>{if(selectedSlot<0)return;window.fdSlimeClearDeaths?.();window.fdWaveTurtleClearDeaths?.();window.fdMagicCrabClearDeaths?.();window.fdFireCrabClearDeaths?.();window.fdCrabKingClearDeaths?.();window.fdWolfClearDeaths?.();window.fdDragonMonsterClear?.();window.fdRabbitClear?.();window.fdDeerClear?.();window.fdNightWolfClear?.();window.fdShadowLordClear?.();window.fdGolemClear?.();window.fdSmallPetClear?.();if(typeof fdBeachClearDust==='function')fdBeachClearDust();fdCancelNormalAttack(true);p=account().characters[selectedSlot];fdInit();fdWakePets();p.hp=clamp(p.hp,0,maxHP());p.mp=clamp(p.mp,0,maxMP());walkTarget=null;moveDir={x:0,y:0};gamePaused=false;exitInProgress=false;$('reenterOverlay').classList.add('hide');spawnEnemies();showScreen('game');resizeCanvas();refreshHUD();fdUpdateHotbar();
+  // The request is initiated by the explicit "เข้าเกม" tap, as browsers require.
+  enterImmersiveFromGesture().then(ok=>{if(!ok&&!isStandalone())toast('เพื่อซ่อนแถบ Chrome แนะนำเปิดผ่าน Safari → เพิ่มไปยังหน้าจอโฮม')});
+};
+function finishExitGame(logout=false){
+  exitInProgress=true;fullscreenManaged=false;
+  if(p)save();
+  fdCancelNormalAttack(true);p=null;walkTarget=null;pendingNpc=null;heldAttackPointer=null;moveDir={x:0,y:0};
+  $('reenterOverlay').classList.add('hide');
+  closeModal();gamePaused=false;
+  if(inFullscreen()){const leave=document.exitFullscreen||document.webkitExitFullscreen;if(leave){try{const v=leave.call(document);if(v&&typeof v.catch==='function')v.catch(()=>{});}catch(e){}}}
+  if(logout){accountId=null;selectedSlot=-1;toggleMode('login');showScreen('login')}
+  else{renderChars();showScreen('chars')}
+  exitInProgress=false;
+}
+function openExitGame(){
+  gamePaused=true;walkTarget=null;moveDir={x:0,y:0};
+  openModal('🚪 ออกจากเกม',`<div class="section stack"><p>ต้องการออกจากเกมใช่ไหม? ความคืบหน้าจะถูกบันทึกไว้ในเบราว์เซอร์ของอุปกรณ์นี้ก่อนออก</p><button id="exitToChars" class="button gold full">บันทึกและกลับหน้าเลือกตัวละคร</button><button id="exitToLogin" class="button ghost full">บันทึกและออกจากระบบ</button><button id="stayInGame" class="button full">เล่นต่อ</button></div>`);
+  $('exitToChars').onclick=()=>finishExitGame(false);
+  $('exitToLogin').onclick=()=>finishExitGame(true);
+  $('stayInGame').onclick=()=>closeModal();
+}
+$('exitGameBtn').onclick=openExitGame;
+function openModal(title,body){fdCancelNormalAttack();heldAttackPointer=null;ui=title;$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('overlay').classList.remove('hide');walkTarget=null;moveDir={x:0,y:0}}
+function closeModal(){$('overlay').classList.add('hide');ui=null;pendingNpc=null;if($('reenterOverlay').classList.contains('hide'))gamePaused=false}
+$('closeModal').onclick=closeModal;
+$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});
+function refreshHUD(){if(!p)return;$('hudName').textContent=p.name;$('hudLevel').textContent='Lv.'+p.lvl;$('hudAvatar').textContent=p.gender==='male'?'🧑‍🎤':'👩‍🎤';$('hpnum').textContent=`HP ${Math.floor(p.hp)}/${maxHP()}`;$('mpnum').textContent=`MP ${Math.floor(p.mp)}/${maxMP()}`;let ex=Math.floor(p.exp/xpNeed(p.lvl)*100);$('expnum').textContent=ex+'%';$('hpbar').style.width=clamp(p.hp/maxHP()*100,0,100)+'%';$('mpbar').style.width=clamp(p.mp/maxMP()*100,0,100)+'%';$('xpbar').style.width=clamp(ex,0,100)+'%';$('moneyhud').textContent='🪙 '+p.coins.toLocaleString('th-TH');$('mapName').textContent=MAPS[p.map].name;}
+function addItem(items,it,qty=1,cap=80){if(isStack(it)){let other=items.find(x=>x.type===it.type&&x.name===it.name&&x.skill===it.skill&&(x.rarity||1)===(it.rarity||1)&&(x.enh||0)===(it.enh||0)&&(x.stars||0)===(it.stars||0));if(other){other.qty=(other.qty||1)+qty;return true}}if(items.length>=cap)return false;items.push(makeItem(it,qty));return true}
+function consume(items,index,qty=1){let it=items[index];if(!it)return;it.qty=(it.qty||1)-qty;if(it.qty<=0){items.splice(index,1);if(p)for(let slot in p.equip)if(p.equip[slot]===it.uid)p.equip[slot]=null}}
+function recheckEquipment(){for(let slot in p.equip){if(p.equip[slot]&&!p.items.some(i=>i.uid===p.equip[slot]))p.equip[slot]=null}}
+function refreshWindow(){if(!ui)return;if(ui==='🎒 กระเป๋า')showBag();else if(ui==='🛡️ อุปกรณ์')showEquip();else if(ui==='💪 สเตตัส')showStats();else if(ui==='📜 สกิล')showSkills();}
+function showBag(){selectedItem=clamp(selectedItem,-1,p.items.length-1);let it=p.items[selectedItem],detail=it?`<div style="font-size:30px">${it.icon||ITEM_ICONS[it.type]||'📦'}</div><b>${esc(itemName(it))}</b><div class="dim tiny">${esc(it.type==='skillScroll'?'ประเภท: '+(typeof FD_SKILLS!=='undefined'&&FD_SKILLS[it.skill]?FD_SKILLS[it.skill].type:'สกิล')+' · กดใช้เพื่อเรียนรู้':it.desc||it.type)} | จำนวน ${it.qty||1}</div>${it.type==='gear'?`<div class="tiny">ATK +${it.atk||0} · DEF +${it.def||0} · +ตีบวก ${it.enh} · ดาว ${it.stars}</div>`:''}<div class="stack" style="margin-top:10px">${it.type==='gear'?(['right','left'].includes(it.slot)?`<div class="line"><button id="equipNow" class="button gold sm">มือขวา</button><button id="equipLeft" class="button gold sm">มือซ้าย</button></div><small>แตะ 2 ครั้งเพื่อสวมในช่องตั้งต้น</small>`:`<button id="equipNow" class="button gold sm">สวมใส่ (หรือแตะ 2 ครั้ง)</button>`):''}${it.type.startsWith('potion')?`<button id="useNow" class="button gold sm">ใช้ยา</button>`:''}${it.type==='skillScroll'?`<button id="fdUseScroll" class="button gold sm">📜 ใช้คัมภีร์</button>`:''}${it.type==='petEgg'?`<button id="fdHatchEgg" class="button gold sm">🥚 ฟักไข่</button>`:''}</div>`:'แตะไอเทมหนึ่งครั้งเพื่อดูรายละเอียด แตะสองครั้งเพื่อสวมใส่';openModal('🎒 กระเป๋า',`<div class="line space"><b>ช่อง ${p.items.length}/80</b><span class="coin">🪙 ${p.coins.toLocaleString('th-TH')}</span></div><p class="dim tiny" style="margin:5px 0">แสดง 4 คอลัมน์ เลื่อนลงเพื่อดูได้ครบ 80 ช่อง</p><div class="invLayout"><div class="inventoryViewport"><div class="grid4" id="bagCells">${Array.from({length:80},(_,i)=>{let it=p.items[i];return `<button class="itemCell ${selectedItem===i?'sel':''}" data-i="${i}" ${!it?'disabled':''}>${it?`<span>${it.icon||ITEM_ICONS[it.type]||'📦'}</span><span class="qty">${it.qty>1?'×'+it.qty:''}</span>${it.enh?`<span class="enh">+${it.enh}</span>`:''}`:''}</button>`}).join('')}</div></div><div class="detail" id="bagDetail">${detail}</div></div>`);$('bagCells').querySelectorAll('button:not([disabled])').forEach(b=>b.onclick=()=>{let i=Number(b.dataset.i),now=Date.now();if(lastItemTap.uid===p.items[i].uid&&now-lastItemTap.at<480){lastItemTap={uid:null,at:0};let it=p.items[i];if(it.type==='gear'){equipItem(i);return}if(it.type.startsWith('potion')){usePotion(i);return}if(it.type==='skillScroll'){fdUseScroll(i);return}if(it.type==='petEgg'){fdHatch(i);return}}lastItemTap={uid:p.items[i].uid,at:now};selectedItem=i;showBag()});if($('equipNow'))$('equipNow').onclick=()=>equipItem(selectedItem,(it&&['right','left'].includes(it.slot))?'right':null);if($('equipLeft'))$('equipLeft').onclick=()=>equipItem(selectedItem,'left');if($('useNow'))$('useNow').onclick=()=>usePotion(selectedItem);if($('fdUseScroll'))$('fdUseScroll').onclick=()=>fdUseScroll(selectedItem);if($('fdHatchEgg'))$('fdHatchEgg').onclick=()=>fdHatch(selectedItem)}
+function equipItem(index,prefer=null){let it=p.items[index];if(!it||it.type!=='gear')return;if(!Object.prototype.hasOwnProperty.call(SLOTS,it.slot)){toast('อุปกรณ์สัตว์: ย้ายไปกระเป๋าสัตว์ก่อนสวม');return}let slot=(['right','left'].includes(it.slot)&&['right','left'].includes(prefer))?prefer:it.slot;let already=p.equip[slot]===it.uid;if(!already){for(let k of ['right','left'])if(p.equip[k]===it.uid)p.equip[k]=null}p.equip[slot]=already?null:it.uid;save();toast(p.equip[slot]?'สวมใส่ '+it.name:'ถอด '+it.name);showBag();refreshHUD()}
+function showEquip(){recheckEquipment();openModal('🛡️ อุปกรณ์',`<div class="twocol"><div class="section" style="text-align:center"><div style="font-size:75px">${p.gender==='male'?'🧑‍🎤':'👩‍🎤'}</div><b>${esc(p.name)}</b><div>Lv.${p.lvl} · ไม่มีอาชีพ</div><div class="notice">พลังโจมตี ${attackPower()} · ป้องกัน ${defense()}</div><div class="dim tiny">แตะช่องอุปกรณ์เพื่อถอด</div></div><div class="equipSlots">${Object.entries(SLOTS).map(([k,name])=>{let it=getEq(p.equip[k]);return `<button class="equipSlot" data-slot="${k}"><span>${name}</span><br><b>${it?esc(itemName(it)):'ว่าง'}</b></button>`}).join('')}</div></div>`);$('modalBody').querySelectorAll('[data-slot]').forEach(el=>el.onclick=()=>{let k=el.dataset.slot;if(p.equip[k]){p.equip[k]=null;save();showEquip()}})}
+function showStats(){openModal('💪 สเตตัส',`<div class="line space"><div><b>${esc(p.name)}</b> · Lv.${p.lvl}<div class="dim tiny">แต้มสถานะ +10 ต่อเลเวล</div></div><span class="pill">แต้มคงเหลือ <b>${p.sp}</b></span></div><div class="section">${Object.entries(STATS).map(([k,desc])=>`<div class="statrow"><div><b>${k} ${p.stats[k]}</b><div class="dim tiny">${desc}</div></div><button class="button sm" data-stat="${k}" ${p.sp<1?'disabled':''}>+1</button></div>`).join('')}</div><div class="notice">HP ${maxHP()} · MP ${maxMP()} · ATK ${attackPower().toFixed(1)} · DEF ${defense().toFixed(1)} (AGI +${fdAGIDefenseBonus(p).toFixed(1)} / STR +${fdSTRDefense(p).toFixed(1)} / VIT +${fdVITDefense(p).toFixed(1)})<br>${fdSTRStatsHtml()}<br>${fdVITStatsHtml()}<br>${fdCritStatsHtml()}<br>${fdLootStatsHtml()}<br>FLEE (หลบหลีก) ${fdFLEEValue(p).toFixed(1)}<br>AGI +2: FLEE +0.5 · AGI +3: DEF +0.5<br>HIT (แม่นยำ) ${fdHITValue(p).toFixed(1)} · ร่ายเวทพื้นฐาน ${(fdDEXCastMs(500,p)/1000).toFixed(3)} วิ<br>DEX +2: HIT +0.5 · DEX +5: ลดร่าย 0.001 วิ<br>โอกาสโจมตีโดน = HIT / (HIT + FLEE ศัตรู) · 5–95%<br>ASPD ${Math.round(fdNormalTiming().rate*100)}% · ${(1000/fdNormalTiming().duration).toFixed(2)} ครั้ง/วินาที · ${(fdNormalTiming().duration/1000).toFixed(3)} วิ/ครั้ง<br>ความเร็วสกิล ${(fdAGISpeed(p)*100).toFixed(1)}%<br>หยุดเดินเมื่อฟันดาบ ${(fdSwordMoveLockMs(p)/1000).toFixed(3)} วินาที<br>AGI +5: ลดรอบฟันดาบอ้างอิง 0.001 วิ (เร็วสูงสุด 300%)<br>AGI +5: ลดเวลาหยุดเดิน 0.001 วิ (ต่ำสุด 0.001)<br>ไม่มีขีดจำกัดเลเวลในโครงสร้างเกม</div>`);$('modalBody').querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>{if(p.sp<1)return;p.stats[b.dataset.stat]++;p.sp--;p.hp=clamp(p.hp,0,maxHP());p.mp=clamp(p.mp,0,maxMP());save();showStats();refreshHUD()})}
+function showSkills(){let lvl=p.skills.slash,mat=p.items.find(it=>it.type==='skillScroll'&&it.skill==='slash');let stone=p.items.find(it=>it.type==='material');openModal('📜 สกิล',`<div class="section stack"><div class="line space"><b>⚔️ ฟันสายลม Lv.${lvl}</b><span class="pill">MP ${15+Math.floor(lvl/5)*3}</span></div><p class="dim" style="margin:0">สกิลโจมตีที่ต้องสวมอาวุธมือขวา · เพิ่มพลังตามเลเวลสกิล ไม่จำกัดเลเวล</p><div class="notice">อัปเกรดใช้ คัมภีร์ฟัน 1 ชิ้น + วัสดุพัฒนา ${Math.max(1,Math.ceil(lvl/3))} ชิ้น ทุกครั้ง</div><div>คัมภีร์: ${mat?.qty||0} · วัสดุ: ${stone?.qty||0}</div><button id="skillUp" class="button gold" ${(mat?.qty||0)<1||(stone?.qty||0)<Math.max(1,Math.ceil(lvl/3))?'disabled':''}>เพิ่มระดับสกิลเป็น Lv.${lvl+1}</button></div><div class="notice">ฆ่ามอนสเตอร์เพื่อรับวัสดุพัฒนา หรือซื้อคัมภีร์เพิ่มเติมที่ร้านค้า</div>`);if($('skillUp'))$('skillUp').onclick=()=>{let m=p.items.findIndex(it=>it.type==='skillScroll'&&it.skill==='slash'),s=p.items.findIndex(it=>it.type==='material');if(m<0||s<0)return;let need=Math.max(1,Math.ceil(lvl/3));if(p.items[s].qty<need)return;consume(p.items,s,need);m=p.items.findIndex(it=>it.type==='skillScroll'&&it.skill==='slash');consume(p.items,m,1);p.skills.slash++;save();showSkills();toast('สกิลเพิ่มเป็น Lv.'+p.skills.slash)}}
+function showShop(tab='buy'){
+ let body=`<div class="tabs"><button id="buyTab" class="button ${tab==='buy'?'selected':'ghost'}">ซื้อไอเทม</button><button id="sellTab" class="button ${tab==='sell'?'selected':'ghost'}">ขายไอเทม</button></div><p class="coin" style="margin:10px 0">🪙 เงินสะสม ${p.coins.toLocaleString('th-TH')}</p>`;
+ if(tab==='buy')body+=`<div class="vlist">${SHOP.map((it,i)=>`<div class="shoprow"><div style="font-size:23px">${it.icon}</div><div style="flex:1;min-width:0"><b>${esc(it.name)}</b><p>${esc(it.desc)} · 🪙 ${it.price}</p></div><input data-q="${i}" class="input" type="number" min="1" max="99" value="1" style="width:65px;padding:7px"><button class="button gold sm" data-buy="${i}">ซื้อ</button></div>`).join('')}</div>`;
+ else body+=`<p class="dim tiny">ติ๊กไอเทมที่ต้องการขาย อุปกรณ์ขายได้ครั้งละ 1 ชิ้น ส่วนไอเทมซ้อนกองกำหนดจำนวนได้ อุปกรณ์ที่สวมใส่ต้องถอดก่อน</p><div class="vlist">${p.items.map((it,i)=>{let active=Object.values(p.equip).includes(it.uid);return `<label class="shoprow"><input data-sellcheck="${esc(it.uid)}" type="checkbox" ${sellSelected.has(it.uid)?'checked':''} ${active?'disabled':''}><span style="font-size:22px">${it.icon||ITEM_ICONS[it.type]||'📦'}</span><div style="flex:1;min-width:0"><b>${esc(itemName(it))}</b><div class="dim tiny">มี ${it.qty||1} · ขายชิ้นละ ${sellPrice(it)} 🪙 ${active?'(กำลังสวมใส่)':''}</div></div><input class="input" type="number" data-sellqty="${esc(it.uid)}" min="1" max="${it.qty||1}" value="${isStack(it)?it.qty:1}" style="width:72px;padding:7px" ${!isStack(it)?'disabled':''}></label>`}).join('')}</div><div class="line" style="margin-top:12px;justify-content:flex-end"><button id="sellAll" class="button gold">ขายรายการที่เลือก</button></div>`;
+ openModal('🛒 NPC ร้านค้า',body);$('buyTab').onclick=()=>showShop('buy');$('sellTab').onclick=()=>showShop('sell');
+ if(tab==='buy'){$('modalBody').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{let i=Number(b.dataset.buy),it=SHOP[i],q=clamp(Math.floor(Number($('modalBody').querySelector(`[data-q="${i}"]`).value)||1),1,99);if(it.type==='gear')q=1;let cost=it.price*q;if(cost>p.coins){toast('เงินไม่พอ');return}if(!isStack(it)&&p.items.length+q>80){toast('กระเป๋าเต็ม');return}if(!addItem(p.items,it,q,80)){toast('กระเป๋าเต็ม');return}p.coins-=cost;save();refreshHUD();showShop('buy');toast('ซื้อ '+it.name+' ×'+q+' สำเร็จ')})}
+ else{$('modalBody').querySelectorAll('[data-sellcheck]').forEach(c=>c.onchange=()=>{if(c.checked)sellSelected.add(c.dataset.sellcheck);else sellSelected.delete(c.dataset.sellcheck)});$('sellAll').onclick=()=>{let selectedRare=p.items.filter(it=>sellSelected.has(it.uid)&&typeof v09CriticalItem==='function'&&v09CriticalItem(it));if(selectedRare.length&&!confirm('⚠️ กำลังขายไอเทมหายากหรือตีบวก '+selectedRare.map(it=>itemName(it)).join(', ')+' ยืนยันขายจริงหรือไม่?'))return;let total=0,count=0;let inputs=[...$('modalBody').querySelectorAll('[data-sellqty]')];for(let uid of [...sellSelected]){let idx=p.items.findIndex(x=>x.uid===uid);if(idx<0||Object.values(p.equip).includes(uid))continue;let it=p.items[idx],inp=inputs.find(el=>el.dataset.sellqty===uid),q=isStack(it)?clamp(Math.floor(Number(inp?.value)||1),1,it.qty):1;total+=sellPrice(it)*q;count+=q;consume(p.items,idx,q)}sellSelected.clear();p.coins+=total;save();refreshHUD();showShop('sell');toast(`ขาย ${count} ชิ้น ได้ ${total} เหรียญ`)}}
+}
+function sellPrice(it){let base=SHOP.find(s=>s.name===it.name)?.price||25;return Math.max(1,Math.floor(base*.45+(it.enh||0)*8+(it.stars||0)*12))}
+function gearOptions(skip=''){return p.items.filter(it=>it.type==='gear'&&it.uid!==skip).map(it=>`<option value="${it.uid}">${esc(itemName(it))}</option>`).join('')}
+function showForge(tab='enh',keepStarMain=''){
+ let eqs=p.items.filter(it=>it.type==='gear');let body=`<div class="tabs"><button id="enhTab" class="button ${tab==='enh'?'selected':'ghost'}">💠 ตีบวก +0–10</button><button id="starTab" class="button ${tab==='star'?'selected':'ghost'}">🌟 เพิ่มดาว 0–10</button></div>`;
+ if(tab==='enh'){body+=`<div class="section stack"><div>ช่องที่ 1: อุปกรณ์ที่จะตีบวก</div><select id="enhItem" class="input"><option value="">-- เลือกอุปกรณ์ --</option>${gearOptions()}</select><div>ช่องที่ 2: ผลึกตีบวก 💠 (${itemCount('enhCrystal')} ชิ้น)</div><div class="notice">+1 ถึง +7: ล้มเหลวอุปกรณ์ยังอยู่<br><b class="warn">พยายามขึ้น +8 ถึง +10: ล้มเหลวอุปกรณ์ถูกทำลาย</b><br>ออร่า: +7/+8 สีทอง · +9 สีฟ้า · +10 สีม่วง</div><button id="enhDo" class="button gold">ตีบวกอุปกรณ์</button><div id="enhResult" class="dim tiny">ผลึกที่ใช้จะถูกหัก ไม่ว่าตีบวกสำเร็จหรือไม่</div></div>`}
+ else{body+=`<div class="section stack"><label>ช่องที่ 1: อุปกรณ์หลัก<select id="starMain" class="input"><option value="">-- เลือกอุปกรณ์หลัก --</option>${gearOptions()}</select></label><label>ช่องที่ 2: อุปกรณ์วัตถุดิบชื่อเดียวกัน<select id="starFeed" class="input" disabled><option value="">-- เลือกอุปกรณ์หลักก่อน --</option></select></label><div id="starFeedHint" class="dim tiny">เลือกอุปกรณ์หลัก แล้วระบบจะแสดงเฉพาะอุปกรณ์ที่มีชื่อเดียวกัน</div><label>ช่องที่ 3: ผลึกดาว 🌟 (${itemCount('starCrystal')} ชิ้น)</label><div class="notice"><b>ทุกครั้งที่เพิ่มดาว:</b> ใช้อุปกรณ์วัตถุดิบชื่อเดียวกัน 1 ชิ้น และผลึกดาว 1 ชิ้น<br><b>สำเร็จ:</b> ดาวของอุปกรณ์หลักเพิ่ม +1<br><b class="warn">ล้มเหลว:</b> อุปกรณ์หลักไม่หาย ดาวเท่าเดิม แต่วัตถุดิบและผลึกดาวถูกใช้ไป</div><button id="starDo" class="button gold">🌟 เพิ่มดาวอุปกรณ์</button></div>`}
+ if(!eqs.length)body+='<div class="notice">ยังไม่มีอุปกรณ์ ซื้อได้จาก NPC ร้านค้า</div>';
+ openModal('🔨 NPC ช่างอัปเกรด',body);$('enhTab').onclick=()=>showForge('enh');$('starTab').onclick=()=>showForge('star');
+ if(tab==='star'){
+  const mainSelect=$('starMain'),feedSelect=$('starFeed'),hint=$('starFeedHint');
+  const updateFeed=()=>{
+   const main=p.items.find(it=>it.uid===mainSelect.value&&it.type==='gear');
+   feedSelect.innerHTML='<option value="">'+(main?'-- เลือกอุปกรณ์วัตถุดิบ --':'-- เลือกอุปกรณ์หลักก่อน --')+'</option>';
+   feedSelect.value='';
+   if(!main){feedSelect.disabled=true;hint.textContent='เลือกอุปกรณ์หลัก แล้วระบบจะแสดงเฉพาะอุปกรณ์ที่มีชื่อเดียวกัน';return}
+   const matches=p.items.filter(it=>it.type==='gear'&&it.uid!==main.uid&&it.name===main.name);
+   for(const it of matches){const option=document.createElement('option');option.value=it.uid;option.textContent=itemName(it);feedSelect.appendChild(option)}
+   feedSelect.disabled=!matches.length;
+   hint.textContent=matches.length?'พบอุปกรณ์ชื่อ '+main.name+' จำนวน '+matches.length+' ชิ้น · ตรวจค่าตีบวกและดาวก่อนเลือกวัตถุดิบ':
+     'ไม่มีอุปกรณ์ชื่อ '+main.name+' อีกชิ้นในกระเป๋า · ต้องมีชิ้นที่สองจึงเพิ่มดาวได้';
+  };
+  if(keepStarMain&&p.items.some(it=>it.uid===keepStarMain&&it.type==='gear'))mainSelect.value=keepStarMain;
+  mainSelect.onchange=updateFeed;updateFeed();
+ }
+ if(tab==='enh'){$('enhDo').onclick=()=>{let uid=$('enhItem').value,it=p.items.find(x=>x.uid===uid);if(!it){toast('เลือกอุปกรณ์ก่อน');return}if(it.enh>=10){toast('อุปกรณ์ +10 สูงสุดแล้ว');return}if(itemCount('enhCrystal')<1){toast('ต้องมีผลึกตีบวก');return}let next=it.enh+1,rates=[100,94,88,78,68,56,45,35,26,17];let chance=rates[next-1];let risky=next>=8;if(risky&&!confirm(`กำลังเสี่ยงตีบวก +${next} สำเร็จ ${chance}% หากล้มเหลวอุปกรณ์จะหาย ยืนยันหรือไม่?`))return;takeType('enhCrystal',1);let success=Math.random()*100<chance;if(success){it.enh=next;const unlocked=next>=7&&typeof fd95AwardAffix==='function'&&fd95AwardAffix(it);toast('สำเร็จ! '+it.name+' +'+next+(unlocked?' · ✨ ปลดล็อกคุณสมบัติพิเศษ!':''))}else if(risky){let i=p.items.findIndex(x=>x.uid===uid);consume(p.items,i,1);toast('ตีบวกล้มเหลว อุปกรณ์ถูกทำลาย')}else toast('ตีบวกล้มเหลว อุปกรณ์ยังอยู่');save();refreshHUD();showForge('enh')}}
+ else{$('starDo').onclick=()=>{let a=$('starMain').value,b=$('starFeed').value,main=p.items.find(x=>x.uid===a&&x.type==='gear'),feed=p.items.find(x=>x.uid===b&&x.type==='gear');if(!main||!feed||a===b){toast('เลือกอุปกรณ์หลักและอุปกรณ์วัตถุดิบ');return}if(main.name!==feed.name){toast('อุปกรณ์ต้องเป็นชื่อเดียวกัน');return}const stars=Number(main.stars)||0;if(stars>=10){toast('ครบ 10 ดาวแล้ว');return}if(itemCount('starCrystal')<1){toast('ต้องมีผลึกดาว');return}const feedIndex=p.items.findIndex(x=>x.uid===b);if(feedIndex<0)return toast('ไม่พบอุปกรณ์วัตถุดิบ');const chance=Math.max(20,80-stars*7);if(!confirm('🌟 อุปกรณ์หลัก: '+itemName(main)+'\nวัตถุดิบที่จะถูกใช้: '+itemName(feed)+'\nโอกาสสำเร็จ: '+chance+'%\n\nไม่ว่าผลสำเร็จหรือล้มเหลว จะเสียอุปกรณ์วัตถุดิบ 1 ชิ้น และผลึกดาว 1 ชิ้นเสมอ อุปกรณ์หลักไม่หายและดาวไม่ลดหากพลาด\n\nยืนยันการเพิ่มดาวหรือไม่?'))return;takeType('starCrystal',1);const currentFeedIndex=p.items.findIndex(x=>x.uid===b);if(currentFeedIndex<0){toast('ไม่พบอุปกรณ์วัตถุดิบ');save();showForge('star',a);return}consume(p.items,currentFeedIndex,1);const success=Math.random()*100<chance;if(success){main.stars=stars+1;toast('🌟 เพิ่มดาวสำเร็จ! '+main.name+' '+main.stars+' ดาว')}else toast('เพิ่มดาวไม่สำเร็จ ดาวยัง '+stars+' · อุปกรณ์หลักยังอยู่ แต่วัตถุดิบและผลึกดาวถูกใช้แล้ว');save();refreshHUD();showForge('star',a)}}
+}
+function itemCount(type){return p.items.filter(it=>it.type===type).reduce((sum,it)=>sum+(it.qty||1),0)}
+function takeType(type,qty){for(let i=p.items.length-1;i>=0&&qty>0;i--){let it=p.items[i];if(it.type!==type)continue;let n=Math.min(qty,it.qty||1);consume(p.items,i,n);qty-=n}}
+function showBank(tab='personal'){
+ let target=tab==='personal'?p.bank:account().sharedBank;
+ let body=`<div class="tabs"><button id="personalBank" class="button ${tab==='personal'?'selected':'ghost'}">คลังตัวละคร</button><button id="sharedBank" class="button ${tab==='shared'?'selected':'ghost'}">คลังรวม ID</button></div><div class="section"><div class="line space"><b>📦 ช่อง ${target.items.length}/100</b><span class="coin">🪙 ${target.coins.toLocaleString('th-TH')}</span></div><p class="dim tiny" style="margin:6px 0">คลังรวมแชร์ระหว่างตัวละครทั้ง 6 ในบัญชีนี้บนอุปกรณ์เดียวกัน</p><div class="line"><input id="bankCoins" type="number" class="input" min="1" value="100" style="flex:1;max-width:150px"><button id="coinDeposit" class="button sm">ฝากเงิน</button><button id="coinWithdraw" class="button sm ghost">ถอนเงิน</button></div></div><div class="twocol"><div class="section"><h3>🎒 กระเป๋า (${p.items.length}/80)</h3><div class="vlist" style="max-height:360px;overflow:auto">${p.items.map(it=>`<div class="itemline"><span>${it.icon||ITEM_ICONS[it.type]||'📦'}</span><span class="tiny" style="flex:1">${esc(itemName(it))} ×${it.qty||1}</span><button data-deposit="${it.uid}" class="button sm">ฝาก</button></div>`).join('')||'<small>ไม่มีไอเทม</small>'}</div></div><div class="section"><h3>🏦 คลัง (${target.items.length}/100)</h3><div class="vlist" style="max-height:360px;overflow:auto">${target.items.map(it=>`<div class="itemline"><span>${it.icon||ITEM_ICONS[it.type]||'📦'}</span><span class="tiny" style="flex:1">${esc(itemName(it))} ×${it.qty||1}</span><button data-withdraw="${it.uid}" class="button sm ghost">ถอน</button></div>`).join('')||'<small>คลังว่าง</small>'}</div></div></div>`;
+ openModal('🏦 NPC คลังเก็บของ',body);$('personalBank').onclick=()=>showBank('personal');$('sharedBank').onclick=()=>showBank('shared');$('coinDeposit').onclick=()=>moveCoins(true);$('coinWithdraw').onclick=()=>moveCoins(false);
+ function moveCoins(deposit){let n=Math.floor(Number($('bankCoins').value));if(!Number.isSafeInteger(n)||n<1){toast('ใส่จำนวนเงินที่ถูกต้อง');return}let src=deposit?p:target,dst=deposit?target:p;if(src.coins<n){toast('จำนวนเงินไม่พอ');return}src.coins-=n;dst.coins+=n;save();showBank(tab);refreshHUD();toast((deposit?'ฝาก':'ถอน')+' '+n+' เหรียญ')}
+ $('modalBody').querySelectorAll('[data-deposit]').forEach(b=>b.onclick=()=>transfer(p.items,target.items,b.dataset.deposit,100));$('modalBody').querySelectorAll('[data-withdraw]').forEach(b=>b.onclick=()=>transfer(target.items,p.items,b.dataset.withdraw,80));
+ function transfer(from,to,uid,cap){let idx=from.findIndex(x=>x.uid===uid);if(idx<0)return;let it=from[idx];if(from===p.items&&Object.values(p.equip).includes(uid)){toast('ถอดอุปกรณ์ก่อนฝาก');return}let qty=1;if(isStack(it)){let s=prompt('จำนวนที่ต้องการย้าย (สูงสุด '+it.qty+')',String(it.qty));if(s===null)return;qty=Math.floor(Number(s));if(!Number.isSafeInteger(qty)||qty<1||qty>it.qty){toast('จำนวนไม่ถูกต้อง');return}}if(!addItem(to,it,qty,cap)){toast('ช่องเก็บเต็ม');return}consume(from,idx,qty);save();showBank(tab);toast('ย้าย '+it.name+' ×'+qty+' สำเร็จ')}
+}
+function gainExp(n){p.exp+=n;let lvUp=0;while(p.exp>=xpNeed(p.lvl)){p.exp-=xpNeed(p.lvl);p.lvl++;p.sp+=10;lvUp++}if(lvUp){p.hp=maxHP();p.mp=maxMP();toast('🎉 เลเวลอัป! Lv.'+p.lvl+' ได้แต้มสถานะ +'+lvUp*10)}refreshHUD();save()}
+function showQuest(){let q=p.quest;openModal('📋 NPC ภารกิจ',`<div class="section stack"><h3>ภารกิจ: นักผจญภัยมือใหม่</h3><div class="dim">กำจัดมอนสเตอร์ชนิดใดก็ได้ 5 ตัว</div><div class="questProgress"><div style="width:${clamp(q.kills/5*100,0,100)}%"></div></div><b>ความคืบหน้า ${Math.min(5,q.kills)}/5</b><div class="notice">รางวัล: 200 เหรียญ + EXP 150 + ผลึกตีบวก 1 ชิ้น</div>${q.done?'<span class="okay">สำเร็จและรับรางวัลแล้ว ✓</span>':q.active?`<button id="questAction" class="button gold" ${q.kills<5?'disabled':''}>รับรางวัล</button>`:'<button id="questAction" class="button gold">รับภารกิจ</button>'}</div>`);if($('questAction'))$('questAction').onclick=()=>{if(!q.active){q.active=true;toast('รับภารกิจแล้ว');}else if(q.kills>=5){q.done=true;q.active=false;p.coins+=200;gainExp(150);addItem(p.items,SHOP[8],1);toast('รับรางวัลสำเร็จ')}save();refreshHUD();showQuest()}}
+function showPromote(){let next=MILESTONES.find(x=>!p.promotions.includes(x));openModal('🌟 NPC เลื่อนขั้นตัวละคร',`<div class="section stack"><b>Lv. ${p.lvl} · ระดับเลื่อนขั้น ${p.promotions.length}/8</b><p class="dim">เมื่อถึงเลเวลเป้าหมาย ให้มารับการปลดล็อกระดับพิเศษ ระบบนี้ไม่จำกัดเลเวลสูงสุด</p><div class="line" style="flex-wrap:wrap">${MILESTONES.map(l=>`<span class="pill" style="border-color:${p.promotions.includes(l)?'#95d7a1':p.lvl>=l?'#eecb76':'#58788b'}">Lv.${l} ${p.promotions.includes(l)?'✓':''}</span>`).join('')}</div>${next?`<div class="notice">ขั้นถัดไป: Lv.${next} — เพิ่มค่าสถานะพื้นฐานทุกชนิด +2 เมื่อเลื่อนขั้น</div><button id="promoteAction" class="button gold" ${p.lvl<next?'disabled':''}>เลื่อนขั้น Lv.${next}</button>`:'<div class="okay">ปลดล็อกทุกขั้นแล้ว! ยังเพิ่มเลเวลต่อไปได้</div>'}</div>`);if($('promoteAction'))$('promoteAction').onclick=()=>{if(p.lvl<next)return;p.promotions.push(next);for(let key in p.stats)p.stats[key]+=2;p.hp=maxHP();p.mp=maxMP();save();refreshHUD();showPromote();toast('เลื่อนขั้นสำเร็จ!')}}
+function showGuide(){openModal('🗺️ คู่มือการเล่น',`<div class="stack"><div class="notice">นี่คือต้นแบบเกมออฟไลน์ ไม่ใช่ MMORPG ออนไลน์จริง ระบบที่เห็นใช้เพื่อทดลองกติกาและ UI</div><div class="section"><h3>วิธีเล่นบน iPad</h3><p>แตะพื้นที่แผนที่เพื่อเดินไปยังตำแหน่งนั้น หรือใช้นิ้วลากจอยสติ๊กจาง ๆ มุมซ้ายล่าง เดินเข้าใกล้ NPC แล้วแตะ NPC เพื่อเปิดหน้าต่าง กดโจมตีหรือสกิลเมื่อใกล้มอนสเตอร์</p><p>หากใช้คีย์บอร์ด: เดิน W/A/S/D หรือปุ่มลูกศร · Space โจมตี · E สกิล · Esc ปิดหน้าต่าง</p></div><div class="section"><h3>ระบบหลัก</h3><p>ตัวละคร 6 ช่อง, กระเป๋า 80 ช่อง, คลังส่วนตัวและคลังรวมอย่างละ 100 ช่อง, ร้านค้า, ยาฟื้น HP/MP, สเตตัส 6 แบบ, อัปเกรดอุปกรณ์/เพิ่มดาว, เควสต์, เลื่อนขั้น 8 ระดับ และสามแผนที่มอนสเตอร์</p></div><div class="section"><h3>ข้อจำกัดต้นแบบ</h3><p>ยังไม่มีผู้เล่นหลายคนหรือเซิร์ฟเวอร์จริง ไม่มีแชต/ปาร์ตี้ การบันทึกใช้ localStorage บนเบราว์เซอร์นี้เท่านั้น สัตว์เลี้ยง 2 ตัวและสัตว์ขี่ 1 ตัวมีระบบทีมต่อสู้จริง กระเป๋าสัตว์ 24 ช่อง อุปกรณ์สัตว์ ผสมพันธุ์พัก 5 ชั่วโมง และพักฟื้น 10 นาที · การซื้อขายระหว่างผู้เล่นจริงยังต้องมีเซิร์ฟเวอร์</p></div><button id="resetPlayer" class="button red">เริ่มตัวละครนี้ใหม่ (ล้างความคืบหน้า)</button></div>`);$('resetPlayer').onclick=()=>{if(!confirm('ต้องการล้างตัวละครนี้และเริ่มใหม่จริงหรือไม่?'))return;let name=p.name,gender=p.gender;account().characters[selectedSlot]=gameStartChar(name,gender);p=account().characters[selectedSlot];spawnEnemies();save();closeModal();refreshHUD();toast('เริ่มตัวละครใหม่แล้ว')}}
+function showPet(){openModal('🐣 สัตว์เลี้ยงและสัตว์ขี่',`<div class="stack"><div class="notice">แนวคิดสำหรับเวอร์ชันถัดไป ยังไม่มีระบบเลี้ยงสัตว์จริงในต้นแบบนี้</div><div class="section"><h3>สัตว์เลี้ยง</h3><p>ช่วยโจมตีมอนสเตอร์, เก็บไอเทม และมีระดับ/ทักษะของตนเอง</p></div><div class="section"><h3>สัตว์ขี่</h3><p>เพิ่มความเร็วเมื่อเดินทางใน Open World บางชนิดมีสกิลพิเศษ</p></div></div>`)}
+function npcOpen(id){if(id==='shop')showShop();else if(id==='forge')showForge();else if(id==='bank')showBank();else if(id==='quest')showQuest();else if(id==='promote')showPromote()}
+$('bottom').querySelectorAll('[data-window]').forEach(b=>b.onclick=()=>{if(!p)return;let win=b.dataset.window;({bag:showBag,equip:showEquip,stats:showStats,skills:showSkills,quest:showQuest,pet:showPet,guide:showGuide})[win]()});
+function usePotion(index){let it=p.items[index];if(!it||!it.type.startsWith('potion'))return;if(it.type==='potionHP'){if(p.hp>=maxHP()){toast('HP เต็มแล้ว');return}fdReceiveHeal(50,p)}else{if(p.mp>=maxMP()){toast('MP เต็มแล้ว');return}p.mp=Math.min(maxMP(),p.mp+30)}consume(p.items,index,1);selectedItem=-1;save();refreshHUD();if(ui==='🎒 กระเป๋า')showBag();toast('ใช้ '+it.name+' แล้ว')}
+$('potionQuick').onclick=()=>{if(!p)return;let i=p.items.findIndex(x=>x.type==='potionHP');if(i<0){toast('ไม่มี HP Potion');return}usePotion(i)};
+// -------- World, combat, and responsive touch controls --------
+let targetEnemy=null,view={scale:1,x:0,y:0,cw:960,ch:600};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function spawnEnemies(){enemies=[];if(!p||p.map==='town')return;let map=p.map;for(let i=0;i<7;i++){let x=rand(120,835),y=rand(145,510);if(Math.hypot(x-p.x,y-p.y)<140){x=rand(100,400);y=rand(360,530)}enemies.push({uid:guid(),x,y,hp:map==='left'?40:map==='right'?80:60,max:map==='left'?40:map==='right'?80:60,name:map==='left'?'สไลม์':map==='right'?'หมาป่า':'ปูเวท',color:map==='left'?'#5de0a4':map==='right'?'#a9a2a3':'#ee9c76',atk:map==='left'?4:map==='right'?9:6,xp:map==='left'?28:map==='right'?47:38,coin:map==='left'?16:map==='right'?30:24,lastAttack:0})}
+ const config={
+  left:{name:'สไลม์',title:'👑 ราชาสไลม์',hp:260,atk:10,xp:160,coin:100,color:'#6de49c'},
+  right:{name:'หมาป่า',title:'👑 ราชาหมาป่า',hp:380,atk:16,xp:240,coin:180,color:'#cfb6a4'},
+  bottom:{name:'ปูเวท',title:'👑 ราชาปูเวท',hp:320,atk:14,xp:195,coin:135,color:'#eaa986'}
+ }[map];
+ if(config)enemies.push({uid:guid(),x:480,y:446,name:config.name,bossTitle:config.title,boss:true,hp:config.hp,max:config.hp,atk:config.atk,xp:config.xp,coin:config.coin,color:config.color,lastAttack:0});
+}
+function warp(dest,options={}){
+  if(!p||!MAPS[dest])return;
+  window.fdSlimeClearDeaths?.();window.fdWaveTurtleClearDeaths?.();window.fdMagicCrabClearDeaths?.();window.fdFireCrabClearDeaths?.();window.fdCrabKingClearDeaths?.();window.fdWolfClearDeaths?.();window.fdDragonMonsterClear?.();window.fdRabbitClear?.();window.fdDeerClear?.();window.fdNightWolfClear?.();window.fdShadowLordClear?.();window.fdGolemClear?.();window.fdSmallPetClear?.();if(typeof fdBeachClearDust==='function')fdBeachClearDust();
+  const origin=p.map;
+  const arrival=options.respawn?MAP_ENTRIES.town.default
+    :(MAP_ENTRIES[dest]?.[origin]||MAP_ENTRIES[dest]?.default||MAP_ENTRIES.town.default);
+  heldAttackPointer=null;
+  fdCancelNormalAttack(true);p.map=dest;p.x=arrival.x;p.y=arrival.y;if(dest==='town')p.fdTownMapVersion=200;if(dest==='left')p.fdForestMapVersion=206;if(dest==='bottom')p.fdBeachMapVersion=216;if(dest==='right')p.fdValleyMapVersion=225;if(dest==='meadow')p.fdMeadowMapVersion=237;if(dest==='ruins')p.fdRuinsMapVersion=246;
+  walkTarget=null;pendingNpc=null;targetEnemy=null;
+  portalLock=Date.now()+1450;
+  spawnEnemies();save();refreshHUD();toast('เดินทางไป '+MAPS[dest].name);
+}
+function resizeCanvas(){
+ const r=$('worldWrap').getBoundingClientRect();
+ const width=Math.max(1,r.width),height=Math.max(1,r.height);
+ const naturalDpr=Math.min(2,window.devicePixelRatio||1);
+ // Cap Canvas pixels on larger displays to prevent unbounded GPU allocation.
+ const maxPixels=2800000,capDpr=Math.sqrt(maxPixels/(width*height));
+ const dpr=Math.max(.5,Math.min(naturalDpr,perfConfig().dpr,capDpr));
+ view.cw=width;view.ch=height;
+ const backingWidth=Math.ceil(width*dpr),backingHeight=Math.ceil(height*dpr);
+ if(canvas.width!==backingWidth)canvas.width=backingWidth;
+ if(canvas.height!==backingHeight)canvas.height=backingHeight;
+ view.scale=Math.max(view.cw/960,view.ch/600); // Fixed visual zoom even on enlarged scrolling worlds
+ view.dpr=dpr;perfForceRender=true;
+}
+window.addEventListener('resize',resizeCanvas);resizeCanvas();
+
+const fullscreenBtn=$('fullscreenBtn');
+const inFullscreen=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+function isStandalone(){return Boolean(navigator.standalone||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches));}
+function updateFullscreenButton(){
+  const active=inFullscreen()||isStandalone();
+  fullscreenBtn.textContent=active?'🔒':'⛶';
+  fullscreenBtn.disabled=active;
+  fullscreenBtn.setAttribute('aria-label',active?'กำลังเล่นแบบเต็มหน้าจอ':'ขยายเกมเต็มหน้าจอ');
+}
+function enterImmersiveFromGesture(){
+  if(inFullscreen()||isStandalone()){updateFullscreenButton();return Promise.resolve(true)}
+  const root=document.documentElement;
+  const action=root.requestFullscreen||root.webkitRequestFullscreen;
+  if(!action)return Promise.resolve(false);
+  try{
+    return Promise.resolve(action.call(root)).then(()=>{
+      fullscreenManaged=inFullscreen();
+      updateFullscreenButton();resizeCanvas();
+      return inFullscreen();
+    }).catch(()=>false);
+  }catch(e){return Promise.resolve(false)}
+}
+function showPauseOverlay(){
+  if(!p||exitInProgress||$('game').classList.contains('hide'))return;
+  if(ui)closeModal();
+  gamePaused=true;heldAttackPointer=null;walkTarget=null;moveDir={x:0,y:0};
+  $('reenterOverlay').classList.remove('hide');
+}
+function dismissPauseOverlay(){
+  $('reenterOverlay').classList.add('hide');
+  gamePaused=false;resizeCanvas();
+}
+fullscreenBtn.addEventListener('click',()=>{
+  if(inFullscreen()||isStandalone())return;
+  enterImmersiveFromGesture().then(ok=>{if(!ok)toast('เบราว์เซอร์นี้ไม่รองรับเต็มจอแบบถาวร · ใช้ Safari → เพิ่มไปยังหน้าจอโฮม')});
+});
+$('reenterBtn').onclick=()=>{
+  enterImmersiveFromGesture().then(ok=>{
+    if(ok){dismissPauseOverlay()}
+    else{toast('ไม่สามารถกลับเต็มจออัตโนมัติได้ · เลือกเล่นต่อหรือเปิดจากหน้าจอโฮม')}
+  });
+};
+$('continueWindowed').onclick=()=>{fullscreenManaged=false;dismissPauseOverlay()};
+$('pauseExit').onclick=()=>{dismissPauseOverlay();openExitGame()};
+function onFullscreenChanged(){
+  updateFullscreenButton();resizeCanvas();
+  if(fullscreenManaged&&!inFullscreen()&&!isStandalone()&&!exitInProgress)showPauseOverlay();
+}
+document.addEventListener('fullscreenchange',onFullscreenChanged);
+document.addEventListener('webkitfullscreenchange',onFullscreenChanged);
+document.addEventListener('visibilitychange',()=>{
+  if(!p||exitInProgress)return;
+  if(document.hidden){fdCancelNormalAttack();gamePaused=true;heldAttackPointer=null;walkTarget=null;moveDir={x:0,y:0}}
+  else if(gamePaused)showPauseOverlay();
+});
+window.addEventListener('orientationchange',()=>setTimeout(resizeCanvas,180));
+if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeCanvas);
+if(window.ResizeObserver)new ResizeObserver(resizeCanvas).observe($('worldWrap'));
+updateFullscreenButton();
+
+function setViewport(){let s=view.scale,cw=view.cw,ch=view.ch,x=cw/2-(p?.x||480)*s,y=ch/2-(p?.y||300)*s;view.x=clamp(x,Math.min(0,cw-WORLD.w*s),Math.max(0,cw-WORLD.w*s));view.y=clamp(y,Math.min(0,ch-WORLD.h*s),Math.max(0,ch-WORLD.h*s));ctx.setTransform(view.dpr*s,0,0,view.dpr*s,view.dpr*view.x,view.dpr*view.y)}
+function pointerWorld(e){let r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left-view.x)/view.scale,y:(e.clientY-r.top-view.y)/view.scale}}
+canvas.addEventListener('pointerdown',e=>{if(!p||ui)return;let m=pointerWorld(e);if(p.map==='town'){let n=NPCS.find(n=>dist(n,m)<37);if(n){pendingNpc=n.id;walkTarget=fdWorldSetTarget({x:n.x,y:n.y+35});if(dist(p,n)<110){walkTarget=null;npcOpen(n.id)}return}}
+ else{let mob=enemies.filter(x=>x.hp>0).find(x=>dist(x,m)<38);if(mob){targetEnemy=mob.uid;walkTarget=fdWorldSetTarget({x:mob.x,y:mob.y+45});toast('ล็อกเป้าหมาย '+mob.name);return}}
+ walkTarget=fdWorldSetTarget({x:clamp(m.x,25,WORLD.w-25),y:clamp(m.y,38,WORLD.h-36)});pendingNpc=null;targetEnemy=null;});
+const joy=$('joy'),stick=$('stick');
+function joyUpdate(e){let r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.33,length=Math.hypot(dx,dy)||1,m=Math.min(1,length/max);moveDir={x:dx/length*m,y:dy/length*m};let px=dx/length*m*max,py=dy/length*m*max;stick.style.transform=`translate(${px}px,${py}px)`}
+joy.addEventListener('pointerdown',e=>{e.preventDefault();joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);walkTarget=null;pendingNpc=null;joyUpdate(e)});
+joy.addEventListener('pointermove',e=>{if(joyPointer===e.pointerId)joyUpdate(e)});
+function joyStop(e){if(joyPointer!==e.pointerId)return;joyPointer=null;moveDir={x:0,y:0};stick.style.transform='translate(0,0)'}
+joy.addEventListener('pointerup',joyStop);joy.addEventListener('pointercancel',joyStop);
+const keydown={};window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keydown[e.key.toLowerCase()]=true;if(e.key==='Escape')closeModal();if(p&&e.code==='Space'&&!e.repeat)attack(false);if(p&&e.key.toLowerCase()==='e'&&!e.repeat)attack(true)});window.addEventListener('keyup',e=>keydown[e.key.toLowerCase()]=false);
+// Pointer Events are per-finger: left thumb can keep joystick movement while the
+// right thumb presses attack or skill. Holding normal attack repeats at its cooldown.
+const normalAttackBtn=$('attackBtn'),skillAttackBtn=$('skillBtn');
+normalAttackBtn.addEventListener('pointerdown',e=>{
+  if(e.button!==undefined&&e.button!==0)return;
+  if(!p||ui||gamePaused)return;
+  e.preventDefault();
+  lastAttackPointerDown=Date.now();
+  if(heldAttackPointer!==null)return;
+  heldAttackPointer=e.pointerId;
+  try{normalAttackBtn.setPointerCapture(e.pointerId)}catch(err){}
+  attack(false);
+});
+function stopHeldAttack(e){if(heldAttackPointer===e.pointerId)heldAttackPointer=null}
+normalAttackBtn.addEventListener('pointerup',stopHeldAttack);
+normalAttackBtn.addEventListener('pointercancel',stopHeldAttack);
+normalAttackBtn.addEventListener('lostpointercapture',stopHeldAttack);
+skillAttackBtn.addEventListener('pointerdown',e=>{
+  if(e.button!==undefined&&e.button!==0)return;
+  if(!p||ui||gamePaused)return;
+  e.preventDefault();
+  lastSkillPointerDown=Date.now();
+  attack(true);
+});
+// Preserve keyboard-triggered click activation for accessibility and mouse fallback.
+// Ignore synthesized click following pointerdown, so a single tap cannot attack twice.
+normalAttackBtn.onclick=()=>{if(Date.now()-lastAttackPointerDown>550)attack(false)};
+skillAttackBtn.onclick=()=>{if(Date.now()-lastSkillPointerDown>550)attack(true)};
+// Shared AGI combat clock. Every 5 extra AGI removes 1ms from the reference sword cycle, capped at 3x speed.
+const FD_ATTACK_TIMING=Object.freeze({baseMs:700,hitPhase:165/380,minRate:.5,maxRate:3});
+const FD_WEAPON_MS=Object.freeze({unarmed:380,sword:700,dagger:280,dual:320,bow:450,spear:500,greatsword:650,scythe:700,staff:500,axe:650,other:500});
+function fdAGISpeed(ch=p){
+ const agi=Number(ch?.stats?.AGI),extra=Math.max(0,(Number.isFinite(agi)?agi:5)-5);
+ const base=FD_WEAPON_MS.sword;
+ const referenceMs=Math.max(base/FD_ATTACK_TIMING.maxRate,base-Math.floor(extra/5));
+ return Math.min(FD_ATTACK_TIMING.maxRate,base/referenceMs);
+}
+function fdSkillCooldownMs(sk,ch=p){return Math.max(1,Math.round(sk.cd/fdAGISpeed(ch)))}
+function fdTimingGear(ch,uid){if(!uid)return null;return Object.values(ch?.equippedItems||{}).find(it=>it?.uid===uid)||ch?.items?.find(it=>it.uid===uid)||null}
+function fdWeaponKind(it){
+ const n=String(it?.name||'');if(!it)return 'unarmed';
+ if(/โล่|shield/i.test(n))return 'shield';
+ if(/ดาบคู่|dual.sword|twin.blade/i.test(n))return 'dual';
+ if(/เคียว|scythe/i.test(n))return 'scythe';
+ if(/ธนู|bow/i.test(n))return 'bow';
+ if(/หอก|spear|lance/i.test(n))return 'spear';
+ if(/มีด|dagger/i.test(n))return 'dagger';
+ if(/ไม้เท้า|คทา|staff|wand/i.test(n))return 'staff';
+ if(/ขวาน|axe/i.test(n))return 'axe';
+ if(/ดาบใหญ่|ดาบสองมือ|ดาบสอง|greatsword|two.hand.*sword/i.test(n)||(it.twoHanded||it.hands===2||it.grip==='twoHanded')&&/ดาบ|sword/i.test(n))return 'greatsword';
+ if(/ดาบ|sword/i.test(n))return 'sword';return 'other';
+}
+function fdWeaponBaseMs(ch=p){
+ const r=fdWeaponKind(fdTimingGear(ch,ch?.equip?.right)),l=fdWeaponKind(fdTimingGear(ch,ch?.equip?.left));
+ if(['sword','dagger','dual'].includes(r)&&['sword','dagger','dual'].includes(l))return FD_WEAPON_MS.dual;
+ const kind=r==='unarmed'||r==='shield'?l:r;
+ return FD_WEAPON_MS[kind]||FD_WEAPON_MS.unarmed;
+}
+// Short movement-only wind-up lock; keep joystick, keyboard and tap target intact.
+const FD_SWORD_MOVE_LOCK=Object.freeze({baseMs:400,baseAGI:5,agiPerMs:5,minMs:1});
+function fdSwordMoveLockMs(ch=p){
+ const agi=Number(ch?.stats?.AGI);
+ const extra=Math.max(0,(Number.isFinite(agi)?agi:FD_SWORD_MOVE_LOCK.baseAGI)-FD_SWORD_MOVE_LOCK.baseAGI);
+ return Math.max(FD_SWORD_MOVE_LOCK.minMs,FD_SWORD_MOVE_LOCK.baseMs-Math.floor(extra/FD_SWORD_MOVE_LOCK.agiPerMs));
+}
+function fdNormalTiming(ch=p){
+ const gear=[...new Set(Object.values(ch?.equip||{}).filter(Boolean))].reduce((sum,uid)=>{
+  const n=Number(fdTimingGear(ch,uid)?.aspdBonusPct);
+  return sum+(Number.isFinite(n)?clamp(n,-100,100):0);
+ },0);
+ const modifier=Number(ch?.aspdBonusPct);
+ const rate=clamp(fdAGISpeed(ch)+(gear+(Number.isFinite(modifier)?clamp(modifier,-100,100):0))/100,FD_ATTACK_TIMING.minRate,FD_ATTACK_TIMING.maxRate);
+ return {rate,duration:Math.round(fdWeaponBaseMs(ch)/rate)};
+}
+function fdCancelNormalAttack(resetCooldown=false){
+ fdNormalPending=null;fdSwordMoveUntil=0;
+ if(typeof fdCancelSkillCast==='function')fdCancelSkillCast();
+ if(resetCooldown){fdNormalReadyAt=0;attackTime=0}
+ if(typeof window.fdCancelSwordAttack==='function')window.fdCancelSwordAttack();
+}
+function fdResolveNormalAttack(now=Date.now()){
+ const a=fdNormalPending;if(!a)return false;
+ if(!p||p!==a.ch||p.map!==a.map||p.hp<=0||gamePaused||ui||document.hidden||p.equip.right!==a.right||p.equip.left!==a.left||!enemies.includes(a.target)||a.target.hp<=0){
+  fdCancelNormalAttack();return false;
+ }
+ if(now<a.hitAt)return false;
+ fdNormalPending=null;
+ if(now>a.endAt||dist(a.target,p)>=105||!fdWorldCombatClear(p,a.target)){if(typeof window.fdCancelSwordAttack==='function')window.fdCancelSwordAttack();return false}
+ const t=a.target;
+ if(!fdPlayerHit(t))return true;
+ const damage=fdPhysicalDamage(a.damage,t,p);
+ t.hp-=damage;
+ if(typeof window.fd96MarkMonsterHit==='function')window.fd96MarkMonsterHit(t);
+ pushCombatNumber(t.x,t.y-25,damage,a.critical?'critical':'physical');
+ const fxMs=Math.round(280*a.duration/380);
+ if(typeof window.fdCombatVfx!=='function'||!window.fdCombatVfx('basic',p.x,p.y,t.x,t.y,fxMs))effects.push({kind:'swing',x:t.x,y:t.y,life:fxMs,max:fxMs,color:'#f6d69b'});
+ if(t.hp<=0)killEnemy(t);
+ refreshHUD();
+ return true;
+}
+function attack(skill,silent=false){
+ if(!p||ui||gamePaused||p.hp<=0||document.hidden)return false;
+ if(skill){fdInit();return fdCastSkill(p.skillSlots[0])}
+ if(typeof fdSkillCastActive==='function'&&fdSkillCastActive())return false;
+ if(p.map==='town'){if(!silent)toast('ต้องอยู่แผนที่มอนสเตอร์');return false}
+ const now=Date.now();
+ fdResolveNormalAttack(now);
+ if(fdNormalPending||now<fdNormalReadyAt)return false;
+ const weapon=getEq(p.equip.right),left=getEq(p.equip.left),range=105;
+ const locked=enemies.find(e=>e.uid===targetEnemy&&e.hp>0&&dist(e,p)<range&&fdWorldCombatClear(p,e));
+ const t=locked||enemies.filter(e=>e.hp>0&&dist(e,p)<range&&fdWorldCombatClear(p,e)).sort((a,b)=>dist(a,p)-dist(b,p))[0];
+ if(!t){if(!silent)toast('ไม่มีมอนสเตอร์ในระยะโจมตี');return false}
+ const {duration}=fdNormalTiming();
+ attackTime=now;fdNormalReadyAt=now+duration;
+ if(weapon&&/ดาบ|sword/i.test(String(weapon.name||'')))fdSwordMoveUntil=now+fdSwordMoveLockMs(p);
+ let dmg=Math.max(1,attackPower()*(.88+Math.random()*.24));
+ const critical=fdPlayerCritical(t,p);
+ if(critical)dmg*=fdCritMultiplier(p);
+ fdNormalPending={ch:p,map:p.map,target:t,right:p.equip.right,left:p.equip.left,damage:dmg,critical,duration,hitAt:now+Math.ceil(duration*FD_ATTACK_TIMING.hitPhase),endAt:now+duration};
+ if(typeof window.fdStartSwordAttack==='function')window.fdStartSwordAttack(p,t.x,t.y,weapon,left,now,duration);
+ return true;
+}
+function killEnemy(t){if(typeof v09KillEnemy==='function')return v09KillEnemy(t);let i=enemies.findIndex(x=>x.uid===t.uid);if(i>=0)enemies.splice(i,1);p.coins+=t.coin;gainExp(t.xp);if(p.quest.active&&!p.quest.done)p.quest.kills++;if(Math.random()<.75)addItem(p.items,{name:'วัสดุพัฒนา',type:'material',icon:'🧱',desc:'ใช้เพิ่มระดับสกิล'},1);if(Math.random()<.22)addItem(p.items,SHOP[8],1);if(Math.random()<.08)addItem(p.items,SHOP[9],1);fdDropLoot(t);save();effects.push({x:t.x,y:t.y-50,text:'EXP +'+t.xp,life:1100,max:1100,color:'#f9da8a'});toast('กำจัด '+t.name+' ได้ '+t.coin+' เหรียญ');setTimeout(()=>{if(p&&p.map!=='town'&&enemies.length<7){let map=p.map;enemies.push({uid:guid(),x:rand(120,830),y:rand(145,510),hp:map==='left'?40:map==='right'?80:60,max:map==='left'?40:map==='right'?80:60,name:map==='left'?'สไลม์':map==='right'?'หมาป่า':'ปูเวท',color:map==='left'?'#5de0a4':map==='right'?'#a9a2a3':'#ee9c76',atk:map==='left'?4:map==='right'?9:6,xp:map==='left'?28:map==='right'?47:38,coin:map==='left'?16:map==='right'?30:24,lastAttack:0})}},2400)}
+function step(dt){if(!p||(ui&&ui!=='📜 สกิล'))return;fdTickVITRegen(dt);if(typeof v09Tick==='function')v09Tick(dt);fdTickPets(dt);if(heldAttackPointer!==null)attack(false,true);let px=moveDir.x,py=moveDir.y,kx=(keydown['d']||keydown['arrowright']?1:0)-(keydown['a']||keydown['arrowleft']?1:0),ky=(keydown['s']||keydown['arrowdown']?1:0)-(keydown['w']||keydown['arrowup']?1:0);px+=kx;py+=ky;if((p.map==='town'||p.map==='left'||p.map==='bottom'||p.map==='right'||p.map==='meadow'||p.map==='ruins')&&Math.hypot(px,py)>.02){walkTarget=null;pendingNpc=null;}let waypoint=walkTarget?fdWorldWaypoint(walkTarget):null;if(Math.hypot(px,py)<.02&&waypoint){let dx=waypoint.x-p.x,dy=waypoint.y-p.y,n=Math.hypot(dx,dy);if(n<((p.map==='town'||p.map==='left'||p.map==='bottom'||p.map==='right'||p.map==='meadow'||p.map==='ruins')?.5:8)){walkTarget=null;waypoint=null}else{px=dx/n;py=dy/n}}let n=Math.hypot(px,py);const fdEastBeforeX=p.x,fdEastBeforeY=p.y;if(n>.02&&Date.now()>=fdSwordMoveUntil){let speed=(138+p.stats.AGI*1.5)*(p.riding&&fdActiveMount()?1.45:1)*dt/1000,travel=Math.min(speed,waypoint?dist(p,waypoint):999);if(p.map==='town'){fdTownSlide(p,px/n*travel,py/n*travel)}else if(p.map==='left'){fdForestSlide(p,px/n*travel,py/n*travel)}else if(p.map==='bottom'){fdBeachSlide(p,px/n*travel,py/n*travel)}else if(p.map==='right'){fdValleySlide(p,px/n*travel,py/n*travel)}else if(p.map==='meadow'){fdMeadowSlide(p,px/n*travel,py/n*travel)}else if(p.map==='ruins'){fdRuinsSlide(p,px/n*travel,py/n*travel)}else{p.x=clamp(p.x+px/n*travel,25,WORLD.w-25);p.y=clamp(p.y+py/n*travel,38,WORLD.h-36)}}
+ if(typeof window.fdEastMotion==='function')window.fdEastMotion(p, p.x-fdEastBeforeX,p.y-fdEastBeforeY,dt);
+ if(pendingNpc&&p.map==='town'){let npc=NPCS.find(n=>n.id===pendingNpc);if(npc&&dist(p,npc)<91){pendingNpc=null;walkTarget=null;npcOpen(npc.id)}}
+ if(Date.now()>portalLock){
+   const gate=(MAP_PORTALS[p.map]||[]).find(g=>insidePortalArea(p,g));
+   if(gate)warp(gate.to);
+ }
+ if(p.map!=='town'){
+  if(typeof window.fd96MonstersTick==='function')window.fd96MonstersTick(dt);
+  else{for(const mob of enemies){if(mob.hp<=0)continue;const d=dist(mob,p);
+   if(d<61&&Date.now()-mob.lastAttack>1700){mob.lastAttack=Date.now();
+    if(fdMobHitsCompanion(mob))continue;
+    if(fdPlayerEvades(mob))continue;
+    const {damage,critical,magic}=fdIncomingMonsterDamage(mob);
+    p.hp-=damage;pushCombatNumber(p.x,p.y-23,damage,magic?(critical?'monsterMagicCritical':'monsterMagic'):(critical?'monsterCritical':'monster'));
+    if(p.hp<=0){p.hp=maxHP();p.mp=maxMP();warp('town',{respawn:true});break}
+   }
+  }}
+ }
+ effects=effects.filter(x=>(x.life-=dt)>0);tick+=dt;if(tick>4000){tick=0;save();refreshHUD()}}
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function circle(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function textLabel(s,x,y,color='#fff',size=14){ctx.font=`bold ${size}px system-ui`;ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#0c1c25';ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y)}
+
+/* v0.9.3: Distinct hit feedback. Categories and damage amounts never modify combat math.
+   Icons appear AFTER damage numbers; pet/mount hits use their species emoji. */
+const COMBAT_NUMBER_STYLES=Object.freeze({
+ physical:{color:'#fff4d5',icon:'⚔️',size:18,sign:'-'},
+ critical:{color:'#ffd052',icon:'💥',size:24,sign:'-'},
+ magic:{color:'#bfa8ff',icon:'🔮',size:19,sign:'-'},
+ magicCritical:{color:'#d8a1ff',icon:'🔮',size:24,sign:'-'},
+ pet:{color:'#79f0e0',icon:'🐾',size:18,sign:'-'},
+ mount:{color:'#88dfff',icon:'🐾',size:19,sign:'-'},
+ monster:{color:'#ff7777',icon:'👹',size:19,sign:'-'},
+ monsterCritical:{color:'#ff6757',icon:'💥',size:24,sign:'-'},
+ monsterMagic:{color:'#e690d7',icon:'🔮',size:19,sign:'-'},
+ monsterMagicCritical:{color:'#f08adf',icon:'🔮',size:24,sign:'-'},
+ monsterPet:{color:'#ff9991',icon:'👹',size:18,sign:'-'},
+ heal:{color:'#80ffac',icon:'💚',size:19,sign:'+'},
+ petHeal:{color:'#91ffce',icon:'💚',size:18,sign:'+'}
+});
+function pushCombatNumber(x,y,amount,kind='physical',ownerIcon=''){
+ const style=COMBAT_NUMBER_STYLES[kind]||COMBAT_NUMBER_STYLES.physical;
+ const now=Date.now();
+ const crowded=effects.filter(e=>e.kind==='combatNumber'&&now-e.createdAt<520&&
+   Math.abs(e.originX-x)<38&&Math.abs(e.originY-y)<40).length;
+ const xOffsets=[0,-22,22,-42,42];
+ const nx=x+xOffsets[crowded%5],ny=y-Math.floor(crowded/5)*21-(crowded%2?10:0);
+ const number=Math.max(0,Math.round(Number(amount)||0));
+ effects.push({kind:'combatNumber',category:kind,x:nx,y:ny,originX:x,originY:y,
+   createdAt:now,text:style.sign+number+' '+(ownerIcon||style.icon),
+   life:['critical','magicCritical','monsterCritical','monsterMagicCritical'].includes(kind)?1050:900,max:['critical','magicCritical','monsterCritical','monsterMagicCritical'].includes(kind)?1050:900,
+   color:style.color,size:style.size});
+}
+function drawCombatNumber(e){
+ const progress=1-e.life/e.max;
+ const y=e.y-progress*40;
+ ctx.save();
+ ctx.shadowColor=e.color;ctx.shadowBlur=['critical','magicCritical','monsterCritical','monsterMagicCritical'].includes(e.category)?8:3;
+ textLabel(e.text,e.x,y,e.color,e.size||18);
+ if(['critical','magicCritical','monsterCritical','monsterMagicCritical'].includes(e.category)){
+   ctx.shadowBlur=3;
+   textLabel('CRIT!',e.x,y-25,'#fff6ca',12);
+ }
+ ctx.restore();
+}
+
+
+/* Fantasy Pixel Art v0.7 — deterministic, cached maps keep painting light on iPad. */
+const sceneCache=Object.create(null);
+function artHash(x,y,k=1){
+  let n=(Math.imul(x+113*k,374761393)^Math.imul(y+59*k,668265263))>>>0;
+  n=Math.imul(n^(n>>>13),1274126177)>>>0;
+  return ((n^(n>>>16))>>>0)/4294967295;
+}
+function buildScene(map){
+  const layer=document.createElement('canvas');
+  layer.width=WORLD.w;layer.height=WORLD.h;
+  const g=layer.getContext('2d');
+  const block=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+  const poly=(points,color)=>{
+    g.fillStyle=color;g.beginPath();g.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)g.lineTo(points[i][0],points[i][1]);
+    g.closePath();g.fill();
+  };
+  const ring=(x,y,r,color)=>{g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()};
+  const town=map==='town',forest=map==='left',valley=map==='right',beach=map==='bottom';
+  const palettes={
+    town:['#538d66','#5d966b','#619b71','#4c845f','#6aa178'],
+    left:['#356b52','#397558','#417b5d','#33654c','#488260'],
+    right:['#687b69','#71816e','#778b75','#5d735f','#7b8b75'],
+    bottom:['#b7a87f','#c6b78d','#c9bd96','#b7ad89','#d4c69b']
+  };
+  const colors=palettes[map]||palettes.town;
+  block(0,0,960,600,colors[0]);
+  for(let y=0;y<600;y+=20)for(let x=0;x<960;x+=20){
+    const z=artHash(x/20,y/20,3);
+    block(x,y,20,20,colors[Math.floor(z*5)]);
+    if(artHash(x/20,y/20,4)>.8){
+      const px=x+4+Math.floor(artHash(x,y,9)*11),py=y+3+Math.floor(artHash(x,y,8)*13);
+      block(px,py,3,5,beach?'#f4e5bd':valley?'#9caa91':'#9bb783');
+      if(!beach&&z>.65){block(px+1,py-3,4,3,town?'#f4de8d':forest?'#eab4dc':'#d1c99b');block(px-2,py-2,3,3,'#ecf1d7')}
+    }
+    if(z<.13)block(x+14,y+12,5,2,beach?'#9c987b':'#315844');
+  }
+  function stonePath(x,y,w,h,dark=false){
+    block(x-7,y-6,w+14,h+12,dark?'#586d66':'#5d665e');
+    block(x-3,y-3,w+6,h+6,'#b4a888');
+    block(x,y,w,h,'#c9baa0');
+    for(let yy=y;yy<y+h;yy+=22){
+      for(let xx=x+(Math.floor((yy-y)/22)%2)*12;xx<x+w;xx+=30){
+        block(xx,yy+19,Math.min(28,x+w-xx),2,'#968e7a');
+        block(xx+25,yy+3,2,16,'#9e957f');
+        if(artHash(xx,yy,5)>.58)block(xx+5,yy+5,7,3,'#ddd0af');
+      }
+    }
+  }
+  function grassTuft(x,y,flower=false){
+    block(x-6,y+3,4,3,'#294f3c');
+    block(x-2,y-3,3,8,'#397952');
+    block(x+2,y,3,6,'#7cbd6c');
+    block(x+6,y+3,4,3,'#2d6845');
+    if(flower){block(x-1,y-9,6,5,'#edb1cc');block(x+1,y-7,2,2,'#f5de89')}
+  }
+  function pine(x,y,tint=0){
+    block(x-5,y+4,11,25,'#513d32');
+    block(x-2,y+5,4,17,'#9b6b44');
+    poly([[x-29,y+9],[x,y-43],[x+29,y+9]],'#214c41');
+    poly([[x-24,y-5],[x,y-55],[x+24,y-5]],tint%2?'#2e7858':'#286b54');
+    poly([[x-18,y-20],[x,y-63],[x+18,y-20]],tint%3?'#3a8b62':'#378b66');
+    block(x-5,y-48,9,5,'#77af7a');
+    block(x-16,y-17,9,4,'#5a9c6e');
+    block(x+7,y-7,10,4,'#1b563f');
+    block(x+4,y-36,8,3,'#72b982');
+    ring(x+20,y+23,4,'#315742');
+  }
+  function roundTree(x,y,tint=0){
+    block(x-6,y+3,12,29,'#543b31');
+    block(x-3,y+6,4,22,'#9b6946');
+    ring(x+4,y-15,31,'#23553f');
+    ring(x-12,y-21,24,tint%2?'#3e8c5b':'#3a8254');
+    ring(x+15,y-28,22,'#378256');
+    ring(x-3,y-36,24,tint%3?'#4a9b62':'#4da068');
+    ring(x-15,y-37,9,'#65b479');
+    ring(x+4,y-45,7,'#84bf87');
+    block(x-24,y-9,7,5,'#2b6747');
+    if(tint%3===0){ring(x+9,y-27,3,'#efbb93');ring(x-13,y-27,3,'#efbb93')}
+  }
+  function bush(x,y,flower=false){
+    ring(x-10,y+4,12,'#2d684c');ring(x+5,y,13,'#3e8a5c');
+    ring(x+15,y+5,10,'#296546');
+    block(x-7,y-6,9,4,'#77b476');
+    if(flower){block(x+7,y-5,5,5,'#e6bed9');block(x-11,y,4,4,'#ffe3a1')}
+  }
+  function rock(x,y,size=16){
+    poly([[x-size,y+6],[x-size*.7,y-size*.45],[x+3,y-size],[x+size*.75,y-size*.5],[x+size,y+6]],'#3f514b');
+    poly([[x-size+4,y+3],[x-2,y-size*.82],[x+size*.6,y-size*.44],[x+size-3,y+3]],'#89978c');
+    poly([[x-2,y-size*.82],[x+size*.35,y-size*.65],[x+size*.6,y-size*.44],[x+2,y-size*.2]],'#b1b4a3');
+    block(x-size+7,y+2,size,3,'#56695e');
+  }
+  function building(x,y,roof,flag){
+    block(x-18,y+104,190,14,'#3754474a');
+    block(x-7,y+10,174,102,'#665948');
+    block(x-2,y+9,164,97,'#c6ad83');
+    for(let xx=x+4;xx<x+160;xx+=24)block(xx,y+27,2,77,'#a38b6d');
+    block(x+3,y+16,155,7,'#e6cda1');
+    block(x+4,y+98,154,8,'#8c785c');
+    poly([[x-24,y+27],[x+80,y-57],[x+182,y+27]],'#423b48');
+    poly([[x-17,y+19],[x+80,y-49],[x+175,y+19]],roof);
+    poly([[x-16,y+19],[x+80,y-49],[x+80,y+19]],'#ffffff1a');
+    for(let i=0;i<5;i++){const xx=x+14+i*31;block(xx,y+8,24,4,'#463e4b')}
+    block(x+127,y-35,18,22,'#7a5546');
+    block(x+125,y-36,22,6,'#a47e5b');
+    block(x+22,y+57,30,49,'#483d36');
+    block(x+26,y+62,22,44,'#806044');
+    block(x+42,y+85,4,5,'#e6c774');
+    block(x+89,y+53,40,35,'#554d47');
+    block(x+94,y+58,30,25,'#8ed1d0');
+    block(x+107,y+58,4,25,'#6a6659');
+    block(x+94,y+69,30,3,'#6a6659');
+    block(x+90,y+85,39,6,'#f0d89f');
+    block(x+62,y+35,45,14,flag);
+    block(x+67,y+39,35,4,'#f4d39f');
+    block(x+70,y+45,30,2,'#3c4d4d');
+    block(x+10,y+109,45,5,'#a39575');
+  }
+  if(town){
+    stonePath(448,0,66,600);
+    stonePath(0,275,960,63);
+    // Square cobblestones around the central fountain
+    stonePath(407,272,149,130);
+    building(158,95,'#b16c58','#eebd79');
+    building(605,93,'#8d69a5','#bfa2e0');
+    building(157,391,'#597d9b','#95d4e1');
+    building(601,389,'#a8764e','#e2a66c');
+    for(let i=0;i<14;i++){
+      const x=45+i*67,y=i%2?555:56;
+      if(Math.abs(x-480)>100){roundTree(x,y,i);if(i%2)bush(x+38,y+4,i%4===0)}
+    }
+    for(let i=0;i<13;i++){
+      const x=55+i*70,y=i%2?244:368;
+      if(Math.abs(x-480)>89){grassTuft(x,y,i%3===0);bush(x+14,y+5,i%4===0)}
+    }
+    for(let i=0;i<6;i++){const x=385+i*39;ring(x,465,3,'#f1b9cf')}
+    ring(481,336,62,'#666f6a');
+    ring(481,332,57,'#e7ddbd');
+    ring(481,332,51,'#7e9891');
+    ring(481,332,45,'#307f9c');
+    ring(481,332,38,'#4fb4cd');
+    ring(481,332,22,'#9fd5d9');
+    ring(481,332,13,'#e4dec4');
+    ring(481,332,7,'#b7a78a');
+    for(let i=0;i<8;i++){const a=i*Math.PI/4;ring(481+51*Math.cos(a),332+51*Math.sin(a),5,'#e0d4ad')}
+  }else if(forest){
+    // east-west forest trail matches the east return gate
+    block(0,272,960,69,'#796f54');
+    block(0,280,960,54,'#a39870');
+    for(let y=285;y<337;y+=17)for(let x=0;x<960;x+=31){
+      if(artHash(x,y,11)>.3)block(x+(y%7),y+3,20,4,'#beb58d');
+      if(artHash(x,y,13)>.64)block(x+8,y+7,6,2,'#766b55');
+    }
+    for(let i=0;i<45;i++){
+      const x=32+artHash(i,4,21)*895,y=25+artHash(i,7,34)*540;
+      if(Math.abs(y-306)<82&&x>80)continue;
+      if(x>855&&Math.abs(y-308)<110)continue;
+      if(i%4===0)bush(x,y,i%3===0);
+      else if(i%6===0){rock(x,y,9);grassTuft(x+18,y,true)}
+      else pine(x,y,i);
+    }
+    for(let i=0;i<26;i++){
+      const x=20+artHash(i,11,21)*920,y=40+artHash(i,19,12)*530;
+      if(Math.abs(y-308)>85){grassTuft(x,y,i%5===0);if(i%7===0){block(x+9,y,6,6,'#e8b1c1');block(x+11,y+5,3,6,'#efe5c4')}}
+    }
+  }else if(valley){
+    block(0,267,960,78,'#60685a');
+    block(0,276,960,60,'#969688');
+    for(let y=283;y<336;y+=18)for(let x=0;x<960;x+=27){
+      if(artHash(x,y,16)>.42)block(x,y+6,18,3,'#b5b2a0');
+      if(artHash(x,y,3)<.22)block(x+6,y+12,9,2,'#5f685d');
+    }
+    for(let i=0;i<43;i++){
+      const x=30+artHash(i,7,17)*910,y=25+artHash(i,8,21)*555;
+      if(Math.abs(y-305)<77&&x<900)continue;
+      if(x<112&&Math.abs(y-308)<130)continue;
+      if(i%3===0){rock(x,y,13+Math.floor(artHash(i,4,9)*11))}
+      else if(i%6===0){bush(x,y,false)}
+      else{rock(x,y,9);grassTuft(x+18,y)}
+    }
+    for(let i=0;i<11;i++){
+      const x=145+i*65,y=i%2?120:515;
+      block(x,y,12,42,'#596a66');block(x-5,y,23,8,'#b5b9aa');
+      block(x-2,y+10,15,4,'#8c9d91');
+    }
+  }else if(beach){
+    block(0,0,960,100,'#367e98');
+    block(0,0,960,43,'#245e7b');
+    for(let y=10;y<110;y+=19)for(let x=0;x<960;x+=37){
+      const n=artHash(x,y,23);
+      block(x+Math.floor(n*17),y,25,3,n>.5?'#7ac5cd':'#539dae');
+      if(y>65)block(x+8,y+12,18,2,'#b4e5da');
+    }
+    block(0,99,960,9,'#e9e7cc');block(0,108,960,5,'#d2caa3');
+    // A path runs from the water exit to the sand, clear around the north gate
+    block(436,111,91,489,'#b4a37e');
+    block(447,112,68,488,'#d2c39b');
+    for(let y=122;y<590;y+=31)block(459+(y%17),y,28,4,'#e8dcb8');
+    for(let i=0;i<38;i++){
+      const x=20+artHash(i,7,39)*916,y=130+artHash(i,17,5)*450;
+      if(Math.abs(x-481)<92)continue;
+      if(i%4===0){rock(x,y,10)}
+      else if(i%3===0){bush(x,y,true)}
+      else{
+        block(x-5,y+1,12,3,'#e8d6b6');
+        ring(x,y,4,i%2?'#f4d5d3':'#fff1d1');
+        block(x+8,y-4,3,6,'#d18a77');
+      }
+    }
+    for(let i=0;i<8;i++){
+      const x=75+i*107,y=210+(i%3)*108;
+      if(Math.abs(x-481)<93)continue;
+      ring(x,y,7,'#dfb783');block(x-8,y,17,3,'#f8e6c8');
+      block(x+4,y-6,4,3,'#d28c72');
+    }
+  }
+  return layer;
+}
+function drawGround(map){
+  if(fdTownDrawGround(map)||fdForestDrawGround(map)||fdBeachDrawGround(map)||fdValleyDrawGround(map)||fdMeadowDrawGround(map)||fdRuinsDrawGround(map))return;
+  if(!sceneCache[map])sceneCache[map]=buildScene(map);
+  ctx.drawImage(sceneCache[map],0,0);
+  const clock=Date.now()/700;
+  if(map==='town'){
+    ctx.save();
+    ctx.globalAlpha=.4;
+    for(let i=0;i<7;i++){
+      let a=i*Math.PI*2/7+clock*.2;
+      circle(481+29*Math.cos(a),332+29*Math.sin(a),2.5,'#f6ffff');
+    }
+    ctx.restore();
+    for(let i=0;i<4;i++){
+      const y=314+i*12;
+      rect(474+Math.sin(clock+i)*4,y,12,2,'#b6e9f3aa');
+    }
+  }
+  if(map==='bottom'){
+    ctx.save();ctx.globalAlpha=.36;
+    for(let i=0;i<9;i++){
+      const y=55+i*6;
+      const shift=(Math.sin(clock*.5+i)*10);
+      rect(28+(i*97)%875+shift,y,47,2,'#e5faf7');
+    }
+    ctx.restore();
+  }
+}
+function drawTree(x,y){circle(x,y-10,23,'#286443');circle(x-10,y-19,19,'#377d53');circle(x+11,y-18,18,'#489360');rect(x-4,y+5,8,22,'#73533d')}
+function drawHouse(x,y,roof){rect(x,y+20,158,86,'#c0ad86');rect(x+21,y+57,31,48,'#49352c');rect(x+93,y+53,38,28,'#63838d');ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(x-13,y+24);ctx.lineTo(x+79,y-35);ctx.lineTo(x+172,y+24);ctx.closePath();ctx.fill();rect(x+60,y+68,23,7,'#967755')}
+
+function drawPortal(x,y,label,col){
+  const t=Date.now()/600;
+  ctx.save();
+  ctx.globalAlpha=.22+Math.sin(t)*.07;
+  circle(x,y,48,col);
+  ctx.globalAlpha=.42;
+  circle(x,y,34,col);
+  ctx.globalAlpha=.7;
+  ctx.strokeStyle=col;ctx.lineWidth=5;
+  ctx.beginPath();ctx.ellipse(x,y,41,24,0,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#e7fcfc';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(x,y,29,16,0,0,Math.PI*2);ctx.stroke();
+  for(let i=0;i<6;i++){
+    const a=t*.35+i*Math.PI/3;
+    rect(x+Math.cos(a)*35-3,y+Math.sin(a)*19-3,6,6,i%2?'#fdf1c9':col);
+  }
+  ctx.globalAlpha=.87;
+  circle(x,y-2,11,'#f3faf3');
+  circle(x,y-3,6,col);
+  ctx.restore();
+  textLabel(label,x,y-51,'#fff1bc',13);
+}
+
+function drawNPC(n){
+  const x=n.x,y=n.y,bob=Math.sin(Date.now()/480+x)*1.5;
+  ctx.save();
+  circle(x,y+19,19,'#122d3980');
+  rect(x-15,y+11,30,10,'#424d4d');
+  rect(x-13,y+12,26,9,'#516d70');
+  rect(x-9,y+6+bob,8,18,'#414653');
+  rect(x+2,y+6+bob,8,18,'#414653');
+  rect(x-16,y-15+bob,32,28,'#29475c');
+  rect(x-13,y-15+bob,26,25,n.color);
+  rect(x-9,y-10+bob,18,12,'#ffffff2a');
+  rect(x-21,y-7+bob,7,22,'#d4a67c');
+  rect(x+14,y-7+bob,7,22,'#d4a67c');
+  rect(x-10,y-34+bob,20,23,'#e2b68d');
+  rect(x-10,y-37+bob,20,8,'#514643');
+  rect(x-13,y-39+bob,26,5,'#816a56');
+  rect(x-5,y-25+bob,3,3,'#3b3538');
+  rect(x+4,y-25+bob,3,3,'#3b3538');
+  rect(x-1,y-18+bob,5,2,'#c58b79');
+  ctx.restore();
+  textLabel(n.icon,x,y-46+bob,'#fff',18);
+  textLabel(n.name,x,y-64+bob,'#ffebbd',13);
+}
+
+function drawPlayer(){
+ if(!p)return;
+ const horseSeat=window.fdDragonSeat?.(p)||window.fdHorseSeat?.(p);
+ ctx.save();if(horseSeat)ctx.translate(horseSeat.x,horseSeat.y);
+ const x=p.x,y=p.y;
+ const moving=Math.hypot(moveDir.x,moveDir.y)>.08||!!walkTarget;
+ const anim=moving?Math.sin(Date.now()/94)*3:0;
+ const bob=moving?Math.abs(Math.sin(Date.now()/188))*2:0;
+ const armor=getEq(p.equip.armor),head=getEq(p.equip.head),right=getEq(p.equip.right),left=getEq(p.equip.left);
+ const strongest=Math.max(0,...Object.values(p.equip).map(uid=>(getEq(uid)?.enh||0)));
+ ctx.save();
+ if(!horseSeat)circle(x,y+21,21,'#091d3280');
+ if(strongest>=10&&typeof window.fdRedBlackAura==='function')window.fdRedBlackAura(x,y,Date.now());
+ else if(strongest>=7){
+   let col=strongest>=10?'#ff354c':strongest===9?'#65caff':'#ffdc66';
+   ctx.globalAlpha=.25+Math.sin(Date.now()/190)*.1;
+   circle(x,y-11,32,col);
+   ctx.globalAlpha=1;
+ }
+ const eastSprite=typeof window.fdEastDraw==='function'&&window.fdEastDraw(p,x,y,right,left);
+ if(!eastSprite){
+ rect(x-11,y+12+anim,9,20,'#283b50');
+ rect(x+3,y+12-anim,9,20,'#283b50');
+ rect(x-12,y+30+anim,12,5,'#d1c9a0');
+ rect(x+3,y+30-anim,12,5,'#d1c9a0');
+ rect(x-15,y-10-bob,30,31,armor?'#314f77':'#214d7f');
+ rect(x-12,y-12-bob,24,28,armor?'#6489b0':'#427fb4');
+ rect(x-10,y-10-bob,8,28,armor?'#91b4c2':'#74aace');
+ rect(x-18,y-6-bob,6,22,'#d7a17f');
+ rect(x+13,y-6-bob,6,22,'#d7a17f');
+ rect(x-19,y-12-bob,10,9,armor?'#526d88':'#c9a58e');
+ rect(x+10,y-12-bob,10,9,armor?'#526d88':'#c9a58e');
+ rect(x-11,y-31-bob,22,24,p.gender==='male'?'#dda985':'#f0bc9c');
+ rect(x-12,y-33-bob,24,9,p.gender==='male'?'#42342e':'#5a3a43');
+ if(p.gender==='female'){
+   rect(x-15,y-29-bob,5,19,'#5a3a43');
+   rect(x+11,y-29-bob,5,19,'#5a3a43');
+ }
+ rect(x-7,y-20-bob,3,3,'#49372e');
+ rect(x+5,y-20-bob,3,3,'#49372e');
+ rect(x-1,y-12-bob,4,2,'#c88976');
+ if(head){
+   rect(x-15,y-34-bob,30,8,'#72596e');
+   rect(x-11,y-40-bob,22,10,'#b5a281');
+   rect(x-1,y-40-bob,4,6,'#e6d39e');
+ }
+ }
+ if(right&&!eastSprite){
+   rect(x+23,y-21-bob,6,33,'#d5e9ee');
+   rect(x+25,y-25-bob,3,12,'#fff6cf');
+   rect(x+16,y+4-bob,20,5,'#b98b5b');
+   rect(x+22,y+9-bob,8,10,'#493b39');
+ }
+ if(left&&!eastSprite){
+   rect(x-29,y-18-bob,5,29,'#d4e5e7');
+   rect(x-31,y-23-bob,5,10,'#f4e6c6');
+   rect(x-35,y+4-bob,17,5,'#bba16e');
+ }
+ ctx.restore();
+ textLabel(p.name,x,y-50-bob,'#fff5dc',13);
+ textLabel('Lv.'+p.lvl,x,y-66-bob,'#f9df84',11);
+ ctx.restore();
+}
+
+function drawMonster(e){
+ const x=e.x,y=e.y,wave=Math.sin(Date.now()/290+x)*2;
+ ctx.save();
+ if(['สไลม์','สไลม์เขียว','สไลม์หนาม'].includes(e.name)){ctx.fillStyle='#10253077';ctx.beginPath();ctx.ellipse(x,y+17,15,5,0,0,Math.PI*2);ctx.fill();}else circle(x,y+17,22,'#10253077');
+ if(!e.boss&&window.fdSlimeDraw?.(e,ctx)){}else if(e.name==='สไลม์'||e.name==='สไลม์เขียว'||e.name==='สไลม์หนาม'){
+   circle(x,y+3+wave,20,'#235c4f');
+   circle(x,y-2+wave,19,'#64bf8e');
+   circle(x-7,y-11+wave,9,'#9ce5ac');
+   rect(x-9,y+1+wave,5,6,'#24473d');
+   rect(x+6,y+1+wave,5,6,'#24473d');
+   rect(x-2,y+10+wave,8,3,'#4c8976');
+   rect(x+10,y-10+wave,4,4,'#c7f4d0');
+ }else if(e.name==='หมาป่า'){
+   rect(x-20,y-12+wave,41,30,'#3e4b4f');
+   rect(x-16,y-15+wave,31,25,'#919796');
+   rect(x-20,y-29+wave,13,18,'#8d9191');
+   rect(x+8,y-29+wave,13,18,'#b4aaa0');
+   rect(x-13,y-25+wave,7,10,'#d3bdad');
+   rect(x+10,y-25+wave,7,10,'#d3bdad');
+   rect(x-8,y-6+wave,5,5,'#f5d4a0');
+   rect(x+7,y-6+wave,5,5,'#f5d4a0');
+   rect(x-4,y+4+wave,10,6,'#3c484c');
+   rect(x-1,y+8+wave,5,4,'#d9e1d0');
+ }else{
+   circle(x,y+wave,21,'#9a5b5d');
+   circle(x,y-5+wave,17,'#f6a478');
+   rect(x-22,y-9+wave,11,9,'#cf7c68');
+   rect(x+11,y-9+wave,11,9,'#cf7c68');
+   rect(x-25,y+2+wave,7,10,'#eea37d');
+   rect(x+18,y+2+wave,7,10,'#eea37d');
+   rect(x-10,y-18+wave,6,8,'#fff0c9');
+   rect(x+6,y-18+wave,6,8,'#fff0c9');
+   rect(x-4,y+1+wave,7,5,'#75535a');
+ }
+ ctx.restore();
+ rect(x-25,y-40,50,7,'#26313e');
+ rect(x-23,y-38,46*clamp(e.hp/e.max,0,1),3,'#f17877');
+ if(targetEnemy===e.uid){ctx.strokeStyle='#f7d379';ctx.lineWidth=2;ctx.strokeRect(x-27,y-42,54,11)}
+ if(e.boss){ctx.strokeStyle='#f7ca7b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,32,0,Math.PI*2);ctx.stroke()}textLabel(e.bossTitle||e.name,x,y-49,'#fff1d4',11);
+}
+// Camera culling changes drawing only; offscreen entities still exist and update.
+function perfVisibleInCamera(x,y,pad=58){
+ const s=view.scale||1;
+ const sx=x*s+view.x,sy=y*s+view.y;
+ return sx>=-pad*s&&sx<=view.cw+pad*s&&sy>=-pad*s&&sy<=view.ch+pad*s;
+}
+function render(){if(!p)return;const dpr=view.dpr||1;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,view.cw,view.ch);setViewport();if(!(typeof window.fd96DrawLandscape==='function'&&window.fd96DrawLandscape(p.map)))drawGround(p.map);for(const portal of MAP_PORTALS[p.map]||[]){if(perfVisibleInCamera(portal.x,portal.y)){if(p.map==='town')fdTownDrawPortal(portal);else if(p.map==='right')fdValleyDrawPortal(portal);else if(p.map==='meadow')fdMeadowDrawPortal(portal);else if(p.map==='ruins')fdRuinsDrawPortal(portal);else if(p.map==='left'||p.map==='bottom'){ctx.save();ctx.strokeStyle=portal.color;ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(portal.x,portal.y+(p.map==='bottom'?FD_BEACH_FOOT:FD_FOREST_FOOT),28,14,0,0,Math.PI*2);ctx.stroke();ctx.restore();textLabel(portal.label,portal.x-25,portal.y-32,'#fff4c5',14)}else drawPortal(portal.x,portal.y,portal.label,portal.color)}}if(p.map!=='right'){window.fdWolfPetDrawFalls?.(p,ctx,perfVisibleInCamera);window.fdSmallPetDrawEffects?.(p,ctx,perfVisibleInCamera);}window.fdDragonMonsterDrawDeaths?.(p,ctx,perfVisibleInCamera);if(p.map==='town'){if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();fdTownDrawEntities();fdTownDrawCollisionDebug()}else if(p.map==='left'){fdForestDrawEntities();fdForestDrawDebug()}else if(p.map==='bottom'){fdBeachDrawEntities();fdBeachDrawDebug()}else if(p.map==='meadow'){fdMeadowDrawEntities();fdMeadowDrawDebug()}else if(p.map==='ruins'){fdRuinsDrawEntities();fdRuinsDrawDebug()}else if(p.map==='right'){fdValleyDrawEntities();fdValleyDrawDebug()}else{for(let mob of enemies){if(perfVisibleInCamera(mob.x,mob.y)){if(!(typeof window.fd96DrawEnemy==='function'&&window.fd96DrawEnemy(mob)))drawMonster(mob)}}fdDrawCompanions();if(typeof v09DrawGroundLoot==='function')v09DrawGroundLoot();if(typeof window.fdDrawGuardAura==='function')window.fdDrawGuardAura();drawPlayer();}if(typeof fdDrawSkillCast==='function')fdDrawSkillCast();if(typeof window.fdDrawCombatVfx==='function')window.fdDrawCombatVfx();if(walkTarget){ctx.strokeStyle='#ffffff99';ctx.lineWidth=2;ctx.beginPath();ctx.arc(walkTarget.x,walkTarget.y,8,0,Math.PI*2);ctx.stroke()}for(let e of effects){ctx.save();ctx.globalAlpha=clamp(e.life/e.max,0,1);if(e.kind==='swing'){ctx.strokeStyle=e.color;ctx.lineWidth=5;ctx.beginPath();const r=25+(1-e.life/e.max)*8;ctx.arc(e.x,e.y-8,r,-1.2,.45);ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#fff8df';ctx.beginPath();ctx.arc(e.x,e.y-8,r-5,-1.1,.3);ctx.stroke()}else if(e.kind==='combatNumber'){drawCombatNumber(e)}else{textLabel(e.text,e.x,e.y-(1-e.life/e.max)*27,e.color,16)}ctx.restore()}}
+/* Fixed 30 Hz game-state updates; the display can draw at 30/45/60 FPS.
+   No heavy rendering while hidden, on menu screens, or behind a pause dialog.
+   Accumulated lag is capped to avoid catch-up spirals after a tab switch. */
+function loop(t){
+ requestAnimationFrame(loop);
+ if(!p||document.hidden||$('game').classList.contains('hide')){
+   fdCancelNormalAttack();perfResetFrameClock();
+   return;
+ }
+ const elapsed=perfLastTime?Math.max(0,Math.min(100,t-perfLastTime)):0;
+ perfLastTime=t;
+ const blocked=gamePaused||(ui&&ui!=='📜 สกิล');
+ if(gamePaused||ui)fdCancelNormalAttack();else{fdResolveNormalAttack();if(typeof fdResolveSkillCast==='function')fdResolveSkillCast();}
+ if(blocked){
+   perfSimAccumulator=0;perfRenderAccumulator=0;
+   if(perfPausedDrawn&&!perfForceRender)return;
+ }else{
+   perfPausedDrawn=false;
+   perfSimAccumulator=Math.min(PERF_SIM_STEP*3,perfSimAccumulator+elapsed);
+   let steps=0;
+   while(perfSimAccumulator>=PERF_SIM_STEP&&steps<3){
+     step(PERF_SIM_STEP);perfSimAccumulator-=PERF_SIM_STEP;steps++;
+   }
+   if(typeof fdValleyPumpRoutes==='function')fdValleyPumpRoutes();if(typeof fdMeadowPumpRoutes==='function')fdMeadowPumpRoutes();if(typeof fdRuinsPumpRoutes==='function')fdRuinsPumpRoutes();
+   perfRenderAccumulator=Math.min(100,perfRenderAccumulator+elapsed);
+ }
+ const renderInterval=1000/perfConfig().fps;
+ if(!perfForceRender&&!blocked&&perfRenderAccumulator<renderInterval-.4)return;
+ if(!perfForceRender&&!blocked)perfRenderAccumulator=Math.max(0,perfRenderAccumulator-renderInterval);
+ else perfRenderAccumulator=0;
+ perfForceRender=false;perfPausedDrawn=Boolean(blocked);
+ const start=performance.now();
+ render();
+ perfDrawTime+=performance.now()-start;perfDrawn++;
+ if(!perfStatsSince)perfStatsSince=t;
+ if(t-perfStatsSince>=1000){
+   const span=t-perfStatsSince;
+   const fps=Math.round(perfDrawn*1000/span);
+   const drawMs=perfDrawn?(perfDrawTime/perfDrawn).toFixed(1):'0.0';
+   $('perfStats').textContent='FPS จริง: '+fps+' / เป้า '+perfConfig().fps+
+      ' · วาดภาพ: '+drawMs+' ms/เฟรม · ความละเอียด '+view.dpr.toFixed(2)+'×';
+   perfStatsSince=t;perfDrawn=0;perfDrawTime=0;
+ }
+}
+requestAnimationFrame(loop);
+window.addEventListener('beforeunload',()=>{if(p)save()});
+load();toggleMode('login');
+</script>
+<script src="./town-art-v200.js?v=205"></script>
+<script src="./forest-art-v206.js?v=246"></script>
+<script src="./forest-environment-v208.js?v=208"></script>
+<script src="./beach-art-v216.js?v=224"></script>
+<script src="./valley-art-v225.js?v=241"></script>
+<script src="./meadow-art-v237.js?v=246"></script>
+<script src="./ruins-art-v246.js?v=252"></script>
+<script src="./systems.js?v=257"></script>
+<script src="./v09.js?v=252"></script>
+<script src="./v095.js?v=197"></script>
+<script src="./v096.js?v=257"></script>
+<script src="./combat-art.js?v=187"></script>
+
+<script src="./male-head-r4b-idle.js?v=2"></script>
+<script src="./male-head-se-idle.js?v=2"></script>
+<script src="./male-head-e-idle.js?v=1"></script>
+<script src="./male-head-ne-idle.js?v=1"></script>
+<script src="./male-head-n-idle.js?v=1"></script>
+<script src="./male-head-nw-idle.js?v=2"></script>
+<script src="./male-head-w-idle.js?v=1"></script>
+<script src="./male-head-sw-idle.js?v=1"></script>
+<script src="./character-4d-test-v1.js?v=1"></script>
+<script src="./east-chibi-character4d-test-v1.js?v=1"></script>
+<script src="./male-head-v7-trial.js?v=1"></script>
+<script src="./slime-art.js?v=7"></script>
+<script src="./wave-turtle-art.js?v=5"></script>
+<script src="./magic-crab-art.js?v=3"></script>
+<script src="./fire-crab-art.js?v=2"></script>
+<script src="./crab-king-art.js?v=1"></script>
+<script src="./wolf-art.js?v=7"></script>
+<script src="./magic-fox-art.js?v=1"></script>
+<script src="./adventure-horse-art.js?v=1"></script>
+<script src="./baby-dragon-art.js?v=2"></script>
+<script src="./horned-rabbit-art.js?v=1"></script>
+<script src="./luminous-deer-art.js?v=1"></script>
+<script src="./nightfall-wolf-art.js?v=1"></script>
+<script src="./shadow-wolf-lord-art.js?v=1"></script>
+<script src="./ancient-stone-golem-art.js?v=253"></script>
+<script src="./stone-guardian-art.js?v=257"></script>
+<script src="./small-pet-art.js?v=5"></script>
+<script>
+/* Read-only opt-in diagnostic; no save changes, no added render loop. */
+(function(){
+ if(new URLSearchParams(location.search).get('fddebug')!=='1')return;
+ const box=document.createElement('div');
+ box.id='fd-se-diagnostic';
+ box.style.cssText='position:fixed;left:8px;top:calc(120px + env(safe-area-inset-top));z-index:99999;padding:8px 10px;background:#081523ed;color:#fff;font:12px/1.4 monospace;border:1px solid #73bdce;border-radius:7px;white-space:pre-wrap;max-width:80vw;pointer-events:none';
+ document.body.appendChild(box);
+ const imageStatus=(s,w,h)=>!s?'missing':s.width===w&&s.height===h?'OK '+s.width+'x'+s.height:s.complete?'ERROR '+s.width+'x'+s.height:'loading';
+ function tick(){
+  const m=window.fdEastDebugState?.(),a=m?.direction==='SW'?window.fdHeadSWIdle:m?.direction==='W'?window.fdHeadWIdle:m?.direction==='NW'?window.fdHeadNWIdle:m?.direction==='N'?window.fdHeadNIdle:m?.direction==='NE'?window.fdHeadNEIdle:m?.direction==='E'?window.fdHeadEIdle:window.fdHeadSEIdle,d=a?.diagnostic;
+  const v7=window.fdHeadV7Trial?.enabled?'ON (overrides renderer)':'off';
+  box.textContent=['FEED DAYS NW192','Idle script: '+(a?'OK':'MISSING'),'Head PNG: '+imageStatus(d?.head,1536,m?.direction==='N'?768:1152),'Body PNG: '+imageStatus(d?.body,384,384),'Idle enabled: '+(d?.enabled??'unknown'),'V7: '+v7,'Dir: '+(m?.direction??'unknown')+' / '+(m?.moving?'moving':'idle'),'Render: '+(m?.render??'renderer missing')].join('\n');
+ }
+ tick();setInterval(tick,500);
+})();
+</script>
+<div style="position:fixed;top:env(safe-area-inset-top,0px);right:6px;z-index:9999;background:#182535e8;color:#fff;padding:4px 7px;font:11px sans-serif;pointer-events:none;border-radius:4px">4D TEST V1 · เซฟแยก</div>
+</body>
+</html>
