@@ -29,7 +29,8 @@
     try{
       c.imageSmoothingEnabled=true;
       // Match legacy renderer: 80 world pixels, ground point y+35.
-      c.drawImage(atlas,col*80,dir*80,80,80,x-40,y+35-80*368/384,80,80);
+      const top=y+35-80*368/384;
+      if(!w.fdHeadMotion4D?.draw(ch,c,x,top,dir,col))c.drawImage(atlas,col*80,dir*80,80,80,x-40,top,80,80);
     }finally{c.restore();}
     return true;
   }
