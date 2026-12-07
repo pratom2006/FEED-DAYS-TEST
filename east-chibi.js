@@ -25,6 +25,7 @@ const rows=[0,1,2,3,4,-1,5,-1]; // E, SE, S, SW, W, NW, N, NE
 const ready=(img,w,h)=>img.complete&&img.naturalWidth===w&&img.naturalHeight===h;
 let owner=null,map=null,dir=0,moving=false,elapsed=0,attackPose=null;
 function motion(ch,dx,dy,dt){
+ window.fdCharacter4D?.motion(ch,dx,dy,dt);
  if(owner!==ch||map!==ch.map){owner=ch;map=ch.map;dir=0;moving=false;elapsed=0;attackPose=null}
  if(Math.hypot(dx,dy)<=.001){moving=false;elapsed=0;return}
  const next=(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8;
@@ -341,6 +342,8 @@ function draw(ch,x,y,right,left){
  const row=rows[dir],size=80,top=y+35-size*92/96;
  const headIdle=window.fdHeadR4BIdle,seIdle=window.fdHeadSEIdle,eIdle=window.fdHeadEIdle,neIdle=window.fdHeadNEIdle,nIdle=window.fdHeadNIdle,nwIdle=window.fdHeadNWIdle,wIdle=window.fdHeadWIdle,swIdle=window.fdHeadSWIdle;
  if(drawAttack(ch,x,top,size,right,left)){seDrawResult='attacking';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();if(neIdle)neIdle.reset();if(nIdle)nIdle.reset();if(nwIdle)nwIdle.reset();if(wIdle)wIdle.reset();if(swIdle)swIdle.reset();return true;}
+ // R41 opt-in branch: after legacy attack priority and before legacy idle/run.
+ if(window.fdCharacter4D?.draw(ch,ctx,x,y,active,right,left)){seDrawResult='R41 CHARACTER 4D';for(const h of [headIdle,seIdle,eIdle,neIdle,nIdle,nwIdle,wIdle,swIdle])h?.reset();return true;}
  // Temporary SW head preview on the unchanged S reference body.
  if(swIdle){
   if(dir===3&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&swIdle.draw(ctx,x,top,size)){seDrawResult='SW DRAWN';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();if(neIdle)neIdle.reset();if(nIdle)nIdle.reset();if(nwIdle)nwIdle.reset();if(wIdle)wIdle.reset();return true;}
