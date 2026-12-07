@@ -332,6 +332,39 @@ function drawAttack(ch,x,top,size,right,left){
  return true;
 }
 
+// R44 shared head: approved E R02, SE R02, S R44. Native legacy pixels
+// are retained below the exact reviewed cut. Cache body-only cells once.
+// Head atlas references and clocks belong to the existing idle modules.
+const sharedRunCuts=[[[[0,46],[44,45],[48,44],[49,45],[53,46],[57,47]],[[0,45],[45,44],[49,43],[50,44],[54,45],[58,46]],[[0,46],[44,45],[48,44],[49,45],[53,46],[57,47]],[[0,46],[44,45],[48,44],[49,45],[53,46],[57,47]]],[[[0,45],[40,44],[45,45],[49,46],[54,47],[58,48],[60,49],[61,50]],[[0,45],[40,44],[41,45],[46,46],[51,47],[56,48]],[[0,46],[40,45],[45,46],[50,47],[55,48],[61,49]],[[0,45],[40,44],[45,45],[49,46],[54,47],[60,48]]],[[[0,0],[26,32],[27,33],[28,34],[29,37],[31,39],[32,40],[34,42],[37,44],[42,45],[44,46],[55,45],[58,44],[62,43],[63,42],[64,40],[66,39],[68,37],[70,33],[72,0]],[[0,0],[27,35],[28,34],[29,39],[31,41],[32,42],[34,44],[37,45],[38,46],[41,47],[44,48],[55,47],[58,46],[62,45],[63,44],[64,42],[66,41],[68,39],[70,35],[72,0]],[[0,0],[27,33],[28,34],[29,37],[31,39],[32,40],[34,42],[37,43],[38,44],[42,45],[44,46],[55,45],[58,44],[62,43],[63,42],[64,40],[66,39],[68,36],[69,37],[70,33],[72,0]],[[0,0],[27,35],[28,34],[29,39],[31,41],[32,42],[34,44],[37,45],[38,46],[42,47],[44,48],[55,47],[58,46],[62,45],[63,44],[64,42],[65,39],[66,41],[68,39],[70,35],[72,0]]]];
+const sharedRunShift=[[[16,-2],[16,-6],[16,-2],[16,-2]],[[12,-2],[12,2],[12,2],[12,-2]],[[8,8],[8,16],[8,8],[12,16]]];
+const sharedRunCache=[null,null,null];
+function sharedRunBody(d){
+ if(!ready(atlas,384,576))return null;
+ if(sharedRunCache[d])return sharedRunCache[d];
+ const c=document.createElement('canvas');c.width=384;c.height=96;
+ const g=c.getContext('2d');if(!g)return null;
+ g.imageSmoothingEnabled=false;
+ g.drawImage(atlas,0,d*96,384,96,0,0,384,96);
+ for(let f=0;f<4;f++){
+  const cut=sharedRunCuts[d][f];
+  for(let j=0;j<cut.length;j++){
+   const [x,y]=cut[j],end=j+1<cut.length?cut[j+1][0]:96;
+   if(y>0)g.clearRect(f*96+x,0,end-x,y);
+  }
+ }
+ sharedRunCache[d]=c;return c;
+}
+function drawSharedRun(d,head,x,top,size){
+ if(d<0||d>2||!head||!head.runReady||typeof head.drawRunHead!=='function')return false;
+ const body=sharedRunBody(d);if(!body)return false;
+ const frame=Math.floor(elapsed/150),[dx,dy]=sharedRunShift[d][frame];
+ ctx.save();try{ctx.imageSmoothingEnabled=true;
+  if('imageSmoothingQuality' in ctx)ctx.imageSmoothingQuality='high';
+  ctx.drawImage(body,frame*96,0,96,96,x-size/2,top,size,size);
+  head.drawRunHead(ctx,x,top,size,dx,dy);
+ }finally{ctx.restore();}
+ return true;
+}
 let seDrawResult='not called';
 window.fdEastDebugState=()=>({direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
@@ -341,6 +374,14 @@ function draw(ch,x,y,right,left){
  const row=rows[dir],size=80,top=y+35-size*92/96;
  const headIdle=window.fdHeadR4BIdle,seIdle=window.fdHeadSEIdle,eIdle=window.fdHeadEIdle,neIdle=window.fdHeadNEIdle,nIdle=window.fdHeadNIdle,nwIdle=window.fdHeadNWIdle,wIdle=window.fdHeadWIdle,swIdle=window.fdHeadSWIdle;
  if(drawAttack(ch,x,top,size,right,left)){seDrawResult='attacking';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();if(neIdle)neIdle.reset();if(nIdle)nIdle.reset();if(nwIdle)nwIdle.reset();if(wIdle)wIdle.reset();if(swIdle)swIdle.reset();return true;}
+ // Only reviewed unarmed running poses; preserve armed/helmet/attack paths and all other directions.
+ if(active&&!right&&!left&&!(ch.equip&&ch.equip.head)&&dir<=2){
+  const selected=[eIdle,seIdle,headIdle][dir];
+  if(drawSharedRun(dir,selected,x,top,size)){
+   for(const h of [headIdle,seIdle,eIdle,neIdle,nIdle,nwIdle,wIdle,swIdle])if(h&&h!==selected)h.reset();
+   seDrawResult=['E','SE','S'][dir]+' SHARED RUN';return true;
+  }
+ }
  // Temporary SW head preview on the unchanged S reference body.
  if(swIdle){
   if(dir===3&&!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&swIdle.draw(ctx,x,top,size)){seDrawResult='SW DRAWN';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();if(neIdle)neIdle.reset();if(nIdle)nIdle.reset();if(nwIdle)nwIdle.reset();if(wIdle)wIdle.reset();return true;}
