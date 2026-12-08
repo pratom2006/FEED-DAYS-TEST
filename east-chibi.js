@@ -404,14 +404,23 @@ function drawSharedIdle(d,head,x,top,size){
  }finally{ctx.restore();}
  return true;
 }
-let seDrawResult='not called';
-window.fdEastDebugState=()=>({direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
+let seDrawResult='not called',idleDiagnostic=null;
+const fdR45Debug=new URLSearchParams(location.search).get('fddebug')==='1';
+window.fdEastDebugState=()=>({version:'r45idle2diag1',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
  seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==0&&dir!==1&&dir!==7&&dir!==6&&dir!==5&&dir!==4&&dir!==3?'direction not E/SE/NE/N/NW/W/SW':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle)?'idle script missing':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle).ready?'idle image not ready':'eligible';
  if(ch.gender!=='male'||ch!==owner||ch.map!==map||ch.riding)return false;
  const active=moving&&!gamePaused&&(!ui||ui==='📜 สกิล');
  const row=rows[dir],size=80,top=y+35-size*92/96;
  const headIdle=window.fdHeadR4BIdle,seIdle=window.fdHeadSEIdle,eIdle=window.fdHeadEIdle,neIdle=window.fdHeadNEIdle,nIdle=window.fdHeadNIdle,nwIdle=window.fdHeadNWIdle,wIdle=window.fdHeadWIdle,swIdle=window.fdHeadSWIdle;
+ if(fdR45Debug){
+  const h=[eIdle,seIdle,headIdle,swIdle,wIdle,nwIdle,nIdle,neIdle][dir],cfg=sharedIdleConfig[dir];
+  const src=(dir===0||dir===4)?idle:idleSix;
+  const headReady=!!(h&&h.runReady&&typeof h.drawRunHead==='function');
+  const bodyReady=ready(src,576,96);
+  idleDiagnostic={approved:!!cfg,headReady,bodyReady,bodySize:src.naturalWidth+'x'+src.naturalHeight,weaponRight:!!right,weaponLeft:!!left,headEquipped:!!(ch.equip&&ch.equip.head),shift:cfg?cfg.shift:null,
+   reason:!cfg?'direction not imported':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!headReady?'head not ready':!bodyReady?'body not ready':'eligible'};
+ }
  if(drawAttack(ch,x,top,size,right,left)){seDrawResult='attacking';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();if(neIdle)neIdle.reset();if(nIdle)nIdle.reset();if(nwIdle)nwIdle.reset();if(wIdle)wIdle.reset();if(swIdle)swIdle.reset();return true;}
  // Only reviewed unarmed running poses; preserve armed/helmet/attack paths and all other directions.
  if(active&&!right&&!left&&!(ch.equip&&ch.equip.head)&&sharedRunShift[dir]){
