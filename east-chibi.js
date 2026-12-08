@@ -406,14 +406,14 @@ function drawSharedIdle(d,head,x,top,size){
 }
 let seDrawResult='not called',idleDiagnostic=null;
 const fdR45Debug=new URLSearchParams(location.search).get('fddebug')==='1';
-window.fdEastDebugState=()=>({version:'r45idle2diag1',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
+window.fdEastDebugState=()=>({version:'r45idle2diag2',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
  seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==0&&dir!==1&&dir!==7&&dir!==6&&dir!==5&&dir!==4&&dir!==3?'direction not E/SE/NE/N/NW/W/SW':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle)?'idle script missing':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle).ready?'idle image not ready':'eligible';
  if(ch.gender!=='male'||ch!==owner||ch.map!==map||ch.riding)return false;
  const active=moving&&!gamePaused&&(!ui||ui==='📜 สกิล');
  const row=rows[dir],size=80,top=y+35-size*92/96;
  const headIdle=window.fdHeadR4BIdle,seIdle=window.fdHeadSEIdle,eIdle=window.fdHeadEIdle,neIdle=window.fdHeadNEIdle,nIdle=window.fdHeadNIdle,nwIdle=window.fdHeadNWIdle,wIdle=window.fdHeadWIdle,swIdle=window.fdHeadSWIdle;
- if(fdR45Debug){
+ if(fdR45Debug||window.fdR45DebugOpen===true){
   const h=[eIdle,seIdle,headIdle,swIdle,wIdle,nwIdle,nIdle,neIdle][dir],cfg=sharedIdleConfig[dir];
   const src=(dir===0||dir===4)?idle:idleSix;
   const headReady=!!(h&&h.runReady&&typeof h.drawRunHead==='function');
