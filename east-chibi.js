@@ -372,7 +372,7 @@ function drawSharedRun(d,head,x,top,size){
  return true;
 }
 // R45: reviewed directional idle bodies. Cut only native legacy pixels; reuse master head clock.
-const sharedIdleConfig=[null,null,{cuts:[[0,46],[33,46],[36,47],[40,48],[44,48],[52,48],[56,47],[60,46],[64,46]],shift:[0,12]},null,null,null,null,null];
+const sharedIdleConfig=[null,{cuts:[[0,47],[39,47],[43,48],[47,49],[50,49],[54,49],[57,48],[60,47],[63,46]],shift:[12,12]},{cuts:[[0,46],[33,46],[36,47],[40,48],[44,48],[52,48],[56,47],[60,46],[64,46]],shift:[0,12]},null,null,null,null,null];
 const sharedIdleCache=Array(8).fill(null);
 function sharedIdleBody(d){
  const cfg=sharedIdleConfig[d];if(!cfg)return null;
