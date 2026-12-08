@@ -371,6 +371,39 @@ function drawSharedRun(d,head,x,top,size){
  }finally{ctx.restore();}
  return true;
 }
+// R45: reviewed directional idle bodies. Cut only native legacy pixels; reuse master head clock.
+const sharedIdleConfig=[null,null,{cuts:[[0,46],[33,46],[36,47],[40,48],[44,48],[52,48],[56,47],[60,46],[64,46]],shift:[0,12]},null,null,null,null,null];
+const sharedIdleCache=Array(8).fill(null);
+function sharedIdleBody(d){
+ const cfg=sharedIdleConfig[d];if(!cfg)return null;
+ const side=d===0||d===4,src=side?idle:idleSix,col=side?0:idleCols[d];
+ if(col<0||!ready(src,576,96))return null;
+ if(sharedIdleCache[d])return sharedIdleCache[d];
+ const c=document.createElement('canvas');c.width=96;c.height=96;
+ const g=c.getContext('2d');if(!g)return null;
+ g.imageSmoothingEnabled=false;
+ if(d===4){g.translate(96,0);g.scale(-1,1);}
+ g.drawImage(src,col*96,0,96,96,0,0,96,96);
+ if(d===4)g.setTransform(1,0,0,1,0,0);
+ for(let j=0;j<cfg.cuts.length;j++){
+  const [x,y]=cfg.cuts[j],end=j+1<cfg.cuts.length?cfg.cuts[j+1][0]:96;
+  if(y>0)g.clearRect(x,0,end-x,y);
+ }
+ sharedIdleCache[d]=c;return c;
+}
+function drawSharedIdle(d,head,x,top,size){
+ const cfg=sharedIdleConfig[d];
+ if(!cfg||!head||!head.runReady||typeof head.drawRunHead!=='function')return false;
+ const body=sharedIdleBody(d);if(!body)return false;
+ const [dx,dy]=cfg.shift;
+ ctx.save();try{
+  ctx.imageSmoothingEnabled=true;
+  if('imageSmoothingQuality' in ctx)ctx.imageSmoothingQuality='high';
+  ctx.drawImage(body,0,0,96,96,x-size/2,top,size,size);
+  head.drawRunHead(ctx,x,top,size,dx,dy);
+ }finally{ctx.restore();}
+ return true;
+}
 let seDrawResult='not called';
 window.fdEastDebugState=()=>({direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
@@ -386,6 +419,14 @@ function draw(ch,x,y,right,left){
   if(drawSharedRun(dir,selected,x,top,size)){
    for(const h of [headIdle,seIdle,eIdle,neIdle,nIdle,nwIdle,wIdle,swIdle])if(h&&h!==selected)h.reset();
    seDrawResult=['E','SE','S','SW','W','NW','N','NE'][dir]+' SHARED RUN';return true;
+  }
+ }
+ // Approved unarmed idle bodies; keep temporary previews and armed fallbacks unchanged.
+ if(!moving&&!gamePaused&&!ui&&!right&&!left&&!(ch.equip&&ch.equip.head)&&sharedIdleConfig[dir]){
+  const selected=[eIdle,seIdle,headIdle,swIdle,wIdle,nwIdle,nIdle,neIdle][dir];
+  if(drawSharedIdle(dir,selected,x,top,size)){
+   for(const h of [headIdle,seIdle,eIdle,neIdle,nIdle,nwIdle,wIdle,swIdle])if(h&&h!==selected)h.reset();
+   seDrawResult=['E','SE','S','SW','W','NW','N','NE'][dir]+' SHARED IDLE';return true;
   }
  }
  // Temporary SW head preview on the unchanged S reference body.
