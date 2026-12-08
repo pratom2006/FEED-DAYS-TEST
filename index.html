@@ -1388,7 +1388,7 @@ load();toggleMode('login');
 <script src="./male-head-nw-idle.js?v=r44shared3"></script>
 <script src="./male-head-w-idle.js?v=r44shared4"></script>
 <script src="./male-head-sw-idle.js?v=r44shared5"></script>
-<script src="./east-chibi.js?v=r45idle2"></script>
+<script src="./east-chibi.js?v=r45idle2diag1"></script>
 <script src="./male-head-v7-trial.js?v=1"></script>
 <script src="./slime-art.js?v=7"></script>
 <script src="./wave-turtle-art.js?v=5"></script>
@@ -1416,9 +1416,9 @@ load();toggleMode('login');
  document.body.appendChild(box);
  const imageStatus=(s,w,h)=>!s?'missing':s.width===w&&s.height===h?'OK '+s.width+'x'+s.height:s.complete?'ERROR '+s.width+'x'+s.height:'loading';
  function tick(){
-  const m=window.fdEastDebugState?.(),a=m?.direction==='SW'?window.fdHeadSWIdle:m?.direction==='W'?window.fdHeadWIdle:m?.direction==='NW'?window.fdHeadNWIdle:m?.direction==='N'?window.fdHeadNIdle:m?.direction==='NE'?window.fdHeadNEIdle:m?.direction==='E'?window.fdHeadEIdle:window.fdHeadSEIdle,d=a?.diagnostic;
+  const m=window.fdEastDebugState?.(),d=m?.idleDiagnostic;
   const v7=window.fdHeadV7Trial?.enabled?'ON (overrides renderer)':'off';
-  box.textContent=['FEED DAYS NW192','Idle script: '+(a?'OK':'MISSING'),'Head PNG: '+imageStatus(d?.head,1536,m?.direction==='N'?768:1152),'Body PNG: '+imageStatus(d?.body,384,384),'Idle enabled: '+(d?.enabled??'unknown'),'V7: '+v7,'Dir: '+(m?.direction??'unknown')+' / '+(m?.moving?'moving':'idle'),'Render: '+(m?.render??'renderer missing')].join('\n');
+  box.textContent=['FEED DAYS R45 DIAGNOSTIC','Renderer: '+(m?.version??'old/missing'),'Dir: '+(m?.direction??'unknown')+' / '+(m?.moving?'moving':'idle'),'Render: '+(m?.render??'renderer missing'),'Idle imported: '+(d?.approved??'unknown'),'Head ready: '+(d?.headReady??'unknown'),'Body: '+(d?.bodySize??'?')+' / '+(d?.bodyReady?'OK':'not ready'),'Weapons R/L: '+(d?.weaponRight?'yes':'no')+'/'+(d?.weaponLeft?'yes':'no'),'Head item: '+(d?.headEquipped?'yes':'no'),'Shift: '+(d?.shift?.join(',')??'-'),'Reason: '+(d?.reason??'unknown'),'V7: '+v7].join('\n');
  }
  tick();setInterval(tick,500);
 })();
