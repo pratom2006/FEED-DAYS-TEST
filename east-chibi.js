@@ -372,7 +372,7 @@ function drawSharedRun(d,head,x,top,size){
  return true;
 }
 // R45: reviewed directional idle bodies. Cut only native legacy pixels; reuse master head clock.
-const sharedIdleConfig=[{cuts:[[0,46],[44,46],[47,45],[50,45],[53,46],[56,47],[59,46]],shift:[16,4]},{cuts:[[0,47],[39,47],[43,48],[47,49],[50,49],[54,49],[57,48],[60,47],[63,46]],shift:[12,12]},{cuts:[[0,46],[33,46],[36,47],[40,48],[44,48],[52,48],[56,47],[60,46],[64,46]],shift:[0,12]},null,null,null,null,null];
+const sharedIdleConfig=[{cuts:[[0,46],[44,46],[47,45],[50,45],[53,46],[56,47],[59,46]],shift:[16,4]},{cuts:[[0,47],[39,47],[43,48],[47,49],[50,49],[54,49],[57,48],[60,47],[63,46]],shift:[12,12]},{cuts:[[0,46],[33,46],[36,47],[40,48],[44,48],[52,48],[56,47],[60,46],[64,46]],shift:[0,12]},null,null,null,null,{cuts:[[0,47],[38,47],[40,48],[44,48],[50,48],[53,47],[55,46],[58,46],[61,46]],shift:[16,4]}];
 const sharedIdleCache=Array(8).fill(null);
 function sharedIdleBody(d){
  const cfg=sharedIdleConfig[d];if(!cfg)return null;
@@ -406,7 +406,7 @@ function drawSharedIdle(d,head,x,top,size){
 }
 let seDrawResult='not called',idleDiagnostic=null;
 const fdR45Debug=new URLSearchParams(location.search).get('fddebug')==='1';
-window.fdEastDebugState=()=>({version:'r45idle3',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
+window.fdEastDebugState=()=>({version:'r45idle4',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
  seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==0&&dir!==1&&dir!==7&&dir!==6&&dir!==5&&dir!==4&&dir!==3?'direction not E/SE/NE/N/NW/W/SW':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle)?'idle script missing':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle).ready?'idle image not ready':'eligible';
  if(ch.gender!=='male'||ch!==owner||ch.map!==map||ch.riding)return false;
