@@ -16,6 +16,13 @@
    ctx.drawImage(head,(i%4)*384,Math.floor(i/4)*384,384,384,x-size/2,top,size,size);
   }finally{ctx.restore();}return true;
  }
+ function drawRunHead(ctx,x,top,size,dx,dy){
+  if(!enabled||!ready(head,1536,1152))return false;
+  const now=performance.now();if(began===null)began=now;const i=cellAt(now-began);
+  ctx.save();try{ctx.imageSmoothingEnabled=true;if('imageSmoothingQuality' in ctx)ctx.imageSmoothingQuality='high';
+   ctx.drawImage(head,(i%4)*384,Math.floor(i/4)*384,384,384,x-size/2+dx*size/384,top+dy*size/384,size,size);
+  }finally{ctx.restore();}return true;
+ }
  const status=im=>({complete:im.complete,width:im.naturalWidth,height:im.naturalHeight});
- w.fdHeadSWIdle={draw,reset,cellAt,get diagnostic(){return {enabled,head:status(head),body:status(body)};},get ready(){return enabled&&ready(head,1536,1152)&&ready(body,384,384);}};
+ w.fdHeadSWIdle={draw,reset,cellAt,drawRunHead,get runReady(){return enabled&&ready(head,1536,1152);},get diagnostic(){return {enabled,head:status(head),body:status(body)};},get ready(){return enabled&&ready(head,1536,1152)&&ready(body,384,384);}};
 })(window);
