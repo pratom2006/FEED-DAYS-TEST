@@ -145,6 +145,8 @@ function drawPose(img,col,row,flip,x,top,size,hands,right,left,runFrame=-1,comba
  if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(img,col*96,row*96,96,96,-size/2,top,size,size)}
  else ctx.drawImage(img,col*96,row*96,96,96,x-size/2,top,size,size);
  ctx.restore();
+ // Idle only: layer armor before near-side held weapons; never reuse idle art for run.
+ if(runFrame<0&&window.fdWoodArmorPreview)window.fdWoodArmorPreview.draw(ctx,dir,x,top,size,owner);
  pass(false);
 }
 
@@ -400,7 +402,7 @@ function drawSharedIdle(d,head,x,top,size){
   ctx.imageSmoothingEnabled=true;
   if('imageSmoothingQuality' in ctx)ctx.imageSmoothingQuality='high';
   ctx.drawImage(body,0,0,96,96,x-size/2,top,size,size);
-  if(window.fdWoodArmorPreview)window.fdWoodArmorPreview.draw(ctx,d,x,top,size);
+  if(window.fdWoodArmorPreview)window.fdWoodArmorPreview.draw(ctx,d,x,top,size,owner);
   head.drawRunHead(ctx,x,top,size,dx,dy);
  }finally{ctx.restore();}
  return true;
