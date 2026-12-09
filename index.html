@@ -310,6 +310,8 @@ SHOP.push(
  {name:'คัมภีร์แสงเยียวยา',icon:'📜',type:'skillScroll',skill:'heal',price:150,desc:'ประเภท: รักษา · ใช้เพื่อเรียนรู้'}
 );
 SHOP.push({name:'อาหารสัตว์',icon:'🍖',type:'hatchFood',price:25,desc:'ใช้ฟักไข่ 1 ฟอง · 5 นาที / ไข่บอส 10 นาที'}, {name:'ชาบำรุงไข่',icon:'🍵',type:'hatchTea',price:50,desc:'ใช้ฟักไข่เร็วขึ้น · 3 นาที / ไข่บอส 6 นาที'});
+// Append only: older code uses positional SHOP indices.
+SHOP.push({itemId:'fd_wood_armor_r01',name:'เกราะไม้',icon:'🛡️',type:'gear',slot:'armor',def:4,price:90,rarity:1,desc:'เกราะไม้ทดลอง · แสดงภาพตัวละครชายขณะยืน 8 ทิศ'});
 const SLOTS={head:'🎩 หมวก',armor:'🥋 เกราะ',arms:'🧤 ปลอกแขน',feet:'🥾 รองเท้า',right:'⚔️ มือขวา',left:'🗡️ มือซ้าย'};
 const STATS={STR:'ATK กายภาพ / ดาเมจสกิลกายภาพ / DEF / คริแรง / เจาะเกราะ / HP',AGI:'ความเร็วเคลื่อนที่ / ASPD / ความเร็วสกิล / ลดเวลาหยุดฟัน / หลบหลีก / DEF',VIT:'HP สูงสุด / ต้านคริ / DEF / MDEF / ฟื้นฟู HP / รับการรักษา',DEX:'ความแม่นยำ / ลดเวลาร่ายเวท',INT:'พลังสกิล / MP / ความแรงคริเวท',LUX:'โชค / CRIT / ดรอปไอเทม / ความหายาก / คัมภีร์'};
 const MILESTONES=[10,30,60,80,100,120,135,150];
@@ -1388,7 +1390,8 @@ load();toggleMode('login');
 <script src="./male-head-nw-idle.js?v=r44shared3"></script>
 <script src="./male-head-w-idle.js?v=r44shared4"></script>
 <script src="./male-head-sw-idle.js?v=r44shared5"></script>
-<script src="./east-chibi.js?v=r45idle8"></script>
+<script src="./wood-armor-preview-r01.js?v=2"></script>
+<script src="./east-chibi.js?v=r45wooditem2"></script>
 <script src="./male-head-v7-trial.js?v=1"></script>
 <script src="./slime-art.js?v=7"></script>
 <script src="./wave-turtle-art.js?v=5"></script>
