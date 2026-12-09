@@ -400,6 +400,7 @@ function drawSharedIdle(d,head,x,top,size){
   ctx.imageSmoothingEnabled=true;
   if('imageSmoothingQuality' in ctx)ctx.imageSmoothingQuality='high';
   ctx.drawImage(body,0,0,96,96,x-size/2,top,size,size);
+  if(window.fdWoodArmorPreview)window.fdWoodArmorPreview.draw(ctx,d,x,top,size);
   head.drawRunHead(ctx,x,top,size,dx,dy);
  }finally{ctx.restore();}
  return true;
