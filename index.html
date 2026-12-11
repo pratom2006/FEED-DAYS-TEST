@@ -312,12 +312,17 @@ SHOP.push(
 SHOP.push({name:'อาหารสัตว์',icon:'🍖',type:'hatchFood',price:25,desc:'ใช้ฟักไข่ 1 ฟอง · 5 นาที / ไข่บอส 10 นาที'}, {name:'ชาบำรุงไข่',icon:'🍵',type:'hatchTea',price:50,desc:'ใช้ฟักไข่เร็วขึ้น · 3 นาที / ไข่บอส 6 นาที'});
 // Append only: older code uses positional SHOP indices.
 SHOP.push({itemId:'fd_wood_armor_r01',name:'เกราะไม้',icon:'🛡️',type:'gear',slot:'armor',def:4,price:90,rarity:1,desc:'เกราะไม้ทดลอง · แสดงภาพตัวละครชายขณะยืน 8 ทิศ'});
-const SLOTS={head:'🎩 หมวก',armor:'🥋 เกราะ',arms:'🧤 ปลอกแขน',feet:'🥾 รองเท้า',right:'⚔️ มือขวา',left:'🗡️ มือซ้าย'};
+const FD_STARTER_LOWER_GEAR=Object.freeze([
+ {itemId:'fd_starter_shorts_r08',name:'กางเกงขาสั้นเริ่มต้น',icon:'🩳',type:'gear',slot:'pants',def:0,price:20,rarity:1,desc:'ชุดเริ่มต้น · ภาพสวมใส่ตัวละครชาย E/W'},
+ {itemId:'fd_starter_sandals_r08',name:'รองเท้าแตะเริ่มต้น',icon:'🩴',type:'gear',slot:'feet',def:0,price:20,rarity:1,desc:'ชุดเริ่มต้น · ภาพสวมใส่ตัวละครชาย E/W'}
+]);
+SHOP.push(...FD_STARTER_LOWER_GEAR);
+const SLOTS={head:'🎩 หมวก',armor:'🥋 เกราะ',arms:'🧤 ปลอกแขน',pants:'🩳 กางเกง',feet:'🥾 รองเท้า',right:'⚔️ มือขวา',left:'🗡️ มือซ้าย'};
 const STATS={STR:'ATK กายภาพ / ดาเมจสกิลกายภาพ / DEF / คริแรง / เจาะเกราะ / HP',AGI:'ความเร็วเคลื่อนที่ / ASPD / ความเร็วสกิล / ลดเวลาหยุดฟัน / หลบหลีก / DEF',VIT:'HP สูงสุด / ต้านคริ / DEF / MDEF / ฟื้นฟู HP / รับการรักษา',DEX:'ความแม่นยำ / ลดเวลาร่ายเวท',INT:'พลังสกิล / MP / ความแรงคริเวท',LUX:'โชค / CRIT / ดรอปไอเทม / ความหายาก / คัมภีร์'};
 const MILESTONES=[10,30,60,80,100,120,135,150];
 const ITEM_ICONS={potionHP:'❤️',potionMP:'💧',enhCrystal:'💠',starCrystal:'🌟',skillScroll:'📜',material:'🧱',petToken:'🐣',mountToken:'🐴'};
 function makeItem(src,qty=1){let item={...clone(src),uid:guid(),qty,enh:src.enh||0,stars:src.stars||0};delete item.price;return item}
-function gameStartChar(name,gender){return {name,gender,lvl:1,exp:0,hp:100,mp:60,coins:250,sp:0,stats:{STR:5,AGI:5,VIT:5,DEX:5,INT:5,LUX:5},items:[makeItem(SHOP[0]),makeItem(SHOP[6],5),makeItem(SHOP[7],3),makeItem(SHOP[8],2),makeItem(SHOP[10],1)],equip:{head:null,armor:null,arms:null,feet:null,right:null,left:null},bank:{items:[],coins:0},skills:{},quest:{active:false,kills:0,done:false},promotions:[],x:753,y:616,map:'town',fdTownMapVersion:200,pet:false,mount:false}}
+function gameStartChar(name,gender){return {name,gender,lvl:1,exp:0,hp:100,mp:60,coins:250,sp:0,stats:{STR:5,AGI:5,VIT:5,DEX:5,INT:5,LUX:5},items:[makeItem(SHOP[0]),makeItem(SHOP[6],5),makeItem(SHOP[7],3),makeItem(SHOP[8],2),makeItem(SHOP[10],1)],equip:{head:null,armor:null,arms:null,pants:null,feet:null,right:null,left:null},bank:{items:[],coins:0},skills:{},quest:{active:false,kills:0,done:false},promotions:[],x:753,y:616,map:'town',fdTownMapVersion:200,pet:false,mount:false}}
 function xpNeed(l){return Math.round(45*Math.pow(l,1.48));}
 // STR progression is derived from points above the starter value (5).
 function fdExtraSTR(ch=p){const n=Number(ch?.stats?.STR);return Math.max(0,(Number.isFinite(n)?n:5)-5)}
@@ -1378,7 +1383,7 @@ load();toggleMode('login');
 <script src="./meadow-art-v237.js?v=246"></script>
 <script src="./ruins-art-v246.js?v=252"></script>
 <script src="./systems.js?v=257"></script>
-<script src="./v09.js?v=252"></script>
+<script src="./v09.js?v=r08startergear"></script>
 <script src="./v095.js?v=197"></script>
 <script src="./v096.js?v=257"></script>
 <script src="./combat-art.js?v=187"></script>
@@ -1392,8 +1397,9 @@ load();toggleMode('login');
 <script src="./male-head-w-idle.js?v=r44shared4"></script>
 <script src="./male-head-sw-idle.js?v=r44shared5"></script>
 <script src="./wood-armor-preview-r01.js?v=5"></script>
-<script src="./starter-modular-e-r01.js?v=r07scale100shadow"></script>
-<script src="./east-chibi.js?v=modularstarterr07scale100shadow"></script>
+<script src="./starter-gear-layers-r08.js?v=r08"></script>
+<script src="./starter-modular-e-r01.js?v=r08gear"></script>
+<script src="./east-chibi.js?v=modularstarterr08gear"></script>
 <script src="./male-head-v7-trial.js?v=1"></script>
 <script src="./slime-art.js?v=7"></script>
 <script src="./wave-turtle-art.js?v=5"></script>

@@ -30,6 +30,19 @@ function ensureSlots(){
    busy.add(it.bagSlot);
  }
 }
+function v09GrantStarterLower(ch){
+ if(!ch||ch.gender!=='male'||ch.fdStarterLowerR08)return false;
+ if(!ch.equip||typeof ch.equip!=='object')ch.equip={};
+ if(!ch.equippedItems||typeof ch.equippedItems!=='object')ch.equippedItems={};
+ // One-time migration. Never replace an occupied slot or give a second item after removal.
+ for(const def of FD_STARTER_LOWER_GEAR){
+  const slot=def.slot;if(ch.equip[slot]||ch.equippedItems[slot])continue;
+  const already=ch.items?.some(it=>it.itemId===def.itemId)||ch.bank?.items?.some(it=>it.itemId===def.itemId);
+  if(already)continue;
+  const it=makeItem(def);ch.equippedItems[slot]=it;ch.equip[slot]=it.uid;
+ }
+ ch.fdStarterLowerR08=true;return true;
+}
 function v09Init(){
  if(!p)return;
  if(!Array.isArray(p.items))p.items=[];
@@ -53,6 +66,7 @@ function v09Init(){
    p.v09InventoryMigrated=true;
    ensureSlots();save();
  }
+ if(v09GrantStarterLower(p))save();
  for(const c of p.companions||[]){
    if(!c.equippedItems)c.equippedItems={};
    if(c.species==='fox'&&!c.skills.includes('treasure'))c.skills.push('treasure');
