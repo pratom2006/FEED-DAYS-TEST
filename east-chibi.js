@@ -24,10 +24,16 @@ idle.src='./assets/characters/starter-male-east.webp?v=141';
 const rows=[0,1,2,3,4,-1,5,-1]; // E, SE, S, SW, W, NW, N, NE
 const ready=(img,w,h)=>img.complete&&img.naturalWidth===w&&img.naturalHeight===h;
 let owner=null,map=null,dir=0,moving=false,elapsed=0,attackPose=null;
+// Prototype: movement stays continuous; only the displayed facing is reduced.
+// Nearly vertical movement retains the last horizontal side.
+function twoDirectionFacing(dx,dy,previous){
+ const threshold=Math.hypot(dx,dy)*0.001;
+ return dx>threshold?0:dx< -threshold?4:previous===4?4:0;
+}
 function motion(ch,dx,dy,dt){
  if(owner!==ch||map!==ch.map){owner=ch;map=ch.map;dir=0;moving=false;elapsed=0;attackPose=null}
  if(Math.hypot(dx,dy)<=.001){moving=false;elapsed=0;return}
- const next=(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8;
+ const next=twoDirectionFacing(dx,dy,dir);
  if(!moving||next!==dir)elapsed=0;
  else elapsed=(elapsed+Math.max(0,Math.min(dt,100)))%600;
  dir=next;moving=true;
@@ -188,7 +194,7 @@ function startAttack(ch,tx,ty,right,left,now,duration=380){
  if(![0,1,2,3,4,5,6,7].includes(facing)||!ready(attackAtlas(facing),384,96))return false;
  attackPose={ch,map:ch.map,weapon:right,uid:right.uid,start:now,duration,color:attackColor(right),facing};
  // Face the actual accepted target rather than the previous movement direction.
- if(owner===ch&&map===ch.map)dir=facing;
+ if(owner===ch&&map===ch.map)dir=twoDirectionFacing(dx,dy,dir);
  return true;
 }
 function attackSlash(x,top,size,t,color,diagonal=false){
