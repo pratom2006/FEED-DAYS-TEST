@@ -1,0 +1,2 @@
+# Modular Starter R06 — head down
+Owner requested head lower again, without specifying distance. Trial adjustment +4 native 384px source pixels on Y, relative to R05, applied to idle and four run frames. E/W share same Y; W mirrors X. Existing +4 X offset, scale 90%, body art, head art, foot anchor, animation timing and equipment eligibility unchanged. Legacy fallback/attack art unchanged. Syntax and 20 mocked pose/direction/weapon cases passed. Browser/iPad QA pending. Previous commit: 0d2e1fa3127ea1db622774466124ff78c62afe3b
