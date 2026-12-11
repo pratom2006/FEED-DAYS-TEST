@@ -3,22 +3,11 @@
 (function(){
 'use strict';
 const atlas=new Image(),idle=new Image(),ne=new Image(),idleSix=new Image(),combatEast=new Image(),combatSE=new Image(),combatSouth=new Image(),combatNorth=new Image(),combatNE=new Image(),attackEast=new Image(),attackSE=new Image(),attackSouth=new Image(),attackNE=new Image(),attackNW=new Image(),attackNorth=new Image(),attackSW=new Image(),attackWest=new Image();
+// Only E/W paths can be reached by twoDirectionFacing; retain legacy declarations and files for rollback.
 attackWest.src='./assets/characters/starter-male-attack-west-v180.webp?v=180';
-attackSW.src='./assets/characters/starter-male-attack-sw.webp?v=173';
-attackNorth.src='./assets/characters/starter-male-attack-north.webp?v=172';
-attackNW.src='./assets/characters/starter-male-attack-nw.webp?v=171';
-attackNE.src='./assets/characters/starter-male-attack-ne.webp?v=169';
-attackSouth.src='./assets/characters/starter-male-attack-south.webp?v=165';
-attackSE.src='./assets/characters/starter-male-attack-se.webp?v=164';
 attackEast.src='./assets/characters/starter-male-attack-east.webp?v=159';
-combatNE.src='./assets/characters/starter-male-combat-ne.webp?v=157';
-combatNorth.src='./assets/characters/starter-male-combat-north.webp?v=156';
-combatSouth.src='./assets/characters/starter-male-combat-south.webp?v=154';
-combatSE.src='./assets/characters/starter-male-combat-se.webp?v=153';
 combatEast.src='./assets/characters/starter-male-combat-east.webp?v=151';
-idleSix.src='./assets/characters/starter-male-idle-six.webp?v=145';
 const idleCols=[-1,0,1,2,-1,3,4,5]; // E, SE, S, SW, W, NW, N, NE
-ne.src='./assets/characters/starter-male-ne.webp?v=143';
 atlas.src='./assets/characters/starter-male-six.webp?v=142';
 idle.src='./assets/characters/starter-male-east.webp?v=141';
 const rows=[0,1,2,3,4,-1,5,-1]; // E, SE, S, SW, W, NW, N, NE
@@ -379,7 +368,7 @@ function drawSharedIdle(d,head,x,top,size){
 }
 let seDrawResult='not called',idleDiagnostic=null;
 const fdR45Debug=new URLSearchParams(location.search).get('fddebug')==='1';
-window.fdEastDebugState=()=>({version:'prototype-two-direction-v2',attackVisual:attackPose?{facing:attackPose.facing,targetAngle:attackPose.targetAngle}:null,idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
+window.fdEastDebugState=()=>({version:'prototype-two-direction-v3',attackVisual:attackPose?{facing:attackPose.facing,targetAngle:attackPose.targetAngle}:null,idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
  seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==0&&dir!==1&&dir!==7&&dir!==6&&dir!==5&&dir!==4&&dir!==3?'direction not E/SE/NE/N/NW/W/SW':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle)?'idle script missing':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle).ready?'idle image not ready':'eligible';
  if(ch.gender!=='male'||ch!==owner||ch.map!==map||ch.riding)return false;
