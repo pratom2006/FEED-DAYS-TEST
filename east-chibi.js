@@ -190,11 +190,12 @@ function startAttack(ch,tx,ty,right,left,now,duration=380){
  if(!ch||ch.gender!=='male'||ch.riding||!isAttackSword(right)||left||!Number.isFinite(now)||!Number.isFinite(duration)||duration<=0)return false;
  const dx=tx-ch.x,dy=ty-ch.y;
  if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<.001)return false;
- const facing=(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8;
- if(![0,1,2,3,4,5,6,7].includes(facing)||!ready(attackAtlas(facing),384,96))return false;
- attackPose={ch,map:ch.map,weapon:right,uid:right.uid,start:now,duration,color:attackColor(right),facing};
- // Face the actual accepted target rather than the previous movement direction.
- if(owner===ch&&map===ch.map)dir=twoDirectionFacing(dx,dy,dir);
+ // Body faces left/right, but the visual slash follows the accepted target.
+ const facing=twoDirectionFacing(dx,dy,owner===ch&&map===ch.map?dir:0);
+ const targetAngle=Math.atan2(dy,dx);
+ if(!ready(attackAtlas(facing),384,96))return false;
+ attackPose={ch,map:ch.map,weapon:right,uid:right.uid,start:now,duration,color:attackColor(right),facing,targetAngle};
+ if(owner===ch&&map===ch.map)dir=facing;
  return true;
 }
 function attackSlash(x,top,size,t,color,diagonal=false){
@@ -275,68 +276,31 @@ function attackNorthSlash(x,top,size,t,color){
  }
  ctx.restore();
 }
+function drawTargetSlash(x,top,size,t,a){
+ // Rotate only independent VFX in screen space around the torso.
+ // Never rotate body pixels, hand sockets, or gameplay coordinates.
+ ctx.save();
+ try{
+  ctx.translate(x,top+49*size/96);
+  ctx.rotate(a.targetAngle);
+  attackSlash(0,-49*size/96,size,t,a.color,false);
+ }finally{ctx.restore()}
+}
 function drawAttack(ch,x,top,size,right,left){
  const a=attackPose;if(!a)return false;
  const age=Date.now()-a.start;
  const t=age*380/a.duration;
  if(a.ch!==ch||a.map!==ch.map||ch.riding||!isAttackSword(right)||left||(a.uid?a.uid!==right.uid:a.weapon!==right)||gamePaused||ui||age<0||age>=a.duration||!ready(attackAtlas(a.facing),384,96)){attackPose=null;return false}
  const frame=t<110?0:t<165?1:t<230?2:3;
- // West uses its own right-hand body art, never a mirrored body.
- if(a.facing===4){
-  if(frame>=2){
-   ctx.save();ctx.translate(x,0);ctx.scale(-1,1);attackSlash(0,top,size,t,a.color,false);ctx.restore();
-  }
-  const h=attackWestHands[frame];
-  if(frame===0)drawHeldSword(x,top,size,h[0],h[1],attackWestAngles[frame],-1,attackWestLength[frame]);
-  ctx.save();ctx.imageSmoothingEnabled=true;
-  ctx.drawImage(attackWest,frame*96,0,96,96,x-size/2,top,size,size);ctx.restore();
-  if(frame!==0)drawHeldSword(x,top,size,h[0],h[1],attackWestAngles[frame],-1,attackWestLength[frame]);
-  return true;
- }
- // Mirror the entire visual coordinate system around the player for west.
- // Sprite, grip, weapon rotation, and crescent reflect together; no extra atlas.
- const west=a.facing===4,diagonal=a.facing===1,south=a.facing===2,northeast=a.facing===7,northwest=a.facing===5;
- if(west){ctx.save();ctx.translate(x,0);ctx.scale(-1,1)}
- const anchor=west?0:x;
- // SW has its own anatomical right-hand pose atlas. Reflect only the VFX.
- if(a.facing===3){
-  if(frame>=2){
-   ctx.save();ctx.translate(x,0);ctx.scale(-1,1);attackSlash(0,top,size,t,a.color,true);ctx.restore();
-  }
-  const h=attackSWHands[frame];
-  // Allow the hair to mask the raised weapon naturally at wind-up.
-  if(frame===1)drawHeldSword(x,top,size,h[0],h[1],attackSWAngles[frame],-1);
-  ctx.save();ctx.imageSmoothingEnabled=true;
-  ctx.drawImage(attackSW,frame*96,0,96,96,x-size/2,top,size,size);ctx.restore();
-  if(frame!==1)drawHeldSword(x,top,size,h[0],h[1],attackSWAngles[frame],-1);
-  return true;
- }
- if(a.facing===6){
-  attackNorthSlash(x,top,size,t,a.color);
-  const h=attackNorthHands[frame];
-  drawHeldSword(x,top,size,h[0],h[1],attackNorthAngles[frame],1,attackNorthLength[frame]);
-  ctx.save();ctx.imageSmoothingEnabled=true;
-  ctx.drawImage(attackNorth,frame*96,0,96,96,x-size/2,top,size,size);
-  ctx.restore();return true;
- }
- if(northeast)attackNESlash(anchor,top,size,t,a.color);
- // NW has its own body art. Only the independent crescent is reflected.
- if(northwest){
-  ctx.save();ctx.translate(x,0);ctx.scale(-1,1);attackNESlash(0,top,size,t,a.color);ctx.restore();
-  if(frame<2){const h=attackNWHands[frame];drawHeldSword(x,top,size,h[0],h[1],attackNWAngles[frame],attackNWSides[frame]);}
- }
+ const west=a.facing===4;
+ // Preserve the approved independent right-hand west art and per-frame grip.
+ const h=(west?attackWestHands:attackHands)[frame];
+ if(west)drawTargetSlash(x,top,size,t,a);
+ if(west&&frame===0)drawHeldSword(x,top,size,h[0],h[1],attackWestAngles[frame],-1,attackWestLength[frame]);
  ctx.save();ctx.imageSmoothingEnabled=true;
- ctx.drawImage(attackAtlas(a.facing),frame*96,0,96,96,anchor-size/2,top,size,size);
- ctx.restore();
- if(northwest){
-  if(frame>=2){const h=attackNWHands[frame];drawHeldSword(x,top,size,h[0],h[1],attackNWAngles[frame],attackNWSides[frame]);}
-  return true;
- }
- const hand=(northeast?attackNEHands:south?attackSouthHands:diagonal?attackSEHands:attackHands)[frame];
- drawHeldSword(anchor,top,size,hand[0],hand[1],(northeast?attackNEAngles:south?attackSouthAngles:diagonal?attackSEAngles:attackAngles)[frame],(northeast?attackNESides:south?attackSouthSides:diagonal?attackSESides:attackSides)[frame]);
- if(south)attackSouthSlash(anchor,top,size,t,a.color);
- else if(!northeast)attackSlash(anchor,top,size,t,a.color,diagonal);
- if(west)ctx.restore();
+ ctx.drawImage(west?attackWest:attackEast,frame*96,0,96,96,x-size/2,top,size,size);ctx.restore();
+ if(west){if(frame!==0)drawHeldSword(x,top,size,h[0],h[1],attackWestAngles[frame],-1,attackWestLength[frame])}
+ else{drawHeldSword(x,top,size,h[0],h[1],attackAngles[frame],attackSides[frame]);drawTargetSlash(x,top,size,t,a)}
  return true;
 }
 
@@ -415,7 +379,7 @@ function drawSharedIdle(d,head,x,top,size){
 }
 let seDrawResult='not called',idleDiagnostic=null;
 const fdR45Debug=new URLSearchParams(location.search).get('fddebug')==='1';
-window.fdEastDebugState=()=>({version:'r45idle8',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
+window.fdEastDebugState=()=>({version:'prototype-two-direction-v2',attackVisual:attackPose?{facing:attackPose.facing,targetAngle:attackPose.targetAngle}:null,idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
  seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==0&&dir!==1&&dir!==7&&dir!==6&&dir!==5&&dir!==4&&dir!==3?'direction not E/SE/NE/N/NW/W/SW':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle)?'idle script missing':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle).ready?'idle image not ready':'eligible';
  if(ch.gender!=='male'||ch!==owner||ch.map!==map||ch.riding)return false;
