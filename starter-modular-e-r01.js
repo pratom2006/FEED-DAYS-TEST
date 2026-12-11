@@ -66,22 +66,20 @@ function gearMask(ch){
  let mask=0;for(const [slot,bit] of [['pants',1],['feet',2]]){
   const uid=ch?.equip?.[slot],it=ch?.equippedItems?.[slot];
   if(!uid&&!it)continue;
-  if(!uid||!it||it.uid!==uid||it.itemId!==starterSlots[slot]||it.type!=='gear'||it.slot!==slot)return -1;
-  mask|=bit;
+  // Unsupported equipment keeps the modular body; only known art is shown.
+  if(uid&&it&&it.uid===uid&&it.itemId===starterSlots[slot]&&it.type==='gear'&&it.slot===slot)mask|=bit;
  }return mask;
 }
-function eligible(ch,right,left){
- if(!enabled||!ch||ch.gender!=='male'||ch.riding||left)return false;
- const eq=ch.equip||{};
- if(Object.keys(eq).some(k=>!['right','left','pants','feet'].includes(k)&&!!eq[k])||gearMask(ch)<0)return false;
- if(eq.left||(!right&&eq.right))return false;
- if(right&&(right.twoHanded||right.hands===2||right.grip==='twoHanded'||!/ดาบ|sword/i.test(String(right.name||''))||/ดาบใหญ่|ดาบสองมือ|สองมือ|greatsword|two.hand/i.test(String(right.name||''))))return false;
- return true;
+function eligible(ch){return !!(enabled&&ch&&ch.gender==='male'&&!ch.riding);}
+function hasSwordArt(right){
+ return !!(right&&!right.twoHanded&&right.hands!==2&&right.grip!=='twoHanded'&&/ดาบ|sword/i.test(String(right.name||''))&&!/ดาบใหญ่|ดาบสองมือ|สองมือ|greatsword|two.hand/i.test(String(right.name||'')));
 }
-w.fdStarterModularE={revision:'R08',eligible,gearMask,draw(ctx,ch,x,ground,size,active,elapsed,right,left,head,flip=false){
+w.fdStarterModularE={revision:'R09',eligible,gearMask,hasSwordArt,draw(ctx,ch,x,ground,size,active,elapsed,right,left,head,flip=false){
  if(!eligible(ch,right,left)||!head||!head.runReady||typeof head.drawRunHead!=='function')return false;
- const base=images[right?1:0];if(!ready(base))return false;
- const mask=gearMask(ch),im=window.fdStarterGearLayers?.frameAtlas(base,!!right,mask);if(!im)return false;
+ const armed=hasSwordArt(right),base=images[armed?1:0];if(!ready(base))return false;
+ const mask=gearMask(ch);
+ // While a removal patch is loading keep the new body, not a legacy sprite.
+ const im=window.fdStarterGearLayers?.frameAtlas(base,armed,mask)||base;
  const f=active?1+Math.floor(((elapsed%600)+600)%600/150):0;
  const s=size,top=ground-s*368/384;
  ctx.save();try{ctx.imageSmoothingEnabled=true;if('imageSmoothingQuality' in ctx)ctx.imageSmoothingQuality='high';if(flip){ctx.translate(x,0);ctx.scale(-1,1);x=0;}ctx.drawImage(im,f*384,0,384,384,x-s/2,top,s,s);head.drawRunHead(ctx,x,top,s,offsets[f][0]+headOffsetX,offsets[f][1]+headOffsetY);}finally{ctx.restore();}
