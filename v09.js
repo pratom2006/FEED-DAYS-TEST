@@ -111,7 +111,7 @@ function v09UnequipPet(c,slot){
  c.bag.push(it);c.equippedItems[slot]=null;c.equip[slot]=null;save();fdShowPet();v09Refresh();
 }
 function equipFromBag(index,preferred){
- v09Init();const it=p.items[index];if(!it||it.type!=='gear')return;
+ v09Init();const it=p.items[index];if(!it||it.type!=='gear'||fdRetiredArmor(it))return;
  if(!Object.prototype.hasOwnProperty.call(SLOTS,it.slot))return toast('อุปกรณ์เฉพาะสัตว์ต้องใส่ในหน้าต่างสัตว์');
  const slot=['right','left'].includes(it.slot)?(['right','left'].includes(preferred)?preferred:it.slot):it.slot;
  const old=p.equippedItems[slot]||null;
@@ -455,7 +455,7 @@ function v09Refresh(){
  }
 }
 function v09SpawnGround(it,x,y,source){
- if(!p||!it)return;
+ if(!p||!it||fdRetiredArmor(it))return;
  v09Init();
  const created=Date.now(),n=p.groundLoot.filter(x=>x.map===p.map).length;
  const targetX=clamp(x+Math.sin(n*2.4)*20,30,WORLD.w-30),targetY=clamp(y+Math.cos(n*2.1)*16,45,WORLD.h-45);
@@ -527,6 +527,8 @@ function v09DropMonsterLoot(mon){
      item={...(Math.random()<.7?SHOP[rand(0,5)]:FD_PET_GEAR[rand(0,FD_PET_GEAR.length-1)]),rarity:2,qty:1};
    }
  }
+ // Keep the original drop success rate and weapon/pet-gear odds; retired armor rolls become material.
+ if(fdRetiredArmor(item))item={name:'วัสดุพัฒนา',icon:'🧱',type:'material',desc:'วัสดุอัปเกรด',rarity:1,qty:1};
  if(item.type==='gear'&&typeof fd95RollRarity==='function')item.rarity=fd95RollRarity(boss);
  return Boolean(v09SpawnGround(item,mon.x,mon.y,'monster'));
 }

@@ -317,6 +317,40 @@ const FD_STARTER_LOWER_GEAR=Object.freeze([
  {itemId:'fd_starter_sandals_r08',name:'รองเท้าแตะเริ่มต้น',icon:'🩴',type:'gear',slot:'feet',def:0,price:20,rarity:1,desc:'ชุดเริ่มต้น · ภาพสวมใส่ตัวละครชาย E/W'}
 ]);
 SHOP.push(...FD_STARTER_LOWER_GEAR);
+// R10: retire old player armor without deleting original item records or shifting SHOP indices.
+function fdRetiredArmor(it){
+ return !!(it&&it.type==='gear'&&!it.petOnly&&['head','armor','arms','pants','feet'].includes(it.slot)&&(!it.itemId||it.itemId==='fd_wood_armor_r01'));
+}
+function fdArchiveRetiredArmor(data){
+ let changed=false;
+ for(const a of Object.values(data?.accounts||{})){
+  if(!a||typeof a!=='object')continue;
+  const record=(item,location,extra={})=>{
+   if(!Array.isArray(a.fdRetiredArmorR10))a.fdRetiredArmorR10=[];
+   a.fdRetiredArmorR10.push({item,location,...extra});changed=true;
+  };
+  const strip=(items,location,removed=new Set())=>{
+   if(!Array.isArray(items))return;
+   for(let j=items.length-1;j>=0;j--){const it=items[j];if(fdRetiredArmor(it)){record(it,location,{index:j});if(it.uid)removed.add(it.uid);items.splice(j,1);}}
+  };
+  const stripOwner=(owner,location,bagKey)=>{
+   if(!owner)return;
+   const removed=new Set();strip(owner[bagKey],location+'.'+bagKey,removed);
+   for(const [slot,it] of Object.entries(owner.equippedItems||{})){
+    if(fdRetiredArmor(it)){record(it,location+'.equippedItems',{slot});if(it.uid)removed.add(it.uid);owner.equippedItems[slot]=null;}
+   }
+   for(const [slot,uid] of Object.entries(owner.equip||{}))if(uid&&removed.has(uid))owner.equip[slot]=null;
+  };
+  strip(a.sharedBank?.items,'sharedBank.items');
+  for(const [idx,ch] of Object.entries(a.characters||{})){
+   if(!ch)continue;const path='characters.'+idx;
+   stripOwner(ch,path,'items');strip(ch.bank?.items,path+'.bank.items');
+   for(const [petIdx,pet] of Object.entries(ch.companions||{}))stripOwner(pet,path+'.companions.'+petIdx,'bag');
+   if(Array.isArray(ch.groundLoot))for(let j=ch.groundLoot.length-1;j>=0;j--){const drop=ch.groundLoot[j];if(fdRetiredArmor(drop?.item)){record(drop.item,path+'.groundLoot',{index:j,drop});ch.groundLoot.splice(j,1);}}
+  }
+ }
+ return changed;
+}
 const SLOTS={head:'🎩 หมวก',armor:'🥋 เกราะ',arms:'🧤 ปลอกแขน',pants:'🩳 กางเกง',feet:'🥾 รองเท้า',right:'⚔️ มือขวา',left:'🗡️ มือซ้าย'};
 const STATS={STR:'ATK กายภาพ / ดาเมจสกิลกายภาพ / DEF / คริแรง / เจาะเกราะ / HP',AGI:'ความเร็วเคลื่อนที่ / ASPD / ความเร็วสกิล / ลดเวลาหยุดฟัน / หลบหลีก / DEF',VIT:'HP สูงสุด / ต้านคริ / DEF / MDEF / ฟื้นฟู HP / รับการรักษา',DEX:'ความแม่นยำ / ลดเวลาร่ายเวท',INT:'พลังสกิล / MP / ความแรงคริเวท',LUX:'โชค / CRIT / ดรอปไอเทม / ความหายาก / คัมภีร์'};
 const MILESTONES=[10,30,60,80,100,120,135,150];
@@ -490,7 +524,7 @@ function fdDEXCastMs(baseMs,ch=p){return baseMs>0?Math.max(FD_DEX_TIMING.minCast
 function fdPlayerHit(target,ch=p){if(Math.random()*100<fdHitChancePct(fdHITValue(ch),fdMonsterFLEE(target)))return true;effects.push({x:target.x,y:target.y-30,text:'พลาด!',life:650,max:650,color:'#d5e0ed'});return false}
 function defense(){return fdAGIDefenseBonus(p)+fdSTRDefense(p)+fdVITDefense(p)+Object.values(p.equip).reduce((sum,uid)=>{let it=uid?getEq(uid):null;return sum+(it?((it.def||0)+it.enh+it.stars):0)},0)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('บันทึกไม่ได้: โหมด Private อาจปิดการบันทึก')}}
-function load(){try{let raw=localStorage.getItem(KEY);if(raw){let val=JSON.parse(raw);if(val?.accounts)db=val}}catch(e){console.warn(e)}}
+function load(){try{let raw=localStorage.getItem(KEY);if(raw){let val=JSON.parse(raw);if(val?.accounts){db=val;if(fdArchiveRetiredArmor(db))save();}}}catch(e){console.warn(e)}}
 function account(){return db.accounts[accountId]}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function error(s){$('authErr').textContent=s}
@@ -554,7 +588,7 @@ function closeModal(){$('overlay').classList.add('hide');ui=null;pendingNpc=null
 $('closeModal').onclick=closeModal;
 $('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});
 function refreshHUD(){if(!p)return;$('hudName').textContent=p.name;$('hudLevel').textContent='Lv.'+p.lvl;$('hudAvatar').textContent=p.gender==='male'?'🧑‍🎤':'👩‍🎤';$('hpnum').textContent=`HP ${Math.floor(p.hp)}/${maxHP()}`;$('mpnum').textContent=`MP ${Math.floor(p.mp)}/${maxMP()}`;let ex=Math.floor(p.exp/xpNeed(p.lvl)*100);$('expnum').textContent=ex+'%';$('hpbar').style.width=clamp(p.hp/maxHP()*100,0,100)+'%';$('mpbar').style.width=clamp(p.mp/maxMP()*100,0,100)+'%';$('xpbar').style.width=clamp(ex,0,100)+'%';$('moneyhud').textContent='🪙 '+p.coins.toLocaleString('th-TH');$('mapName').textContent=MAPS[p.map].name;}
-function addItem(items,it,qty=1,cap=80){if(isStack(it)){let other=items.find(x=>x.type===it.type&&x.name===it.name&&x.skill===it.skill&&(x.rarity||1)===(it.rarity||1)&&(x.enh||0)===(it.enh||0)&&(x.stars||0)===(it.stars||0));if(other){other.qty=(other.qty||1)+qty;return true}}if(items.length>=cap)return false;items.push(makeItem(it,qty));return true}
+function addItem(items,it,qty=1,cap=80){if(fdRetiredArmor(it))return false;if(isStack(it)){let other=items.find(x=>x.type===it.type&&x.name===it.name&&x.skill===it.skill&&(x.rarity||1)===(it.rarity||1)&&(x.enh||0)===(it.enh||0)&&(x.stars||0)===(it.stars||0));if(other){other.qty=(other.qty||1)+qty;return true}}if(items.length>=cap)return false;items.push(makeItem(it,qty));return true}
 function consume(items,index,qty=1){let it=items[index];if(!it)return;it.qty=(it.qty||1)-qty;if(it.qty<=0){items.splice(index,1);if(p)for(let slot in p.equip)if(p.equip[slot]===it.uid)p.equip[slot]=null}}
 function recheckEquipment(){for(let slot in p.equip){if(p.equip[slot]&&!p.items.some(i=>i.uid===p.equip[slot]))p.equip[slot]=null}}
 function refreshWindow(){if(!ui)return;if(ui==='🎒 กระเป๋า')showBag();else if(ui==='🛡️ อุปกรณ์')showEquip();else if(ui==='💪 สเตตัส')showStats();else if(ui==='📜 สกิล')showSkills();}
@@ -565,10 +599,10 @@ function showStats(){openModal('💪 สเตตัส',`<div class="line space
 function showSkills(){let lvl=p.skills.slash,mat=p.items.find(it=>it.type==='skillScroll'&&it.skill==='slash');let stone=p.items.find(it=>it.type==='material');openModal('📜 สกิล',`<div class="section stack"><div class="line space"><b>⚔️ ฟันสายลม Lv.${lvl}</b><span class="pill">MP ${15+Math.floor(lvl/5)*3}</span></div><p class="dim" style="margin:0">สกิลโจมตีที่ต้องสวมอาวุธมือขวา · เพิ่มพลังตามเลเวลสกิล ไม่จำกัดเลเวล</p><div class="notice">อัปเกรดใช้ คัมภีร์ฟัน 1 ชิ้น + วัสดุพัฒนา ${Math.max(1,Math.ceil(lvl/3))} ชิ้น ทุกครั้ง</div><div>คัมภีร์: ${mat?.qty||0} · วัสดุ: ${stone?.qty||0}</div><button id="skillUp" class="button gold" ${(mat?.qty||0)<1||(stone?.qty||0)<Math.max(1,Math.ceil(lvl/3))?'disabled':''}>เพิ่มระดับสกิลเป็น Lv.${lvl+1}</button></div><div class="notice">ฆ่ามอนสเตอร์เพื่อรับวัสดุพัฒนา หรือซื้อคัมภีร์เพิ่มเติมที่ร้านค้า</div>`);if($('skillUp'))$('skillUp').onclick=()=>{let m=p.items.findIndex(it=>it.type==='skillScroll'&&it.skill==='slash'),s=p.items.findIndex(it=>it.type==='material');if(m<0||s<0)return;let need=Math.max(1,Math.ceil(lvl/3));if(p.items[s].qty<need)return;consume(p.items,s,need);m=p.items.findIndex(it=>it.type==='skillScroll'&&it.skill==='slash');consume(p.items,m,1);p.skills.slash++;save();showSkills();toast('สกิลเพิ่มเป็น Lv.'+p.skills.slash)}}
 function showShop(tab='buy'){
  let body=`<div class="tabs"><button id="buyTab" class="button ${tab==='buy'?'selected':'ghost'}">ซื้อไอเทม</button><button id="sellTab" class="button ${tab==='sell'?'selected':'ghost'}">ขายไอเทม</button></div><p class="coin" style="margin:10px 0">🪙 เงินสะสม ${p.coins.toLocaleString('th-TH')}</p>`;
- if(tab==='buy')body+=`<div class="vlist">${SHOP.map((it,i)=>`<div class="shoprow"><div style="font-size:23px">${it.icon}</div><div style="flex:1;min-width:0"><b>${esc(it.name)}</b><p>${esc(it.desc)} · 🪙 ${it.price}</p></div><input data-q="${i}" class="input" type="number" min="1" max="99" value="1" style="width:65px;padding:7px"><button class="button gold sm" data-buy="${i}">ซื้อ</button></div>`).join('')}</div>`;
+ if(tab==='buy')body+=`<div class="vlist">${SHOP.map((it,i)=>fdRetiredArmor(it)?'':`<div class="shoprow"><div style="font-size:23px">${it.icon}</div><div style="flex:1;min-width:0"><b>${esc(it.name)}</b><p>${esc(it.desc)} · 🪙 ${it.price}</p></div><input data-q="${i}" class="input" type="number" min="1" max="99" value="1" style="width:65px;padding:7px"><button class="button gold sm" data-buy="${i}">ซื้อ</button></div>`).join('')}</div>`;
  else body+=`<p class="dim tiny">ติ๊กไอเทมที่ต้องการขาย อุปกรณ์ขายได้ครั้งละ 1 ชิ้น ส่วนไอเทมซ้อนกองกำหนดจำนวนได้ อุปกรณ์ที่สวมใส่ต้องถอดก่อน</p><div class="vlist">${p.items.map((it,i)=>{let active=Object.values(p.equip).includes(it.uid);return `<label class="shoprow"><input data-sellcheck="${esc(it.uid)}" type="checkbox" ${sellSelected.has(it.uid)?'checked':''} ${active?'disabled':''}><span style="font-size:22px">${it.icon||ITEM_ICONS[it.type]||'📦'}</span><div style="flex:1;min-width:0"><b>${esc(itemName(it))}</b><div class="dim tiny">มี ${it.qty||1} · ขายชิ้นละ ${sellPrice(it)} 🪙 ${active?'(กำลังสวมใส่)':''}</div></div><input class="input" type="number" data-sellqty="${esc(it.uid)}" min="1" max="${it.qty||1}" value="${isStack(it)?it.qty:1}" style="width:72px;padding:7px" ${!isStack(it)?'disabled':''}></label>`}).join('')}</div><div class="line" style="margin-top:12px;justify-content:flex-end"><button id="sellAll" class="button gold">ขายรายการที่เลือก</button></div>`;
  openModal('🛒 NPC ร้านค้า',body);$('buyTab').onclick=()=>showShop('buy');$('sellTab').onclick=()=>showShop('sell');
- if(tab==='buy'){$('modalBody').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{let i=Number(b.dataset.buy),it=SHOP[i],q=clamp(Math.floor(Number($('modalBody').querySelector(`[data-q="${i}"]`).value)||1),1,99);if(it.type==='gear')q=1;let cost=it.price*q;if(cost>p.coins){toast('เงินไม่พอ');return}if(!isStack(it)&&p.items.length+q>80){toast('กระเป๋าเต็ม');return}if(!addItem(p.items,it,q,80)){toast('กระเป๋าเต็ม');return}p.coins-=cost;save();refreshHUD();showShop('buy');toast('ซื้อ '+it.name+' ×'+q+' สำเร็จ')})}
+ if(tab==='buy'){$('modalBody').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{let i=Number(b.dataset.buy),it=SHOP[i],q=clamp(Math.floor(Number($('modalBody').querySelector(`[data-q="${i}"]`).value)||1),1,99);if(!it||fdRetiredArmor(it))return;if(it.type==='gear')q=1;let cost=it.price*q;if(cost>p.coins){toast('เงินไม่พอ');return}if(!isStack(it)&&p.items.length+q>80){toast('กระเป๋าเต็ม');return}if(!addItem(p.items,it,q,80)){toast('กระเป๋าเต็ม');return}p.coins-=cost;save();refreshHUD();showShop('buy');toast('ซื้อ '+it.name+' ×'+q+' สำเร็จ')})}
  else{$('modalBody').querySelectorAll('[data-sellcheck]').forEach(c=>c.onchange=()=>{if(c.checked)sellSelected.add(c.dataset.sellcheck);else sellSelected.delete(c.dataset.sellcheck)});$('sellAll').onclick=()=>{let selectedRare=p.items.filter(it=>sellSelected.has(it.uid)&&typeof v09CriticalItem==='function'&&v09CriticalItem(it));if(selectedRare.length&&!confirm('⚠️ กำลังขายไอเทมหายากหรือตีบวก '+selectedRare.map(it=>itemName(it)).join(', ')+' ยืนยันขายจริงหรือไม่?'))return;let total=0,count=0;let inputs=[...$('modalBody').querySelectorAll('[data-sellqty]')];for(let uid of [...sellSelected]){let idx=p.items.findIndex(x=>x.uid===uid);if(idx<0||Object.values(p.equip).includes(uid))continue;let it=p.items[idx],inp=inputs.find(el=>el.dataset.sellqty===uid),q=isStack(it)?clamp(Math.floor(Number(inp?.value)||1),1,it.qty):1;total+=sellPrice(it)*q;count+=q;consume(p.items,idx,q)}sellSelected.clear();p.coins+=total;save();refreshHUD();showShop('sell');toast(`ขาย ${count} ชิ้น ได้ ${total} เหรียญ`)}}
 }
 function sellPrice(it){let base=SHOP.find(s=>s.name===it.name)?.price||25;return Math.max(1,Math.floor(base*.45+(it.enh||0)*8+(it.stars||0)*12))}
@@ -1383,7 +1417,7 @@ load();toggleMode('login');
 <script src="./meadow-art-v237.js?v=246"></script>
 <script src="./ruins-art-v246.js?v=252"></script>
 <script src="./systems.js?v=257"></script>
-<script src="./v09.js?v=r08startergear"></script>
+<script src="./v09.js?v=r10retiredarmor"></script>
 <script src="./v095.js?v=197"></script>
 <script src="./v096.js?v=257"></script>
 <script src="./combat-art.js?v=187"></script>
@@ -1396,7 +1430,7 @@ load();toggleMode('login');
 <script src="./male-head-nw-idle.js?v=r44shared3"></script>
 <script src="./male-head-w-idle.js?v=r44shared4"></script>
 <script src="./male-head-sw-idle.js?v=r44shared5"></script>
-<script src="./wood-armor-preview-r01.js?v=5"></script>
+<!-- R10: retired legacy wood armor preview; source retained in repository. -->
 <script src="./starter-gear-layers-r08.js?v=r08"></script>
 <script src="./starter-modular-e-r01.js?v=r09stablebody"></script>
 <script src="./east-chibi.js?v=modularstarterr09stablebody"></script>
