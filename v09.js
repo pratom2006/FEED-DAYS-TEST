@@ -30,19 +30,7 @@ function ensureSlots(){
    busy.add(it.bagSlot);
  }
 }
-function v09GrantStarterLower(ch){
- if(!ch||ch.gender!=='male'||ch.fdStarterLowerR08)return false;
- if(!ch.equip||typeof ch.equip!=='object')ch.equip={};
- if(!ch.equippedItems||typeof ch.equippedItems!=='object')ch.equippedItems={};
- // One-time migration. Never replace an occupied slot or give a second item after removal.
- for(const def of FD_STARTER_LOWER_GEAR){
-  const slot=def.slot;if(ch.equip[slot]||ch.equippedItems[slot])continue;
-  const already=ch.items?.some(it=>it.itemId===def.itemId)||ch.bank?.items?.some(it=>it.itemId===def.itemId);
-  if(already)continue;
-  const it=makeItem(def);ch.equippedItems[slot]=it;ch.equip[slot]=it.uid;
- }
- ch.fdStarterLowerR08=true;return true;
-}
+// R11: starter player gear grant removed; retain empty equipment slots.
 function v09Init(){
  if(!p)return;
  if(!Array.isArray(p.items))p.items=[];
@@ -66,7 +54,6 @@ function v09Init(){
    p.v09InventoryMigrated=true;
    ensureSlots();save();
  }
- if(v09GrantStarterLower(p))save();
  for(const c of p.companions||[]){
    if(!c.equippedItems)c.equippedItems={};
    if(c.species==='fox'&&!c.skills.includes('treasure'))c.skills.push('treasure');
@@ -527,7 +514,7 @@ function v09DropMonsterLoot(mon){
      item={...(Math.random()<.7?SHOP[rand(0,5)]:FD_PET_GEAR[rand(0,FD_PET_GEAR.length-1)]),rarity:2,qty:1};
    }
  }
- // Keep the original drop success rate and weapon/pet-gear odds; retired armor rolls become material.
+ // Keep drop success rate and pet-gear odds; retired player gear rolls become material.
  if(fdRetiredArmor(item))item={name:'วัสดุพัฒนา',icon:'🧱',type:'material',desc:'วัสดุอัปเกรด',rarity:1,qty:1};
  if(item.type==='gear'&&typeof fd95RollRarity==='function')item.rarity=fd95RollRarity(boss);
  return Boolean(v09SpawnGround(item,mon.x,mon.y,'monster'));
