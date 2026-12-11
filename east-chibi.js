@@ -410,7 +410,7 @@ function drawSharedIdle(d,head,x,top,size){
 }
 let seDrawResult='not called',idleDiagnostic=null;
 const fdR45Debug=new URLSearchParams(location.search).get('fddebug')==='1';
-window.fdEastDebugState=()=>({version:'modularstarterr03-scale110',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
+window.fdEastDebugState=()=>({version:'modularstarterr04-headx4',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
  window.fdStarterModularEActive=false;
  seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==0&&dir!==1&&dir!==7&&dir!==6&&dir!==5&&dir!==4&&dir!==3?'direction not E/SE/NE/N/NW/W/SW':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle)?'idle script missing':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle).ready?'idle image not ready':'eligible';
@@ -429,7 +429,7 @@ function draw(ch,x,y,right,left){
  if(drawAttack(ch,x,top,size,right,left)){seDrawResult='attacking';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();if(neIdle)neIdle.reset();if(nIdle)nIdle.reset();if(nwIdle)nwIdle.reset();if(wIdle)wIdle.reset();if(swIdle)swIdle.reset();return true;}
  // Approved modular E starter, visual only; legacy attacks, mounts, unsupported gear and directions stay intact.
  if((dir===0||dir===4)&&!gamePaused&&(!ui||ui==='📜 สกิล')&&window.fdStarterModularE?.draw(ctx,ch,x,y+35,size,active,elapsed,right,left,eIdle,dir===4)){
-  window.fdStarterModularEActive=true;seDrawResult=(dir===4?'W':'E')+' MODULAR STARTER R03';
+  window.fdStarterModularEActive=true;seDrawResult=(dir===4?'W':'E')+' MODULAR STARTER R04';
   for(const h of [headIdle,seIdle,neIdle,nIdle,nwIdle,wIdle,swIdle])if(h)h.reset();return true;
  }
  // Only reviewed unarmed running poses; preserve armed/helmet/attack paths and all other directions.
