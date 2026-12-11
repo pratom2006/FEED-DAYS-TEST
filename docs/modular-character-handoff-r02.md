@@ -1,0 +1,5 @@
+# Modular Starter R02 — two visual directions
+
+Owner requested two display directions E/W. Movement and actual combat target coordinates remain unchanged; only visual facing is quantized. Horizontal input selects E/W; near-vertical movement (horizontal component <= 12% of magnitude) keeps the last side. On new map/character default E. The approved E starter atlas and existing E head animation are mirrored together for provisional W; no new art or assets generated. Scale 130%, foot anchor unchanged. Existing gear/attack fallback art uses E/W only; old attacks use side-facing slash visuals, which may not point exactly toward vertical targets. No changes to damage, hitboxes, inventory, saves, controls or maps. Other character systems (female/mounts) unchanged. W is a mirrored trial, not separately approved artwork. Existing source backups and R01 handoff remain valid. JS syntax and mocked eight movement directions, idle retention and three attack cases passed. Browser/iPad QA pending.
+
+Previous commit: 37c0424320f31161e1b087260b70b0ccbd72205c

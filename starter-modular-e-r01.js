@@ -66,12 +66,12 @@ function eligible(ch,right,left){
  if(right&&(right.twoHanded||right.hands===2||right.grip==='twoHanded'||!/ดาบ|sword/i.test(String(right.name||''))||/ดาบใหญ่|ดาบสองมือ|สองมือ|greatsword|two.hand/i.test(String(right.name||''))))return false;
  return true;
 }
-w.fdStarterModularE={revision:'R01',eligible,draw(ctx,ch,x,ground,size,active,elapsed,right,left,head){
+w.fdStarterModularE={revision:'R02',eligible,draw(ctx,ch,x,ground,size,active,elapsed,right,left,head,flip=false){
  if(!eligible(ch,right,left)||!head||!head.runReady||typeof head.drawRunHead!=='function')return false;
  const im=images[right?1:0];if(!ready(im))return false;
  const f=active?1+Math.floor(((elapsed%600)+600)%600/150):0;
  const s=size*1.3,top=ground-s*368/384;
- ctx.save();try{ctx.imageSmoothingEnabled=true;if('imageSmoothingQuality' in ctx)ctx.imageSmoothingQuality='high';ctx.drawImage(im,f*384,0,384,384,x-s/2,top,s,s);head.drawRunHead(ctx,x,top,s,offsets[f][0],offsets[f][1]);}finally{ctx.restore();}
+ ctx.save();try{ctx.imageSmoothingEnabled=true;if('imageSmoothingQuality' in ctx)ctx.imageSmoothingQuality='high';if(flip){ctx.translate(x,0);ctx.scale(-1,1);x=0;}ctx.drawImage(im,f*384,0,384,384,x-s/2,top,s,s);head.drawRunHead(ctx,x,top,s,offsets[f][0],offsets[f][1]);}finally{ctx.restore();}
  return true;
 },get ready(){return images.every(ready);}};
 })(window);

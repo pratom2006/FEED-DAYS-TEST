@@ -24,10 +24,11 @@ idle.src='./assets/characters/starter-male-east.webp?v=141';
 const rows=[0,1,2,3,4,-1,5,-1]; // E, SE, S, SW, W, NW, N, NE
 const ready=(img,w,h)=>img.complete&&img.naturalWidth===w&&img.naturalHeight===h;
 let owner=null,map=null,dir=0,moving=false,elapsed=0,attackPose=null;
+function sideFacing(dx,dy,previous){return Math.abs(dx)<=Math.hypot(dx,dy)*0.12?(previous===4?4:0):dx<0?4:0;}
 function motion(ch,dx,dy,dt){
  if(owner!==ch||map!==ch.map){owner=ch;map=ch.map;dir=0;moving=false;elapsed=0;attackPose=null}
  if(Math.hypot(dx,dy)<=.001){moving=false;elapsed=0;return}
- const next=(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8;
+ const next=sideFacing(dx,dy,dir);
  if(!moving||next!==dir)elapsed=0;
  else elapsed=(elapsed+Math.max(0,Math.min(dt,100)))%600;
  dir=next;moving=true;
@@ -184,10 +185,10 @@ function startAttack(ch,tx,ty,right,left,now,duration=380){
  if(!ch||ch.gender!=='male'||ch.riding||!isAttackSword(right)||left||!Number.isFinite(now)||!Number.isFinite(duration)||duration<=0)return false;
  const dx=tx-ch.x,dy=ty-ch.y;
  if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<.001)return false;
- const facing=(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8;
+ const facing=sideFacing(dx,dy,dir);
  if(![0,1,2,3,4,5,6,7].includes(facing)||!ready(attackAtlas(facing),384,96))return false;
  attackPose={ch,map:ch.map,weapon:right,uid:right.uid,start:now,duration,color:attackColor(right),facing};
- // Face the actual accepted target rather than the previous movement direction.
+ // Visual side follows the target's horizontal component; targeting coordinates remain unchanged.
  if(owner===ch&&map===ch.map)dir=facing;
  return true;
 }
@@ -409,7 +410,7 @@ function drawSharedIdle(d,head,x,top,size){
 }
 let seDrawResult='not called',idleDiagnostic=null;
 const fdR45Debug=new URLSearchParams(location.search).get('fddebug')==='1';
-window.fdEastDebugState=()=>({version:'r45idle8',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
+window.fdEastDebugState=()=>({version:'modularstarterr02-ew',idleDiagnostic,direction:['E','SE','S','SW','W','NW','N','NE'][dir],moving,paused:!!gamePaused,ui:!!ui,ownerReady:!!owner,render:seDrawResult});
 function draw(ch,x,y,right,left){
  window.fdStarterModularEActive=false;
  seDrawResult=ch.gender!=='male'?'not male':ch!==owner||ch.map!==map?'motion not initialized':ch.riding?'mounted':dir!==0&&dir!==1&&dir!==7&&dir!==6&&dir!==5&&dir!==4&&dir!==3?'direction not E/SE/NE/N/NW/W/SW':moving?'moving':gamePaused?'paused':ui?'UI open':right||left?'weapon equipped':ch.equip&&ch.equip.head?'head item equipped':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle)?'idle script missing':!(dir===3?window.fdHeadSWIdle:dir===4?window.fdHeadWIdle:dir===5?window.fdHeadNWIdle:dir===6?window.fdHeadNIdle:dir===7?window.fdHeadNEIdle:dir===0?window.fdHeadEIdle:window.fdHeadSEIdle).ready?'idle image not ready':'eligible';
@@ -427,8 +428,8 @@ function draw(ch,x,y,right,left){
  }
  if(drawAttack(ch,x,top,size,right,left)){seDrawResult='attacking';if(headIdle)headIdle.reset();if(seIdle)seIdle.reset();if(eIdle)eIdle.reset();if(neIdle)neIdle.reset();if(nIdle)nIdle.reset();if(nwIdle)nwIdle.reset();if(wIdle)wIdle.reset();if(swIdle)swIdle.reset();return true;}
  // Approved modular E starter, visual only; legacy attacks, mounts, unsupported gear and directions stay intact.
- if(dir===0&&!gamePaused&&(!ui||ui==='📜 สกิล')&&window.fdStarterModularE?.draw(ctx,ch,x,y+35,size,active,elapsed,right,left,eIdle)){
-  window.fdStarterModularEActive=true;seDrawResult='E MODULAR STARTER R01';
+ if((dir===0||dir===4)&&!gamePaused&&(!ui||ui==='📜 สกิล')&&window.fdStarterModularE?.draw(ctx,ch,x,y+35,size,active,elapsed,right,left,eIdle,dir===4)){
+  window.fdStarterModularEActive=true;seDrawResult=(dir===4?'W':'E')+' MODULAR STARTER R02';
   for(const h of [headIdle,seIdle,neIdle,nIdle,nwIdle,wIdle,swIdle])if(h)h.reset();return true;
  }
  // Only reviewed unarmed running poses; preserve armed/helmet/attack paths and all other directions.
