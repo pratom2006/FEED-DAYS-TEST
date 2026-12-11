@@ -1221,7 +1221,7 @@ function drawPlayer(){
  const armor=getEq(p.equip.armor),head=getEq(p.equip.head),right=getEq(p.equip.right),left=getEq(p.equip.left);
  const strongest=Math.max(0,...Object.values(p.equip).map(uid=>(getEq(uid)?.enh||0)));
  ctx.save();
- if(!horseSeat)circle(x,y+21,21,'#091d3280');
+ if(!horseSeat){ctx.fillStyle='#091d3280';ctx.beginPath();ctx.ellipse(x,y+32,14,6,0,0,Math.PI*2);ctx.fill();}
  if(strongest>=10&&typeof window.fdRedBlackAura==='function')window.fdRedBlackAura(x,y,Date.now());
  else if(strongest>=7){
    let col=strongest>=10?'#ff354c':strongest===9?'#65caff':'#ffdc66';
@@ -1269,7 +1269,7 @@ function drawPlayer(){
    rect(x-35,y+4-bob,17,5,'#bba16e');
  }
  ctx.restore();
- const fdModularLabelLift=window.fdStarterModularEActive?-9:0;
+ const fdModularLabelLift=window.fdStarterModularEActive?-2:0;
  textLabel(p.name,x,y-50-bob-fdModularLabelLift,'#fff5dc',13);
  textLabel('Lv.'+p.lvl,x,y-66-bob-fdModularLabelLift,'#f9df84',11);
  ctx.restore();
@@ -1392,8 +1392,8 @@ load();toggleMode('login');
 <script src="./male-head-w-idle.js?v=r44shared4"></script>
 <script src="./male-head-sw-idle.js?v=r44shared5"></script>
 <script src="./wood-armor-preview-r01.js?v=5"></script>
-<script src="./starter-modular-e-r01.js?v=r06heady4"></script>
-<script src="./east-chibi.js?v=modularstarterr06heady4"></script>
+<script src="./starter-modular-e-r01.js?v=r07scale100shadow"></script>
+<script src="./east-chibi.js?v=modularstarterr07scale100shadow"></script>
 <script src="./male-head-v7-trial.js?v=1"></script>
 <script src="./slime-art.js?v=7"></script>
 <script src="./wave-turtle-art.js?v=5"></script>
