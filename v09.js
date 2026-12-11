@@ -440,7 +440,7 @@ function v09Refresh(){
    if(key==='stats')v09ShowStats();
  }
 }
-function v09SpawnGround(it,x,y,source){
+function v09SpawnGround(it,x,y,source,deferSave=false){
  if(!p||!it)return;
  v09Init();
  const created=Date.now(),n=p.groundLoot.filter(x=>x.map===p.map).length;
@@ -448,7 +448,7 @@ function v09SpawnGround(it,x,y,source){
  const ground={id:guid(),item:makeItem(it,it.qty||1),x:targetX,y:targetY,map:p.map,
    owner:accountId||'local',ownerChar:p.name,createdAt:created,publicAt:created+RULES.ownerMs,expiresAt:created+RULES.expireMs,source:source||'drop'};
  delete ground.item.bagSlot;
- p.groundLoot.push(ground);save();return ground;
+ p.groundLoot.push(ground);if(!deferSave)save();return ground;
 }
 function v09Discard(index){
  if(!p||index<0)return;
@@ -460,7 +460,8 @@ function v09Discard(index){
    if(raw===null)return;
    qty=Math.floor(Number(raw));if(!Number.isSafeInteger(qty)||qty<1||qty>it.qty)return toast('จำนวนไม่ถูกต้อง');
  }
- v09SpawnGround({...it,qty},p.x+18,p.y+20,'player');
+ const ground=v09SpawnGround({...it,qty},p.x+18,p.y+20,'player',true);
+ if(!ground)return;
  consume(p.items,index,qty);currentUid=null;save();v09ShowBag();toast('🗑️ ทิ้ง '+it.name+' ×'+qty+' ลงพื้นแล้ว');
 }
 function v09DropMonsterLoot(mon){
@@ -517,7 +518,11 @@ function v09DropMonsterLoot(mon){
  return Boolean(v09SpawnGround(item,mon.x,mon.y,'monster'));
 }
 function v09KillEnemy(mon){
+ if(!p||!mon)return;
  const idx=enemies.findIndex(e=>e.uid===mon.uid);
+ // A defeated enemy may be referenced by multiple attack paths in the same tick.
+ if(idx<0)return;
+ mon=enemies[idx];
  if(idx>=0){window.fdSlimeDeath?.(mon,p);window.fdWaveTurtleDeath?.(mon,p);window.fdMagicCrabDeath?.(mon,p);window.fdFireCrabDeath?.(mon,p);window.fdCrabKingDeath?.(mon,p);window.fdWolfDeath?.(mon,p);window.fdDragonMonsterDeath?.(mon,p);window.fdRabbitDeath?.(mon,p);window.fdDeerDeath?.(mon,p);window.fdNightWolfDeath?.(mon,p);window.fdShadowLordDeath?.(mon,p);window.fdGolemDeath?.(mon,p);enemies.splice(idx,1);}
  p.coins+=mon.coin; // Keep the original v0.8 automatic coin reward until the owner decides.
  gainExp(mon.xp);
@@ -542,7 +547,11 @@ function v09CanCollect(drop){
  return drop&&drop.expiresAt>Date.now()&&(drop.owner===accountId||Date.now()>=drop.publicAt);
 }
 function v09Pickup(drop,targetPet,quiet,deferSync=false){
- if(!p||!drop)return false;
+ if(!p||!drop||!Array.isArray(p.groundLoot))return false;
+ // Always resolve the live drop before changing inventory; stale references cannot award twice.
+ const idx=p.groundLoot.findIndex(it=>it.id===drop.id);
+ if(idx<0)return false;
+ drop=p.groundLoot[idx];
  if(!v09CanCollect(drop)){if(!quiet)toast('🔒 ยังอยู่ในช่วงสิทธิ์เก็บของเจ้าของ 1 นาที');return false}
  if(drop.map!==p.map)return false;
  if(dist(p,drop)> (targetPet?RULES.petRange:RULES.pickupRange))return false;
@@ -552,8 +561,7 @@ function v09Pickup(drop,targetPet,quiet,deferSync=false){
    if(!quiet)toast('🎒 กระเป๋าปลายทางเต็ม');
    return false;
  }
- const idx=p.groundLoot.findIndex(it=>it.id===drop.id);
- if(idx>=0)p.groundLoot.splice(idx,1);
+ p.groundLoot.splice(idx,1);
  if(!deferSync){save();v09Refresh()}
  if(!quiet)toast('📦 เก็บ '+drop.item.name+' สำเร็จ');
  return true;
