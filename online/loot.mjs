@@ -1,3 +1,4 @@
+import {egg,petGear,petAction} from './pets.mjs';
 import {scroll,study} from './skills.mjs';
 import {rollGear} from './gear.mjs';
 import {randomUUID} from 'node:crypto';
@@ -21,7 +22,7 @@ export function createLoot(save,random=Math.random){
     const roll=random(),id=randomUUID(),index=ground.size%8;
     const angle=index*Math.PI/4;
     const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
-    const template=roll>=.05&&roll<.25?scroll(random):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
+    const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
     const item={...template,id};
     ground.set(id,{item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
       owner:p.id,unlock:now+limits.ownerMs,expire:now+limits.lifeMs});
@@ -43,6 +44,8 @@ export function createLoot(save,random=Math.random){
   }
   function action(p,cmd,now){
     if(!cmd||typeof cmd!=='object')return;
+    if(['incubate','claim','filter','petStat','petEquip','petRemove'].includes(cmd.type))
+      return petAction(p,cmd,now,save,random);
     if(cmd.type==='take'&&!ground.size)return 'ไม่มีของที่เก็บได้ในระยะ';
     const taken=[];
     let message,info=p.info,auto=p.bag.auto;
@@ -54,6 +57,7 @@ export function createLoot(save,random=Math.random){
       for(const [id,d] of ground){
         if(cmd.id!==undefined&&id!==cmd.id)continue;
         if(!allowed(p,d,now))continue;
+        if(cmd.byPet&&(!p.active||!p.bag.petMin||d.item.tier<p.bag.petMin))continue;
         const i=slots.indexOf(null);
         if(i<0){full=true;break}
         slots[i]=d.item;
@@ -102,7 +106,7 @@ export function createLoot(save,random=Math.random){
       }
     }
     // Synchronous SQLite commit precedes removal from shared ground.
-    const bag={slots,auto,equipped};
+    const bag={...p.bag,slots,auto,equipped};
     try{save({...p,info,bag})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
     p.info=info;p.bag=bag;p.bagVersion++;
     for(const id of taken)ground.delete(id);

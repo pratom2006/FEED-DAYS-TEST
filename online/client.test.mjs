@@ -182,3 +182,32 @@ test('client learns a scroll, assigns slot eight, casts and reopens saved skills
  assert.match(c.library.children[0].textContent,/EXP 1\/10/);
  assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
 });
+
+test('claim a ready egg, summon dragon and equip pet weapon through client controls',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fd-hatch-')),path=join(dir,'world.sqlite');
+ const db=storage(path);
+ await db.auth({login:'hatcher',password:'demo-only'},true);
+ db.create('hatcher',{slot:0,gender:'ชาย',name:'Tamer'});
+ const hero=db.load('hatcher',0);
+ hero.bag.job={id:'egg',name:'มังกร',ready:Date.now()-1};
+ hero.bag.slots[0]={id:'fang',petSlot:'weapon',name:'เขี้ยวสัตว์',tier:2,icon:'🦷'};
+ db.save(hero);db.close();
+ const server=createServer(path);
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const c=client('http://127.0.0.1:'+server.address().port);
+ t.after(async()=>{c.exit.onclick();await new Promise(r=>server.close(r));rmSync(dir,{recursive:true})});
+ c.login.value='hatcher';c.pass.value='demo-only';
+ await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+ await c.grid.children[0].onclick();
+ await waitFor(()=>c.claim.hidden===false);
+ c.claim.onclick();
+ await waitFor(()=>c.team.children.length===4);
+ assert.ok(c.claim.hidden);
+ c.team.children[3].onclick();
+ await waitFor(()=>c.petInfo.textContent.includes('มังกร'));
+ c.bagSlots.children[0].onclick();c.use.onclick();
+ await waitFor(()=>c['pet-weapon'].textContent.includes('เขี้ยวสัตว์'));
+ assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
+ c['pet-weapon'].onclick();
+ await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+});

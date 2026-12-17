@@ -52,3 +52,10 @@ summary{cursor:pointer;padding:10px 0}
 #library button:disabled{opacity:.85}
 #clearSkill{padding:8px 12px;font-size:14px}
 @media(max-width:760px){#hotbar{grid-template-columns:repeat(4,minmax(0,1fr))}#hotbar button{font-size:12px}.lootbar{gap:4px;flex-wrap:wrap}.lootbar button{padding:9px}}
+.stable{padding:14px;background:#153540;border-radius:12px;font-size:14px}
+.stable strong{color:#a6f3d7;font-size:16px}
+.stable p{margin:8px 0 12px}
+#petTools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#petTools button,#claim,#petFilter{min-height:44px;padding:7px 10px;font-size:13px}
+#petFilter{background:#102731;color:#e5f4f4;border:1px solid #477180}
+#hatch{color:#ffda8b}#team{max-height:210px;overflow:auto}

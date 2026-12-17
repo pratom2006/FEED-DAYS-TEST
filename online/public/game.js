@@ -65,12 +65,44 @@ function enqueue(cmd){
 $('collect').onclick=()=>enqueue({type:'take'});
 $('auto').onchange=()=>enqueue({type:'auto',enabled:$('auto').checked});
 $('sort').onclick=()=>enqueue({type:'sort'});
-$('use').onclick=()=>enqueue({type:'use',from:selected,id:bag.slots[selected]?.id});
+const petLabels={weapon:'อาวุธ',armor:'เกราะ',charm:'เครื่องราง'};
+$('use').onclick=()=>{
+ const it=bag?.slots[selected];
+ if(!it)return;
+ const petId=snapshot.team.find(c=>c.active)?.id;
+ if(it.petSlot&&!petId){$('item').textContent='เรียกสัตว์ที่ต้องการสวมก่อน';return}
+ enqueue({type:it.egg?'incubate':it.petSlot?'petEquip':'use',from:selected,id:it.id,petId});
+};
+$('petFilter').onchange=()=>enqueue({type:'filter',min:Number($('petFilter').value)});
+$('claim').onclick=()=>enqueue({type:'claim',id:snapshot?.hatch?.id});
+function renderPets(s){
+ const h=s.hatch,m=s.monster;
+ $('hunt').textContent=m?(m.boss?'ราชาสไลม์ · มีโอกาสได้ไข่':'สไลม์ '+m.count+'/4 ก่อนราชาสไลม์ปรากฏ'):'ไปลานฝึกเพื่อหาไข่จากราชาสไลม์';
+ $('hatch').textContent=!h?'ตู้ฟักว่าง · เลือกไข่จากกระเป๋า':h.name+' · '+(h.wait?Math.floor(h.wait/60)+':'+String(h.wait%60).padStart(2,'0'):'ฟักแล้ว');
+ $('claim').hidden=!h||h.wait>0;
+ const c=s.team.find(c=>c.active);
+ $('petInfo').textContent=c?c.name+' · '+rarity[c.tier]+' · '+c.talent+' · Lv.'+c.level+' · EXP '+c.xp+'/'+c.goal+
+  ' · โจมตี '+c.attack+' · ป้องกัน '+c.defense+' · แต้ม '+c.points:'เรียกสัตว์เพื่อจัดการค่าสเตตัสและอุปกรณ์';
+ $('petTools').hidden=!c;
+ if(!c)return;
+ for(const stat of ['str','vit']){
+   $(stat).disabled=!c.points;
+   $(stat).onclick=()=>enqueue({type:'petStat',stat,petId:c.id});
+ }
+ for(const [slot,label] of Object.entries(petLabels)){
+   const b=$('pet-'+slot);
+   b.disabled=!c.gear[slot];
+   b.textContent=c.gear[slot]?'ถอด '+c.gear[slot]:label+' · ว่าง';
+   b.onclick=()=>enqueue({type:'petRemove',slot,petId:c.id});
+ }
+}
 $('move').onclick=()=>{moving=!moving;paintBag()};
 const parts={weapon:'อาวุธ',head:'หมวก',armor:'เกราะ',arms:'แขน',pants:'กางเกง',feet:'รองเท้า',neck:'สร้อย',ring:'แหวน',cape:'ผ้าคลุม',wings:'ปีก'};
 const rarity=['','ทั่วไป','พิเศษ','หายาก','มหากาพย์','ตำนาน'];
 let worn=null;
 function describe(it){
+ if(it.egg)return it.name+' · ฟัก '+it.minutes+' นาที';
+ if(it.petSlot)return it.name+' · '+({weapon:'โจมตี +3',armor:'ป้องกัน +2',charm:'โจมตีเร็วขึ้น'})[it.petSlot];
  if(it.skill)return it.name+' · '+it.category+(snapshot?.skills.known.some(k=>k.key===it.skill)?' · ตำราซ้ำ +5 EXP':'');
  const bonus=it.slot?(it.atk?'โจมตี +'+it.atk:'ป้องกัน +'+it.def):it.heal?'ฟื้น '+it.heal+' HP':'วัสดุ';
  return it.name+' · '+rarity[it.tier]+' · '+bonus;
@@ -108,9 +140,10 @@ function paintBag(){
  const item=bag.slots[selected];
  $('bagTitle').textContent='กระเป๋า '+bag.slots.filter(Boolean).length+'/80';
  $('auto').checked=bag.auto;
+ $('petFilter').value=String(bag.petMin??0);
  renderGear();
- $('use').hidden=!(item?.heal||item?.skill)||moving;
- $('use').textContent=item?.skill?(snapshot?.skills.known.some(k=>k.key===item.skill)?'เพิ่ม EXP':'เรียน'):'ใช้ยา';
+ $('use').hidden=!(item?.heal||item?.skill||item?.egg||item?.petSlot)||moving;
+ $('use').textContent=item?.egg?'เริ่มฟัก':item?.petSlot?'สวมให้สัตว์ที่เรียก':item?.skill?(snapshot?.skills.known.some(k=>k.key===item.skill)?'เพิ่ม EXP':'เรียน'):'ใช้ยา';
  $('move').hidden=!item;
  $('move').textContent=moving?'ยกเลิก':'ย้าย';
  bag.slots.forEach((it,i)=>{
@@ -244,16 +277,18 @@ function renderTeam(team){
  teamKey=key;
  team.forEach((pet,i)=>{
    const b=$('team').children[i]||$('team').appendChild(document.createElement('button'));
-   b.textContent=(pet.active?'เก็บ ':'เรียก ')+pet.name+' · '+(pet.wait?'พัก '+Math.floor(pet.wait/60)+':'+String(pet.wait%60).padStart(2,'0'):pet.hp+'/30');
+   b.textContent=(pet.active?'เก็บ ':'เรียก ')+pet.name+' Lv.'+pet.level+' · '+(pet.wait?'พัก '+Math.floor(pet.wait/60)+':'+String(pet.wait%60).padStart(2,'0'):pet.hp+'/'+pet.maxHP);
    b.disabled=!!pet.wait;
    b.setAttribute('aria-pressed',String(pet.active));
    b.onclick=()=>pending=pet.active?null:pet.id;
  });
 }
 function reset(){keys.clear();stick={x:0,y:0};pointer=null;$('stick').firstElementChild.style.transform='';attack=false;}
-async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const skill=pendingSkill;pendingSkill=null;const pet=pending,spend=allocation,action=order;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action,skill});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision,undefined,t);if(run!==epoch)return;snapshot=s;renderSkills(s);inventory(s);progress(s);area(s);renderTeam(s.team);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
+async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const skill=pendingSkill;pendingSkill=null;const pet=pending,spend=allocation,action=order;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action,skill});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision,undefined,t);if(run!==epoch)return;snapshot=s;renderSkills(s);inventory(s);progress(s);area(s);renderTeam(s.team);renderPets(s);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
 function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);snapshot=null;travel=undefined;allocation=undefined;
  $('panel').open=false;
+ $('petTools').hidden=true;$('claim').hidden=true;
+ for(const id of ['petInfo','hunt','hatch'])$(id).textContent='';
  pendingSkill=null;chosen=null;skillSignature='';
  $('spellbook').open=false;
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
@@ -276,7 +311,7 @@ function player(p,now){let {x,y,dx,dy}=p;if(p.pet){
  const px=mount?x:x>55?x-32:x+32;
  ellipse(px,y+17,16,5,'#18342540');
  g.font='28px system-ui';g.textAlign='center';
- g.fillText(mount?'🐎':p.pet==='หมาป่า'?'🐺':'🦊',px,y+16);
+ g.fillText(mount?'🐎':p.pet==='หมาป่า'?'🐺':p.pet==='มังกร'?'🐉':'🦊',px,y+16);
  if(mount)y-=14;
 }const bob=p.moving?Math.sin(now/85)*2:0;ellipse(x,y+12,18,7,'#204c394d');line(x-5,y+3,x-7+bob,y+15,7,'#374852');line(x+5,y+3,x+7-bob,y+15,7,'#374852');ellipse(x,y-5,12,15,p.id===snapshot.self?'#e9fbff':'#edc38a');const drawWeapon=()=>{if(p.weapon==='none')return;const a=Math.atan2(dy,dx)+(p.attacking?Math.sin(now/60)*0.65:0);const hx=x+Math.cos(a)*13,hy=y+Math.sin(a)*10-5;line(x,y-6,hx,hy,6,'#f4c8a1');line(hx,hy,hx+Math.cos(a)*27,hy+Math.sin(a)*27,p.weapon==='staff'?5:7,p.weapon==='staff'?'#a47b50':'#d7eff4');if(p.weapon==='staff')ellipse(hx+Math.cos(a)*27,hy+Math.sin(a)*27,5,5,'#91f5ff');};if(dy<0)drawWeapon();ellipse(x,y-22+bob,15,15,'#78553d');ellipse(x+dx*4,y-19+bob+dy*2,12,11,'#f4c8a1');if(dy>=-.4){ellipse(x+dx*5-4,y-20+bob,1.5,2,'#263841');ellipse(x+dx*5+4,y-20+bob,1.5,2,'#263841');}if(dy>=0)drawWeapon();text('Lv.'+p.level+' '+p.name,x,y-43,p.id===snapshot.self?'#c5ffff':'#fff');}
 function draw(now){requestAnimationFrame(draw);if(!snapshot)return;const me=snapshot.players.find(p=>p.id===snapshot.self);
@@ -291,4 +326,4 @@ if(snapshot.world.map==='town'){
  if(town.naturalWidth)g.drawImage(town,0,0,width,height);
  else text(town.complete?'โหลดภาพเมืองไม่ได้':'กำลังโหลดเมือง',x+c.width/2,y+100);
 }else{
-g.fillStyle='#79a987';g.fillRect(0,0,960,640);for(let y=0;y<640;y+=40)for(let x=0;x<960;x+=40){g.fillStyle=(x+y)%80?'#75a482':'#7cab8a';g.fillRect(x,y,40,40);}g.fillStyle='#b8c39a';g.beginPath();g.ellipse(480,320,245,150,0,0,Math.PI*2);g.fill();for(const [x,y] of [[72,65],[850,90],[110,540],[870,555],[220,120],[720,520]]){ellipse(x,y+12,31,11,'#416c5255');ellipse(x,y-15,28,31,'#42775f');ellipse(x-10,y-29,17,19,'#54936b');}}const m=snapshot.monster;const actors=snapshot.players.map(p=>({y:p.y,draw:()=>player(snapshot.world.map==='town'?{...p,y:p.y+15}:p,now)}));if(m?.hp>0)actors.push({y:m.y,draw:()=>{ellipse(m.x,m.y+12,21,7,'#30594355');ellipse(m.x,m.y-3,23,17,'#62dbad');ellipse(m.x-7,m.y-5,3,4,'#244a41');ellipse(m.x+7,m.y-5,3,4,'#244a41');g.fillStyle='#28463c';g.fillRect(m.x-24,m.y-31,48,5);g.fillStyle='#d4f5ac';g.fillRect(m.x-24,m.y-31,48*m.hp/m.maxHP,5);text('สไลม์ทดสอบ',m.x,m.y-38);}});actors.sort((a,b)=>a.y-b.y).forEach(a=>a.draw());drawDrops(snapshot.drops);g.restore();}requestAnimationFrame(draw);
+g.fillStyle='#79a987';g.fillRect(0,0,960,640);for(let y=0;y<640;y+=40)for(let x=0;x<960;x+=40){g.fillStyle=(x+y)%80?'#75a482':'#7cab8a';g.fillRect(x,y,40,40);}g.fillStyle='#b8c39a';g.beginPath();g.ellipse(480,320,245,150,0,0,Math.PI*2);g.fill();for(const [x,y] of [[72,65],[850,90],[110,540],[870,555],[220,120],[720,520]]){ellipse(x,y+12,31,11,'#416c5255');ellipse(x,y-15,28,31,'#42775f');ellipse(x-10,y-29,17,19,'#54936b');}}const m=snapshot.monster;const actors=snapshot.players.map(p=>({y:p.y,draw:()=>player(snapshot.world.map==='town'?{...p,y:p.y+15}:p,now)}));if(m?.hp>0)actors.push({y:m.y,draw:()=>{ellipse(m.x,m.y+12,21,7,'#30594355');ellipse(m.x,m.y-3,m.boss?34:23,m.boss?24:17,m.boss?'#eaae44':'#62dbad');ellipse(m.x-7,m.y-5,3,4,'#244a41');ellipse(m.x+7,m.y-5,3,4,'#244a41');g.fillStyle='#28463c';g.fillRect(m.x-24,m.y-31,48,5);g.fillStyle='#d4f5ac';g.fillRect(m.x-24,m.y-31,48*m.hp/m.maxHP,5);text(m.boss?'ราชาสไลม์':'สไลม์ทดสอบ',m.x,m.y-38);}});actors.sort((a,b)=>a.y-b.y).forEach(a=>a.draw());drawDrops(snapshot.drops);g.restore();}requestAnimationFrame(draw);

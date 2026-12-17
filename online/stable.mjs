@@ -1,3 +1,4 @@
+import {attributes} from './pets.mjs';
 import {emptyBag} from './loot.mjs';
 import {fresh} from './progress.mjs';
 import {DatabaseSync} from 'node:sqlite';
@@ -14,17 +15,18 @@ export function selectPet(p,id,now){
   if(id===null){p.active=null;return true}
   const pet=p.team.find(c=>c.id===id);
   if(!pet || pet.readyAt>now)return false;
-  if(!pet.hp){pet.hp=30;pet.readyAt=0}
+  if(!pet.hp){pet.hp=attributes(pet).maxHP;pet.readyAt=0}
   p.active=pet;
   return true;
 }
 export function fight(p,m,now){
   if(!p.active || !m.hp || now-p.inputAt>450 || now<p.nextHit ||
      Math.hypot(m.x-p.x,m.y-p.y)>95)return false;
-  p.nextHit=now+1200;
-  m.hp=Math.max(0,m.hp-6);
+  const a=attributes(p.active);
+  p.nextHit=now+a.interval;
+  m.hp=Math.max(0,m.hp-a.attack);
   if(m.hp){
-    p.active.hp=Math.max(0,p.active.hp-5);
+    p.active.hp=Math.max(0,p.active.hp-Math.max(1,5-a.defense));
     if(!p.active.hp){
       p.active.readyAt=now+RECOVERY;
       p.active=null;
