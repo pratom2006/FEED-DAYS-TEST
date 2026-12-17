@@ -173,9 +173,10 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
  players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,bag,swingUntil,active,info})=>({level:info.level,pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon:bag.equipped?.weapon?.weapon??"none",attacking:now<swingUntil})),monster:p.map==='town'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}
  return {join,input,tick,state,leave};
 }
-export function createServer(path=':memory:'){
+export function createServer(path=':memory:',initialize){
  const db=storage(path),sessions=new Map(),attempts=new Map();
  const world=createWorld(db.save,Math.random,db.savePair,db.exchange,db);
+ initialize?.(world,db);
  const cleanup=setInterval(()=>{
    const now=Date.now();
    for(const [id,a] of sessions)if(now>a.until)sessions.delete(id);
