@@ -360,3 +360,44 @@ test('two HTTP clients move a crystal through direct trade, a stall and the offl
     assert.equal(saved.load('alice',0).info.gold,40);
   }finally{saved.close()}
 });
+
+test('two HTTP clients whisper, accept friendship, form a party and see a friend go offline',async t=>{
+ const server=createServer();
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+server.address().port;
+ const a=client(base),b=client(base);
+ t.after(async()=>{
+   a.exit.onclick();b.exit.onclick();
+   await new Promise(r=>server.close(r));
+ });
+ const event=value=>({preventDefault(){},submitter:{value}});
+ for(const [c,name] of [[a,'P1hero'],[b,'P2hero']]){
+   c.login.value=name;c.pass.value='demo-only';
+   await c.join.onsubmit(event('register'));
+   await c.grid.children[0].onclick();
+   c.hero.value=name;c.gender.value='หญิง';
+   await c.make.onsubmit(event());
+   await c.grid.children[0].onclick();
+   c.socialPanel.open=true;
+ }
+ const click=(el,title)=>el.children.find(x=>x.textContent===title).onclick();
+ await waitFor(()=>a.localList.children.length===1&&b.localList.children.length===1);
+ click(a.localList.children[0],'กระซิบ');
+ a.chatText.value='สวัสดี <b>เพื่อน</b>';a.chatSend.onclick();
+ await waitFor(()=>b.chatLog.children.length===1);
+ assert.match(b.chatLog.children[0].textContent,/กระซิบจาก P1hero.*<b>เพื่อน<\/b>/);
+ click(a.localList.children[0],'เพิ่มเพื่อน');
+ await waitFor(()=>b.socialRequests.children.length===3);
+ click(b.socialRequests,'รับเพื่อน');
+ await waitFor(()=>a.friendsTitle.textContent==='เพื่อนออนไลน์ 1/1');
+ click(a.partyTools,'สร้างปาร์ตี้');
+ await waitFor(()=>a.partyTools.children.length===2);
+ await sleep(850);
+ click(a.friendsList.children[0],'เชิญเข้าปาร์ตี้');
+ await waitFor(()=>b.socialRequests.children.some(x=>x.textContent==='เข้าร่วม'));
+ click(b.socialRequests,'เข้าร่วม');
+ await waitFor(()=>a.partyTools.children[0].textContent.includes('2/5'));
+ b.exit.onclick();
+ await waitFor(()=>a.friendsTitle.textContent==='เพื่อนออนไลน์ 0/1');
+ assert.match(a.partyTools.children[0].textContent,/1\/5/);
+});

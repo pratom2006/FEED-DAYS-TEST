@@ -607,7 +607,98 @@ function renderTeam(team){
  });
 }
 function reset(){keys.clear();stick={x:0,y:0};pointer=null;$('stick').firstElementChild.style.transform='';attack=false;}
-async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const skill=pendingSkill;pendingSkill=null;const pet=pending,spend=allocation,action=order,trade=tradeOrder,stall=stallOrder;stallOrder=null;tradeOrder=null;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action,skill,trade,stall});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision+'&market='+(market?.revision??-1)+exchangeQuery(),undefined,t);if(run!==epoch)return;snapshot=s;renderSkills(s);inventory(s);progress(s);area(s);renderTrade(s);renderStalls(s);renderExchange(s);renderTeam(s.team);renderPets(s);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
+let socialData=null,socialOrder=null,recipient=null,socialKey='',unread=0,lastChat='';
+const personName=p=>p.name+' · '+p.id.slice(0,6);
+function socialSend(type,args={}){
+ if(socialOrder||!token)return false;
+ socialOrder={type,...args};return true;
+}
+function targetChat(person){
+ recipient=person;
+ $('audience').textContent=person?'กระซิบถึง '+personName(person):'ทุกคนในแผนที่';
+ $('mapChat').hidden=!person;
+}
+$('mapChat').onclick=()=>targetChat(null);
+$('chatSend').onclick=()=>{
+ const text=$('chatText').value.trim();
+ if(text&&socialSend(recipient?'whisper':'map',{peer:recipient?.id,text}))$('chatText').value='';
+};
+$('chatText').onkeydown=e=>{
+ if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('chatSend').onclick()}
+};
+function renderSocial(s){
+ const panel=$('socialPanel');
+ if(s.social)socialData=s.social;
+ const d=socialData;
+ if(!d)return;
+ panel.hidden=false;
+ if($('socialNote').textContent!==s.notice)$('socialNote').textContent=s.notice;
+ const peers=panel.open?s.players.filter(q=>q.id!==s.self):[];
+ const key=[d.rev,panel.open,s.world.map,...peers.map(q=>q.id)].join('/');
+ if(socialKey===key)return;
+ socialKey=key;
+ const tail=d.chat.at(-1);
+ if(tail){
+   const stamp=tail.from.id+'/'+tail.at;
+   if(lastChat!==stamp&&tail.from.id!==s.self)unread++;
+   lastChat=stamp;
+ }
+ if(panel.open)unread=0;
+ const count=d.requests.length+Number(!!d.invite);
+ $('socialTitle').textContent='แชต · เพื่อน · ปาร์ตี้'+(count?' · คำเชิญ '+count:'')+(unread?' · มีข้อความใหม่':'');
+ if(!panel.open)return;
+ targetChat(recipient);
+ function button(host,title,onclick){
+   const b=document.createElement('button');b.textContent=title;b.onclick=onclick;host.appendChild(b);
+ }
+ function line(host,text){
+   const p=document.createElement('span');p.textContent=text;host.appendChild(p);
+ }
+ const requests=$('socialRequests'),party=$('partyTools'),log=$('chatLog');
+ const previousTop=log.scrollTop,nearBottom=log.scrollHeight-previousTop-log.clientHeight<32;
+ for(const el of [requests,party,log,$('friendsList'),$('localList')])el.replaceChildren();
+ for(const m of d.chat){
+   const row=document.createElement('p');
+   if(m.to)row.className='private';
+   const channel=m.to?(m.from.id===s.self?'กระซิบถึง '+personName(m.to):'กระซิบจาก '+personName(m.from)):
+     (m.map==='town'?'เมือง':'ลานฝึก')+' · '+personName(m.from);
+   row.textContent=channel+' › '+m.text;
+   log.appendChild(row);
+ }
+ log.scrollTop=nearBottom||log.children.length===1?log.scrollHeight:previousTop;
+ if(!d.chat.length)log.textContent='ยังไม่มีข้อความ';
+ for(const r of d.requests){
+   line(requests,personName(r.from)+' ขอเป็นเพื่อน');
+   for(const type of ['accept','reject'])button(requests,type==='accept'?'รับเพื่อน':'ปฏิเสธ',
+     ()=>socialSend(type,{peer:r.from.id,key:r.key}));
+ }
+ if(d.invite){
+   line(requests,personName(d.invite.from)+' เชิญเข้าปาร์ตี้');
+   for(const type of ['join','decline'])button(requests,type==='join'?'เข้าร่วม':'ปฏิเสธ',()=>socialSend(type,{key:d.invite.key}));
+ }
+ if(d.party){
+   line(party,'ปาร์ตี้ '+d.party.members.length+'/'+d.party.limit+' · '+d.party.members.map(x=>(x.id===d.party.leader?'★ ':'')+x.name).join(' / '));
+   button(party,'ออกจากปาร์ตี้',()=>socialSend('leave'));
+ }else button(party,'สร้างปาร์ตี้',()=>socialSend('create'));
+ function row(host,q,friend,online){
+   const el=document.createElement('div');el.className='bagTools';host.appendChild(el);
+   line(el,personName(q)+(friend?(online?' · ออนไลน์':' · ออฟไลน์'):''));
+   if(online){
+     button(el,'กระซิบ',()=>{targetChat(q);$('chatText').focus()});
+     if(d.party?.leader===s.self&&!d.party.members.some(x=>x.id===q.id))
+       button(el,'เชิญเข้าปาร์ตี้',()=>socialSend('invite',{peer:q.id}));
+   }
+   if(friend)button(el,'ลบเพื่อน',()=>{
+     if(window.confirm('ลบ '+personName(q)+' ออกจากรายชื่อเพื่อน?'))socialSend('unfriend',{peer:q.id});
+   });
+   else if(!d.friends.some(x=>x.id===q.id))button(el,'เพิ่มเพื่อน',()=>socialSend('friend',{peer:q.id}));
+ }
+ $('friendsTitle').textContent='เพื่อนออนไลน์ '+d.friends.filter(x=>x.online).length+'/'+d.friends.length;
+ for(const q of d.friends)row($('friendsList'),q,true,q.online);
+ for(const q of peers)row($('localList'),q,false,true);
+ if(!peers.length)$('localList').textContent='ยังไม่มีผู้เล่นคนอื่นในแผนที่';
+}
+async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const skill=pendingSkill;pendingSkill=null;const pet=pending,spend=allocation,action=order,trade=tradeOrder,stall=stallOrder,social=socialOrder;socialOrder=null;stallOrder=null;tradeOrder=null;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action,skill,trade,stall,social});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision+'&market='+(market?.revision??-1)+exchangeQuery()+'&social='+(socialData?.rev??-1),undefined,t);if(run!==epoch)return;snapshot=s;renderSkills(s);inventory(s);progress(s);area(s);renderSocial(s);renderTrade(s);renderStalls(s);renderExchange(s);renderTeam(s.team);renderPets(s);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
 function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);snapshot=null;travel=undefined;allocation=undefined;
  $('panel').open=false;
  $('petTools').hidden=true;$('claim').hidden=true;
@@ -616,6 +707,9 @@ function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer
  $('spellbook').open=false;
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
+ socialData=socialOrder=recipient=null;socialKey=lastChat='';unread=0;
+ $('socialPanel').open=false;$('socialPanel').hidden=true;$('chatText').value='';
+ for(const id of ['chatLog','friendsList','localList','partyTools','socialRequests','audience','socialNote'])$(id).replaceChildren();
  exchangeData=null;exKey='';exPage=0;$('exchange').open=$('exOwn').open=false;
  $('exPrice').value=$('exQuery').value='';$('exTier').value='0';
  for(const id of ['exOffers','exMine','exSelected','exCount','exGold'])$(id).replaceChildren();

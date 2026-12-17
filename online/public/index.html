@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 1.3</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 1.4</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
 <input id="login" placeholder="ID ผู้เล่น" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="username">
 <input type="password" id="pass" required minlength="8" maxlength="128" placeholder="รหัสทดสอบ" autocomplete="off">
 <button value="login">เข้าสู่ระบบ</button><button value="register" class="quiet">สมัครบัญชี</button></form>
@@ -7,6 +7,16 @@
 <form id="make" hidden><input id="hero" required maxlength="18" placeholder="ชื่อตัวละคร"><select id="gender"><option>หญิง</option><option>ชาย</option></select><button>สร้างตัวละคร</button></form>
 <button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></section><section id="game" hidden><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span></div>
 <div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div id="notice" role="status"></div>
+<details hidden id="socialPanel"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
+<div id="socialNote" role="status"></div>
+<div id="socialRequests" class="bagTools"></div>
+<div id="chatLog" role="log"></div>
+<div class="bagTools"><strong id="audience"></strong><button id="mapChat">กลับแชตแผนที่</button></div>
+<div class="bagTools"><input id="chatText" maxlength="160" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" autocomplete="off"><button id="chatSend">ส่ง</button></div>
+<div id="partyTools" class="bagTools"></div>
+<details><summary id="friendsTitle">เพื่อน</summary><div id="friendsList"></div></details>
+<details><summary>ผู้เล่นในแผนที่ · เลือกคนเพื่อกระซิบหรือเชิญ</summary><div id="localList"></div></details>
+</details>
 <details hidden id="exchange"><summary>ตลาดกลาง · ฝากขายออฟไลน์</summary>
 <div id="exNotice" role="status"></div><p id="exGold"></p>
 <details id="exOwn"><summary id="exCount">สินค้าของฉันและเงินรอรับ</summary>

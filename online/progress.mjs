@@ -21,9 +21,9 @@ export function spend(info,key){
   if(key==='INT')info.mp+=3;
   return true;
 }
-export function reward(info){
-  info.xp+=rules.xp;
-  info.gold+=rules.gold;
+export function reward(info,xp=rules.xp,gold=rules.gold){
+  info.xp+=xp;
+  info.gold+=gold;
   const {goal,maxHP,maxMP}=derived(info);
   if(info.xp<goal)return false;
   info.xp-=goal;

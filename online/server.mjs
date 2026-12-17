@@ -1,3 +1,4 @@
+import {community} from './social.mjs';
 import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
 import {train,petView} from './pets.mjs';
@@ -22,32 +23,56 @@ import {resolve} from 'node:path';
 export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:95,monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
-export function createWorld(save=()=>{},random=Math.random,savePair,exchange){
+export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db){
+ const social=community(notice,db?.contacts);
  const market=stalls(notice,savePair);
  const loot=createLoot(save,random,market);
  const players=new Map(); const monster={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  const trades=trading(players,notice,savePair,market.open);
  function leave(token){
+   social.leave(players.get(token));
    market.close(players.get(token));
    trades.close(players.get(token),Date.now());
    return players.delete(token);
  }
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
-const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);return {token,id:p.id};}
+const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);social.join(p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  function finish(p,now){
    monster.reviveAt=now+CONFIG.respawnMs;
    train(p.active,monster.boss);
    monster.count=monster.boss?0:monster.count+1;
-   const up=reward(p.info);
+   const members=social.recipients(p,monster,now);
+   const share=Math.floor(rules.xp/members.length);
+   const drafts=members.map(q=>{
+     const xp=share+(q===p?rules.xp%members.length:0);
+     const info={...q.info};
+     const up=reward(info,xp,q===p?rules.gold:0);
+     return {...q,info,xp,up};
+   });
+   try{
+     if(db?.saveGroup&&members.length>1)db.saveGroup(...drafts);
+     else for(const draft of drafts)save(draft);
+   }catch{
+     for(const q of members)notice(q,now,'บันทึกรางวัลไม่ได้');
+     return;
+   }
    const item=loot.drop(p,monster,now);
-   notice(p,now,(up?'เลเวลขึ้น! +10 แต้ม · ':'')+'+'+rules.xp+' EXP · +'+rules.gold+' Gold'+(item?' · ดรอป '+item:''));
+   drafts.forEach(({info,xp,up},i)=>{
+     const q=members[i];q.info=info;
+     notice(q,now,(up?'เลเวลขึ้น! +10 แต้ม · ':'')+'+'+xp+' EXP'+
+       (q===p?' · +'+rules.gold+' Gold'+(item?' · ดรอป '+item:''):' · ปาร์ตี้'));
+   });
  }
  function get(token){return players.get(token);}
  function input(token,cmd,now=Date.now()){
-  const p=get(token); if(!p)return false; market.check(p,now);trades.check(p,now);p.lastSeen=now;
+  const p=get(token); if(!p)return false; social.check(p,now,true);market.check(p,now);trades.check(p,now);p.lastSeen=now;
   if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
+  if(cmd.social){
+    const msg=social.action(p,cmd.social,now);
+    if(msg)notice(p,now,msg);
+  }
   if(cmd.stall){
     let msg;
     if(trades.check(p,now))msg='จบการแลกเปลี่ยนก่อนใช้ร้านค้า';
@@ -88,7 +113,7 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
       const result=cast(p,monster,action,now);
       if(result.kill)finish(p,now);
       else notice(p,now,result.error??result.message);
-      if(!result.error)save(p);
+      if(!result.error&&!result.kill)save(p);
     }
     return true;
   }
@@ -110,13 +135,13 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
         notice(p,now,'พ่ายแพ้ · กลับเมืองโดยไม่เสีย EXP');
       }
     }
-    save(p);
+    if(monster.hp)save(p);
   }
   return true;
  }
  function tick(now=Date.now()){
   loot.expire(now);
-  for(const [token,p] of players){market.check(p,now);trades.check(p,now);if(now-p.lastSeen>CONFIG.sessionMs){players.delete(token);continue;}
+  for(const [token,p] of players){social.check(p,now);market.check(p,now);trades.check(p,now);if(now-p.lastSeen>CONFIG.sessionMs){leave(token);continue;}
    if(now-p.inputAt>CONFIG.inputTimeout){p.vx=0;p.vy=0;}
    if(p.map==='town'){
      const step=CONFIG.speed*CONFIG.tickMs/1000;
@@ -131,7 +156,7 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
    }
    if(fight(p,monster,now)){
      if(!monster.hp)finish(p,now);
-     save(p);
+     else save(p);
    }
   }
   if(monster.hp===0&&now>=monster.reviveAt){
@@ -140,7 +165,7 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;return {self:p.id,exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;return {self:p.id,social:social.view(p,params?.get('social')),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...combat(p)},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
@@ -150,7 +175,7 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
 }
 export function createServer(path=':memory:'){
  const db=storage(path),sessions=new Map(),attempts=new Map();
- const world=createWorld(db.save,Math.random,db.savePair,db.exchange);
+ const world=createWorld(db.save,Math.random,db.savePair,db.exchange,db);
  const cleanup=setInterval(()=>{
    const now=Date.now();
    for(const [id,a] of sessions)if(now>a.until)sessions.delete(id);

@@ -105,3 +105,14 @@ summary{cursor:pointer;padding:10px 0}
 #exOffers,#exMine{max-height:275px;overflow:auto;overscroll-behavior:contain}
 #exOffers button,#exMine button{display:block;text-align:left;width:100%;margin:6px 0;background:#214b55;color:#ecfffa;border:1px solid #52898b}
 #exMine .paid{color:#ffda94}
+
+#socialPanel{background:#153540;border:1px solid #537974;border-radius:12px;padding:8px 12px;margin:8px 0}
+#socialPanel summary{padding:8px 0;color:#a6f3d7;cursor:pointer}
+#socialPanel .bagTools{margin:6px 0;gap:6px}
+#socialPanel button{white-space:normal;height:auto}
+#socialNote,#audience,#chatLog .private{color:#ffda94}
+#chatLog,#socialRequests,#localList,#friendsList{max-height:205px;overflow:auto;overscroll-behavior:contain}
+#chatLog{background:#102731;padding:8px;border-radius:8px;font-size:14px;overflow-wrap:anywhere}
+#chatLog p{margin:4px}
+#chatText{flex:1;width:0;min-width:100px;font-size:16px}
+#partyTools,#localList .bagTools,#friendsList .bagTools{border-top:1px solid #437170;padding-top:6px}

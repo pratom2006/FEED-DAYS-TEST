@@ -1,3 +1,4 @@
+import {contacts} from './social.mjs';
 import {exchange} from './exchange.mjs';
 import {attributes} from './pets.mjs';
 import {emptyBag} from './loot.mjs';
@@ -54,7 +55,19 @@ export function storage(path){
     if(result.changes!==1)throw Error('Missing hero');
     return result;
   }
+  function saveGroup(...members){
+    if(new Set(members.map(p=>p.id)).size!==members.length)throw Error('Duplicate hero');
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      for(const hero of members)write(hero);
+      db.exec('COMMIT');
+    }catch(error){
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
   return {
+    contacts:contacts(db),saveGroup,
     async auth({login,password},register){
       if(typeof login!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(login)||
         typeof password!=='string'||password.length<8||password.length>128)return null;
@@ -79,17 +92,7 @@ export function storage(path){
     },
     exchange:exchange(db,write),
     save:write,
-    savePair(a,b){
-      if(a.id===b.id)throw Error('Duplicate hero');
-      db.exec('BEGIN IMMEDIATE');
-      try{
-        write(a);write(b);
-        db.exec('COMMIT');
-      }catch(error){
-        db.exec('ROLLBACK');
-        throw error;
-      }
-    },
+    savePair:saveGroup,
     close:()=>db.close()
   };
 }
