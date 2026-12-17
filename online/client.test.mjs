@@ -6,7 +6,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {createServer} from './server.mjs';
 
 // Minimal DOM harness, using the unmodified client and real HTTP handlers.
-function client(base){
+function client(base,inspect){
   function element(){
     return {style:{},children:[],append(b){this.children.push(b)},
       appendChild(b){this.append(b);return b},replaceChildren(){this.children=[]},
@@ -20,6 +20,7 @@ function client(base){
   const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,
     requestAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
   vm.runInNewContext(readFileSync('public/game.js','utf8'),context);
+  inspect?.(context);
   return els;
 }
 async function waitFor(fn){
@@ -210,4 +211,30 @@ test('claim a ready egg, summon dragon and equip pet weapon through client contr
  assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
  c['pet-weapon'].onclick();
  await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+});
+
+test('smith shows cost and risk, cancellation sends nothing, confirmation targets chosen duplicate',()=>{
+  let context;
+  const els=client('',ctx=>context=ctx);
+  const gear={name:'ดาบไม้',tier:1,slot:'weapon',plus:5,total:{atk:8,def:0},
+    offers:{upgrade:{gold:60,chance:80},star:{gold:15,chance:100}}};
+  context.state={world:{map:'town'},progress:{gold:200},bagVersion:3,drops:[],
+    bag:{slots:[{...gear,id:'main'},{...gear,id:'copy'},{name:'ผลึกน้ำค้าง'}]}};
+  const run=src=>vm.runInNewContext(src,context);
+  run('snapshot=state;inventory(state)');
+  els.bagSlots.children[0].onclick();
+  assert.equal(els.smith.hidden,false);
+  const buttons=els.forgeTools.children.filter(b=>b.onclick);
+  let prompt;
+  context.window.confirm=text=>{prompt=text;return false};
+  buttons[0].onclick();
+  assert.match(prompt,/60 Gold.*80%/);
+  assert.match(prompt,/เสียของหลัก/);
+  assert.equal(run('order'),null);
+  context.window.confirm=()=>true;
+  buttons[1].onclick();
+  assert.deepEqual(JSON.parse(run('JSON.stringify(order)')),
+    {type:'forge',mode:'star',from:0,id:'main',material:'copy',version:3});
+  run("state.world.map='field';area(state)");
+  assert.equal(els.smith.hidden,true);
 });

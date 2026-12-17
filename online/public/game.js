@@ -100,7 +100,59 @@ $('move').onclick=()=>{moving=!moving;paintBag()};
 const parts={weapon:'อาวุธ',head:'หมวก',armor:'เกราะ',arms:'แขน',pants:'กางเกง',feet:'รองเท้า',neck:'สร้อย',ring:'แหวน',cape:'ผ้าคลุม',wings:'ปีก'};
 const rarity=['','ทั่วไป','พิเศษ','หายาก','มหากาพย์','ตำนาน'];
 let worn=null;
+function affixText(a){
+ return (a.stat==='atk'?'โจมตี':'ป้องกัน')+' +'+a.value;
+}
+function renderSmith(it){
+ const box=$('forgeTools');
+ box.replaceChildren();
+ if(!it?.offers||moving){$('smith').open=false;return}
+ const line=text=>{
+   const p=document.createElement('p');p.textContent=text;box.appendChild(p);
+ };
+ const button=(text,onclick)=>{
+   const b=document.createElement('button');b.textContent=text;b.onclick=onclick;box.appendChild(b);
+ };
+ const {upgrade,star,reroll}=it.offers;
+ const from=selected,version=revision;
+ function offer(mode,label,q,risk,options={},available=true){
+   const cost=q.gold+(options.lock!=null?q.lockCost:0);
+   const title=label+' · '+cost+' Gold · สำเร็จ '+q.chance+'%';
+   button(title,()=>{
+     if(order||version!==revision||selected!==from)return;
+     const message=['ช่อง '+(from+1)+' '+describe(it),title,risk,'ยืนยันดำเนินการ?'].join('\n');
+     if(window.confirm(message))enqueue({type:'forge',mode,from,id:it.id,...options});
+   });
+   box.children[box.children.length-1].disabled=!available||snapshot.progress.gold<cost;
+ }
+ line('มี '+snapshot.progress.gold+' Gold · แต่ละขั้นและดาวเพิ่มค่าหลัก 1 หน่วย');
+ if(upgrade){
+   const count=bag.slots.filter(x=>x?.name==='ผลึกน้ำค้าง').length;
+   const risk='ใช้ผลึกน้ำค้าง 1 ชิ้น'+(upgrade.chance<100?' · หากพลาดจะเสียของหลักพร้อมดาว ผลึก และ Gold':'');
+   line(risk+' (มี '+count+') · +7 ได้คุณสมบัติ 2 ช่อง');
+   offer('upgrade','ตีบวก → +'+((it.plus??0)+1),upgrade,risk,{},count>0);
+ }else line('ตีบวกเต็มแล้ว');
+ if(reroll){
+   line('สุ่มเฉพาะคุณสมบัติทั่วไป ค่าที่ไม่ได้ล็อกอาจลดลง');
+   const risk='คงระดับ ดาว และเอฟเฟกต์พิเศษไว้';
+   offer('reroll','สุ่มทั้งสองช่อง',reroll,risk);
+   it.affixes.forEach((a,lock)=>offer('reroll','ล็อกช่อง '+(lock+1)+' '+affixText(a)+' แล้วสุ่มอีกช่อง',reroll,risk,{lock}));
+ }
+ if(star){
+   line('เพิ่มดาว → ★'+((it.stars??0)+1)+' · เลือกของชื่อและความหายากเดียวกันที่จะเสีย แม้พลาดก็เสียชิ้นนี้และ Gold แต่ของหลักยังอยู่');
+   let found=false;
+   bag.slots.forEach((x,i)=>{
+     if(!x||x.id===it.id||x.slot!==it.slot||x.name!==it.name||x.tier!==it.tier)return;
+     found=true;
+     offer('star','ใช้ช่อง '+(i+1)+' '+describe(x),star,'ชิ้นที่เลือกเป็นวัตถุดิบและ Gold จะถูกใช้เสมอ หากพลาดของหลักและดาวยังอยู่',{material:x.id});
+   });
+   if(!found)line('ยังไม่มีชิ้นที่ใช้เพิ่มดาวได้');
+ }else line('ดาวเต็มแล้ว');
+}
 function describe(it){
+ if(it.total)return it.name+' +'+(it.plus??0)+' ★'+(it.stars??0)+' · '+rarity[it.tier]+
+   ' · โจมตี '+it.total.atk+' ป้องกัน '+it.total.def+
+   (it.affixes?' · '+it.affixes.map(affixText).join(' / '):'');
  if(it.egg)return it.name+' · ฟัก '+it.minutes+' นาที';
  if(it.petSlot)return it.name+' · '+({weapon:'โจมตี +3',armor:'ป้องกัน +2',charm:'โจมตีเร็วขึ้น'})[it.petSlot];
  if(it.skill)return it.name+' · '+it.category+(snapshot?.skills.known.some(k=>k.key===it.skill)?' · ตำราซ้ำ +5 EXP':'');
@@ -142,6 +194,8 @@ function paintBag(){
  $('auto').checked=bag.auto;
  $('petFilter').value=String(bag.petMin??0);
  renderGear();
+ renderSmith(item);
+ $('smith').hidden=snapshot?.world.map!=='town'||!item?.offers||moving;
  $('use').hidden=!(item?.heal||item?.skill||item?.egg||item?.petSlot)||moving;
  $('use').textContent=item?.egg?'เริ่มฟัก':item?.petSlot?'สวมให้สัตว์ที่เรียก':item?.skill?(snapshot?.skills.known.some(k=>k.key===item.skill)?'เพิ่ม EXP':'เรียน'):'ใช้ยา';
  $('move').hidden=!item;
@@ -220,6 +274,7 @@ $('travel').onclick=()=>{
 };
 function area(s){
  const inTown=s.world.map==='town';
+ $('smith').hidden=!inTown||!bag?.slots[selected]?.offers||moving;
  $('area').textContent=inTown?'เมือง':'ลานฝึก';
  $('attack').disabled=inTown;
  $('travel').textContent=inTown?'ไปลานฝึก':'กลับเมือง';

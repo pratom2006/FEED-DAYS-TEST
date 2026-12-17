@@ -1,6 +1,7 @@
 import {egg,petGear,petAction} from './pets.mjs';
 import {scroll,study} from './skills.mjs';
-import {rollGear} from './gear.mjs';
+import {forge,offers} from './forge.mjs';
+import {rollGear,gearStats} from './gear.mjs';
 import {randomUUID} from 'node:crypto';
 import {derived} from './progress.mjs';
 
@@ -39,7 +40,12 @@ export function createLoot(save,random=Math.random){
         locked:p.id!==d.owner&&now<d.unlock,near:allowed(p,d,now)});
     }
     const result={drops,bagVersion:p.bagVersion};
-    if(version!==String(p.bagVersion))result.bag=structuredClone(p.bag);
+    if(version!==String(p.bagVersion)){
+      result.bag=structuredClone(p.bag);
+      for(const it of result.bag.slots)if(it?.slot)it.offers=offers(it);
+      for(const it of [...result.bag.slots,...Object.values(result.bag.equipped??{})])
+        if(it?.slot)it.total=gearStats(it);
+    }
     return result;
   }
   function action(p,cmd,now){
@@ -83,7 +89,12 @@ export function createLoot(save,random=Math.random){
       }else{
         const {from,to}=cmd;
         if(!valid(from)||!slots[from]||slots[from].id!==cmd.id)return;
-        if(cmd.type==='equip'&&slots[from].slot){
+        if(cmd.type==='forge'){
+          if(p.map!=='town')return 'กลับเมืองเพื่อใช้ร้านช่าง';
+          const result=forge(slots,info,cmd,random);
+          if(!result||result.error)return result?.error;
+          ({info,message}=result);
+        }else if(cmd.type==='equip'&&slots[from].slot){
           const next=slots[from];
           slots[from]=equipped[next.slot]??null;
           equipped[next.slot]=next;
