@@ -1,3 +1,4 @@
+import {rules,fresh,derived,spend,reward} from './progress.mjs';
 import {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide} from './town.mjs';
 function place(p,map,players){
  const offsets=[0,-52,52,-26,26];
@@ -12,18 +13,25 @@ import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:95,attackCooldown:600,monsterHP:60,damage:10,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
+export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:95,monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
 export function createWorld(save=()=>{}){
  const players=new Map(); const monster={x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)players.delete(key);
-const token=randomUUID();const p={id:hero?.id??randomUUID(),team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,weapon:'sword',lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);return {token,id:p.id};}
+const token=randomUUID();const p={id:hero?.id??randomUUID(),info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,weapon:'sword',lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);return {token,id:p.id};}
+ function notice(p,now,text){p.message={until:now+3000,text}}
+ function finish(p,now){
+   monster.reviveAt=now+CONFIG.respawnMs;
+   const up=reward(p.info);
+   notice(p,now,(up?'เลเวลขึ้น! +10 แต้ม · ':'')+'+'+rules.xp+' EXP · +'+rules.gold+' Gold');
+ }
  function get(token){return players.get(token);}
  function input(token,cmd,now=Date.now()){
   const p=get(token); if(!p)return false; p.lastSeen=now;
   if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
+  if(spend(p.info,cmd.spend))save(p);
   if(Object.hasOwn(cmd,'pet') && selectPet(p,cmd.pet,now))save(p);
   if(['town','field'].includes(cmd.travel)&&cmd.travel!==p.map){
     place(p,cmd.travel,players);
@@ -33,8 +41,26 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),team:hero?.team??dem
   p.vx=x;p.vy=y;p.inputAt=now;
   if(x||y){const a=Math.round(Math.atan2(y,x)/(Math.PI/4))*Math.PI/4;p.dx=Math.round(Math.cos(a)*1000)/1000;p.dy=Math.round(Math.sin(a)*1000)/1000;}
   if(['sword','staff','none'].includes(cmd.weapon))p.weapon=cmd.weapon;
-  if(p.map==='field'&&cmd.attack===true&&now-p.attackAt>=CONFIG.attackCooldown){p.attackAt=now;
-   if(monster.hp>0&&Math.hypot(monster.x-p.x,monster.y-p.y)<=CONFIG.attackRange){monster.hp=Math.max(0,monster.hp-CONFIG.damage);if(!monster.hp)monster.reviveAt=now+CONFIG.respawnMs;}}
+  if(p.map==='field' && cmd.attack===true && monster.hp>0 && now>=p.attackAt &&
+     Math.hypot(monster.x-p.x,monster.y-p.y)<=CONFIG.attackRange){
+    const stats=derived(p.info,p.weapon);
+    p.attackAt=now+stats.cooldown;
+    p.swingUntil=now+240;
+    const critical=Math.random()<stats.crit;
+    const damage=Math.min(monster.hp,stats.power*(critical?2:1));
+    monster.hp-=damage;
+    if(!monster.hp)finish(p,now);
+    else{
+      p.info.hp-=rules.counter;
+      notice(p,now,(critical?'คริติคอล! ':'')+'โจมตี '+damage+' · เสีย '+rules.counter+' HP');
+      if(p.info.hp<=0){
+        place(p,'town',players);
+        p.info.hp=stats.maxHP;
+        notice(p,now,'พ่ายแพ้ · กลับเมืองโดยไม่เสีย EXP');
+      }
+    }
+    save(p);
+  }
   return true;
  }
  function tick(now=Date.now()){
@@ -47,14 +73,17 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),team:hero?.team??dem
    }
    p.x=clamp(p.x+p.vx*CONFIG.speed*CONFIG.tickMs/1000,22,CONFIG.width-22);p.y=clamp(p.y+p.vy*CONFIG.speed*CONFIG.tickMs/1000,22,CONFIG.height-22);
    if(fight(p,monster,now)){
-     if(!monster.hp)monster.reviveAt=now+CONFIG.respawnMs;
+     if(!monster.hp)finish(p,now);
      save(p);
    }
   }
   if(monster.hp===0&&now>=monster.reviveAt){monster.hp=monster.maxHP;monster.reviveAt=0;}
  }
- function state(token,now=Date.now()){const p=get(token);if(!p)return null;p.lastSeen=now;return {self:p.id,team:p.team.map(({id,name,hp,readyAt})=>({id,name,hp:readyAt&&readyAt<=now?30:hp,wait:Math.max(0,Math.ceil((readyAt-now)/1000)),active:p.active?.id===id})),world:p.map==='town'?{map:p.map,width:FD_TOWN_W,height:FD_TOWN_H}:{map:p.map,width:CONFIG.width,height:CONFIG.height},
- players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,weapon,attackAt,active})=>({pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon,attacking:now-attackAt<240})),monster:p.map==='town'?null:{x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}
+ function state(token,now=Date.now()){const p=get(token);if(!p)return null;p.lastSeen=now;return {self:p.id,
+ progress:{...p.info,stats:{...p.info.stats},...derived(p.info,p.weapon)},
+ notice:p.message?.until>now?p.message.text:'',
+ team:p.team.map(({id,name,hp,readyAt})=>({id,name,hp:readyAt&&readyAt<=now?30:hp,wait:Math.max(0,Math.ceil((readyAt-now)/1000)),active:p.active?.id===id})),world:p.map==='town'?{map:p.map,width:FD_TOWN_W,height:FD_TOWN_H}:{map:p.map,width:CONFIG.width,height:CONFIG.height},
+ players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,weapon,swingUntil,active,info})=>({level:info.level,pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon,attacking:now<swingUntil})),monster:p.map==='town'?null:{x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}
  return {join,input,tick,state,leave:token=>players.delete(token)};
 }
 export function createServer(path=':memory:'){

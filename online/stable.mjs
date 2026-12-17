@@ -1,3 +1,4 @@
+import {fresh} from './progress.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID, randomBytes, scrypt, timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
@@ -37,7 +38,10 @@ export function storage(path){
     slot INTEGER CHECK(slot BETWEEN 0 AND 5),name TEXT,gender TEXT,team TEXT,
     UNIQUE(login,slot));`);
   const sql=q=>db.prepare(q);
-  const save=sql('UPDATE heroes SET team=? WHERE id=?');
+  if(!sql('PRAGMA table_info(heroes)').all().some(c=>c.name==='progress')){
+    db.exec('ALTER TABLE heroes ADD COLUMN progress TEXT');
+  }
+  const save=sql('UPDATE heroes SET team=?,progress=? WHERE id=?');
   return {
     async auth({login,password},register){
       if(typeof login!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(login)||
@@ -53,15 +57,15 @@ export function storage(path){
     create(login,{slot,name,gender}){
       if(!Number.isInteger(slot)||slot<0||slot>5||typeof name!=='string'||
         !/^[\p{L}\p{M}\p{N}_]{1,18}$/u.test(name)||!['หญิง','ชาย'].includes(gender))return false;
-      return sql('INSERT OR IGNORE INTO heroes VALUES(?,?,?,?,?,?)')
+      return sql('INSERT OR IGNORE INTO heroes(id,login,slot,name,gender,team) VALUES(?,?,?,?,?,?)')
         .run(randomUUID(),login,slot,name,gender,JSON.stringify(demoTeam())).changes===1;
     },
     load(login,slot){
       if(!Number.isInteger(slot))return;
       const row=sql('SELECT * FROM heroes WHERE login=? AND slot=?').get(login,slot);
-      if(row)return {...row,team:JSON.parse(row.team)};
+      if(row)return {...row,team:JSON.parse(row.team),info:row.progress?JSON.parse(row.progress):fresh()};
     },
-    save:p=>save.run(JSON.stringify(p.team),p.id),
+    save:p=>save.run(JSON.stringify(p.team),JSON.stringify(p.info),p.id),
     close:()=>db.close()
   };
 }

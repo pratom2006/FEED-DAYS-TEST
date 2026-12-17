@@ -6,3 +6,13 @@ button[aria-pressed=true]{background:#b7f2dc;color:#113336}
 button:disabled{opacity:.6}#error{color:#ffc39c}
 select{font:inherit;border-radius:10px;padding:8px}#back{margin-top:16px}
 @media(max-width:600px){#grid{grid-template-columns:1fr 1fr}main{padding:8px}#lobby{padding:18px 10px}h1{font-size:20px}#team button{font-size:12px}}
+#vitals{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:14px;font-variant-numeric:tabular-nums}
+#health{color:#ffa6a6}#mana{color:#94d6ff}#xp,#level{color:#92ebc7}#gold,#notice{color:#ffda8b}
+#notice{min-height:24px;font-size:14px;margin:4px 0}
+#panel{background:#17333c;border-radius:12px;padding:0 12px}
+summary{cursor:pointer;padding:10px 0}
+#attributes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+#attributes button{font-size:13px;padding:8px;min-height:44px}
+#attributes button:disabled{opacity:.78}
+#power{font-size:13px;padding-bottom:12px}
+@media(max-width:550px){#vitals{font-size:12px;gap:4px 10px}.hud{gap:3px;top:4px;left:4px}.hud span{font-size:11px;padding:4px}#who{max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}

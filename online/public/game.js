@@ -3,7 +3,27 @@ for(let i=1;i<=8;i++){const s=document.createElement('span');s.textContent=i+' �
 async function api(path,body,auth=token){const r=await fetch(path,body===undefined?{headers:{Authorization:'Bearer '+auth}}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(String(r.status));return r.json();}
 const town=document.createElement('img');
 town.src='/town.webp';
-let travel;
+let travel,allocation;
+const labelsByKey={STR:'ดาบ / มือเปล่า',VIT:'พลังชีวิต',AGI:'ความเร็วโจมตี',DEX:'พลังโจมตีทุก 2 แต้ม',INT:'ไม้เท้า / MP',LUX:'โอกาสคริติคอล'};
+function progress(s){
+ const v=s.progress;
+ const values={
+   level:'Lv. '+v.level,health:'HP '+v.hp+'/'+v.maxHP,mana:'MP '+v.mp+'/'+v.maxMP,
+   xp:'EXP '+v.xp+'/'+v.goal,gold:v.gold+' Gold',notice:s.notice,
+   points:'สเตตัส · เหลือ '+v.points+' แต้ม',
+   power:'โจมตี '+v.power+' · ทุก '+(v.cooldown/1000).toFixed(2)+' วินาที · คริติคอล '+(100*v.crit).toFixed(1)+'%'
+ };
+ for(const [id,value] of Object.entries(values)){
+   if($(id).textContent!==value)$(id).textContent=value;
+ }
+ Object.entries(labelsByKey).forEach(([key,label],i)=>{
+   const b=$('attributes').children[i]||$('attributes').appendChild(document.createElement('button'));
+   const title=key+' '+v.stats[key]+'  +  '+label;
+   if(b.textContent!==title)b.textContent=title;
+   b.disabled=!v.points||!!allocation;
+   b.onclick=()=>{if(!allocation&&snapshot?.progress.points)allocation=key};
+ });
+}
 $('travel').onclick=()=>{
  if(!snapshot)return;
  travel=snapshot.world.map==='town'?'field':'town';
@@ -76,8 +96,11 @@ function renderTeam(team){
  });
 }
 function reset(){keys.clear();stick={x:0,y:0};pointer=null;$('stick').firstElementChild.style.transform='';attack=false;}
-async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const pet=pending;await api('/api/input',{token:t,seq:seq++,x,y,weapon,attack:a,pet,travel});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state',undefined,t);if(run!==epoch)return;snapshot=s;area(s);renderTeam(s.team);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
-function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);snapshot=null;travel=undefined;reset();lobby();$('game').hidden=true;$('lobby').hidden=false;$('status').textContent='ยังไม่เชื่อมต่อ';if(send&&t)api('/api/leave',{token:t}).catch(()=>{});}
+async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const pet=pending,spend=allocation;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,weapon,attack:a,pet,travel,spend});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state',undefined,t);if(run!==epoch)return;snapshot=s;progress(s);area(s);renderTeam(s.team);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
+function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);snapshot=null;travel=undefined;allocation=undefined;
+ $('panel').open=false;
+ for(const id of ['who','count','area','level','health','mana','gold','xp','notice','power','points'])$(id).textContent='';
+ $('attributes').replaceChildren();reset();lobby();$('game').hidden=true;$('lobby').hidden=false;$('status').textContent='ยังไม่เชื่อมต่อ';if(send&&t)api('/api/leave',{token:t}).catch(()=>{});}
 $('exit').onclick=()=>exit();function cycle(){weapon=weapons[(weapons.indexOf(weapon)+1)%weapons.length];$('weapon').textContent='อาวุธ: '+labels[weapon];}$('weapon').onclick=cycle;$('attack').onclick=()=>attack=true;
 window.addEventListener('keydown',e=>{if(!token)return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)cycle();}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
 const joystick=$('stick');function move(e){const r=joystick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/32,y=(e.clientY-r.top-r.height/2)/32;const n=Math.max(1,Math.hypot(x,y));stick={x:x/n,y:y/n};joystick.firstElementChild.style.transform=`translate(${stick.x*29}px,${stick.y*29}px)`;}joystick.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;joystick.setPointerCapture(pointer);move(e);};joystick.onpointermove=e=>{if(e.pointerId===pointer)move(e);};function stop(e){if(e.pointerId===pointer){pointer=null;stick={x:0,y:0};joystick.firstElementChild.style.transform='';}}joystick.onpointerup=stop;joystick.onpointercancel=stop;joystick.onlostpointercapture=stop;
@@ -89,7 +112,7 @@ function player(p,now){let {x,y,dx,dy}=p;if(p.pet){
  g.font='28px system-ui';g.textAlign='center';
  g.fillText(mount?'🐎':p.pet==='หมาป่า'?'🐺':'🦊',px,y+16);
  if(mount)y-=14;
-}const bob=p.moving?Math.sin(now/85)*2:0;ellipse(x,y+12,18,7,'#204c394d');line(x-5,y+3,x-7+bob,y+15,7,'#374852');line(x+5,y+3,x+7-bob,y+15,7,'#374852');ellipse(x,y-5,12,15,p.id===snapshot.self?'#e9fbff':'#edc38a');const drawWeapon=()=>{if(p.weapon==='none')return;const a=Math.atan2(dy,dx)+(p.attacking?Math.sin(now/60)*0.65:0);const hx=x+Math.cos(a)*13,hy=y+Math.sin(a)*10-5;line(x,y-6,hx,hy,6,'#f4c8a1');line(hx,hy,hx+Math.cos(a)*27,hy+Math.sin(a)*27,p.weapon==='staff'?5:7,p.weapon==='staff'?'#a47b50':'#d7eff4');if(p.weapon==='staff')ellipse(hx+Math.cos(a)*27,hy+Math.sin(a)*27,5,5,'#91f5ff');};if(dy<0)drawWeapon();ellipse(x,y-22+bob,15,15,'#78553d');ellipse(x+dx*4,y-19+bob+dy*2,12,11,'#f4c8a1');if(dy>=-.4){ellipse(x+dx*5-4,y-20+bob,1.5,2,'#263841');ellipse(x+dx*5+4,y-20+bob,1.5,2,'#263841');}if(dy>=0)drawWeapon();text(p.name,x,y-43,p.id===snapshot.self?'#c5ffff':'#fff');}
+}const bob=p.moving?Math.sin(now/85)*2:0;ellipse(x,y+12,18,7,'#204c394d');line(x-5,y+3,x-7+bob,y+15,7,'#374852');line(x+5,y+3,x+7-bob,y+15,7,'#374852');ellipse(x,y-5,12,15,p.id===snapshot.self?'#e9fbff':'#edc38a');const drawWeapon=()=>{if(p.weapon==='none')return;const a=Math.atan2(dy,dx)+(p.attacking?Math.sin(now/60)*0.65:0);const hx=x+Math.cos(a)*13,hy=y+Math.sin(a)*10-5;line(x,y-6,hx,hy,6,'#f4c8a1');line(hx,hy,hx+Math.cos(a)*27,hy+Math.sin(a)*27,p.weapon==='staff'?5:7,p.weapon==='staff'?'#a47b50':'#d7eff4');if(p.weapon==='staff')ellipse(hx+Math.cos(a)*27,hy+Math.sin(a)*27,5,5,'#91f5ff');};if(dy<0)drawWeapon();ellipse(x,y-22+bob,15,15,'#78553d');ellipse(x+dx*4,y-19+bob+dy*2,12,11,'#f4c8a1');if(dy>=-.4){ellipse(x+dx*5-4,y-20+bob,1.5,2,'#263841');ellipse(x+dx*5+4,y-20+bob,1.5,2,'#263841');}if(dy>=0)drawWeapon();text('Lv.'+p.level+' '+p.name,x,y-43,p.id===snapshot.self?'#c5ffff':'#fff');}
 function draw(now){requestAnimationFrame(draw);if(!snapshot)return;const me=snapshot.players.find(p=>p.id===snapshot.self);
 if(!me)return;
 g.save();
