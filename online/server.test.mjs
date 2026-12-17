@@ -63,3 +63,25 @@ test('six slots, account isolation, server damage, recovery after database reope
  assert.equal(db.load('test',0).team[0].hp,30);
  assert.equal(db.load('test',1).team[0].hp,30);
 });
+
+import {fdTownBlocked,fdTownSlide} from './town.mjs';
+test('town collision stops at a lamp and at the edge',()=>{
+ const p={x:830,y:304};
+ assert.equal(fdTownBlocked(p.x,p.y),false);
+ fdTownSlide(p,80,0);
+ assert.ok(p.x<873 && !fdTownBlocked(p.x,p.y));
+ fdTownSlide(p,-2000,0);
+ assert.ok(p.x>=25 && !fdTownBlocked(p.x,p.y));
+});
+test('town is safe, separates players and ignores replayed travel',()=>{
+ const w=createWorld(),a=w.join('A',null,'town'),b=w.join('B');
+ const pet=w.state(a.token).team[0].id;
+ w.input(a.token,{seq:1,pet,attack:true});
+ w.tick();
+ assert.equal(w.state(a.token).monster,null);
+ assert.equal(w.state(b.token).players.length,1);
+ w.input(a.token,{seq:2,travel:'field'});
+ w.input(a.token,{seq:1,travel:'town'});
+ assert.equal(w.state(b.token).players.length,2);
+ assert.equal(w.state(b.token).players.find(p=>p.id===a.id).pet,'หมาป่า');
+});

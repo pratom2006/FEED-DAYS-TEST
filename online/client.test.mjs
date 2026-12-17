@@ -49,6 +49,14 @@ test('two simulated touch clients: register, create, enter, swap, exit and sign 
     }
   }
   await waitFor(()=>a.count.textContent==='ผู้เล่น 2');
+  assert.equal(a.area.textContent,'เมือง');
+  const map=await fetch(base+'/town.webp');
+  assert.equal(map.headers.get('content-type'),'image/webp');
+  assert.deepEqual(Buffer.from(await map.arrayBuffer()),readFileSync('../assets/maps/town-v200.webp'));
+  b.travel.onclick();
+  await waitFor(()=>b.area.textContent==='ลานฝึก'&&a.count.textContent==='ผู้เล่น 1');
+  b.travel.onclick();
+  await waitFor(()=>b.area.textContent==='เมือง'&&a.count.textContent==='ผู้เล่น 2');
   b.exit.onclick();
   b.pass.value='demo-only';
   await b.join.onsubmit(event('login'));

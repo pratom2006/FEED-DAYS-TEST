@@ -1,3 +1,11 @@
+import {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide} from './town.mjs';
+function place(p,map,players){
+ const offsets=[0,-52,52,-26,26];
+ const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
+ const origin=map==='town'?FD_TOWN_DEFAULT:{x:425,y:310};
+ const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
+ Object.assign(p,{map,x:origin.x+offset,y:origin.y,vx:0,vy:0});
+}
 import {storage,selectPet,fight,demoTeam} from './stable.mjs';
 import http from 'node:http';
 import {randomUUID} from 'node:crypto';
@@ -9,25 +17,34 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
 export function createWorld(save=()=>{}){
  const players=new Map(); const monster={x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
- function join(name,hero){
+ function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)players.delete(key);
-const token=randomUUID();const p={id:hero?.id??randomUUID(),team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',x:410+Math.random()*50,y:290+Math.random()*50,dx:0,dy:1,vx:0,vy:0,weapon:'sword',lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};players.set(token,p);return {token,id:p.id};}
+const token=randomUUID();const p={id:hero?.id??randomUUID(),team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,weapon:'sword',lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);return {token,id:p.id};}
  function get(token){return players.get(token);}
  function input(token,cmd,now=Date.now()){
   const p=get(token); if(!p)return false; p.lastSeen=now;
   if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
   if(Object.hasOwn(cmd,'pet') && selectPet(p,cmd.pet,now))save(p);
+  if(['town','field'].includes(cmd.travel)&&cmd.travel!==p.map){
+    place(p,cmd.travel,players);
+    return true;
+  }
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
   p.vx=x;p.vy=y;p.inputAt=now;
   if(x||y){const a=Math.round(Math.atan2(y,x)/(Math.PI/4))*Math.PI/4;p.dx=Math.round(Math.cos(a)*1000)/1000;p.dy=Math.round(Math.sin(a)*1000)/1000;}
   if(['sword','staff','none'].includes(cmd.weapon))p.weapon=cmd.weapon;
-  if(cmd.attack===true&&now-p.attackAt>=CONFIG.attackCooldown){p.attackAt=now;
+  if(p.map==='field'&&cmd.attack===true&&now-p.attackAt>=CONFIG.attackCooldown){p.attackAt=now;
    if(monster.hp>0&&Math.hypot(monster.x-p.x,monster.y-p.y)<=CONFIG.attackRange){monster.hp=Math.max(0,monster.hp-CONFIG.damage);if(!monster.hp)monster.reviveAt=now+CONFIG.respawnMs;}}
   return true;
  }
  function tick(now=Date.now()){
   for(const [token,p] of players){if(now-p.lastSeen>CONFIG.sessionMs){players.delete(token);continue;}
    if(now-p.inputAt>CONFIG.inputTimeout){p.vx=0;p.vy=0;}
+   if(p.map==='town'){
+     const step=CONFIG.speed*CONFIG.tickMs/1000;
+     fdTownSlide(p,p.vx*step,p.vy*step);
+     continue;
+   }
    p.x=clamp(p.x+p.vx*CONFIG.speed*CONFIG.tickMs/1000,22,CONFIG.width-22);p.y=clamp(p.y+p.vy*CONFIG.speed*CONFIG.tickMs/1000,22,CONFIG.height-22);
    if(fight(p,monster,now)){
      if(!monster.hp)monster.reviveAt=now+CONFIG.respawnMs;
@@ -36,7 +53,8 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),team:hero?.team??dem
   }
   if(monster.hp===0&&now>=monster.reviveAt){monster.hp=monster.maxHP;monster.reviveAt=0;}
  }
- function state(token,now=Date.now()){const p=get(token);if(!p)return null;p.lastSeen=now;return {self:p.id,team:p.team.map(({id,name,hp,readyAt})=>({id,name,hp:readyAt&&readyAt<=now?30:hp,wait:Math.max(0,Math.ceil((readyAt-now)/1000)),active:p.active?.id===id})),world:{width:CONFIG.width,height:CONFIG.height},players:[...players.values()].map(({id,name,x,y,dx,dy,vx,vy,weapon,attackAt,active})=>({pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon,attacking:now-attackAt<240})),monster:{x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}
+ function state(token,now=Date.now()){const p=get(token);if(!p)return null;p.lastSeen=now;return {self:p.id,team:p.team.map(({id,name,hp,readyAt})=>({id,name,hp:readyAt&&readyAt<=now?30:hp,wait:Math.max(0,Math.ceil((readyAt-now)/1000)),active:p.active?.id===id})),world:p.map==='town'?{map:p.map,width:FD_TOWN_W,height:FD_TOWN_H}:{map:p.map,width:CONFIG.width,height:CONFIG.height},
+ players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,weapon,attackAt,active})=>({pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon,attacking:now-attackAt<240})),monster:p.map==='town'?null:{x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}
  return {join,input,tick,state,leave:token=>players.delete(token)};
 }
 export function createServer(path=':memory:'){
@@ -74,7 +92,7 @@ const timer=setInterval(()=>world.tick(),CONFIG.tickMs);const root=fileURLToPath
      }
      const hero=db.load(login,body.slot);
      if(!hero)return json(404,{});
-     const joined=world.join(hero.name,hero);
+     const joined=world.join(hero.name,hero,'town');
      if(!joined)return json(409,{});
      sessions.delete(body.session);
      return json(200,joined);
@@ -83,6 +101,11 @@ const timer=setInterval(()=>world.tick(),CONFIG.tickMs);const root=fileURLToPath
    return world.input(body.token,body)?json(200,{ok:true}):json(401,{error:'session expired'});
   }
   if(req.method==='GET'&&url.pathname==='/api/state'){const state=world.state(req.headers.authorization?.replace(/^Bearer /,''));return state?json(200,state):json(401,{error:'session expired'});}
+  if(req.method==='GET'&&url.pathname==='/town.webp'){
+    const data=await readFile(new URL('../assets/maps/town-v200.webp',import.meta.url));
+    res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=3600'});
+    return res.end(data);
+  }
   const files={'/':['index.html','text/html'],'/game.js':['game.js','text/javascript'],'/style.css':['style.css','text/css']};const file=files[url.pathname];if(req.method==='GET'&&file){res.writeHead(200,{'Content-Type':file[1]+'; charset=utf-8','Cache-Control':'no-store'});return res.end(await readFile(resolve(root,file[0])));}return json(404,{error:'not found'});
  }catch(e){if(!res.headersSent)json(400,{error:'invalid request'});else res.end();}});server.on('close',()=>{clearInterval(timer);clearInterval(cleanup);db.close()});return server;}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){const port=Number(process.env.PORT||3000);createServer(process.env.DB_PATH||'feed-days.sqlite').listen(port,process.env.HOST||'127.0.0.1',()=>console.log(`FEED DAYS: http://localhost:${port}`));}
