@@ -238,3 +238,36 @@ test('smith shows cost and risk, cancellation sends nothing, confirmation target
   run("state.world.map='field';area(state)");
   assert.equal(els.smith.hidden,true);
 });
+
+test('town merchant confirms rare sales, buys and selects the right vault item after travel',()=>{
+  let context,prompt;
+  const els=client('',ctx=>context=ctx);
+  const gear={id:'a',slot:'weapon',name:'ดาบไม้',tier:4,plus:8,total:{atk:14,def:0}};
+  context.state={world:{map:'field'},progress:{gold:100},bagVersion:4,drops:[],
+    bag:{slots:[gear,null],vault:[{...gear,id:'stored'}]},
+    shop:{capacity:80,prices:[36,null],stock:[{sku:'potion',price:10,item:{name:'ยา',heal:25,tier:1}}]}};
+  const run=src=>vm.runInNewContext(src,context);
+  run('snapshot=state;inventory(state);area(state)');
+  assert.equal(els.commerce.hidden,true);
+  run("state.world.map='town';area(state)");
+  assert.equal(els.commerce.hidden,false);
+  els.bagSlots.children[0].onclick();
+  context.window.confirm=text=>{prompt=text;return false};
+  els.sell.onclick();
+  assert.match(prompt,/⚠.*\n.*ดาบไม้.*\n.*36 Gold/);
+  assert.equal(run('order'),null);
+  context.window.confirm=()=>true;
+  els.sell.onclick();
+  assert.equal(run('order.confirm && order.price'),36);
+  run('order=null');
+  els.deposit.onclick();
+  assert.equal(run('order.type'), 'deposit');
+  run('order=null');
+  els.vaultList.children[0].onclick();
+  assert.equal(run('order.id'),'stored');
+  run('order=null');
+  els.stock.children[0].onclick();
+  assert.equal(run('order.sku'),'potion');
+  run("order=null;state.world.map='field';area(state)");
+  assert.equal(els.commerce.hidden,true);
+});

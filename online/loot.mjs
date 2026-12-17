@@ -1,3 +1,4 @@
+import {potion,shopView,transact} from './commerce.mjs';
 import {egg,petGear,petAction} from './pets.mjs';
 import {scroll,study} from './skills.mjs';
 import {forge,offers} from './forge.mjs';
@@ -8,7 +9,7 @@ import {derived} from './progress.mjs';
 export const limits = Object.freeze({slots:80, range:75, ownerMs:60000, lifeMs:180000, chance:0.4});
 const items = [
   {name:'วุ้นสไลม์',icon:'🟢',tier:1},
-  {name:'ยาฟื้น HP',icon:'🧪',tier:1,heal:25},
+  potion,
   {name:'ผลึกน้ำค้าง',icon:'💎',tier:2}
 ];
 export const emptyBag=()=>({slots:Array(limits.slots).fill(null),auto:false,equipped:{}});
@@ -42,8 +43,9 @@ export function createLoot(save,random=Math.random){
     const result={drops,bagVersion:p.bagVersion};
     if(version!==String(p.bagVersion)){
       result.bag=structuredClone(p.bag);
+      result.shop=shopView(p.bag.slots);
       for(const it of result.bag.slots)if(it?.slot)it.offers=offers(it);
-      for(const it of [...result.bag.slots,...Object.values(result.bag.equipped??{})])
+      for(const it of [...result.bag.slots,...(result.bag.vault??[]),...Object.values(result.bag.equipped??{})])
         if(it?.slot)it.total=gearStats(it);
     }
     return result;
@@ -54,7 +56,7 @@ export function createLoot(save,random=Math.random){
       return petAction(p,cmd,now,save,random);
     if(cmd.type==='take'&&!ground.size)return 'ไม่มีของที่เก็บได้ในระยะ';
     const taken=[];
-    let message,info=p.info,auto=p.bag.auto;
+    let message,vault=p.bag.vault,info=p.info,auto=p.bag.auto;
     const slots=p.bag.slots.slice();
     const equipped={...p.bag.equipped};
     if(cmd.type==='take'){
@@ -73,7 +75,12 @@ export function createLoot(save,random=Math.random){
       message='เก็บแล้ว '+taken.length+' ชิ้น'+(full?' · กระเป๋าเต็ม':'');
     }else{
       if(cmd.version!==p.bagVersion)return 'กระเป๋าเปลี่ยนแล้ว ลองอีกครั้ง';
-      if(cmd.type==='unequip'){
+      if(['deposit','withdraw','buy','sell'].includes(cmd.type)){
+        if(p.map!=='town')return 'กลับเมืองเพื่อใช้คลังและร้านค้า';
+        const result=transact(slots,vault,info,cmd);
+        if(result.error)return result.error;
+        ({message,info,vault}=result);
+      }else if(cmd.type==='unequip'){
         const key=cmd.slot;
         if(typeof key!=='string'||!Object.hasOwn(equipped,key)||equipped[key].id!==cmd.id)return;
         const free=slots.indexOf(null);
@@ -118,6 +125,7 @@ export function createLoot(save,random=Math.random){
     }
     // Synchronous SQLite commit precedes removal from shared ground.
     const bag={...p.bag,slots,auto,equipped};
+    if(vault)bag.vault=vault;
     try{save({...p,info,bag})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
     p.info=info;p.bag=bag;p.bagVersion++;
     for(const id of taken)ground.delete(id);

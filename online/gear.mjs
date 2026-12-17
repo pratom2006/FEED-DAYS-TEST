@@ -14,9 +14,13 @@ export const catalog=[
   ['wings','ปีกใบไม้','🪽']
 ];
 export function rollGear(random){
-  const [slot,name,icon,weapon]=catalog[Math.floor(random()*catalog.length)];
+  const index=Math.floor(random()*catalog.length);
   const r=random();
   const tier=r<.55?1:r<.82?2:r<.95?3:r<.99?4:5;
+  return makeGear(index,tier);
+}
+export function makeGear(index,tier){
+  const [slot,name,icon,weapon]=catalog[index];
   const offense=!!weapon||slot==='ring'||slot==='neck';
   return {slot,name,icon,weapon,tier,atk:offense?tier+(weapon?2:0):0,def:offense?0:tier};
 }

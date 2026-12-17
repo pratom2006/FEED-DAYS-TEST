@@ -64,3 +64,10 @@ summary{cursor:pointer;padding:10px 0}
 #forgeTools{max-height:260px;overflow:auto;padding:6px 0}
 #forgeTools p{width:100%;margin:0;font-size:14px;color:#e5f4f4}
 #forgeTools button{white-space:normal;height:auto}
+
+#commerce{margin:8px 0;padding:10px 12px;border:1px solid #39626c;background:#102731;border-radius:12px}
+#commerce summary{color:#a6f3d7;cursor:pointer;padding:10px 0}
+#vaultList,#stock{max-height:220px;overflow:auto;overscroll-behavior:contain;padding:4px}
+#commerce button{height:auto;white-space:normal}
+#sell{background:#ffd49c;color:#402408}
+#receipt{color:#ffdf9a;font-size:14px}

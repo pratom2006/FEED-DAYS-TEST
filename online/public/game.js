@@ -188,6 +188,52 @@ function renderGear(){
  });
 }
 
+let shop=null,marketKey='';
+function renderCommerce(){
+ const gold=snapshot?.progress.gold;
+ $('commerce').hidden=!shop||snapshot.world.map!=='town'||moving;
+ if($('commerce').hidden)return;
+ const vault=bag.vault??[],item=bag.slots[selected],price=shop.prices[selected];
+ const full=!bag.slots.includes(null);
+ const version=revision,from=selected;
+ function submit(cmd,prompt){
+   if(order||version!==revision||snapshot.world.map!=='town'||moving)return;
+   if(!prompt||window.confirm(prompt))enqueue(cmd);
+ }
+ $('deposit').hidden=$('sell').hidden=!item;
+ $('deposit').disabled=vault.length>=shop.capacity;
+ $('deposit').textContent=$('deposit').disabled?'คลังเต็ม':'ฝากเข้าคลัง';
+ $('deposit').onclick=()=>submit({type:'deposit',from,id:item.id});
+ $('sell').disabled=price==null;
+ $('sell').textContent=price==null?'ร้านไม่รับซื้อ':'ขาย · '+price+' Gold';
+ $('sell').onclick=()=>{
+   const warning=item.tier>=3||item.plus||item.stars?'⚠ อุปกรณ์หายากหรือผ่านการอัปเกรด\n':'';
+   submit({type:'sell',from,id:item.id,price,confirm:true},
+     warning+'ช่อง '+(from+1)+' · '+describe(item)+'\nขายให้ NPC รับ '+price+' Gold เหลือ '+(gold+price)+' Gold\nซื้อคืนชิ้นเดิมไม่ได้ ยืนยันขาย?');
+ };
+ const key=version+'/'+gold;
+ if(key===marketKey)return;
+ marketKey=key;
+ $('vaultTitle').textContent='คลังส่วนตัว '+vault.length+'/'+shop.capacity+(full?' · กระเป๋าเต็ม':'');
+ $('shopTitle').textContent='ร้านค้า NPC · มี '+gold+' Gold'+(full?' · กระเป๋าเต็ม':'');
+ function button(parent,text,disabled,onclick){
+   const b=document.createElement('button');
+   b.textContent=text;b.disabled=disabled;b.onclick=onclick;
+   $(parent).appendChild(b);
+ }
+ $('vaultList').replaceChildren();
+ if(!vault.length){
+   const hint=document.createElement('p');hint.textContent='เลือกของในกระเป๋าแล้วแตะฝากเข้าคลัง';
+   $('vaultList').appendChild(hint);
+ }
+ vault.forEach((it,i)=>button('vaultList','ถอน '+it.icon+' '+describe(it),full,
+   ()=>submit({type:'withdraw',from:i,id:it.id})));
+ $('stock').replaceChildren();
+ for(const {sku,item,price} of shop.stock){
+   const title='ซื้อ '+item.icon+' '+describe(item)+' · '+price+' Gold';
+   button('stock',title,full||gold<price,()=>submit({type:'buy',sku,price},title+'\nคงเหลือ '+(gold-price)+' Gold ยืนยันซื้อ?'));
+ }
+}
 function paintBag(){
  const item=bag.slots[selected];
  $('bagTitle').textContent='กระเป๋า '+bag.slots.filter(Boolean).length+'/80';
@@ -195,6 +241,7 @@ function paintBag(){
  $('petFilter').value=String(bag.petMin??0);
  renderGear();
  renderSmith(item);
+ renderCommerce();
  $('smith').hidden=snapshot?.world.map!=='town'||!item?.offers||moving;
  $('use').hidden=!(item?.heal||item?.skill||item?.egg||item?.petSlot)||moving;
  $('use').textContent=item?.egg?'เริ่มฟัก':item?.petSlot?'สวมให้สัตว์ที่เรียก':item?.skill?(snapshot?.skills.known.some(k=>k.key===item.skill)?'เพิ่ม EXP':'เรียน'):'ใช้ยา';
@@ -219,7 +266,7 @@ function paintBag(){
 function inventory(s){
  if(s.bag){
    const keep=bag?.slots[selected]?.id;
-   bag=s.bag;revision=s.bagVersion;
+   bag=s.bag;revision=s.bagVersion;shop=s.shop;
    const at=keep?bag.slots.findIndex(it=>it?.id===keep):-1;
    selected=at<0?null:at;
    moving=false;
@@ -275,6 +322,9 @@ $('travel').onclick=()=>{
 function area(s){
  const inTown=s.world.map==='town';
  $('smith').hidden=!inTown||!bag?.slots[selected]?.offers||moving;
+ if(!inTown)$('commerce').hidden=true;
+ else if(shop&&!moving&&($('commerce').hidden||marketKey!==revision+'/'+s.progress.gold))renderCommerce();
+ if($('receipt').textContent!==s.notice)$('receipt').textContent=s.notice;
  $('area').textContent=inTown?'เมือง':'ลานฝึก';
  $('attack').disabled=inTown;
  $('travel').textContent=inTown?'ไปลานฝึก':'กลับเมือง';
@@ -348,6 +398,9 @@ function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer
  $('spellbook').open=false;
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
+ shop=null;marketKey='';$('commerce').hidden=true;
+ for(const id of ['stock','vaultList','forgeTools'])$(id).replaceChildren();
+ $('shopPanel').open=$('vaultPanel').open=false;
  $('gear').replaceChildren();worn=null;$('equip').hidden=true;$('bagPanel').open=false;bag=null;revision=-1;selected=null;moving=false;order=null;
  $('bagSlots').replaceChildren();$('item').textContent='';$('bagTitle').textContent='กระเป๋า 0/80';
  $('auto').checked=false;$('collect').disabled=true;
