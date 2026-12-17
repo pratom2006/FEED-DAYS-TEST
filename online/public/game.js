@@ -1,0 +1,76 @@
+const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),weapon='sword',attack=false,loopTimer=null,epoch=0;const weapons=['sword','staff','none'],labels={sword:'ดาบ',staff:'ไม้เท้า',none:'มือเปล่า'};let pointer=null;
+for(let i=1;i<=8;i++){const s=document.createElement('span');s.textContent=i+' · —';document.querySelector('.slots').append(s);}
+async function api(path,body,auth=token){const r=await fetch(path,body===undefined?{headers:{Authorization:'Bearer '+auth}}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(String(r.status));return r.json();}
+let session,slot,pending,teamKey;
+function report(e){
+ $('error').textContent=({'401':'ตรวจสอบ ID และรหัส หรือเข้าสู่ระบบใหม่','409':'ตรวจชื่อและช่องที่เลือกอีกครั้ง','429':'ลองใหม่ในอีกหนึ่งนาที'})[e.message]||'เชื่อมต่อไม่ได้';
+}
+function lobby(heroes){
+ $('join').hidden=$('hint').hidden=!!heroes;
+ $('heroes').hidden=!heroes;
+ $('make').hidden=true;
+ $('error').textContent='';
+ document.querySelector('h2').textContent=heroes?'เลือกตัวละคร':'ประตูสู่โลกใหม่';
+ $('grid').replaceChildren();
+ if(!heroes)return;
+ for(let i=0;i<6;i++){
+   const hero=heroes.find(h=>h.slot===i);
+   const b=document.createElement('button');
+   b.textContent=hero?hero.name+' · '+hero.gender+'  →':'+ ช่อง '+(i+1);
+   b.className=hero?'':'quiet';
+   b.onclick=async()=>{
+     if(!hero){slot=i;$('make').hidden=false;$('hero').focus();return}
+     $('heroes').inert=true;
+     try{
+       const j=await api('/api/enter',{session,slot:i});
+       session=null;token=j.token;seq=0;pending=undefined;teamKey=null;
+       $('team').replaceChildren();weapon='sword';$('weapon').textContent='อาวุธ: ดาบ';
+       $('lobby').hidden=true;$('game').hidden=false;poll(++epoch);
+     }catch(e){report(e)}finally{$('heroes').inert=false}
+   };
+   $('grid').append(b);
+ }
+}
+$('join').onsubmit=async e=>{
+ e.preventDefault();$('join').inert=true;
+ try{
+   const j=await api('/api/'+e.submitter.value,{login:$('login').value,password:$('pass').value});
+   session=j.session;$('pass').value='';lobby(j.heroes);
+ }catch(e){report(e)}finally{$('join').inert=false}
+};
+$('make').onsubmit=async e=>{
+ e.preventDefault();$('heroes').inert=true;
+ try{
+   const j=await api('/api/create',{session,slot,name:$('hero').value.trim(),gender:$('gender').value});
+   $('hero').value='';lobby(j.heroes);
+ }catch(e){report(e)}finally{$('heroes').inert=false}
+};
+$('back').onclick=()=>{api('/api/logout',{session}).catch(()=>{});session=null;lobby()};
+function renderTeam(team){
+ const key=JSON.stringify(team);
+ if(teamKey===key)return;
+ teamKey=key;
+ team.forEach((pet,i)=>{
+   const b=$('team').children[i]||$('team').appendChild(document.createElement('button'));
+   b.textContent=(pet.active?'เก็บ ':'เรียก ')+pet.name+' · '+(pet.wait?'พัก '+Math.floor(pet.wait/60)+':'+String(pet.wait%60).padStart(2,'0'):pet.hp+'/30');
+   b.disabled=!!pet.wait;
+   b.setAttribute('aria-pressed',String(pet.active));
+   b.onclick=()=>pending=pet.active?null:pet.id;
+ });
+}
+function reset(){keys.clear();stick={x:0,y:0};pointer=null;$('stick').firstElementChild.style.transform='';attack=false;}
+async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const pet=pending;await api('/api/input',{token:t,seq:seq++,x,y,weapon,attack:a,pet});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state',undefined,t);if(run!==epoch)return;snapshot=s;renderTeam(s.team);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
+function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);snapshot=null;reset();lobby();$('game').hidden=true;$('lobby').hidden=false;$('status').textContent='ยังไม่เชื่อมต่อ';if(send&&t)api('/api/leave',{token:t}).catch(()=>{});}
+$('exit').onclick=()=>exit();function cycle(){weapon=weapons[(weapons.indexOf(weapon)+1)%weapons.length];$('weapon').textContent='อาวุธ: '+labels[weapon];}$('weapon').onclick=cycle;$('attack').onclick=()=>attack=true;
+window.addEventListener('keydown',e=>{if(!token)return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)cycle();}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+const joystick=$('stick');function move(e){const r=joystick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/32,y=(e.clientY-r.top-r.height/2)/32;const n=Math.max(1,Math.hypot(x,y));stick={x:x/n,y:y/n};joystick.firstElementChild.style.transform=`translate(${stick.x*29}px,${stick.y*29}px)`;}joystick.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;joystick.setPointerCapture(pointer);move(e);};joystick.onpointermove=e=>{if(e.pointerId===pointer)move(e);};function stop(e){if(e.pointerId===pointer){pointer=null;stick={x:0,y:0};joystick.firstElementChild.style.transform='';}}joystick.onpointerup=stop;joystick.onpointercancel=stop;joystick.onlostpointercapture=stop;
+function ellipse(x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();}function line(x,y,xx,yy,w,color){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke();}function text(t,x,y,color='#fff'){g.font='13px system-ui';g.textAlign='center';g.strokeStyle='#193438';g.lineWidth=3;g.strokeText(t,x,y);g.fillStyle=color;g.fillText(t,x,y);}
+function player(p,now){let {x,y,dx,dy}=p;if(p.pet){
+ const mount=p.pet==='ม้า';
+ const px=mount?x:x>55?x-32:x+32;
+ ellipse(px,y+17,16,5,'#18342540');
+ g.font='28px system-ui';g.textAlign='center';
+ g.fillText(mount?'🐎':p.pet==='หมาป่า'?'🐺':'🦊',px,y+16);
+ if(mount)y-=14;
+}const bob=p.moving?Math.sin(now/85)*2:0;ellipse(x,y+12,18,7,'#204c394d');line(x-5,y+3,x-7+bob,y+15,7,'#374852');line(x+5,y+3,x+7-bob,y+15,7,'#374852');ellipse(x,y-5,12,15,p.id===snapshot.self?'#e9fbff':'#edc38a');const drawWeapon=()=>{if(p.weapon==='none')return;const a=Math.atan2(dy,dx)+(p.attacking?Math.sin(now/60)*0.65:0);const hx=x+Math.cos(a)*13,hy=y+Math.sin(a)*10-5;line(x,y-6,hx,hy,6,'#f4c8a1');line(hx,hy,hx+Math.cos(a)*27,hy+Math.sin(a)*27,p.weapon==='staff'?5:7,p.weapon==='staff'?'#a47b50':'#d7eff4');if(p.weapon==='staff')ellipse(hx+Math.cos(a)*27,hy+Math.sin(a)*27,5,5,'#91f5ff');};if(dy<0)drawWeapon();ellipse(x,y-22+bob,15,15,'#78553d');ellipse(x+dx*4,y-19+bob+dy*2,12,11,'#f4c8a1');if(dy>=-.4){ellipse(x+dx*5-4,y-20+bob,1.5,2,'#263841');ellipse(x+dx*5+4,y-20+bob,1.5,2,'#263841');}if(dy>=0)drawWeapon();text(p.name,x,y-43,p.id===snapshot.self?'#c5ffff':'#fff');}
+function draw(now){requestAnimationFrame(draw);if(!snapshot)return;g.fillStyle='#79a987';g.fillRect(0,0,960,640);for(let y=0;y<640;y+=40)for(let x=0;x<960;x+=40){g.fillStyle=(x+y)%80?'#75a482':'#7cab8a';g.fillRect(x,y,40,40);}g.fillStyle='#b8c39a';g.beginPath();g.ellipse(480,320,245,150,0,0,Math.PI*2);g.fill();for(const [x,y] of [[72,65],[850,90],[110,540],[870,555],[220,120],[720,520]]){ellipse(x,y+12,31,11,'#416c5255');ellipse(x,y-15,28,31,'#42775f');ellipse(x-10,y-29,17,19,'#54936b');}const m=snapshot.monster;const actors=snapshot.players.map(p=>({y:p.y,draw:()=>player(p,now)}));if(m.hp>0)actors.push({y:m.y,draw:()=>{ellipse(m.x,m.y+12,21,7,'#30594355');ellipse(m.x,m.y-3,23,17,'#62dbad');ellipse(m.x-7,m.y-5,3,4,'#244a41');ellipse(m.x+7,m.y-5,3,4,'#244a41');g.fillStyle='#28463c';g.fillRect(m.x-24,m.y-31,48,5);g.fillStyle='#d4f5ac';g.fillRect(m.x-24,m.y-31,48*m.hp/m.maxHP,5);text('สไลม์ทดสอบ',m.x,m.y-38);}});actors.sort((a,b)=>a.y-b.y).forEach(a=>a.draw());}requestAnimationFrame(draw);

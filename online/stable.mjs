@@ -1,0 +1,67 @@
+import {DatabaseSync} from 'node:sqlite';
+import {randomUUID, randomBytes, scrypt, timingSafeEqual} from 'node:crypto';
+import {promisify} from 'node:util';
+const hash = promisify(scrypt);
+export const RECOVERY = 600000;
+export function demoTeam(){
+  return ['หมาป่า','จิ้งจอก','ม้า'].map((name,index)=>({
+    id:randomUUID(),name,mount:index===2,hp:30,readyAt:0
+  }));
+}
+export function selectPet(p,id,now){
+  if(id===null){p.active=null;return true}
+  const pet=p.team.find(c=>c.id===id);
+  if(!pet || pet.readyAt>now)return false;
+  if(!pet.hp){pet.hp=30;pet.readyAt=0}
+  p.active=pet;
+  return true;
+}
+export function fight(p,m,now){
+  if(!p.active || !m.hp || now-p.inputAt>450 || now<p.nextHit ||
+     Math.hypot(m.x-p.x,m.y-p.y)>95)return false;
+  p.nextHit=now+1200;
+  m.hp=Math.max(0,m.hp-6);
+  if(m.hp){
+    p.active.hp=Math.max(0,p.active.hp-5);
+    if(!p.active.hp){
+      p.active.readyAt=now+RECOVERY;
+      p.active=null;
+    }
+  }
+  return true;
+}
+export function storage(path){
+  const db=new DatabaseSync(path);
+  db.exec(`CREATE TABLE IF NOT EXISTS users(login TEXT PRIMARY KEY,salt TEXT,digest BLOB);
+    CREATE TABLE IF NOT EXISTS heroes(id TEXT PRIMARY KEY,login TEXT REFERENCES users(login),
+    slot INTEGER CHECK(slot BETWEEN 0 AND 5),name TEXT,gender TEXT,team TEXT,
+    UNIQUE(login,slot));`);
+  const sql=q=>db.prepare(q);
+  const save=sql('UPDATE heroes SET team=? WHERE id=?');
+  return {
+    async auth({login,password},register){
+      if(typeof login!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(login)||
+        typeof password!=='string'||password.length<8||password.length>128)return null;
+      login=login.toLowerCase();
+      const user=sql('SELECT * FROM users WHERE login=?').get(login);
+      const salt=user?.salt??randomBytes(16).toString('hex');
+      const digest=await hash(password,salt,64);
+      if(register)return sql('INSERT OR IGNORE INTO users VALUES(?,?,?)').run(login,salt,digest).changes?login:null;
+      return user&&timingSafeEqual(user.digest,digest)?login:null;
+    },
+    list:login=>sql('SELECT slot,name,gender FROM heroes WHERE login=? ORDER BY slot').all(login),
+    create(login,{slot,name,gender}){
+      if(!Number.isInteger(slot)||slot<0||slot>5||typeof name!=='string'||
+        !/^[\p{L}\p{M}\p{N}_]{1,18}$/u.test(name)||!['หญิง','ชาย'].includes(gender))return false;
+      return sql('INSERT OR IGNORE INTO heroes VALUES(?,?,?,?,?,?)')
+        .run(randomUUID(),login,slot,name,gender,JSON.stringify(demoTeam())).changes===1;
+    },
+    load(login,slot){
+      if(!Number.isInteger(slot))return;
+      const row=sql('SELECT * FROM heroes WHERE login=? AND slot=?').get(login,slot);
+      if(row)return {...row,team:JSON.parse(row.team)};
+    },
+    save:p=>save.run(JSON.stringify(p.team),p.id),
+    close:()=>db.close()
+  };
+}
