@@ -11,7 +11,7 @@ export function offers(item){
 function roll(random){
   return {stat:random()<.5?'atk':'def',value:1+Math.floor(random()*4)};
 }
-export function forge(slots,info,cmd,random){
+export function forge(slots,info,cmd,random,reserved=()=>false){
   const item=slots[cmd.from], {mode,lock=null}=cmd;
   if(!item.slot||!['upgrade','star','reroll'].includes(mode))return;
   const quote=offers(item)[mode];
@@ -21,7 +21,7 @@ export function forge(slots,info,cmd,random){
   if(!Number.isSafeInteger(info.gold)||info.gold<cost)return {error:'Gold ไม่พอ'};
   const next={...item};
   if(mode==='upgrade'){
-    const index=slots.findIndex(it=>it?.name===crystal&&!it.slot);
+    const index=slots.findIndex(it=>it?.name===crystal&&!it.slot&&!reserved(it.id));
     if(index<0)return {error:'ต้องใช้ผลึกน้ำค้าง 1 ชิ้น'};
     slots[index]=null;
   }else if(mode==='star'){

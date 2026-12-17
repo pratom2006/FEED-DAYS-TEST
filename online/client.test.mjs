@@ -272,7 +272,7 @@ test('town merchant confirms rare sales, buys and selects the right vault item a
   assert.equal(els.commerce.hidden,true);
 });
 
-test('two HTTP clients exchange a crystal for Gold through trade controls',async t=>{
+test('two HTTP clients trade a crystal, then sell it back through the player shop',async t=>{
   const {storage}=await import('./stable.mjs');
   const {mkdtempSync,rmSync}=await import('node:fs');
   const {tmpdir}=await import('node:os');
@@ -325,5 +325,21 @@ test('two HTTP clients exchange a crystal for Gold through trade controls',async
   try{
     assert.equal(saved.load('bob',0).bag.slots[0].id,'crystal');
     assert.equal(saved.load('alice',0).info.gold,35);
+    b.bagSlots.children[0].onclick();
+    assert.equal(b.openShop.hidden,false);
+    b.openShop.onclick();
+    assert.equal(b.myShop.open,true);
+    b.askPrice.value='20';
+    b.listItem.onclick();
+    await waitFor(()=>a.browse.children.length===1);
+    assert.match(a.browse.children[0].children[0].textContent,/bob/);
+    a.browse.children[0].children[1].onclick();
+    await waitFor(()=>a.gold.textContent==='15 Gold'&&b.gold.textContent==='45 Gold');
+    assert.equal(a.browse.children.length,0);
+    assert.match(a.receipts.children[0].textContent,/ซื้อจาก bob.*-20 Gold/);
+    assert.match(b.receipts.children[0].textContent,/ขายให้ alice.*\+20 Gold/);
+    assert.equal(saved.load('alice',0).bag.slots[0].id,'crystal');
+    assert.equal(saved.load('bob',0).bag.slots[0],null);
+    assert.equal(saved.load('alice',0).bag.receipts[0].key,saved.load('bob',0).bag.receipts[0].key);
   }finally{saved.close()}
 });

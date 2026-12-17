@@ -3,7 +3,7 @@ import {gearStats} from './gear.mjs';
 
 const idle=15000, limit=8;
 const blank=()=>({items:[],gold:0,ready:false});
-export function trading(players,notice,savePair){
+export function trading(players,notice,savePair,selling=()=>false){
   const sessions=new Map();
   function close(p,now,message='ยกเลิกการแลกเปลี่ยนแล้ว'){
     const t=sessions.get(p);
@@ -63,6 +63,7 @@ export function trading(players,notice,savePair){
     const t=check(p,now);
     if(cmd.type==='invite'&&!t){
       const peer=[...players.values()].find(q=>q.id===cmd.peer);
+      if(selling(p)||selling(peer))return notice(p,now,'ปิดร้านก่อนแลกเปลี่ยนโดยตรง');
       if(!peer||peer===p||peer.map!=='town'||now-peer.lastSeen>idle||check(peer,now))
         return notice(p,now,'ผู้เล่นไม่พร้อมแลกเปลี่ยน');
       const next={id:randomUUID(),members:[p,peer],offers:[blank(),blank()],

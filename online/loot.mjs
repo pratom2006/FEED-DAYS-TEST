@@ -17,7 +17,7 @@ const valid=i=>Number.isInteger(i)&&i>=0&&i<limits.slots;
 const allowed=(p,d,now)=>p.map==='field' && now<d.expire &&
   (d.owner===p.id||now>=d.unlock) && Math.hypot(p.x-d.x,p.y-d.y)<=limits.range;
 
-export function createLoot(save,random=Math.random){
+export function createLoot(save,random=Math.random,market){
   const ground=new Map();
   function drop(p,m,now){
     if(random()>=limits.chance)return;
@@ -98,7 +98,9 @@ export function createLoot(save,random=Math.random){
         if(!valid(from)||!slots[from]||slots[from].id!==cmd.id)return;
         if(cmd.type==='forge'){
           if(p.map!=='town')return 'กลับเมืองเพื่อใช้ร้านช่าง';
-          const result=forge(slots,info,cmd,random);
+          const reserved=id=>market?.reserved(p,id);
+          if(reserved(cmd.id)||reserved(cmd.material))return 'ถอนสินค้าจากร้านก่อนใช้ของชิ้นนี้';
+          const result=forge(slots,info,cmd,random,reserved);
           if(!result||result.error)return result?.error;
           ({info,message}=result);
         }else if(cmd.type==='equip'&&slots[from].slot){
@@ -126,6 +128,7 @@ export function createLoot(save,random=Math.random){
     // Synchronous SQLite commit precedes removal from shared ground.
     const bag={...p.bag,slots,auto,equipped};
     if(vault)bag.vault=vault;
+    if(market&&!market.unchanged(p,bag))return 'ถอนสินค้าจากร้านก่อนใช้ของชิ้นนี้';
     try{save({...p,info,bag})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
     p.info=info;p.bag=bag;p.bagVersion++;
     for(const id of taken)ground.delete(id);

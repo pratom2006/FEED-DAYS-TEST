@@ -83,3 +83,13 @@ summary{cursor:pointer;padding:10px 0}
 #receive{color:#a6f3d7}
 #tradeItems button[aria-pressed=true]{background:#ffd49c;color:#402408}
 #tradeHelp{font-size:14px}
+
+#stalls{margin:8px 0;background:#14353e;padding:10px 12px;border:1px solid #39626c;border-radius:12px}
+#stalls summary{color:#a6f3d7;font-weight:600;padding:8px 0;cursor:pointer}
+#stalls button{height:auto;white-space:normal}
+#stalls p,#stallNotice{font-size:14px;margin:6px 0}
+#stallNotice,#listingName{color:#ffd49c}
+#stalls details{border-top:1px solid #39626c}
+#browse,#receipts,#myStock{max-height:260px;overflow:auto;overscroll-behavior:contain}
+#askPrice{width:130px}
+#browse button{display:block;margin:6px 0}
