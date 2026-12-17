@@ -1,3 +1,4 @@
+import {emptyBag} from './loot.mjs';
 import {fresh} from './progress.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID, randomBytes, scrypt, timingSafeEqual} from 'node:crypto';
@@ -41,7 +42,10 @@ export function storage(path){
   if(!sql('PRAGMA table_info(heroes)').all().some(c=>c.name==='progress')){
     db.exec('ALTER TABLE heroes ADD COLUMN progress TEXT');
   }
-  const save=sql('UPDATE heroes SET team=?,progress=? WHERE id=?');
+  if(!sql('PRAGMA table_info(heroes)').all().some(c=>c.name==='bag')){
+    db.exec('ALTER TABLE heroes ADD COLUMN bag TEXT');
+  }
+  const save=sql('UPDATE heroes SET team=?,progress=?,bag=? WHERE id=?');
   return {
     async auth({login,password},register){
       if(typeof login!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(login)||
@@ -63,9 +67,9 @@ export function storage(path){
     load(login,slot){
       if(!Number.isInteger(slot))return;
       const row=sql('SELECT * FROM heroes WHERE login=? AND slot=?').get(login,slot);
-      if(row)return {...row,team:JSON.parse(row.team),info:row.progress?JSON.parse(row.progress):fresh()};
+      if(row)return {...row,team:JSON.parse(row.team),bag:row.bag?JSON.parse(row.bag):emptyBag(),info:row.progress?JSON.parse(row.progress):fresh()};
     },
-    save:p=>save.run(JSON.stringify(p.team),JSON.stringify(p.info),p.id),
+    save:p=>save.run(JSON.stringify(p.team),JSON.stringify(p.info),JSON.stringify(p.bag),p.id),
     close:()=>db.close()
   };
 }

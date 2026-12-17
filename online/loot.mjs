@@ -1,0 +1,88 @@
+import {randomUUID} from 'node:crypto';
+import {derived} from './progress.mjs';
+
+export const limits = Object.freeze({slots:80, range:75, ownerMs:60000, lifeMs:180000, chance:0.4});
+const items = [
+  {name:'วุ้นสไลม์',icon:'🟢',tier:1},
+  {name:'ยาฟื้น HP',icon:'🧪',tier:1,heal:25},
+  {name:'ผลึกน้ำค้าง',icon:'💎',tier:2}
+];
+export const emptyBag=()=>({slots:Array(limits.slots).fill(null),auto:false});
+const valid=i=>Number.isInteger(i)&&i>=0&&i<limits.slots;
+const allowed=(p,d,now)=>p.map==='field' && now<d.expire &&
+  (d.owner===p.id||now>=d.unlock) && Math.hypot(p.x-d.x,p.y-d.y)<=limits.range;
+
+export function createLoot(save,random=Math.random){
+  const ground=new Map();
+  function drop(p,m,now){
+    if(random()>=limits.chance)return;
+    const roll=random(),id=randomUUID(),index=ground.size%8;
+    const angle=index*Math.PI/4;
+    const item={...items[roll<0.5?0:roll<0.9?1:2],id};
+    ground.set(id,{item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
+      owner:p.id,unlock:now+limits.ownerMs,expire:now+limits.lifeMs});
+    return item.name;
+  }
+  function expire(now){
+    for(const [id,d] of ground)if(now>=d.expire)ground.delete(id);
+  }
+  function view(p,now,version){
+    const drops=[];
+    if(p.map==='field')for(const d of ground.values()){
+      if(now>=d.expire)continue;
+      drops.push({id:d.item.id,name:d.item.name,icon:d.item.icon,x:d.x,y:d.y,
+        locked:p.id!==d.owner&&now<d.unlock,near:allowed(p,d,now)});
+    }
+    const result={drops,bagVersion:p.bagVersion};
+    if(version!==String(p.bagVersion))result.bag=structuredClone(p.bag);
+    return result;
+  }
+  function action(p,cmd,now){
+    if(!cmd||typeof cmd!=='object')return;
+    if(cmd.type==='take'&&!ground.size)return 'ไม่มีของที่เก็บได้ในระยะ';
+    const taken=[];
+    let message,info=p.info,auto=p.bag.auto;
+    const slots=p.bag.slots.slice();
+    if(cmd.type==='take'){
+      if(p.map!=='field')return;
+      let full=false;
+      for(const [id,d] of ground){
+        if(cmd.id!==undefined&&id!==cmd.id)continue;
+        if(!allowed(p,d,now))continue;
+        const i=slots.indexOf(null);
+        if(i<0){full=true;break}
+        slots[i]=d.item;
+        taken.push(id);
+      }
+      if(!taken.length)return full?'กระเป๋าเต็ม':'ไม่มีของที่เก็บได้ในระยะ';
+      message='เก็บแล้ว '+taken.length+' ชิ้น'+(full?' · กระเป๋าเต็ม':'');
+    }else{
+      if(cmd.version!==p.bagVersion)return 'กระเป๋าเปลี่ยนแล้ว ลองอีกครั้ง';
+      if(cmd.type==='auto'&&typeof cmd.enabled==='boolean'){
+        auto=cmd.enabled;
+      }else if(cmd.type==='sort'){
+        slots.sort((a,b)=>!a?Number(!!b):!b?-1:b.tier-a.tier||a.name.localeCompare(b.name,'th'));
+        message='จัดเรียงกระเป๋าแล้ว';
+      }else{
+        const {from,to}=cmd;
+        if(!valid(from)||!slots[from]||slots[from].id!==cmd.id)return;
+        if(cmd.type==='move'&&valid(to)&&from!==to){
+          [slots[from],slots[to]]=[slots[to],slots[from]];
+        }else if(cmd.type==='use'&&slots[from].heal){
+          const hp=Math.min(derived(info).maxHP,info.hp+slots[from].heal);
+          if(hp<=info.hp)return 'HP เต็มแล้ว';
+          message='ฟื้นฟู '+(hp-info.hp)+' HP';
+          info={...info,hp};
+          slots[from]=null;
+        }else return;
+      }
+    }
+    // Synchronous SQLite commit precedes removal from shared ground.
+    const bag={slots,auto};
+    try{save({...p,info,bag})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
+    p.info=info;p.bag=bag;p.bagVersion++;
+    for(const id of taken)ground.delete(id);
+    return message;
+  }
+  return {drop,expire,view,action};
+}

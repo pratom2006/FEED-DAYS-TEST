@@ -57,9 +57,57 @@ test('two simulated touch clients: register, create, enter, swap, exit and sign 
   await waitFor(()=>b.area.textContent==='ลานฝึก'&&a.count.textContent==='ผู้เล่น 1');
   b.travel.onclick();
   await waitFor(()=>b.area.textContent==='เมือง'&&a.count.textContent==='ผู้เล่น 2');
+  assert.equal(b.bagSlots.children.length,80);
+  b.auto.checked=true;
+  b.auto.onchange();
+  await sleep(350);
+  assert.equal(a.auto.checked,false);
   b.exit.onclick();
   b.pass.value='demo-only';
   await b.join.onsubmit(event('login'));
   assert.match(b.grid.children[0].textContent,/ผู้เล่น1/);
   await waitFor(()=>a.count.textContent==='ผู้เล่น 1');
+  await b.grid.children[0].onclick();
+  await waitFor(()=>b.bagSlots.children.length===80 && b.auto.checked);
+  assert.equal(b.bagTitle.textContent,'กระเป๋า 0/80');
+});
+
+import {storage} from './stable.mjs';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+test('persist item in last slot across two client logins, move and consume',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'fd-client-'));
+  const path=join(dir,'test.sqlite');
+  const db=storage(path);
+  await db.auth({login:'inventory',password:'demo-only'},true);
+  db.create('inventory',{name:'Hero',gender:'ชาย',slot:0});
+  const p=db.load('inventory',0);
+  p.info.hp=60;
+  p.bag.slots[0]={id:'heal',tier:1,name:'ยาฟื้น HP',icon:'🧪',heal:25};
+  db.save(p);db.close();
+  const server=createServer(path);
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const c=client('http://127.0.0.1:'+server.address().port);
+  t.after(async()=>{
+    c.exit.onclick();
+    await new Promise(r=>server.close(r));
+    rmSync(dir,{recursive:true});
+  });
+  async function login(){
+    c.login.value='inventory';c.pass.value='demo-only';
+    await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+    await c.grid.children[0].onclick();
+    await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+  }
+  await login();
+  c.bagSlots.children[0].onclick();c.move.onclick();c.bagSlots.children[79].onclick();
+  await waitFor(()=>c.bagSlots.children[79].textContent==='🧪');
+  c.exit.onclick();
+  await login();
+  assert.equal(c.bagSlots.children[79].textContent,'🧪');
+  c.bagSlots.children[79].onclick();c.use.onclick();
+  await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 0/80');
+  assert.equal(c.health.textContent,'HP 85/100');
 });

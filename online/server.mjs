@@ -1,3 +1,4 @@
+import {createLoot,emptyBag} from './loot.mjs';
 import {rules,fresh,derived,spend,reward} from './progress.mjs';
 import {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide} from './town.mjs';
 function place(p,map,players){
@@ -16,21 +17,27 @@ import {resolve} from 'node:path';
 export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:95,monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
-export function createWorld(save=()=>{}){
+export function createWorld(save=()=>{},random=Math.random){
+ const loot=createLoot(save,random);
  const players=new Map(); const monster={x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)players.delete(key);
-const token=randomUUID();const p={id:hero?.id??randomUUID(),info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,weapon:'sword',lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);return {token,id:p.id};}
+const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,weapon:'sword',lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  function finish(p,now){
    monster.reviveAt=now+CONFIG.respawnMs;
    const up=reward(p.info);
-   notice(p,now,(up?'เลเวลขึ้น! +10 แต้ม · ':'')+'+'+rules.xp+' EXP · +'+rules.gold+' Gold');
+   const item=loot.drop(p,monster,now);
+   notice(p,now,(up?'เลเวลขึ้น! +10 แต้ม · ':'')+'+'+rules.xp+' EXP · +'+rules.gold+' Gold'+(item?' · ดรอป '+item:''));
  }
  function get(token){return players.get(token);}
  function input(token,cmd,now=Date.now()){
   const p=get(token); if(!p)return false; p.lastSeen=now;
   if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
+  if(cmd.inventory){
+    const msg=loot.action(p,cmd.inventory,now);
+    if(msg)notice(p,now,msg);
+  }
   if(spend(p.info,cmd.spend))save(p);
   if(Object.hasOwn(cmd,'pet') && selectPet(p,cmd.pet,now))save(p);
   if(['town','field'].includes(cmd.travel)&&cmd.travel!==p.map){
@@ -64,6 +71,7 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),info:hero?.info??fre
   return true;
  }
  function tick(now=Date.now()){
+  loot.expire(now);
   for(const [token,p] of players){if(now-p.lastSeen>CONFIG.sessionMs){players.delete(token);continue;}
    if(now-p.inputAt>CONFIG.inputTimeout){p.vx=0;p.vy=0;}
    if(p.map==='town'){
@@ -72,6 +80,11 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),info:hero?.info??fre
      continue;
    }
    p.x=clamp(p.x+p.vx*CONFIG.speed*CONFIG.tickMs/1000,22,CONFIG.width-22);p.y=clamp(p.y+p.vy*CONFIG.speed*CONFIG.tickMs/1000,22,CONFIG.height-22);
+   if(p.bag.auto&&now>=p.nextCollect&&now-p.inputAt<=CONFIG.inputTimeout){
+     p.nextCollect=now+700;
+     const msg=loot.action(p,{type:'take'},now);
+     if(msg&&msg!=='ไม่มีของที่เก็บได้ในระยะ'&&!(p.message?.until>now))notice(p,now,msg);
+   }
    if(fight(p,monster,now)){
      if(!monster.hp)finish(p,now);
      save(p);
@@ -79,7 +92,7 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),info:hero?.info??fre
   }
   if(monster.hp===0&&now>=monster.reviveAt){monster.hp=monster.maxHP;monster.reviveAt=0;}
  }
- function state(token,now=Date.now()){const p=get(token);if(!p)return null;p.lastSeen=now;return {self:p.id,
+ function state(token,now=Date.now(),version){const p=get(token);if(!p)return null;p.lastSeen=now;return {self:p.id,...loot.view(p,now,version),
  progress:{...p.info,stats:{...p.info.stats},...derived(p.info,p.weapon)},
  notice:p.message?.until>now?p.message.text:'',
  team:p.team.map(({id,name,hp,readyAt})=>({id,name,hp:readyAt&&readyAt<=now?30:hp,wait:Math.max(0,Math.ceil((readyAt-now)/1000)),active:p.active?.id===id})),world:p.map==='town'?{map:p.map,width:FD_TOWN_W,height:FD_TOWN_H}:{map:p.map,width:CONFIG.width,height:CONFIG.height},
@@ -129,7 +142,7 @@ const timer=setInterval(()=>world.tick(),CONFIG.tickMs);const root=fileURLToPath
    if(url.pathname==='/api/leave')return json(200,{ok:world.leave(body.token)});
    return world.input(body.token,body)?json(200,{ok:true}):json(401,{error:'session expired'});
   }
-  if(req.method==='GET'&&url.pathname==='/api/state'){const state=world.state(req.headers.authorization?.replace(/^Bearer /,''));return state?json(200,state):json(401,{error:'session expired'});}
+  if(req.method==='GET'&&url.pathname==='/api/state'){const state=world.state(req.headers.authorization?.replace(/^Bearer /,''),Date.now(),url.searchParams.get('bag'));return state?json(200,state):json(401,{error:'session expired'});}
   if(req.method==='GET'&&url.pathname==='/town.webp'){
     const data=await readFile(new URL('../assets/maps/town-v200.webp',import.meta.url));
     res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=3600'});
