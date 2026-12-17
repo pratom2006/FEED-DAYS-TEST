@@ -40,3 +40,15 @@ summary{cursor:pointer;padding:10px 0}
 #gear .tier5,#bagSlots .tier5{border-color:#ffbe56;background:#66401d}
 #equip{background:#b7f2dc;color:#133535;font-weight:600}
 @media(max-width:520px){#gear button{font-size:12px;line-height:1.4;padding:2px;overflow-wrap:anywhere}}
+#hotbar,#dest,#library{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:6px 0}
+#hotbar button,#dest button,#library button{white-space:pre-line;font-size:13px;line-height:1.5;padding:6px 2px;min-height:44px}
+#hotbar .empty{background:#142f38;border:1px dashed #477180;color:#9cbfc5}
+#hotbar .learned{background:#214752;border-color:#64daba;color:#d4ffef}
+#hotbar button:disabled{opacity:.8;border-color:#71838c}
+#spellbook{background:#17333c;border-radius:12px;padding:0 12px;margin:6px 0}
+#spellbook[open]{padding-bottom:8px}
+#skillHelp{font-size:14px;margin:0}
+#library{grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));max-height:220px;overflow:auto}
+#library button:disabled{opacity:.85}
+#clearSkill{padding:8px 12px;font-size:14px}
+@media(max-width:760px){#hotbar{grid-template-columns:repeat(4,minmax(0,1fr))}#hotbar button{font-size:12px}.lootbar{gap:4px;flex-wrap:wrap}.lootbar button{padding:9px}}

@@ -1,3 +1,4 @@
+import {bind,cast,skillView} from './skills.mjs';
 import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
 import {rules,fresh,spend,reward} from './progress.mjs';
@@ -49,6 +50,23 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
   p.vx=x;p.vy=y;p.inputAt=now;
   if(x||y){const a=Math.round(Math.atan2(y,x)/(Math.PI/4))*Math.PI/4;p.dx=Math.round(Math.cos(a)*1000)/1000;p.dy=Math.round(Math.sin(a)*1000)/1000;}
 
+  if(cmd.skill){
+    const action=cmd.skill;
+    if(action.type==='bind'&&bind(p.info,action)){
+      save(p);
+      notice(p,now,'บันทึกช่องสกิลแล้ว');
+    }else if(action.type==='rest'&&p.map==='town'){
+      const max=combat(p).maxMP;
+      if(p.info.mp<max){p.info.mp=max;save(p)}
+      notice(p,now,'ฟื้น MP เต็มแล้ว');
+    }else if(action.type==='cast'){
+      const result=cast(p,monster,action,now);
+      if(result.kill)finish(p,now);
+      else notice(p,now,result.error??result.message);
+      if(!result.error)save(p);
+    }
+    return true;
+  }
   if(p.map==='field' && cmd.attack===true && monster.hp>0 && now>=p.attackAt &&
      Math.hypot(monster.x-p.x,monster.y-p.y)<=CONFIG.attackRange){
     const stats=combat(p);
@@ -93,8 +111,8 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
   }
   if(monster.hp===0&&now>=monster.reviveAt){monster.hp=monster.maxHP;monster.reviveAt=0;}
  }
- function state(token,now=Date.now(),version){const p=get(token);if(!p)return null;p.lastSeen=now;return {self:p.id,...loot.view(p,now,version),
- progress:{...p.info,stats:{...p.info.stats},...combat(p)},
+ function state(token,now=Date.now(),version){const p=get(token);if(!p)return null;p.lastSeen=now;const {book,...progress}=p.info;return {self:p.id,skills:skillView(p.info,now),...loot.view(p,now,version),
+ progress:{...progress,stats:{...p.info.stats},...combat(p)},
  notice:p.message?.until>now?p.message.text:'',
  team:p.team.map(({id,name,hp,readyAt})=>({id,name,hp:readyAt&&readyAt<=now?30:hp,wait:Math.max(0,Math.ceil((readyAt-now)/1000)),active:p.active?.id===id})),world:p.map==='town'?{map:p.map,width:FD_TOWN_W,height:FD_TOWN_H}:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,bag,swingUntil,active,info})=>({level:info.level,pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon:bag.equipped?.weapon?.weapon??"none",attacking:now<swingUntil})),monster:p.map==='town'?null:{x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}

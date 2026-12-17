@@ -1,0 +1,87 @@
+import {combat} from './gear.mjs';
+
+// Training values. Each entry owns its own weapon, reach, mana and cooldown rules.
+const catalog={
+  spark:['ประกายไฟ','เวท',6,3000,180,16],
+  rush:['หมัดสายลม','กายภาพ',4,1800,90,12],
+  leaf:['ใบไม้ฟื้นใจ','รักษา',8,6000,0,24],
+  wave:['คลื่นดาบ','กายภาพ',7,3200,145,22,'sword'],
+  star:['ดาวตก','เวท',12,6500,235,34,'staff'],
+  frost:['เกล็ดน้ำแข็ง','เวท',5,2400,155,13],
+  quake:['ทุบพื้น','กายภาพ',9,4200,80,27],
+  dew:['หยดน้ำค้าง','รักษา',4,2900,0,10],
+  ray:['ลำแสง','เวท',10,5100,205,25]
+};
+export function scroll(random){
+  const keys=Object.keys(catalog);
+  const skill=keys[Math.floor(random()*keys.length)];
+  const [name,category]=catalog[skill];
+  return {name:'ตำรา'+name,category,skill,tier:1,icon:'📜'};
+}
+const valid=i=>Number.isInteger(i)&&i>=0&&i<8;
+const goal=l=>10+5*(l-1);
+function advance(record,amount){
+  record.xp+=amount;
+  while(record.xp>=goal(record.level)){
+    record.xp-=goal(record.level);
+    record.level++;
+  }
+}
+export function study(info,key){
+  if(typeof key!=='string'||!Object.hasOwn(catalog,key))return;
+  const book=structuredClone(info.book??{known:{},bar:Array(8).fill(null)});
+  const duplicate=!!book.known[key];
+  if(duplicate)advance(book.known[key],5);
+  else{
+    book.known[key]={level:1,xp:0,ready:0};
+    const free=book.bar.indexOf(null);
+    if(free>=0)book.bar[free]=key;
+  }
+  return {info:{...info,book},message:catalog[key][0]+(duplicate?' · +5 EXP สกิล':' · เรียนแล้ว')};
+}
+export function bind(info,{slot,key}){
+  const book=info.book;
+  if(!book||!valid(slot))return false;
+  if(key!==null&&(typeof key!=='string'||!Object.hasOwn(book.known,key)))return false;
+  const old=key===null?-1:book.bar.indexOf(key);
+  if(old>=0)book.bar[old]=book.bar[slot];
+  book.bar[slot]=key;
+  return true;
+}
+function spec(key,record){
+  const [name,category,mp,ms,range,base,weapon]=catalog[key];
+  const n=record.level-1;
+  return {key,name,category,mp,range,weapon,level:record.level,xp:record.xp,goal:goal(record.level),
+    cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+Math.floor(4*Math.log2(1+n))};
+}
+export function skillView(info,now){
+  if(!info.book)return {bar:Array(8).fill(null),known:[]};
+  return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>
+    ({...spec(key,r),wait:Math.max(0,Math.ceil((r.ready-now)/100)/10)}))};
+}
+export function cast(p,monster,cmd,now){
+  const {book,stats}=p.info;
+  const key=book?.bar[cmd.slot];
+  if(!valid(cmd.slot)||!key||cmd.key!==key)return {error:'ตรวจสอบช่องสกิล'};
+  const record=book.known[key],s=spec(key,record);
+  if(now<record.ready)return {error:'สกิลกำลังฟื้น'};
+  if(s.weapon&&s.weapon!==p.bag.equipped?.weapon?.weapon)return {error:s.weapon==='staff'?'ต้องถือไม้เท้า':'ต้องถือดาบ'};
+  if(p.info.mp<s.mp)return {error:'MP ไม่พอ · กลับเมืองเพื่อพัก'};
+  const attr=combat(p);
+  let amount;
+  if(s.category==='รักษา'){
+    amount=Math.min(attr.maxHP-p.info.hp,s.power+stats.INT);
+    if(amount<=0)return {error:'HP เต็มแล้ว'};
+    p.info.hp+=amount;
+  }else{
+    if(p.map!=='field'||!monster.hp)return {error:'ไม่มีเป้าหมาย'};
+    if(Math.hypot(p.x-monster.x,p.y-monster.y)>s.range)return {error:'เข้าใกล้เป้าหมายอีกนิด'};
+    amount=Math.min(monster.hp,s.power+(s.category==='เวท'?stats.INT:Math.floor(attr.power/2)));
+    monster.hp-=amount;
+    p.swingUntil=now+300;
+  }
+  p.info.mp-=s.mp;
+  record.ready=now+s.cooldown;
+  advance(record,1);
+  return {kill:s.category!=='รักษา'&&!monster.hp,message:s.name+' · '+(s.category==='รักษา'?'+':'−')+amount+' HP'+(record.level>s.level?' · สกิล Lv.'+record.level:'')};
+}

@@ -143,3 +143,42 @@ test('equipment controls save pants across server restart and remove them to bag
     }finally{c.exit.onclick();await new Promise(r=>server.close(r))}
   }
 });
+
+test('client learns a scroll, assigns slot eight, casts and reopens saved skills',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fd-skills-')),path=join(dir,'world.sqlite');
+ const db=storage(path);
+ await db.auth({login:'caster',password:'demo-only'},true);
+ db.create('caster',{slot:0,name:'Mage',gender:'หญิง'});
+ const hero=db.load('caster',0);
+ hero.bag.slots[0]={name:'ตำราประกายไฟ',category:'เวท',skill:'spark',icon:'📜',id:'s',tier:1};
+ db.save(hero);db.close();
+ const server=createServer(path);
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const c=client('http://127.0.0.1:'+server.address().port);
+ t.after(async()=>{c.exit.onclick();await new Promise(r=>server.close(r));rmSync(dir,{recursive:true})});
+ async function login(){
+   c.login.value='caster';c.pass.value='demo-only';
+   await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+   await c.grid.children[0].onclick();
+   await waitFor(()=>c.bagSlots.children.length===80);
+ }
+ await login();
+ assert.equal(c.library.children.length,0);
+ c.bagSlots.children[0].onclick();
+ assert.equal(c.use.textContent,'เรียน');
+ c.use.onclick();
+ await waitFor(()=>c.library.children.length===1);
+ c.dest.children[7].onclick();
+ c.library.children[0].onclick();
+ await waitFor(()=>c.hotbar.children[7].textContent.includes('ประกายไฟ'));
+ c.travel.onclick();
+ await waitFor(()=>c.area.textContent==='ลานฝึก');
+ c.hotbar.children[7].onclick();
+ await waitFor(()=>c.mana.textContent==='MP 34/40');
+ assert.equal(c.hotbar.children[7].disabled,true);
+ c.exit.onclick();
+ await login();
+ assert.match(c.hotbar.children[7].textContent,/ประกายไฟ/);
+ assert.match(c.library.children[0].textContent,/EXP 1\/10/);
+ assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
+});

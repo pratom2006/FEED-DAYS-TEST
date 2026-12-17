@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 0.6</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 0.7</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
 <input id="login" placeholder="ID ผู้เล่น" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="username">
 <input type="password" id="pass" required minlength="8" maxlength="128" placeholder="รหัสทดสอบ" autocomplete="off">
 <button value="login">เข้าสู่ระบบ</button><button value="register" class="quiet">สมัครบัญชี</button></form>
@@ -7,9 +7,13 @@
 <form id="make" hidden><input id="hero" required maxlength="18" placeholder="ชื่อตัวละคร"><select id="gender"><option>หญิง</option><option>ชาย</option></select><button>สร้างตัวละคร</button></form>
 <button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></section><section id="game" hidden><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span></div>
 <div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div id="notice" role="status"></div>
-<div class="lootbar"><button id="collect" disabled>เก็บทั้งหมด</button><label><input type="checkbox" id="auto"> เก็บอัตโนมัติ</label></div>
+<div id="hotbar" aria-label="สกิลใช้งาน"></div>
+<details id="spellbook"><summary id="skillTitle">คลังสกิล</summary>
+<p id="skillHelp"></p><div id="dest"></div><button id="clearSkill" disabled>เอาออกจากช่อง</button>
+<div id="library"></div></details>
+<div class="lootbar"><button id="rest" hidden>ฟื้น MP</button><button id="collect" disabled>เก็บทั้งหมด</button><label><input type="checkbox" id="auto"> เก็บอัตโนมัติ</label></div>
 <details id="bagPanel"><summary id="bagTitle">กระเป๋า 0/80</summary>
 <div id="gear" aria-label="ชุดที่สวมอยู่"></div><div class="bagTools"><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
 <p id="item"></p><div id="bagSlots"></div></details>
 <details id="panel"><summary id="points">สเตตัส</summary><div id="attributes"></div><p id="power"></p></details>
-<div class="controls"><div id="stick" aria-label="จอยเดิน"><i></i></div><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="weapon">อุปกรณ์</button><button id="attack">โจมตี</button><button id="exit" class="quiet">ออก</button></div></div><p class="muted">จอย / WASD / ลูกศร • Space โจมตี • E เปิดอุปกรณ์ • ไปลานฝึกแล้วเข้าใกล้สไลม์เพื่อโจมตี</p><div id="team"></div><div class="slots" aria-label="ช่องสกิลที่ยังไม่เปิดใช้งาน"></div></section><footer>FEED DAYS · Engineering prototype · ค่าทดสอบยังไม่ใช่กฎสมดุลจริง</footer></main><script type="module" src="/game.js"></script></body></html>
+<div class="controls"><div id="stick" aria-label="จอยเดิน"><i></i></div><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="weapon">อุปกรณ์</button><button id="attack">โจมตี</button><button id="exit" class="quiet">ออก</button></div></div><p class="muted">จอย / WASD / ลูกศร • Space โจมตี • E เปิดอุปกรณ์ • ไปลานฝึกแล้วเข้าใกล้สไลม์เพื่อโจมตี</p><div id="team"></div></section><footer>FEED DAYS · Engineering prototype · ค่าทดสอบยังไม่ใช่กฎสมดุลจริง</footer></main><script type="module" src="/game.js"></script></body></html>

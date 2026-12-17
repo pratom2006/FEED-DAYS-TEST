@@ -1,3 +1,4 @@
+import {scroll,study} from './skills.mjs';
 import {rollGear} from './gear.mjs';
 import {randomUUID} from 'node:crypto';
 import {derived} from './progress.mjs';
@@ -20,7 +21,7 @@ export function createLoot(save,random=Math.random){
     const roll=random(),id=randomUUID(),index=ground.size%8;
     const angle=index*Math.PI/4;
     const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
-    const template=gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
+    const template=roll>=.05&&roll<.25?scroll(random):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
     const item={...template,id};
     ground.set(id,{item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
       owner:p.id,unlock:now+limits.ownerMs,expire:now+limits.lifeMs});
@@ -85,6 +86,12 @@ export function createLoot(save,random=Math.random){
           message='สวม '+next.name;
         }else if(cmd.type==='move'&&valid(to)&&from!==to){
           [slots[from],slots[to]]=[slots[to],slots[from]];
+        }else if(cmd.type==='use'&&slots[from].skill){
+          const result=study(info,slots[from].skill);
+          if(!result)return;
+          info=result.info;
+          message=result.message;
+          slots[from]=null;
         }else if(cmd.type==='use'&&slots[from].heal){
           const hp=Math.min(derived(info).maxHP,info.hp+slots[from].heal);
           if(hp<=info.hp)return 'HP เต็มแล้ว';
