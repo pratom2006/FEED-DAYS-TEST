@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),weapon='sword',attack=false,loopTimer=null,epoch=0;const weapons=['sword','staff','none'],labels={sword:'ดาบ',staff:'ไม้เท้า',none:'มือเปล่า'};let pointer=null;
+const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),attack=false,loopTimer=null,epoch=0;let pointer=null;
 for(let i=1;i<=8;i++){const s=document.createElement('span');s.textContent=i+' · —';document.querySelector('.slots').append(s);}
 async function api(path,body,auth=token){const r=await fetch(path,body===undefined?{headers:{Authorization:'Bearer '+auth}}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(String(r.status));return r.json();}
 const town=document.createElement('img');
@@ -13,12 +13,47 @@ $('auto').onchange=()=>enqueue({type:'auto',enabled:$('auto').checked});
 $('sort').onclick=()=>enqueue({type:'sort'});
 $('use').onclick=()=>enqueue({type:'use',from:selected,id:bag.slots[selected]?.id});
 $('move').onclick=()=>{moving=!moving;paintBag()};
+const parts={weapon:'อาวุธ',head:'หมวก',armor:'เกราะ',arms:'แขน',pants:'กางเกง',feet:'รองเท้า',neck:'สร้อย',ring:'แหวน',cape:'ผ้าคลุม',wings:'ปีก'};
+const rarity=['','ทั่วไป','พิเศษ','หายาก','มหากาพย์','ตำนาน'];
+let worn=null;
+function describe(it){
+ const bonus=it.slot?(it.atk?'โจมตี +'+it.atk:'ป้องกัน +'+it.def):it.heal?'ฟื้น '+it.heal+' HP':'วัสดุ';
+ return it.name+' · '+rarity[it.tier]+' · '+bonus;
+}
+$('equip').onclick=()=>{
+ if(worn){
+   const item=bag.equipped?.[worn];
+   if(item)enqueue({type:'unequip',slot:worn,id:item.id});
+ }else if(bag.slots[selected]?.slot){
+   enqueue({type:'equip',from:selected,id:bag.slots[selected].id});
+ }
+};
+function renderGear(){
+ const gear=bag.equipped??{};
+ if(!gear[worn])worn=null;
+ const it=worn?gear[worn]:bag.slots[selected];
+ $('equip').hidden=!it?.slot||moving;
+ $('equip').textContent=worn?'ถอด':'สวมใส่';
+ $('weapon').textContent=gear.weapon?.name??'อุปกรณ์';
+ $('item').textContent=moving?'แตะช่องปลายทางเพื่อย้ายหรือสลับ':it?
+   describe(it)+(!worn&&gear[it.slot]?' · เปลี่ยนจาก '+describe(gear[it.slot]):''):
+   'เลือกของในกระเป๋าเพื่อสวม หรือเลือกของที่สวมอยู่เพื่อถอด';
+ Object.entries(parts).forEach(([slot,name],i)=>{
+   const b=$('gear').children[i]||$('gear').appendChild(document.createElement('button'));
+   const item=gear[slot];
+   b.disabled=!item||moving;
+   b.textContent=(item?.icon??'—')+' '+name;
+   b.className=item?'tier'+item.tier:'';
+   b.setAttribute('aria-pressed',String(worn===slot));
+   b.onclick=()=>{worn=slot;selected=null;paintBag()};
+ });
+}
+
 function paintBag(){
  const item=bag.slots[selected];
  $('bagTitle').textContent='กระเป๋า '+bag.slots.filter(Boolean).length+'/80';
  $('auto').checked=bag.auto;
- $('item').textContent=moving?'แตะช่องปลายทางเพื่อย้ายหรือสลับ':item?
-   item.name+' · '+(item.tier===2?'พิเศษ':'ทั่วไป')+(item.heal?' · ฟื้น '+item.heal+' HP':''):'แตะไอเทมเพื่อดูรายละเอียด';
+ renderGear();
  $('use').hidden=!item?.heal||moving;
  $('move').hidden=!item;
  $('move').textContent=moving?'ยกเลิก':'ย้าย';
@@ -29,6 +64,7 @@ function paintBag(){
    b.setAttribute('aria-label','ช่อง '+(i+1)+' '+(it?.name||'ว่าง'));
    b.setAttribute('aria-pressed',String(i===selected));
    b.onclick=()=>{
+     worn=null;
      if(moving){
        if(selected!==i)enqueue({type:'move',from:selected,to:i,id:bag.slots[selected].id});
        moving=false;
@@ -74,7 +110,7 @@ function progress(s){
    level:'Lv. '+v.level,health:'HP '+v.hp+'/'+v.maxHP,mana:'MP '+v.mp+'/'+v.maxMP,
    xp:'EXP '+v.xp+'/'+v.goal,gold:v.gold+' Gold',notice:s.notice,
    points:'สเตตัส · เหลือ '+v.points+' แต้ม',
-   power:'โจมตี '+v.power+' · ทุก '+(v.cooldown/1000).toFixed(2)+' วินาที · คริติคอล '+(100*v.crit).toFixed(1)+'%'
+   power:'โจมตี '+v.power+' · ป้องกัน '+v.defense+' · รับดาเมจสวน '+v.counter+' · ทุก '+(v.cooldown/1000).toFixed(2)+' วินาที · คริติคอล '+(100*v.crit).toFixed(1)+'%'
  };
  for(const [id,value] of Object.entries(values)){
    if($(id).textContent!==value)$(id).textContent=value;
@@ -124,7 +160,7 @@ function lobby(heroes){
      try{
        const j=await api('/api/enter',{session,slot:i});
        session=null;token=j.token;seq=0;pending=undefined;teamKey=null;
-       $('team').replaceChildren();weapon='sword';$('weapon').textContent='อาวุธ: ดาบ';
+       $('team').replaceChildren();$('weapon').textContent='อุปกรณ์';
        $('lobby').hidden=true;$('game').hidden=false;poll(++epoch);
      }catch(e){report(e)}finally{$('heroes').inert=false}
    };
@@ -159,16 +195,20 @@ function renderTeam(team){
  });
 }
 function reset(){keys.clear();stick={x:0,y:0};pointer=null;$('stick').firstElementChild.style.transform='';attack=false;}
-async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const pet=pending,spend=allocation,action=order;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,weapon,attack:a,pet,travel,spend,inventory:action});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision,undefined,t);if(run!==epoch)return;snapshot=s;inventory(s);progress(s);area(s);renderTeam(s.team);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
+async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const pet=pending,spend=allocation,action=order;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision,undefined,t);if(run!==epoch)return;snapshot=s;inventory(s);progress(s);area(s);renderTeam(s.team);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
 function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);snapshot=null;travel=undefined;allocation=undefined;
  $('panel').open=false;
- $('bagPanel').open=false;bag=null;revision=-1;selected=null;moving=false;order=null;
+ $('gear').replaceChildren();worn=null;$('equip').hidden=true;$('bagPanel').open=false;bag=null;revision=-1;selected=null;moving=false;order=null;
  $('bagSlots').replaceChildren();$('item').textContent='';$('bagTitle').textContent='กระเป๋า 0/80';
  $('auto').checked=false;$('collect').disabled=true;
  for(const id of ['who','count','area','level','health','mana','gold','xp','notice','power','points'])$(id).textContent='';
  $('attributes').replaceChildren();reset();lobby();$('game').hidden=true;$('lobby').hidden=false;$('status').textContent='ยังไม่เชื่อมต่อ';if(send&&t)api('/api/leave',{token:t}).catch(()=>{});}
-$('exit').onclick=()=>exit();function cycle(){weapon=weapons[(weapons.indexOf(weapon)+1)%weapons.length];$('weapon').textContent='อาวุธ: '+labels[weapon];}$('weapon').onclick=cycle;$('attack').onclick=()=>attack=true;
-window.addEventListener('keydown',e=>{if(!token)return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)cycle();}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+$('exit').onclick=()=>exit();function toggleGear(){
+ $('bagPanel').open=!$('bagPanel').open;
+ if($('bagPanel').open)$('bagPanel').scrollIntoView?.({block:'nearest'});
+}
+$('weapon').onclick=toggleGear;$('attack').onclick=()=>attack=true;
+window.addEventListener('keydown',e=>{if(!token)return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)toggleGear();}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
 const joystick=$('stick');function move(e){const r=joystick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/32,y=(e.clientY-r.top-r.height/2)/32;const n=Math.max(1,Math.hypot(x,y));stick={x:x/n,y:y/n};joystick.firstElementChild.style.transform=`translate(${stick.x*29}px,${stick.y*29}px)`;}joystick.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;joystick.setPointerCapture(pointer);move(e);};joystick.onpointermove=e=>{if(e.pointerId===pointer)move(e);};function stop(e){if(e.pointerId===pointer){pointer=null;stick={x:0,y:0};joystick.firstElementChild.style.transform='';}}joystick.onpointerup=stop;joystick.onpointercancel=stop;joystick.onlostpointercapture=stop;
 function ellipse(x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();}function line(x,y,xx,yy,w,color){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke();}function text(t,x,y,color='#fff'){g.font='13px system-ui';g.textAlign='center';g.strokeStyle='#193438';g.lineWidth=3;g.strokeText(t,x,y);g.fillStyle=color;g.fillText(t,x,y);}
 function player(p,now){let {x,y,dx,dy}=p;if(p.pet){

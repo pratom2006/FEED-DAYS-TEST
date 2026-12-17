@@ -1,3 +1,4 @@
+import {rollGear} from './gear.mjs';
 import {randomUUID} from 'node:crypto';
 import {derived} from './progress.mjs';
 
@@ -7,7 +8,7 @@ const items = [
   {name:'ยาฟื้น HP',icon:'🧪',tier:1,heal:25},
   {name:'ผลึกน้ำค้าง',icon:'💎',tier:2}
 ];
-export const emptyBag=()=>({slots:Array(limits.slots).fill(null),auto:false});
+export const emptyBag=()=>({slots:Array(limits.slots).fill(null),auto:false,equipped:{}});
 const valid=i=>Number.isInteger(i)&&i>=0&&i<limits.slots;
 const allowed=(p,d,now)=>p.map==='field' && now<d.expire &&
   (d.owner===p.id||now>=d.unlock) && Math.hypot(p.x-d.x,p.y-d.y)<=limits.range;
@@ -18,7 +19,9 @@ export function createLoot(save,random=Math.random){
     if(random()>=limits.chance)return;
     const roll=random(),id=randomUUID(),index=ground.size%8;
     const angle=index*Math.PI/4;
-    const item={...items[roll<0.5?0:roll<0.9?1:2],id};
+    const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
+    const template=gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
+    const item={...template,id};
     ground.set(id,{item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
       owner:p.id,unlock:now+limits.ownerMs,expire:now+limits.lifeMs});
     return item.name;
@@ -43,6 +46,7 @@ export function createLoot(save,random=Math.random){
     const taken=[];
     let message,info=p.info,auto=p.bag.auto;
     const slots=p.bag.slots.slice();
+    const equipped={...p.bag.equipped};
     if(cmd.type==='take'){
       if(p.map!=='field')return;
       let full=false;
@@ -58,7 +62,15 @@ export function createLoot(save,random=Math.random){
       message='เก็บแล้ว '+taken.length+' ชิ้น'+(full?' · กระเป๋าเต็ม':'');
     }else{
       if(cmd.version!==p.bagVersion)return 'กระเป๋าเปลี่ยนแล้ว ลองอีกครั้ง';
-      if(cmd.type==='auto'&&typeof cmd.enabled==='boolean'){
+      if(cmd.type==='unequip'){
+        const key=cmd.slot;
+        if(typeof key!=='string'||!Object.hasOwn(equipped,key)||equipped[key].id!==cmd.id)return;
+        const free=slots.indexOf(null);
+        if(free<0)return 'กระเป๋าเต็ม ถอดไม่ได้';
+        slots[free]=equipped[key];
+        delete equipped[key];
+        message='ถอด '+slots[free].name;
+      }else if(cmd.type==='auto'&&typeof cmd.enabled==='boolean'){
         auto=cmd.enabled;
       }else if(cmd.type==='sort'){
         slots.sort((a,b)=>!a?Number(!!b):!b?-1:b.tier-a.tier||a.name.localeCompare(b.name,'th'));
@@ -66,7 +78,12 @@ export function createLoot(save,random=Math.random){
       }else{
         const {from,to}=cmd;
         if(!valid(from)||!slots[from]||slots[from].id!==cmd.id)return;
-        if(cmd.type==='move'&&valid(to)&&from!==to){
+        if(cmd.type==='equip'&&slots[from].slot){
+          const next=slots[from];
+          slots[from]=equipped[next.slot]??null;
+          equipped[next.slot]=next;
+          message='สวม '+next.name;
+        }else if(cmd.type==='move'&&valid(to)&&from!==to){
           [slots[from],slots[to]]=[slots[to],slots[from]];
         }else if(cmd.type==='use'&&slots[from].heal){
           const hp=Math.min(derived(info).maxHP,info.hp+slots[from].heal);
@@ -78,7 +95,7 @@ export function createLoot(save,random=Math.random){
       }
     }
     // Synchronous SQLite commit precedes removal from shared ground.
-    const bag={slots,auto};
+    const bag={slots,auto,equipped};
     try{save({...p,info,bag})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
     p.info=info;p.bag=bag;p.bagVersion++;
     for(const id of taken)ground.delete(id);

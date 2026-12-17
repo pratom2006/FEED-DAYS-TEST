@@ -1,5 +1,6 @@
+import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
-import {rules,fresh,derived,spend,reward} from './progress.mjs';
+import {rules,fresh,spend,reward} from './progress.mjs';
 import {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide} from './town.mjs';
 function place(p,map,players){
  const offsets=[0,-52,52,-26,26];
@@ -22,7 +23,7 @@ export function createWorld(save=()=>{},random=Math.random){
  const players=new Map(); const monster={x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)players.delete(key);
-const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,weapon:'sword',lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);return {token,id:p.id};}
+const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  function finish(p,now){
    monster.reviveAt=now+CONFIG.respawnMs;
@@ -47,10 +48,10 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
   p.vx=x;p.vy=y;p.inputAt=now;
   if(x||y){const a=Math.round(Math.atan2(y,x)/(Math.PI/4))*Math.PI/4;p.dx=Math.round(Math.cos(a)*1000)/1000;p.dy=Math.round(Math.sin(a)*1000)/1000;}
-  if(['sword','staff','none'].includes(cmd.weapon))p.weapon=cmd.weapon;
+
   if(p.map==='field' && cmd.attack===true && monster.hp>0 && now>=p.attackAt &&
      Math.hypot(monster.x-p.x,monster.y-p.y)<=CONFIG.attackRange){
-    const stats=derived(p.info,p.weapon);
+    const stats=combat(p);
     p.attackAt=now+stats.cooldown;
     p.swingUntil=now+240;
     const critical=Math.random()<stats.crit;
@@ -58,8 +59,8 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
     monster.hp-=damage;
     if(!monster.hp)finish(p,now);
     else{
-      p.info.hp-=rules.counter;
-      notice(p,now,(critical?'คริติคอล! ':'')+'โจมตี '+damage+' · เสีย '+rules.counter+' HP');
+      p.info.hp-=stats.counter;
+      notice(p,now,(critical?'คริติคอล! ':'')+'โจมตี '+damage+' · เสีย '+stats.counter+' HP');
       if(p.info.hp<=0){
         place(p,'town',players);
         p.info.hp=stats.maxHP;
@@ -93,10 +94,10 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
   if(monster.hp===0&&now>=monster.reviveAt){monster.hp=monster.maxHP;monster.reviveAt=0;}
  }
  function state(token,now=Date.now(),version){const p=get(token);if(!p)return null;p.lastSeen=now;return {self:p.id,...loot.view(p,now,version),
- progress:{...p.info,stats:{...p.info.stats},...derived(p.info,p.weapon)},
+ progress:{...p.info,stats:{...p.info.stats},...combat(p)},
  notice:p.message?.until>now?p.message.text:'',
  team:p.team.map(({id,name,hp,readyAt})=>({id,name,hp:readyAt&&readyAt<=now?30:hp,wait:Math.max(0,Math.ceil((readyAt-now)/1000)),active:p.active?.id===id})),world:p.map==='town'?{map:p.map,width:FD_TOWN_W,height:FD_TOWN_H}:{map:p.map,width:CONFIG.width,height:CONFIG.height},
- players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,weapon,swingUntil,active,info})=>({level:info.level,pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon,attacking:now<swingUntil})),monster:p.map==='town'?null:{x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}
+ players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,bag,swingUntil,active,info})=>({level:info.level,pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon:bag.equipped?.weapon?.weapon??"none",attacking:now<swingUntil})),monster:p.map==='town'?null:{x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}
  return {join,input,tick,state,leave:token=>players.delete(token)};
 }
 export function createServer(path=':memory:'){

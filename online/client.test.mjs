@@ -111,3 +111,35 @@ test('persist item in last slot across two client logins, move and consume',asyn
   await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 0/80');
   assert.equal(c.health.textContent,'HP 85/100');
 });
+
+test('equipment controls save pants across server restart and remove them to bag',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'fd-gear-')),path=join(dir,'test.sqlite');
+  const db=storage(path);
+  await db.auth({login:'wearer',password:'test-only'},true);
+  db.create('wearer',{name:'Hero',gender:'หญิง',slot:0});
+  const p=db.load('wearer',0);
+  p.bag.slots[0]={id:'pants',icon:'👖',slot:'pants',name:'กางเกงเดินป่า',tier:1,atk:0,def:1};
+  db.save(p);db.close();
+  t.after(()=>rmSync(dir,{recursive:true}));
+  for(const first of [true,false]){
+    const server=createServer(path);
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));
+    const c=client('http://127.0.0.1:'+server.address().port);
+    try{
+      c.login.value='wearer';c.pass.value='test-only';
+      await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+      await c.grid.children[0].onclick();
+      await waitFor(()=>c.gear.children.length===10);
+      if(first){
+        c.bagSlots.children[0].onclick();c.equip.onclick();
+        await waitFor(()=>!c.gear.children[4].disabled);
+        assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
+      }else{
+        assert.match(c.gear.children[4].textContent,/👖/);
+        c.gear.children[4].onclick();c.equip.onclick();
+        await waitFor(()=>c.bagSlots.children[0].textContent==='👖');
+        assert.ok(c.gear.children[4].disabled);
+      }
+    }finally{c.exit.onclick();await new Promise(r=>server.close(r))}
+  }
+});

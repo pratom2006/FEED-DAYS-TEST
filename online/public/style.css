@@ -30,3 +30,13 @@ summary{cursor:pointer;padding:10px 0}
 #bagSlots .tier2{border-color:#67dc98}
 #bagSlots button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffd47c}
 .bagTools button{font-size:14px;min-height:44px;padding:6px 14px}
+#gear{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:10px}
+#gear button{font-size:13px;min-height:46px;padding:4px}
+#gear button:disabled{opacity:.78;background:#102731;color:#aac4ce;border-color:#355765}
+#gear button[aria-pressed=true]{color:#fff;background:#255367;box-shadow:inset 0 0 0 2px #ffd47c}
+#gear .tier2{border-color:#67dc98}
+#gear .tier3,#bagSlots .tier3{border-color:#68bdff;background:#1b4567}
+#gear .tier4,#bagSlots .tier4{border-color:#d394ff;background:#482e68}
+#gear .tier5,#bagSlots .tier5{border-color:#ffbe56;background:#66401d}
+#equip{background:#b7f2dc;color:#133535;font-weight:600}
+@media(max-width:520px){#gear button{font-size:12px;line-height:1.4;padding:2px;overflow-wrap:anywhere}}

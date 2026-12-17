@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {catalog,rollGear} from './gear.mjs';
+import {createLoot,emptyBag} from './loot.mjs';
+import {createWorld} from './server.mjs';
+import {fresh} from './progress.mjs';
+
+function gear(i,rarity=0){
+ const values=[(i+.1)/catalog.length,rarity];
+ return {id:'gear'+i,...rollGear(()=>values.shift())};
+}
+test('all ten slots and five tiers, including paired weapon types',()=>{
+ assert.equal(new Set(catalog.map(x=>x[0])).size,10);
+ assert.equal(gear(5).slot,'pants');
+ assert.deepEqual([0,.55,.82,.95,.99].map(n=>gear(0,n).tier),[1,2,3,4,5]);
+ const p={bag:emptyBag(),bagVersion:0};
+ const l=createLoot(()=>{});
+ for(let i=0;i<catalog.length;i++){
+   p.bag.slots[i]=gear(i);
+   l.action(p,{type:'equip',id:gear(i).id,from:i,version:i},0);
+ }
+ assert.equal(Object.keys(p.bag.equipped).length,10);
+ assert.equal(p.bag.slots[1].weapon,'sword');
+ assert.equal(p.bag.equipped.weapon.weapon,'staff');
+});
+test('full bag permits swaps, guards removal, stale requests and failed saves',()=>{
+ const bag=emptyBag();
+ bag.slots=bag.slots.map((_,i)=>({id:String(i)}));
+ bag.slots[79]=gear(0);bag.equipped.weapon=gear(1);
+ const p={bag,bagVersion:0};
+ let fail=false;
+ const l=createLoot(()=>{if(fail)throw Error('disk')});
+ const swap={type:'equip',id:'gear0',from:79,version:0,slot:'pants',atk:999};
+ l.action(p,swap,0);
+ assert.deepEqual(p.bag.equipped.weapon,gear(0));
+ assert.deepEqual(p.bag.slots[79],gear(1));
+ const off={type:'unequip',slot:'weapon',id:'gear0',version:1};
+ assert.match(l.action(p,off,1),/เต็ม/);
+ p.bag.slots[2]=null;
+ for(const cmd of [{...off,slot:'__proto__'},{...off,id:'other'},{...off,version:0},swap]){
+   l.action(p,cmd,2);
+   assert.equal(p.bagVersion,1);
+ }
+ fail=true;l.action(p,off,3);assert.equal(p.bag.slots[2],null);
+ fail=false;l.action(p,off,4);
+ assert.deepEqual(p.bag.slots[2],gear(0));
+ assert.deepEqual(p.bag.equipped,{});
+});
+test('legacy bag: server computes real attack and retaliation and shares only weapon type',()=>{
+ const w=createWorld(),bag=emptyBag();delete bag.equipped;
+ bag.slots[0]=gear(1);bag.slots[1]=gear(5);
+ const info=fresh();info.stats.INT=3;
+ const a=w.join('A',{id:'a',bag,info}),b=w.join('B'),now=Date.now();
+ for(let i=0;i<2;i++)w.input(a.token,{seq:i,inventory:{type:'equip',from:i,id:bag.slots[i].id,version:i}},now);
+ const seen=w.state(b.token).players.find(p=>p.id===a.id);
+ assert.equal(seen.weapon,'staff');assert.equal(seen.bag,undefined);
+ w.input(a.token,{seq:2,x:1},now);
+ for(let j=1;j<=8;j++)w.tick(now+50*j);
+ w.input(a.token,{seq:3,attack:true,weapon:'sword'},now+450);
+ const s=w.state(a.token);
+ assert.equal(s.progress.power,16);assert.equal(s.monster.hp,44);
+ assert.equal(s.progress.hp,97);
+ w.input(a.token,{seq:4,inventory:{type:'unequip',slot:'weapon',id:'gear1',version:2}},now+460);
+ assert.equal(w.state(a.token).progress.power,10);
+});
+test('gear drops are part of one existing roll and can be collected and worn',()=>{
+ const rolls=[.39,.4,0,.99];
+ const l=createLoot(()=>{},()=>rolls.shift());
+ const p={id:'a',bag:emptyBag(),bagVersion:0,x:100,y:100,map:'field'};
+ l.drop(p,p,0);
+ assert.equal(l.view(p,1).drops.length,1);
+ l.action(p,{type:'take'},1);
+ const item=p.bag.slots[0];
+ l.action(p,{type:'equip',id:item.id,from:0,version:1},2);
+ assert.equal(p.bag.equipped.weapon.tier,5);
+ assert.equal(p.bag.slots[0],null);
+});
