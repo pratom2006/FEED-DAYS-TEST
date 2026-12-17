@@ -22,7 +22,7 @@ import {resolve} from 'node:path';
 export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:95,monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
-export function createWorld(save=()=>{},random=Math.random,savePair){
+export function createWorld(save=()=>{},random=Math.random,savePair,exchange){
  const market=stalls(notice,savePair);
  const loot=createLoot(save,random,market);
  const players=new Map(); const monster={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
@@ -49,7 +49,10 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
   const p=get(token); if(!p)return false; market.check(p,now);trades.check(p,now);p.lastSeen=now;
   if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
   if(cmd.stall){
-    const msg=trades.check(p,now)?'จบการแลกเปลี่ยนก่อนใช้ร้านค้า':market.action(p,cmd.stall,now);
+    let msg;
+    if(trades.check(p,now))msg='จบการแลกเปลี่ยนก่อนใช้ร้านค้า';
+    else if(cmd.stall.channel==='exchange')msg=exchange?.action(p,cmd.stall,market.reserved);
+    else msg=market.action(p,cmd.stall,now);
     if(msg)notice(p,now,msg);
     return true;
   }
@@ -137,7 +140,7 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion){const p=get(token);if(!p)return null;market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;return {self:p.id,market:marketView,trade,skills:skillView(p.info,now),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;return {self:p.id,exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...combat(p)},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
@@ -147,7 +150,7 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
 }
 export function createServer(path=':memory:'){
  const db=storage(path),sessions=new Map(),attempts=new Map();
- const world=createWorld(db.save,Math.random,db.savePair);
+ const world=createWorld(db.save,Math.random,db.savePair,db.exchange);
  const cleanup=setInterval(()=>{
    const now=Date.now();
    for(const [id,a] of sessions)if(now>a.until)sessions.delete(id);
@@ -188,7 +191,7 @@ const timer=setInterval(()=>world.tick(),CONFIG.tickMs);const root=fileURLToPath
    if(url.pathname==='/api/leave')return json(200,{ok:world.leave(body.token)});
    return world.input(body.token,body)?json(200,{ok:true}):json(401,{error:'session expired'});
   }
-  if(req.method==='GET'&&url.pathname==='/api/state'){const state=world.state(req.headers.authorization?.replace(/^Bearer /,''),Date.now(),url.searchParams.get('bag'),url.searchParams.get('market'));return state?json(200,state):json(401,{error:'session expired'});}
+  if(req.method==='GET'&&url.pathname==='/api/state'){const state=world.state(req.headers.authorization?.replace(/^Bearer /,''),Date.now(),url.searchParams.get('bag'),url.searchParams.get('market'),url.searchParams);return state?json(200,state):json(401,{error:'session expired'});}
   if(req.method==='GET'&&url.pathname==='/town.webp'){
     const data=await readFile(new URL('../assets/maps/town-v200.webp',import.meta.url));
     res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=3600'});

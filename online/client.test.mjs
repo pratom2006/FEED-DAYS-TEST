@@ -272,7 +272,7 @@ test('town merchant confirms rare sales, buys and selects the right vault item a
   assert.equal(els.commerce.hidden,true);
 });
 
-test('two HTTP clients trade a crystal, then sell it back through the player shop',async t=>{
+test('two HTTP clients move a crystal through direct trade, a stall and the offline marketplace',async t=>{
   const {storage}=await import('./stable.mjs');
   const {mkdtempSync,rmSync}=await import('node:fs');
   const {tmpdir}=await import('node:os');
@@ -341,5 +341,22 @@ test('two HTTP clients trade a crystal, then sell it back through the player sho
     assert.equal(saved.load('alice',0).bag.slots[0].id,'crystal');
     assert.equal(saved.load('bob',0).bag.slots[0],null);
     assert.equal(saved.load('alice',0).bag.receipts[0].key,saved.load('bob',0).bag.receipts[0].key);
+    a.bagSlots.children[0].onclick();
+    assert.equal(a.exOpen.hidden,false);
+    a.exOpen.onclick();
+    a.exPrice.value='25';a.exList.onclick();
+    b.exchange.open=true;
+    b.exQuery.value='ผลึก';b.exQuery.oninput();
+    b.exTier.value='2';b.exTier.onchange();
+    await waitFor(()=>b.exOffers.children.length===1);
+    assert.match(b.exOffers.children[0].textContent,/ผลึกน้ำค้าง.*25 Gold/);
+    b.exOffers.children[0].onclick();
+    await waitFor(()=>a.exMine.children[0]?.textContent.startsWith('รับเงิน'));
+    assert.equal(saved.load('alice',0).info.gold,15);
+    a.exMine.children[0].onclick();
+    await waitFor(()=>a.gold.textContent==='40 Gold'&&b.gold.textContent==='20 Gold');
+    assert.equal(saved.load('alice',0).bag.slots[0],null);
+    assert.equal(saved.load('bob',0).bag.slots[0].id,'crystal');
+    assert.equal(saved.load('alice',0).info.gold,40);
   }finally{saved.close()}
 });

@@ -93,3 +93,15 @@ summary{cursor:pointer;padding:10px 0}
 #browse,#receipts,#myStock{max-height:260px;overflow:auto;overscroll-behavior:contain}
 #askPrice{width:130px}
 #browse button{display:block;margin:6px 0}
+
+#exchange{background:#153540;border:1px solid #537974;border-radius:12px;padding:10px 12px;margin:8px 0}
+#exchange summary{font-weight:600;cursor:pointer;padding:6px 0;color:#a6f3d7}
+#exchange p{font-size:14px;margin:8px 0}
+#exOwn{border-block:1px solid #39626c;padding:6px 0;margin-bottom:12px}
+#exchange input,#exchange select{max-width:100%;width:auto;min-height:44px}
+#exchange #exPrice{width:120px}
+#exchange button{height:auto;min-height:44px;white-space:normal}
+#exNotice,#exSelected{color:#ffda94}
+#exOffers,#exMine{max-height:275px;overflow:auto;overscroll-behavior:contain}
+#exOffers button,#exMine button{display:block;text-align:left;width:100%;margin:6px 0;background:#214b55;color:#ecfffa;border:1px solid #52898b}
+#exMine .paid{color:#ffda94}

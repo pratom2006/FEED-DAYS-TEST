@@ -320,6 +320,75 @@ $('travel').onclick=()=>{
  $('travel').disabled=true;
  reset();
 };
+let exchangeData=null,exPage=0,exKey='';
+function exchangeQuery(){
+ if(!$('exchange').open||$('exchange').hidden)return '';
+ return '&exchange='+encodeURIComponent(exchangeData?.tag??'')+
+   '&q='+encodeURIComponent($('exQuery').value||'')+'&tier='+($('exTier').value||0)+'&page='+exPage;
+}
+$('exQuery').oninput=$('exTier').onchange=()=>{exPage=0};
+$('exPrev').onclick=()=>{exPage=Math.max(0,exPage-1)};
+$('exNext').onclick=()=>{if(exchangeData?.more)exPage=exchangeData.page+1};
+$('exOpen').onclick=()=>{
+ $('exchange').open=$('exOwn').open=true;
+ $('exOwn').scrollIntoView?.({block:'nearest'});
+ $('exPrice').focus();
+};
+function exchangeSelection(it,blocked){
+ $('exOpen').hidden=blocked||snapshot?.world.map!=='town'||!!snapshot?.trade;
+ $('exList').disabled=!!blocked||!!snapshot?.trade;
+ $('exSelected').textContent=blocked?'เลือกของที่ยังไม่ได้ตั้งขายในกระเป๋า':'ช่อง '+(selected+1)+' · '+describe(it);
+ const version=revision,from=selected;
+ $('exList').onclick=()=>{
+   if(blocked||version!==revision||from!==selected)return;
+   const price=Number($('exPrice').value);
+   if(!Number.isSafeInteger(price)||price<1){$('exPrice').focus();return}
+   const warning=it.tier>=3||it.plus||it.stars?'⚠ ตรวจราคาของหายากหรือของอัปเกรด\n':'';
+   if(window.confirm(warning+'ฝากตลาดกลาง · '+describe(it)+'\nราคา '+price+' Gold · ขายได้แม้ออฟไลน์ ยืนยัน?'))
+     queueStall({channel:'exchange',type:'list',price,version,from,itemId:it.id});
+ };
+}
+function renderExchange(s){
+ const panel=$('exchange');
+ panel.hidden=s.world.map!=='town';
+ if(panel.hidden){panel.open=false;$('exOpen').hidden=true;return}
+ if(s.exchange)exchangeData=s.exchange;
+ if(!panel.open)return;
+ const note=s.trade?'จบการแลกเปลี่ยนก่อนใช้ตลาดกลาง':s.notice;
+ if($('exNotice').textContent!==note)$('exNotice').textContent=note;
+ const data=exchangeData;
+ if(!data)return;
+ const version=revision,gold=s.progress.gold;
+ const key=[data.tag,version,gold,!!s.trade].join('/');
+ if(key===exKey)return;
+ exKey=key;
+ const full=!bag.slots.includes(null);
+ $('exGold').textContent='มี '+gold+' Gold'+(full?' · กระเป๋าเต็ม':'');
+ $('exCount').textContent='ของฉัน '+data.mine.length+'/'+data.capacity+' · รับเงินได้ '+data.mine.filter(x=>x.sold).length+' รายการ';
+ $('exPage').textContent='หน้า '+(data.page+1);
+ $('exPrev').disabled=!data.page;$('exNext').disabled=!data.more;
+ function rows(id,entries,own){
+   const host=$(id);host.replaceChildren();
+   if(!entries.length)host.textContent=own?'ยังไม่มีรายการ':'ไม่พบสินค้า';
+   for(const entry of entries){
+     const {price,item,sold}=entry;
+     const type=own?(sold?'claim':'cancel'):'buy';
+     const action={claim:'รับเงิน',cancel:'ถอนคืน',buy:'ซื้อ'}[type];
+     const b=document.createElement('button');
+     b.textContent=action+' · '+describe(item)+' · '+price+' Gold';
+     if(sold)b.className='paid';
+     b.disabled=!!s.trade||(!sold&&full)||(!own&&gold<price);
+     b.onclick=()=>{
+       if(version!==revision)return;
+       const detail=own?(sold?'รับเงินเข้าตัวละคร':'นำของกลับเข้ากระเป๋า'):'คงเหลือ '+(gold-price)+' Gold';
+       if(window.confirm(b.textContent+'\n'+detail+' ยืนยัน?'))
+         queueStall({channel:'exchange',type,id:entry.id,price,version});
+     };
+     host.appendChild(b);
+   }
+ }
+ rows('exMine',data.mine,true);rows('exOffers',data.offers,false);
+}
 let stallOrder=null,market=null,stallKey='';
 $('openShop').onclick=()=>{
  $('stalls').open=$('myShop').open=true;
@@ -331,6 +400,7 @@ function renderListing(){
  const live=market?.stores.find(store=>store.seller===snapshot.self);
  const listed=live?.items.some(x=>x.item.id===it?.id);
  const blocked=!it||it.egg||it.skill||it.petSlot||listed||moving;
+ exchangeSelection(it,!!blocked);
  $('openShop').hidden=!!blocked||snapshot?.world.map!=='town'||!!snapshot?.trade;
  $('listItem').disabled=!!blocked||!!snapshot?.trade;
  $('listingName').textContent=listed?'ชิ้นนี้ตั้งขายแล้ว':blocked?'เลือกอุปกรณ์ผู้เล่น ยา วุ้น หรือผลึกในกระเป๋า':'ช่อง '+(selected+1)+' · '+describe(it);
@@ -537,7 +607,7 @@ function renderTeam(team){
  });
 }
 function reset(){keys.clear();stick={x:0,y:0};pointer=null;$('stick').firstElementChild.style.transform='';attack=false;}
-async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const skill=pendingSkill;pendingSkill=null;const pet=pending,spend=allocation,action=order,trade=tradeOrder,stall=stallOrder;stallOrder=null;tradeOrder=null;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action,skill,trade,stall});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision+'&market='+(market?.revision??-1),undefined,t);if(run!==epoch)return;snapshot=s;renderSkills(s);inventory(s);progress(s);area(s);renderTrade(s);renderStalls(s);renderTeam(s.team);renderPets(s);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
+async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const skill=pendingSkill;pendingSkill=null;const pet=pending,spend=allocation,action=order,trade=tradeOrder,stall=stallOrder;stallOrder=null;tradeOrder=null;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action,skill,trade,stall});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision+'&market='+(market?.revision??-1)+exchangeQuery(),undefined,t);if(run!==epoch)return;snapshot=s;renderSkills(s);inventory(s);progress(s);area(s);renderTrade(s);renderStalls(s);renderExchange(s);renderTeam(s.team);renderPets(s);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
 function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);snapshot=null;travel=undefined;allocation=undefined;
  $('panel').open=false;
  $('petTools').hidden=true;$('claim').hidden=true;
@@ -546,6 +616,9 @@ function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer
  $('spellbook').open=false;
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
+ exchangeData=null;exKey='';exPage=0;$('exchange').open=$('exOwn').open=false;
+ $('exPrice').value=$('exQuery').value='';$('exTier').value='0';
+ for(const id of ['exOffers','exMine','exSelected','exCount','exGold'])$(id).replaceChildren();
  stallOrder=market=null;stallKey='';$('stalls').open=false;$('askPrice').value='';
  for(const id of ['browse','myStock','receipts','listingName'])$(id).replaceChildren();
  tradeKey=tradeId='';tradeOrder=null;$('tradePanel').open=false;
@@ -563,7 +636,7 @@ $('exit').onclick=()=>exit();function toggleGear(){
  if($('bagPanel').open)$('bagPanel').scrollIntoView?.({block:'nearest'});
 }
 $('weapon').onclick=toggleGear;$('attack').onclick=()=>attack=true;
-window.addEventListener('keydown',e=>{if(!token||e.target===$('tradeGold')||e.target===$('askPrice'))return;const k=e.key.toLowerCase();if(/^[1-8]$/.test(k)&&!e.repeat)useSlot(Number(k)-1);if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)toggleGear();}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+window.addEventListener('keydown',e=>{if(!token||['INPUT','SELECT'].includes(e.target?.tagName)||e.target===$('tradeGold')||e.target===$('askPrice'))return;const k=e.key.toLowerCase();if(/^[1-8]$/.test(k)&&!e.repeat)useSlot(Number(k)-1);if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)toggleGear();}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
 const joystick=$('stick');function move(e){const r=joystick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/32,y=(e.clientY-r.top-r.height/2)/32;const n=Math.max(1,Math.hypot(x,y));stick={x:x/n,y:y/n};joystick.firstElementChild.style.transform=`translate(${stick.x*29}px,${stick.y*29}px)`;}joystick.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;joystick.setPointerCapture(pointer);move(e);};joystick.onpointermove=e=>{if(e.pointerId===pointer)move(e);};function stop(e){if(e.pointerId===pointer){pointer=null;stick={x:0,y:0};joystick.firstElementChild.style.transform='';}}joystick.onpointerup=stop;joystick.onpointercancel=stop;joystick.onlostpointercapture=stop;
 function ellipse(x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();}function line(x,y,xx,yy,w,color){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke();}function text(t,x,y,color='#fff'){g.font='13px system-ui';g.textAlign='center';g.strokeStyle='#193438';g.lineWidth=3;g.strokeText(t,x,y);g.fillStyle=color;g.fillText(t,x,y);}
 function player(p,now){let {x,y,dx,dy}=p;if(p.pet){

@@ -1,3 +1,4 @@
+import {exchange} from './exchange.mjs';
 import {attributes} from './pets.mjs';
 import {emptyBag} from './loot.mjs';
 import {fresh} from './progress.mjs';
@@ -76,6 +77,7 @@ export function storage(path){
       const row=sql('SELECT * FROM heroes WHERE login=? AND slot=?').get(login,slot);
       if(row)return {...row,team:JSON.parse(row.team),bag:row.bag?JSON.parse(row.bag):emptyBag(),info:row.progress?JSON.parse(row.progress):fresh()};
     },
+    exchange:exchange(db,write),
     save:write,
     savePair(a,b){
       if(a.id===b.id)throw Error('Duplicate hero');

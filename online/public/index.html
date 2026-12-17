@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 1.2</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 1.3</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
 <input id="login" placeholder="ID ผู้เล่น" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="username">
 <input type="password" id="pass" required minlength="8" maxlength="128" placeholder="รหัสทดสอบ" autocomplete="off">
 <button value="login">เข้าสู่ระบบ</button><button value="register" class="quiet">สมัครบัญชี</button></form>
@@ -7,6 +7,16 @@
 <form id="make" hidden><input id="hero" required maxlength="18" placeholder="ชื่อตัวละคร"><select id="gender"><option>หญิง</option><option>ชาย</option></select><button>สร้างตัวละคร</button></form>
 <button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></section><section id="game" hidden><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span></div>
 <div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div id="notice" role="status"></div>
+<details hidden id="exchange"><summary>ตลาดกลาง · ฝากขายออฟไลน์</summary>
+<div id="exNotice" role="status"></div><p id="exGold"></p>
+<details id="exOwn"><summary id="exCount">สินค้าของฉันและเงินรอรับ</summary>
+<p>เลือกของในกระเป๋าแล้วตั้งราคา ของจะย้ายมาตลาดจนกว่าจะขายได้หรือถอนคืน</p>
+<div class="bagTools"><label>ราคา Gold <input id="exPrice" type="number" min="1" step="1" inputmode="numeric"></label><button id="exList">ยืนยันฝากขาย</button></div>
+<p id="exSelected"></p><div id="exMine"></div></details>
+<div class="bagTools"><input type="search" id="exQuery" placeholder="ค้นหาชื่อสินค้า" maxlength="60" aria-label="ค้นหาชื่อสินค้า">
+<select id="exTier" aria-label="ความหายาก"><option value="0">ทุกระดับ</option><option value="1">ทั่วไป</option><option value="2">พิเศษ</option><option value="3">หายาก</option><option value="4">มหากาพย์</option><option value="5">ตำนาน</option></select></div>
+<p>สินค้าจากผู้เล่นอื่น · ราคาต่ำไปสูง</p><div id="exOffers"></div>
+<div class="bagTools"><button id="exPrev">ก่อนหน้า</button><span id="exPage"></span><button id="exNext">ถัดไป</button></div></details>
 <details id="stalls" hidden><summary id="stallTitle">ร้านผู้เล่น</summary>
 <div id="stallNotice" role="status"></div><p id="stallBalance"></p>
 <details id="myShop"><summary id="myTitle">ร้านของฉัน</summary><div id="myStock" class="bagTools"></div><p>เลือกของในกระเป๋าด้านล่าง แล้วตั้งราคา ร้านจะปิดเมื่อออกจากเมืองหรือขาดการติดต่อเกิน 15 วินาที</p><div class="bagTools"><label>ราคา Gold <input id="askPrice" type="number" inputmode="numeric" min="1" step="1"></label><button id="listItem">ตั้งขาย</button></div><p id="listingName"></p></details>
@@ -18,7 +28,7 @@
 <div id="library"></div></details>
 <div class="lootbar"><button id="rest" hidden>ฟื้น MP</button><button id="collect" disabled>เก็บทั้งหมด</button><label><input type="checkbox" id="auto"> เก็บอัตโนมัติ</label></div>
 <details id="bagPanel"><summary id="bagTitle">กระเป๋า 0/80</summary>
-<div id="gear" aria-label="ชุดที่สวมอยู่"></div><div class="bagTools"><button hidden id="openShop">ตั้งขาย</button><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
+<div id="gear" aria-label="ชุดที่สวมอยู่"></div><div class="bagTools"><button hidden id="exOpen">ฝากตลาดกลาง</button><button hidden id="openShop">ตั้งขาย</button><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
 <p id="item"></p><details hidden id="smith"><summary>ร้านช่าง · ตีบวก / เพิ่มดาว / สุ่มใหม่</summary><div id="forgeTools" class="bagTools"></div></details><section id="commerce" hidden><div class="bagTools"><button id="deposit">ฝาก</button><button id="sell">ขาย</button></div><details id="vaultPanel"><summary id="vaultTitle">คลังส่วนตัว</summary><div id="vaultList" class="bagTools"></div></details><details id="shopPanel"><summary id="shopTitle">ร้านค้า NPC</summary><div id="stock" class="bagTools"></div></details><div id="receipt" role="status"></div></section><div id="bagSlots"></div></details>
 <details id="panel"><summary id="points">สเตตัส</summary><div id="attributes"></div><p id="power"></p></details>
 <div class="controls"><div id="stick" aria-label="จอยเดิน"><i></i></div><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="weapon">อุปกรณ์</button><button id="attack">โจมตี</button><button id="exit" class="quiet">ออก</button></div></div><p class="muted">จอย / WASD / ลูกศร • Space โจมตี • E เปิดอุปกรณ์ • ไปลานฝึกแล้วเข้าใกล้สไลม์เพื่อโจมตี</p><section class="stable"><strong>สัตว์ร่วมทาง</strong>
