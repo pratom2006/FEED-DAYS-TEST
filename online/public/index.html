@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 1.0</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 1.1</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
 <input id="login" placeholder="ID ผู้เล่น" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="username">
 <input type="password" id="pass" required minlength="8" maxlength="128" placeholder="รหัสทดสอบ" autocomplete="off">
 <button value="login">เข้าสู่ระบบ</button><button value="register" class="quiet">สมัครบัญชี</button></form>
@@ -7,6 +7,7 @@
 <form id="make" hidden><input id="hero" required maxlength="18" placeholder="ชื่อตัวละคร"><select id="gender"><option>หญิง</option><option>ชาย</option></select><button>สร้างตัวละคร</button></form>
 <button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></section><section id="game" hidden><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span></div>
 <div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div id="notice" role="status"></div>
+<details id="tradePanel" hidden><summary id="tradeTitle">แลกเปลี่ยน</summary><div id="tradeActions" class="bagTools"></div><div id="tradeBody" hidden><div class="deals"><div id="give"></div><div id="receive"></div></div><div class="bagTools"><label>เสนอ Gold <input id="tradeGold" type="number" inputmode="numeric" min="0" step="1"></label><button id="offerGold">ตั้งยอด</button></div><p id="tradeHelp"></p><div id="tradeItems" class="bagTools"></div><button id="approveTrade">ตรวจสอบและยืนยัน</button></div><div id="tradeNotice" role="status"></div></details>
 <div id="hotbar" aria-label="สกิลใช้งาน"></div>
 <details id="spellbook"><summary id="skillTitle">คลังสกิล</summary>
 <p id="skillHelp"></p><div id="dest"></div><button id="clearSkill" disabled>เอาออกจากช่อง</button>

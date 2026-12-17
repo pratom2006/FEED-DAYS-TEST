@@ -271,3 +271,59 @@ test('town merchant confirms rare sales, buys and selects the right vault item a
   run("order=null;state.world.map='field';area(state)");
   assert.equal(els.commerce.hidden,true);
 });
+
+test('two HTTP clients exchange a crystal for Gold through trade controls',async t=>{
+  const {storage}=await import('./stable.mjs');
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const dir=mkdtempSync(join(tmpdir(),'fd-trade-')),path=join(dir,'db');
+  const db=storage(path);
+  for(const login of ['alice','bob']){
+    await db.auth({login,password:'demo-only'},true);
+    db.create(login,{slot:0,name:login,gender:'หญิง'});
+    const h=db.load(login,0);
+    if(login==='alice')h.bag.slots[0]={id:'crystal',name:'ผลึกน้ำค้าง',tier:2,icon:'💎'};
+    else h.info.gold=60;
+    db.save(h);
+  }
+  db.close();
+  const server=createServer(path);
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const base='http://127.0.0.1:'+server.address().port;
+  const prompts=[];
+  const inspect=ctx=>{ctx.window.confirm=text=>{prompts.push(text);return true}};
+  const a=client(base,inspect),b=client(base,inspect);
+  t.after(async()=>{
+    a.exit.onclick();b.exit.onclick();
+    await new Promise(r=>server.close(r));
+    rmSync(dir,{recursive:true});
+  });
+  for(const [c,login] of [[a,'alice'],[b,'bob']]){
+    c.login.value=login;c.pass.value='demo-only';
+    await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+    await c.grid.children[0].onclick();
+  }
+  await waitFor(()=>a.tradeActions.children.length===1);
+  a.tradeActions.children[0].onclick();
+  await waitFor(()=>b.tradeActions.children.length===2);
+  b.tradeActions.children[0].onclick();
+  await waitFor(()=>a.tradeItems.children.length===1);
+  a.tradeItems.children[0].onclick();
+  await waitFor(()=>b.receive.textContent?.includes('ผลึกน้ำค้าง'));
+  b.tradeGold.value='35';b.offerGold.onclick();
+  await waitFor(()=>a.receive.textContent.includes('35 Gold'));
+  a.approveTrade.onclick();
+  await waitFor(()=>b.receive.textContent.includes('ยืนยันแล้ว'));
+  b.approveTrade.onclick();
+  await waitFor(()=>a.gold.textContent==='35 Gold'&&b.gold.textContent==='25 Gold');
+  assert.equal(prompts.length,2);
+  assert.match(prompts[0],/ผลึกน้ำค้าง.*\n.*\n.*\n35 Gold/);
+  assert.equal(b.bagSlots.children[0].textContent,'💎');
+  assert.equal(a.bagSlots.children[0].textContent,'1');
+  const saved=storage(path);
+  try{
+    assert.equal(saved.load('bob',0).bag.slots[0].id,'crystal');
+    assert.equal(saved.load('alice',0).info.gold,35);
+  }finally{saved.close()}
+});

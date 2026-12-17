@@ -59,7 +59,7 @@ const town=document.createElement('img');
 town.src='/town.webp';
 let bag=null,revision=-1,selected=null,moving=false,order=null;
 function enqueue(cmd){
- if(!bag||order)return;
+ if(!bag||order||tradeOrder)return;
  order={...cmd,version:revision};
 }
 $('collect').onclick=()=>enqueue({type:'take'});
@@ -319,6 +319,75 @@ $('travel').onclick=()=>{
  $('travel').disabled=true;
  reset();
 };
+let tradeOrder=null,tradeKey='',tradeId='';
+function sendTrade(cmd){
+ if(!tradeOrder&&!order&&!travel)tradeOrder=cmd;
+}
+function renderTrade(s){
+ const panel=$('tradePanel'),t=s.trade;
+ panel.hidden=s.world.map!=='town';
+ if(panel.hidden){tradeKey=tradeId='';panel.open=false;return}
+ const peers=t?[]:s.players.filter(p=>p.id!==s.self);
+ const key=t?[t.id,t.phase,t.revision,t.mine.ready,t.theirs.ready].join('/'):'list/'+peers.map(p=>p.id).join(',');
+ if($('tradeNotice').textContent!==s.notice)$('tradeNotice').textContent=s.notice;
+ if(key===tradeKey)return;
+ tradeKey=key;
+ if(t&&tradeId!==t.id)panel.open=true;
+ tradeId=t?.id??'';
+ $('tradeActions').replaceChildren();
+ $('tradeItems').replaceChildren();
+ $('tradeBody').hidden=t?.phase!=='open';
+ function button(parent,label,action){
+   const b=document.createElement('button');
+   b.textContent=label;b.onclick=action;
+   $(parent).appendChild(b);
+   return b;
+ }
+ if(!t){
+   $('tradeTitle').textContent='แลกเปลี่ยน · '+(peers.length?'เลือกผู้เล่นในเมือง':'รอผู้เล่นคนอื่นเข้าเมือง');
+   for(const p of peers)button('tradeActions',p.name+' · '+p.id.slice(0,6),()=>sendTrade({type:'invite',peer:p.id}));
+   return;
+ }
+ const who=t.name+' · '+t.peer.slice(0,6);
+ const act=(type,data={})=>sendTrade({type,id:t.id,revision:t.revision,...data});
+ $('tradeTitle').textContent=({waiting:'รอการตอบรับจาก ',incoming:'คำขอจาก ',open:'แลกเปลี่ยนกับ '})[t.phase]+who;
+ if(t.phase==='incoming')button('tradeActions','รับคำขอ',()=>act('accept'));
+ button('tradeActions',t.phase==='incoming'?'ปฏิเสธ':'ยกเลิก',()=>act('cancel'));
+ if(t.phase!=='open')return;
+ function summary(label,side){
+   return [label+' · '+(side.ready?'ยืนยันแล้ว':'รอยืนยัน'),side.gold+' Gold',
+     ...side.items.map(x=>describe(x.item))].join('\n');
+ }
+ const give=summary('คุณให้',t.mine),receive=summary('คุณรับ',t.theirs);
+ $('give').textContent=give;$('receive').textContent=receive;
+ const input=$('tradeGold'),gold=s.progress.gold;
+ input.value=String(t.mine.gold);input.max=String(gold);
+ $('offerGold').onclick=()=>{
+   const amount=Number(input.value);
+   if(!input.value||!Number.isSafeInteger(amount)||amount<0||amount>gold){
+     input.value=String(t.mine.gold);return;
+   }
+   act('gold',{gold:amount});
+ };
+ $('tradeHelp').textContent='มี '+gold+' Gold · แตะเพื่อเพิ่มหรือนำออก ('+t.mine.items.length+'/'+t.limit+') · เปลี่ยนข้อเสนอแล้วต้องยืนยันใหม่ทั้งคู่';
+ bag.slots.forEach((item,from)=>{
+   if(!item||item.egg||item.skill||item.petSlot)return;
+   const added=t.mine.items.some(x=>x.item.id===item.id);
+   const b=button('tradeItems',(added?'เอาออก':'เพิ่ม')+' ช่อง '+(from+1)+' · '+describe(item),
+     ()=>act('toggle',{from,itemId:item.id,version:s.bagVersion}));
+   b.setAttribute('aria-pressed',String(added));
+   b.disabled=!added&&t.mine.items.length>=t.limit;
+ });
+ const approve=$('approveTrade');
+ const nothing=side=>!side.items.length&&!side.gold;
+ approve.disabled=t.mine.ready||nothing(t.mine)&&nothing(t.theirs);
+ approve.textContent=t.mine.ready?'ยืนยันแล้ว · รออีกฝ่าย':'ตรวจสอบและยืนยัน';
+ approve.onclick=()=>{
+   if(input.value!==String(t.mine.gold)){input.focus();approve.textContent='กดตั้งยอด Gold ก่อนยืนยัน';return}
+   const warning=nothing(t.theirs)?'⚠ คุณจะไม่ได้รับสิ่งใดกลับมา\n':'';
+   if(window.confirm(warning+'แลกเปลี่ยนกับ '+who+'\n'+give+'\n\n'+receive+'\nยืนยันรายการนี้?'))act('confirm');
+ };
+}
 function area(s){
  const inTown=s.world.map==='town';
  $('smith').hidden=!inTown||!bag?.slots[selected]?.offers||moving;
@@ -389,7 +458,7 @@ function renderTeam(team){
  });
 }
 function reset(){keys.clear();stick={x:0,y:0};pointer=null;$('stick').firstElementChild.style.transform='';attack=false;}
-async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const skill=pendingSkill;pendingSkill=null;const pet=pending,spend=allocation,action=order;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action,skill});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision,undefined,t);if(run!==epoch)return;snapshot=s;renderSkills(s);inventory(s);progress(s);area(s);renderTeam(s.team);renderPets(s);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
+async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const skill=pendingSkill;pendingSkill=null;const pet=pending,spend=allocation,action=order,trade=tradeOrder;tradeOrder=null;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action,skill,trade});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision,undefined,t);if(run!==epoch)return;snapshot=s;renderSkills(s);inventory(s);progress(s);area(s);renderTrade(s);renderTeam(s.team);renderPets(s);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
 function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);snapshot=null;travel=undefined;allocation=undefined;
  $('panel').open=false;
  $('petTools').hidden=true;$('claim').hidden=true;
@@ -398,6 +467,8 @@ function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer
  $('spellbook').open=false;
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
+ tradeKey=tradeId='';tradeOrder=null;$('tradePanel').open=false;
+ for(const id of ['tradeItems','tradeActions','give','receive'])$(id).replaceChildren();
  shop=null;marketKey='';$('commerce').hidden=true;
  for(const id of ['stock','vaultList','forgeTools'])$(id).replaceChildren();
  $('shopPanel').open=$('vaultPanel').open=false;
@@ -411,7 +482,7 @@ $('exit').onclick=()=>exit();function toggleGear(){
  if($('bagPanel').open)$('bagPanel').scrollIntoView?.({block:'nearest'});
 }
 $('weapon').onclick=toggleGear;$('attack').onclick=()=>attack=true;
-window.addEventListener('keydown',e=>{if(!token)return;const k=e.key.toLowerCase();if(/^[1-8]$/.test(k)&&!e.repeat)useSlot(Number(k)-1);if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)toggleGear();}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+window.addEventListener('keydown',e=>{if(!token||e.target===$('tradeGold'))return;const k=e.key.toLowerCase();if(/^[1-8]$/.test(k)&&!e.repeat)useSlot(Number(k)-1);if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){e.preventDefault();keys.add(k);if(k==='e'&&!e.repeat)toggleGear();}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
 const joystick=$('stick');function move(e){const r=joystick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/32,y=(e.clientY-r.top-r.height/2)/32;const n=Math.max(1,Math.hypot(x,y));stick={x:x/n,y:y/n};joystick.firstElementChild.style.transform=`translate(${stick.x*29}px,${stick.y*29}px)`;}joystick.onpointerdown=e=>{if(pointer!==null)return;pointer=e.pointerId;joystick.setPointerCapture(pointer);move(e);};joystick.onpointermove=e=>{if(e.pointerId===pointer)move(e);};function stop(e){if(e.pointerId===pointer){pointer=null;stick={x:0,y:0};joystick.firstElementChild.style.transform='';}}joystick.onpointerup=stop;joystick.onpointercancel=stop;joystick.onlostpointercapture=stop;
 function ellipse(x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();}function line(x,y,xx,yy,w,color){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke();}function text(t,x,y,color='#fff'){g.font='13px system-ui';g.textAlign='center';g.strokeStyle='#193438';g.lineWidth=3;g.strokeText(t,x,y);g.fillStyle=color;g.fillText(t,x,y);}
 function player(p,now){let {x,y,dx,dy}=p;if(p.pet){

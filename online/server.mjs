@@ -1,3 +1,4 @@
+import {trading} from './trade.mjs';
 import {train,petView} from './pets.mjs';
 import {bind,cast,skillView} from './skills.mjs';
 import {combat} from './gear.mjs';
@@ -20,11 +21,16 @@ import {resolve} from 'node:path';
 export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:95,monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
-export function createWorld(save=()=>{},random=Math.random){
+export function createWorld(save=()=>{},random=Math.random,savePair){
  const loot=createLoot(save,random);
  const players=new Map(); const monster={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
+ const trades=trading(players,notice,savePair);
+ function leave(token){
+   trades.close(players.get(token),Date.now());
+   return players.delete(token);
+ }
  function join(name,hero,map='field'){
- if(hero)for(const [key,p] of players)if(p.id===hero.id)players.delete(key);
+ if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
 const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  function finish(p,now){
@@ -37,15 +43,19 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
  }
  function get(token){return players.get(token);}
  function input(token,cmd,now=Date.now()){
-  const p=get(token); if(!p)return false; p.lastSeen=now;
+  const p=get(token); if(!p)return false; trades.check(p,now);p.lastSeen=now;
   if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
+  if(cmd.trade){trades.action(p,cmd.trade,now);return true}
   if(cmd.inventory){
+    const before=p.bagVersion;
     const msg=loot.action(p,cmd.inventory,now);
+    if(p.bagVersion!==before)trades.close(p,now,'กระเป๋าเปลี่ยน ยกเลิกการแลกเปลี่ยนแล้ว');
     if(msg)notice(p,now,msg);
   }
   if(spend(p.info,cmd.spend))save(p);
   if(Object.hasOwn(cmd,'pet') && selectPet(p,cmd.pet,now))save(p);
   if(['town','field'].includes(cmd.travel)&&cmd.travel!==p.map){
+    trades.close(p,now);
     place(p,cmd.travel,players);
     return true;
   }
@@ -94,7 +104,7 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
  }
  function tick(now=Date.now()){
   loot.expire(now);
-  for(const [token,p] of players){if(now-p.lastSeen>CONFIG.sessionMs){players.delete(token);continue;}
+  for(const [token,p] of players){trades.check(p,now);if(now-p.lastSeen>CONFIG.sessionMs){players.delete(token);continue;}
    if(now-p.inputAt>CONFIG.inputTimeout){p.vx=0;p.vy=0;}
    if(p.map==='town'){
      const step=CONFIG.speed*CONFIG.tickMs/1000;
@@ -118,17 +128,17 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version){const p=get(token);if(!p)return null;p.lastSeen=now;const {book,...progress}=p.info;return {self:p.id,skills:skillView(p.info,now),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version){const p=get(token);if(!p)return null;const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;return {self:p.id,trade,skills:skillView(p.info,now),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...combat(p)},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),world:p.map==='town'?{map:p.map,width:FD_TOWN_W,height:FD_TOWN_H}:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,bag,swingUntil,active,info})=>({level:info.level,pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon:bag.equipped?.weapon?.weapon??"none",attacking:now<swingUntil})),monster:p.map==='town'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}
- return {join,input,tick,state,leave:token=>players.delete(token)};
+ return {join,input,tick,state,leave};
 }
 export function createServer(path=':memory:'){
  const db=storage(path),sessions=new Map(),attempts=new Map();
- const world=createWorld(db.save);
+ const world=createWorld(db.save,Math.random,db.savePair);
  const cleanup=setInterval(()=>{
    const now=Date.now();
    for(const [id,a] of sessions)if(now>a.until)sessions.delete(id);

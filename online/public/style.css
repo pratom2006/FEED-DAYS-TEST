@@ -71,3 +71,15 @@ summary{cursor:pointer;padding:10px 0}
 #commerce button{height:auto;white-space:normal}
 #sell{background:#ffd49c;color:#402408}
 #receipt{color:#ffdf9a;font-size:14px}
+
+#tradePanel{background:#14353e;border:1px solid #39626c;border-radius:12px;padding:10px 12px;margin:8px 0}
+#tradeTitle{color:#a6f3d7;font-weight:bold;cursor:pointer}
+#tradePanel button{height:auto;white-space:normal}
+#tradeActions,#tradeItems{max-height:200px;overflow:auto;margin:10px 0}
+#tradeGold{width:110px}
+.deals{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:8px;margin:10px 0}
+.deals div{white-space:pre-line;background:#102731;padding:12px;border-radius:10px;overflow-wrap:anywhere;font-size:14px}
+#give,#tradeNotice{color:#ffd49c}
+#receive{color:#a6f3d7}
+#tradeItems button[aria-pressed=true]{background:#ffd49c;color:#402408}
+#tradeHelp{font-size:14px}

@@ -48,6 +48,11 @@ export function storage(path){
     db.exec('ALTER TABLE heroes ADD COLUMN bag TEXT');
   }
   const save=sql('UPDATE heroes SET team=?,progress=?,bag=? WHERE id=?');
+  function write(p){
+    const result=save.run(JSON.stringify(p.team),JSON.stringify(p.info),JSON.stringify(p.bag),p.id);
+    if(result.changes!==1)throw Error('Missing hero');
+    return result;
+  }
   return {
     async auth({login,password},register){
       if(typeof login!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(login)||
@@ -71,7 +76,18 @@ export function storage(path){
       const row=sql('SELECT * FROM heroes WHERE login=? AND slot=?').get(login,slot);
       if(row)return {...row,team:JSON.parse(row.team),bag:row.bag?JSON.parse(row.bag):emptyBag(),info:row.progress?JSON.parse(row.progress):fresh()};
     },
-    save:p=>save.run(JSON.stringify(p.team),JSON.stringify(p.info),JSON.stringify(p.bag),p.id),
+    save:write,
+    savePair(a,b){
+      if(a.id===b.id)throw Error('Duplicate hero');
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        write(a);write(b);
+        db.exec('COMMIT');
+      }catch(error){
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
     close:()=>db.close()
   };
 }
