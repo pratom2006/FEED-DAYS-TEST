@@ -1,3 +1,4 @@
+import {sender} from './stream.mjs';
 import {community} from './social.mjs';
 import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
@@ -165,12 +166,16 @@ const token=randomUUID();const p={id:hero?.id??randomUUID(),bag:hero?.bag??empty
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;return {self:p.id,social:social.view(p,params?.get('social')),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const result={self:p.id,social:social.view(p,params?.get('social')),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...combat(p)},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),world:p.map==='town'?{map:p.map,width:FD_TOWN_W,height:FD_TOWN_H}:{map:p.map,width:CONFIG.width,height:CONFIG.height},
- players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,bag,swingUntil,active,info})=>({level:info.level,pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon:bag.equipped?.weapon?.weapon??"none",attacking:now<swingUntil})),monster:p.map==='town'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};}
+ players:[...players.values()].filter(q=>q.map===p.map).map(({id,name,x,y,dx,dy,vx,vy,bag,swingUntil,active,info})=>({level:info.level,pet:active?.name??null,id,name,x,y,dx,dy,moving:!!(vx||vy),weapon:bag.equipped?.weapon?.weapon??"none",attacking:now<swingUntil})),monster:p.map==='town'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   if(!params?.has('frame'))return result;
+   p.stream??=sender();
+   return p.stream(result,params.get('frame'));
+ }
  return {join,input,tick,state,leave};
 }
 export function createServer(path=':memory:',initialize){
@@ -223,6 +228,6 @@ const timer=setInterval(()=>world.tick(),CONFIG.tickMs);const root=fileURLToPath
     res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=3600'});
     return res.end(data);
   }
-  const files={'/':['index.html','text/html'],'/game.js':['game.js','text/javascript'],'/style.css':['style.css','text/css']};const file=files[url.pathname];if(req.method==='GET'&&file){res.writeHead(200,{'Content-Type':file[1]+'; charset=utf-8','Cache-Control':'no-store'});return res.end(await readFile(resolve(root,file[0])));}return json(404,{error:'not found'});
+  const files={'/wire.js':['wire.js','text/javascript'],'/':['index.html','text/html'],'/game.js':['game.js','text/javascript'],'/style.css':['style.css','text/css']};const file=files[url.pathname];if(req.method==='GET'&&file){res.writeHead(200,{'Content-Type':file[1]+'; charset=utf-8','Cache-Control':'no-store'});return res.end(await readFile(resolve(root,file[0])));}return json(404,{error:'not found'});
  }catch(e){if(!res.headersSent)json(400,{error:'invalid request'});else res.end();}});server.on('close',()=>{clearInterval(timer);clearInterval(cleanup);db.close()});return server;}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){const port=Number(process.env.PORT||3000);createServer(process.env.DB_PATH||'feed-days.sqlite').listen(port,process.env.HOST||'127.0.0.1',()=>console.log(`FEED DAYS: http://localhost:${port}`));}

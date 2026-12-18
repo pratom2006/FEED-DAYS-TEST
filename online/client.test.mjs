@@ -1,3 +1,4 @@
+import {receiver} from './public/wire.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -19,7 +20,9 @@ function client(base,inspect){
     querySelector:element,addEventListener(){}};
   const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,
     requestAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
-  vm.runInNewContext(readFileSync('public/game.js','utf8'),context);
+  context.receiver=receiver;
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*wire[.]js';/,''),
+    context);
   inspect?.(context);
   return els;
 }

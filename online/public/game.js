@@ -1,3 +1,5 @@
+import {receiver} from './wire.js';
+const stream=receiver();
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),attack=false,loopTimer=null,epoch=0;let pointer=null;
 let pendingSkill=null,chosen=null,skillSignature='';
 function sendSkill(command){
@@ -476,7 +478,7 @@ function renderTrade(s){
  const panel=$('tradePanel'),t=s.trade;
  panel.hidden=s.world.map!=='town';
  if(panel.hidden){tradeKey=tradeId='';panel.open=false;return}
- const peers=t?[]:s.players.filter(p=>p.id!==s.self);
+ const peers=t?[]:(s.roster??s.players).filter(p=>p.id!==s.self);
  const key=t?[t.id,t.phase,t.revision,t.mine.ready,t.theirs.ready].join('/'):'list/'+peers.map(p=>p.id).join(',');
  if($('tradeNotice').textContent!==s.notice)$('tradeNotice').textContent=s.notice;
  if(key===tradeKey)return;
@@ -633,7 +635,7 @@ function renderSocial(s){
  if(!d)return;
  panel.hidden=false;
  if($('socialNote').textContent!==s.notice)$('socialNote').textContent=s.notice;
- const peers=panel.open?s.players.filter(q=>q.id!==s.self):[];
+ const peers=panel.open?(s.roster??s.players).filter(q=>q.id!==s.self):[];
  const key=[d.rev,panel.open,s.world.map,...peers.map(q=>q.id)].join('/');
  if(socialKey===key)return;
  socialKey=key;
@@ -698,8 +700,41 @@ function renderSocial(s){
  for(const q of peers)row($('localList'),q,false,true);
  if(!peers.length)$('localList').textContent='ยังไม่มีผู้เล่นคนอื่นในแผนที่';
 }
-async function poll(run){const t=token;if(!t||run!==epoch)return;try{let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);let a=attack||keys.has(' ');attack=false;const skill=pendingSkill;pendingSkill=null;const pet=pending,spend=allocation,action=order,trade=tradeOrder,stall=stallOrder,social=socialOrder;socialOrder=null;stallOrder=null;tradeOrder=null;order=null;allocation=undefined;await api('/api/input',{token:t,seq:seq++,x,y,attack:a,pet,travel,spend,inventory:action,skill,trade,stall,social});if(run===epoch&&pending===pet)pending=undefined;const s=await api('/api/state?bag='+revision+'&market='+(market?.revision??-1)+exchangeQuery()+'&social='+(socialData?.rev??-1),undefined,t);if(run!==epoch)return;snapshot=s;renderSkills(s);inventory(s);progress(s);area(s);renderSocial(s);renderTrade(s);renderStalls(s);renderExchange(s);renderTeam(s.team);renderPets(s);$('status').textContent='● ออนไลน์ (ทดสอบ)';$('count').textContent='ผู้เล่น '+s.players.length;$('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';}catch(e){if(run!==epoch)return;$('status').textContent='การเชื่อมต่อขัดข้อง';if(e.message==='401'){exit(false);return;}}if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);}
-function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);snapshot=null;travel=undefined;allocation=undefined;
+async function poll(run){
+ const t=token;
+ if(!t||run!==epoch)return;
+ try{
+   const x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+   const y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
+   const pet=pending;
+   // An explicit null recalls a pet. Empty optional actions can be omitted.
+   const command={token:t,seq:seq++,x:x||undefined,y:y||undefined,
+     attack:attack||keys.has(' ')||undefined,pet,travel,spend:allocation,
+     inventory:order??undefined,skill:pendingSkill??undefined,trade:tradeOrder??undefined,
+     stall:stallOrder??undefined,social:socialOrder??undefined};
+   attack=false;pendingSkill=socialOrder=stallOrder=tradeOrder=order=null;allocation=undefined;
+   await api('/api/input',command);
+   if(run!==epoch)return;
+   if(pending===pet)pending=undefined;
+   const query='?frame='+stream.ack+'&bag='+revision+'&market='+(market?.revision??-1)+
+     exchangeQuery()+'&social='+(socialData?.rev??-1);
+   const packet=await api('/api/state'+query,undefined,t);
+   if(run!==epoch)return;
+   const s=stream.read(packet);
+   snapshot=s;
+   renderSkills(s);inventory(s);progress(s);area(s);renderSocial(s);
+   renderTrade(s);renderStalls(s);renderExchange(s);renderTeam(s.team);renderPets(s);
+   $('status').textContent='● ออนไลน์ (ทดสอบ)';
+   $('count').textContent='ผู้เล่น '+(s.roster??s.players).length;
+   $('who').textContent=s.players.find(p=>p.id===s.self)?.name||'';
+ }catch(e){
+   if(run!==epoch)return;
+   $('status').textContent='การเชื่อมต่อขัดข้อง';
+   if(e.message==='401'){exit(false);return}
+ }
+ if(run===epoch)loopTimer=setTimeout(()=>poll(run),80);
+}
+function exit(send=true){const t=token;token=null;++epoch;clearTimeout(loopTimer);stream.reset();snapshot=null;travel=undefined;allocation=undefined;
  $('panel').open=false;
  $('petTools').hidden=true;$('claim').hidden=true;
  for(const id of ['petInfo','hunt','hatch'])$(id).textContent='';

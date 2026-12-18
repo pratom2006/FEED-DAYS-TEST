@@ -1,3 +1,5 @@
+import {receiver} from './public/wire.js';
+const legacy=process.argv.includes('--legacy');
 // Local-only gameplay load test. Bot identities are provisioned before measurement.
 import {fork} from 'node:child_process';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -72,7 +74,7 @@ async function stage(n,seconds){
     async function signal(cmd){const reply=once(child,'message');child.send(cmd);return (await reply)[0]}
     const times=[],errors={},counts=Array(n).fill(0);
     let bytes=0,failed=0,attacks=0;
-    const bots=ids.map(({id,token,pet},i)=>({id,token,pet,i,seq:0,bag:-1,social:-1,market:-1}));
+    const bots=ids.map(({id,token,pet},i)=>({id,token,pet,i,stream:receiver(),seq:0,bag:-1,social:-1,market:-1}));
     async function player(bot,until,measure){
       const {id,token,i,pet}=bot;
       await sleep(i*80/n);
@@ -89,8 +91,8 @@ async function stage(n,seconds){
             inventory:seq%25===i%25?{type:'take'}:undefined,
             social:i%10===0&&seq%60===i%60?{type:'map',text:'ทดสอบ '+seq}:undefined};
           const r=await api(port,'input',token,cmd);
-          const v=await api(port,'state?bag='+bot.bag+'&social='+bot.social+'&market='+bot.market,token);
-          const s=v.data;
+          const v=await api(port,'state?bag='+bot.bag+'&social='+bot.social+'&market='+bot.market+(legacy?'':'&frame='+bot.stream.ack),token);
+          const s=bot.stream.read(v.data);
           bot.me=s.players.find(x=>x.id===id);bot.field=s.world.map==='field';
           if(!bot.me||s.self!==id||!r.data.ok)throw Error('invalid state');
           bot.bag=s.bagVersion;bot.social=s.social?.rev??bot.social;bot.market=s.market?.revision??bot.market;
@@ -118,8 +120,8 @@ async function stage(n,seconds){
     check.close();
     const minHz=round(Math.min(...counts)/duration);
     const pass=healthy&&!failed&&minHz>=8&&pct(.95)<=100&&server.corePct<90&&server.loopP99ms<50;
-    return {n,seconds:round(duration),cycles:times.length,failed,errors,attacks,minHz,p50:pct(.5),p95:pct(.95),p99:pct(.99),
-      outboundMbps:round(bytes*8/1e6/duration),server,clients,healthy,pass};
+    return {mode:legacy?'legacy':'delta',n,seconds:round(duration),cycles:times.length,failed,errors,attacks,minHz,p50:pct(.5),p95:pct(.95),p99:pct(.99),
+      bytesPerCycle:round(bytes/times.length),outboundMbps:round(bytes*8/1e6/duration),server,clients,healthy,pass};
   }finally{
     child.kill();await done;rmSync(dir,{recursive:true,force:true});
   }
