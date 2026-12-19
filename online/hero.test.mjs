@@ -4,6 +4,8 @@ import {slots,appearance,direction,heroRenderer} from './public/hero.js';
 import {actorViews} from './actors.mjs';
 import {sender} from './stream.mjs';
 import {receiver} from './public/wire.js';
+// The character blit and the independent trail share the destination canvas.
+const surface=(drawImage=()=>{})=>new Proxy({drawImage,globalAlpha:1},{get:(o,k)=>o[k]??(()=>{})});
 test('all eight directions and every wearable has its own bit',()=>{
  for(let i=0;i<8;i++)assert.equal(direction(Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)),i);
  assert.equal(appearance('หญิง'),1);
@@ -24,7 +26,7 @@ test('swing clock survives new snapshots, stops at rest and frames are shared',(
  let n=0;
  const r=heroRenderer(()=>{n++;return {getContext:()=>new Proxy({},{get:()=>()=>{}})}});
  const p={id:'a',look:1,weapon:'sword',dx:0,dy:1,attacking:true};
- const draw=t=>r.draw({drawImage(){}},p,0,0,t);
+ const draw=t=>r.draw(surface(),p,0,0,t);
  r.sync([p],100);draw(100);draw(110);assert.equal(n,1);
  r.sync([{...p}],152);draw(152);draw(201);draw(250);assert.equal(n,4);
  assert.ok(r.active(291));assert.ok(!r.active(292));draw(292);assert.equal(n,5);
@@ -62,7 +64,7 @@ test('dual attack restarts on new sequence and does not share the wrong hand fra
  const tiles=[];
  for(const [time,strike] of [[0,1],[10,1],[540,2],[1080,3]]){
   p.strike=strike;r.sync([p],time);
-  r.draw({drawImage(t){tiles.push(t.id)}},p,0,0,time+1);
+  r.draw(surface(t=>tiles.push(t.id)),p,0,0,time+1);
  }
  assert.deepEqual(tiles,[1,1,2,1]);assert.ok(!r.active(1256));
 });
@@ -84,7 +86,7 @@ test('greatsword wind-up plays four 80 ms frames and then stops',()=>{
  const r=heroRenderer(()=>({id:++count,getContext:()=>new Proxy({},{get:()=>()=>{}})}));
  const p={id:'a',weapon:'greatsword',dx:0,dy:1,attacking:true},frames=[];
  r.sync([p],0);
- for(const t of [0,79,80,160,240,319,320])r.draw({drawImage(tile){frames.push(tile.id)}},p,0,0,t);
+ for(const t of [0,79,80,160,240,319,320])r.draw(surface(tile=>frames.push(tile.id)),p,0,0,t);
  assert.deepEqual(frames,[1,1,2,3,4,4,5]);
  assert.ok(r.active(319));assert.ok(!r.active(320));
 });
@@ -153,7 +155,7 @@ test('bow motion uses four 80ms frames and shots can finish before recovery',()=
  const ids=[];
  for(const t of [0,79,80,160,240,319,320]){
   if(t===240)r.sync([{...p,shot:undefined}],t);
-  r.draw({drawImage(tile){ids.push(tile.id)}},p,0,0,t);
+  r.draw(surface(tile=>ids.push(tile.id)),p,0,0,t);
  }
  assert.deepEqual(ids,[1,1,2,3,4,4,5]);
  assert.ok(!r.active(320));

@@ -16,7 +16,7 @@ function screen(saved,root='public'){
  const stats={draw:0,tiles:0,requests:0,monsters:0};
  function node(){
    const ctx={save(){stats.draw++},restore(){},fillRect(x,y,w,h){if(w===40&&h===40)stats.tiles++},
-    ellipse(){},beginPath(){},fill(){},moveTo(){},lineTo(){},stroke(){},drawImage(){},translate(){},
+    rotate(){},scale(){},closePath(){},quadraticCurveTo(){},ellipse(){},beginPath(){},fill(){},moveTo(){},lineTo(){},stroke(){},drawImage(){},translate(){},
     strokeText(){},fillText(t){if(t==='สไลม์ทดสอบ')stats.monsters++}};
    return {width:960,height:640,children:[],style:{},getContext:()=>ctx,
      append(el){this.children.push(el)},appendChild(el){this.append(el);return el},
@@ -312,4 +312,19 @@ test('the game canvas shows a released arrow and goes idle after impact',async()
  h.step(20);
  assert.equal(h.run('tips.length'),before);
  assert.equal(h.queue.size,0);
+});
+
+test('weapon effect preference updates without changing FPS or starting another sync',async()=>{
+ const h=screen('45');await h.start();h.step(3);
+ assert.equal(h.nodes.effectsMode.value,'auto');
+ const requests=h.stats.requests;
+ for(const value of ['light','off','auto','full']){
+  h.nodes.effectsMode.value=value;h.nodes.effectsMode.onchange();h.step(4);
+  assert.equal(h.run('effectsMode'),value);assert.equal(h.saved(),value);
+  assert.equal(h.run('fps'),45);assert.equal(h.stats.requests,requests);assert.equal(h.queue.size,0);
+ }
+ assert.equal(screen('light').nodes.effectsMode.value,'light');
+ const disabled=screen(false);
+ disabled.nodes.effectsMode.value='off';disabled.nodes.effectsMode.onchange();
+ assert.equal(disabled.run('effectsMode'),'off');
 });

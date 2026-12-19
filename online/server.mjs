@@ -1,3 +1,4 @@
+import {weaponHitCode} from './public/hero.js';
 import {face,destination,advance,prepareTown} from './navigation.mjs';
 import {createMeadow,meadowMap} from './meadow.mjs';
 import {inspect} from './guard.mjs';
@@ -66,9 +67,11 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
    catch{rollback(p,now,before);return false}
  }
  // Short per-player queue. Sequence survives map changes, effects do not.
- function effect(p,at,now,amount,kind,radius=0){
+ function effect(p,at,now,amount,kind,radius=0,hitCode){
    p.effectId=(p.effectId??0)+1;
-   p.effects.push([p.effectId,now,Math.round(at.x),Math.round(at.y),amount,kind,radius]);
+   const event=[p.effectId,now,Math.round(at.x),Math.round(at.y),amount,kind,radius];
+   if(hitCode!==undefined)event.push(hitCode);
+   p.effects.push(event);
    if(p.effects.length>12)p.effects.shift();
  }
  // Accumulate each monster's eligible party shares, then save each hero once.
@@ -148,7 +151,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     const priorWeapon=p.bag.equipped?.weapon;
     const before=p.bagVersion;
     const msg=loot.action(p,cmd.inventory,now);
-    if(priorWeapon?.weapon==='bow'&&priorWeapon.id!==p.bag.equipped?.weapon?.id){
+    if(priorWeapon?.id!==p.bag.equipped?.weapon?.id){
       if(p.pendingShot&&!p.pendingShot.view[5])p.pendingShot=null;
       p.attackAim=null;p.swingUntil=0;
     }
@@ -223,16 +226,16 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
   }
   if(p.map!=='town' && cmd.attack===true && monster?.hp>0 && !p.pendingShot && now>=p.attackAt &&
      Math.hypot(monster.x-p.x,monster.y-p.y)<=attackRange(p.bag.equipped?.weapon?.weapon)){
-    const weapon=p.bag.equipped?.weapon?.weapon;
+    const weapon=p.bag.equipped?.weapon?.weapon??'none';
     const before=weapon==='bow'?null:checkpoint(p,monster);
     const stats=combat(p);
     p.attackAt=now+stats.cooldown;
     p.swingUntil=now+(weapon==='bow'?320:weapon==='greatsword'?360:weapon==='spear'?300:240);
-    if(weapon==='spear'||weapon==='bow'){
-      const aim={weapon,dx:p.dx,dy:p.dy,until:p.swingUntil};
-      face(aim,monster.x-p.x,monster.y-p.y);
-      p.attackAim=aim;
-    }
+    // Preserve movement while all weapon animations face their attack target.
+    const aim={weapon,dx:p.dx,dy:p.dy,until:p.swingUntil};
+    face(aim,monster.x-p.x,monster.y-p.y);
+    p.attackAim=aim;
+    const hitCode=weaponHitCode(weapon,aim.dx,aim.dy);
     const critical=stats.crit>0&&random()<stats.crit;
     if(weapon==='dual')p.strike=(p.strike??0)+1;
     const normal=Math.round(stats.power*stats.normalScale);
@@ -240,9 +243,9 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     if(weapon==='bow'){
       // Lock one living target, the attack roll and travel time on the server.
       const ms=Math.max(80,Math.ceil(Math.hypot(monster.x-p.x,monster.y-p.y)));
-      p.pendingShot={target:monster,power,critical,release:now+160,impact:now+160+ms,
+      p.pendingShot={target:monster,power,critical,hitCode,release:now+160,impact:now+160+ms,
         view:[cmd.seq,monster.id??0,Math.round(p.x),Math.round(p.y),ms]};
-    }else normalHit(p,monster,now,before,power,critical,stats);
+    }else normalHit(p,monster,now,before,power,critical,stats,hitCode);
   }
   return true;
  }
@@ -259,14 +262,14 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
    if(now<shot.impact)return;
    p.pendingShot=null;
    const {target,power,critical}=shot;
-   if(target.hp>0)normalHit(p,target,now,checkpoint(p,target),power,critical,combat(p));
+   if(target.hp>0)normalHit(p,target,now,checkpoint(p,target),power,critical,combat(p),shot.hitCode);
  }
  // The damage roll is fixed on attack. Current defense applies to a counter.
- function normalHit(p,monster,now,before,power,critical,stats){
+ function normalHit(p,monster,now,before,power,critical,stats,hitCode){
     const damage=Math.min(monster.hp,power);
     monster.hp-=damage;
     if(!monster.hp){
-      if(finish(p,now,before))effect(p,monster,now,damage,critical?'crit':'hit');
+      if(finish(p,now,before))effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
       return;
     }
     if(monster.spec&&monster.kind!==0){
@@ -282,7 +285,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     }
     if(persist(p,now,before)&&p.map!=='town'){
       if(monster.spec)meadow.hit(monster,p);
-      effect(p,monster,now,damage,critical?'crit':'hit');
+      effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
       if(p.info.hp<before.hero.info.hp)effect(p,p,now,stats.counter,'hurt');
     }
  }
@@ -403,7 +406,7 @@ const timer=setInterval(()=>world.tick(),CONFIG.tickMs);const root=fileURLToPath
     res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=3600'});
     return res.end(data);
   }
-  const files={'/fitting':['fitting.html','text/html'],'/hero.js':['hero.js','text/javascript'],'/stats.js':['stats.js','text/javascript'],'/wire.js':['wire.js','text/javascript'],'/':['index.html','text/html'],'/game.js':['game.js','text/javascript'],'/style.css':['style.css','text/css']};const file=files[url.pathname];if(req.method==='GET'&&file){res.writeHead(200,{'Content-Type':file[1]+'; charset=utf-8','Cache-Control':'no-store'});return res.end(await readFile(resolve(root,file[0])));}return json(404,{error:'not found'});
+  const files={'/combat-fx.js':['combat-fx.js','text/javascript'],'/fitting':['fitting.html','text/html'],'/hero.js':['hero.js','text/javascript'],'/stats.js':['stats.js','text/javascript'],'/wire.js':['wire.js','text/javascript'],'/':['index.html','text/html'],'/game.js':['game.js','text/javascript'],'/style.css':['style.css','text/css']};const file=files[url.pathname];if(req.method==='GET'&&file){res.writeHead(200,{'Content-Type':file[1]+'; charset=utf-8','Cache-Control':'no-store'});return res.end(await readFile(resolve(root,file[0])));}return json(404,{error:'not found'});
  }catch(e){if(!res.headersSent)json(400,{error:'invalid request'});else res.end();}});server.on('close',()=>{clearInterval(timer);clearInterval(cleanup);db.close()});return server;}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const port=Number(process.env.PORT||3000),path=process.env.DB_PATH||'feed-days.sqlite';

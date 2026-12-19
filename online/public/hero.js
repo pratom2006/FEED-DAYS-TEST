@@ -1,3 +1,4 @@
+import {paintWeaponFX,paintImpact} from './combat-fx.js';
 // Shared appearance bits. No item IDs or inventory data leave the server.
 export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
 export function appearance(gender,equipment){
@@ -91,7 +92,7 @@ export function paintArrow(g,x,y,angle){
  g.restore();
 }
 // Anchor at hips. +Y is south. Both feet and hands follow the same stride.
-export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false){
+export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false,accents=true,layers=null){
  const dual=weapon==='dual';
  const a=dir*Math.PI/4,dx=Math.round(Math.cos(a)*100)/100,dy=Math.round(Math.sin(a)*100)/100;
  const back=dy<0,profile=dy===0,girl=look&1,cap=look&2,armor=look&4;
@@ -126,8 +127,20 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   oval(x+dx*1.2,y,3.6+Math.abs(dx),2.3,look&32?leather:'#664039');
   line(x-1,y-1,x+1,y-1,1,look&32?trim:skin);
  }
- leg(dx>=0?-1:1);leg(dx>=0?1:-1);
- g.translate(dx*lean,bob+dy*lean*.5);
+ // In a varied crowd, share independent layers across outfits. Each key
+ // contains only the equipment bits and poses which that drawing reads.
+ function part(key,large,paint){
+  const dest=g;
+  layers(dest,key,large,ctx=>{
+   g=ctx;g.lineJoin=g.lineCap='round';paint();g=dest;
+  });
+ }
+ function legs(){leg(dx>=0?-1:1);leg(dx>=0?1:-1)}
+ if(layers)part('legs/'+[look&48,dir,walk,mounted].join('/'),false,legs);
+ else legs();
+ const tx=dx*lean,ty=bob+dy*lean*.5;
+ // Integer blits prevent interpolating tiny pixel details twice.
+ g.translate(layers?Math.round(tx):tx,layers?Math.round(ty):ty);
  function cloak(){
   if(look&256){
    poly('#21556a',-7,-11,7,-11,11-dx*5,7,1-dx*5,10,-11-dx*5,7);
@@ -143,7 +156,12 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
    g.restore();
   }
  }
- if(!back)cloak();
+ function wearCloak(){
+  if(!(look&768))return;
+  if(layers)part('cloak/'+[look&768,dir].join('/'),false,cloak);
+  else cloak();
+ }
+ if(!back)wearCloak();
  function curvedBow(){
   const {draw,bend,half}=heavy;
   // The two segments of string keep their length as the limbs flex.
@@ -183,12 +201,12 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
    poly('#69bfb1',0,-38,-4,-27,0,-23,4,-27);
    poly('#dcffec',0,-36,0,-24,3,-27);
    line(-2,-23,2,-23,2,trim);
-   if(attack===3){
+   if(accents&&attack===3){
     line(-5,-22,-5,-34,1.4,'#feffdc');
     line(5,-18,5,-30,1.25,'#fff2a2');
    }
   }else{
-  if(attack===3){
+  if(accents&&attack===3){
    for(const k of [1,2]){
     const sign=dx<0?-1:1;
     g.beginPath();g.moveTo(-6*sign,-34+k*3);
@@ -246,7 +264,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   g.rotate(dual?pairTilt:pose?pose.tilt:swing?a+Math.PI/2+angle*turn:tilt*(weapon==='staff'?(back&&dx<0?1.05:profile?.6:.34):.93));
   limb(0,4,0,-5,2,'#85472f');
   if(dual){
-   if(swing&&attack===3){
+   if(accents&&swing&&attack===3){
     line(sign*4,-13,sign*6,-22,1.6,'#fff5ba');
     line(sign*7,-14,sign*9,-19,1,'#bafff5');
    }
@@ -255,7 +273,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
    limb(-4,-4,4,-4,2.2,trim);oval(0,-4,1.6,1.6,right?jade:'#a24a5c',.7);
    oval(0,4,1.5,1.5,trim,.7);
   }else if(weapon==='dagger'){
-   if(attack===3){
+   if(accents&&attack===3){
     line(-4,-8,-3,-19,1.4,'#ffefac');line(4,-6,3,-16,1.1,'#fff7c8');
     line(0,-20,0,-24,1.5,'#fff7c8');
    }
@@ -264,7 +282,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
    limb(-4,-4,4,-4,1.8,trim);oval(0,-4,1.4,1.4,'#2c6873',.55);
    oval(0,4,1.4,1.4,trim,.7);
   }else if(weapon==='staff'){
-   if(pose){
+   if(accents&&pose){
     const r=[0,7,10,13,8][attack];
     oval(0,-23,r,r,'#56ffdf55',0);
     g.beginPath();g.ellipse(0,-23,r-1,r-1,0,0,Math.PI*2);
@@ -277,7 +295,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
    }
    limb(0,11,0,-21,2.5,leather);
    oval(0,-22,5,5,trim);poly('#61eddc',0,-29,3,-23,0,-19,-3,-23);
-   if(pose)oval(0,-23,attack===3?3.4:1.9,attack===3?4.6:2.5,'#e5ffff',0);
+   if(accents&&pose)oval(0,-23,attack===3?3.4:1.9,attack===3?4.6:2.5,'#e5ffff',0);
    oval(-.8,-24,1,1,'white',0);
   }else{
    poly('#cc8344',-2,-4,-2.6,-21,0,-27,2.6,-21,2,-4);
@@ -288,18 +306,22 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   oval(0,0,2.6,2.3,skin,.9);g.restore();
   if(right&&look&128)oval(x-1,y,1.3,1.3,trim,.5);
  }
- const farRight=dx<0||(dx===0&&back);
- if(heavy&&back)twoHands();
- if(!heavy&&(profile||back))arm(farRight);
- if(!heavy&&back&&!profile)arm(!farRight);
+ function hands(right){
+  const paint=heavy?twoHands:()=>arm(right);
+  if(!layers){paint();return}
+  const movingGrip=attack&&(heavy||pose||(dual?right!==left:right))?0:step;
+  const mask=heavy||right?140:12;
+  const key=['hands',look&mask,weapon,dir,movingGrip,attack,left,right,accents].join('/');
+  part(key,true,paint);
+ }
+ function torso(){
  oval(0,-4,8.1,9.7,cloth);
  poly(cloth,-6,-9,6,-9,8,2,-8,2);
  if(armor){line(-5,-8,5,0,2,trim);line(5,-8,-5,0,2,trim)}
  limb(-6,1,6,1,2.4,'#63343a');oval(dx*4,1,1.7,1.7,trim,.7);
  if(!back&&look&64){line(-4,-9,dx*4,-4,1.3,trim);line(4,-9,dx*4,-4,1.3,trim);oval(dx*4,-4,2,2,'#52e4cb',.8)}
- if(back)cloak();
- if(!heavy&&!profile&&!back)arm(false);
- g.save();g.translate(0,-21);
+ }
+ function head(){
  if(girl){
   const tx=-dx*12+step*1.4;
   oval(tx,1,8,13,hair,1.3,dx*.28);
@@ -332,8 +354,20 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   oval(0,-11,14,7,jade);oval(dx*3,-7,16,3.2,'#195766');
   line(-11,-10,11,-10,1.6,trim);oval(-7,-11,2.5,2.5,trim,.8);
  }
+ }
+ const farRight=dx<0||(dx===0&&back);
+ if(heavy&&back)hands();
+ if(!heavy&&(profile||back))hands(farRight);
+ if(!heavy&&back&&!profile)hands(!farRight);
+ if(layers)part('body/'+[look&68,dir].join('/'),false,torso);
+ else torso();
+ if(back)wearCloak();
+ if(!heavy&&!profile&&!back)hands(false);
+ g.save();g.translate(0,-21);
+ if(layers)part('head/'+[look&3,dir,girl?step:0].join('/'),false,head);
+ else head();
  g.restore();
- if(!back){if(heavy)twoHands();else arm(profile?!farRight:true)}
+ if(!back)hands(heavy?undefined:profile?!farRight:true);
  g.restore();
 }
 
@@ -349,13 +383,62 @@ export function arrowFlight(g,x,y,tx,ty,dir,t){
  const arc=Math.min(11,dist*.05);
  paintArrow(g,fromX+u*t,fromY+v*t-4*arc*t*(1-t),Math.atan2(v-4*arc*(1-2*t),u));
 }
+// Wire codes 0..63. Keep indices stable across versions, including bare hands.
+const hitWeapons=['none','sword','staff','dagger','dual','greatsword','spear','bow'];
+export function weaponHitCode(weapon,dx,dy){
+ const i=hitWeapons.indexOf(weapon);
+ return i<0?undefined:i*8+direction(dx,dy);
+}
+function poseMs(weapon){
+ return weapon==='dagger'?40:weapon==='dual'?44:weapon==='greatsword'||weapon==='bow'?80:weapon==='spear'?60:48;
+}
+// Automatic detail is deterministic and viewer-relative. Limit decoration only;
+// silhouettes, projectiles, combat labels and skill radii remain visible.
+export function weaponDetail(mode,rank){
+ if(mode==='off')return 0;
+ if(mode==='light')return rank===0?1:0;
+ if(mode==='full')return 2;
+ return rank<=3?2:rank<=11?1:0;
+}
 // Bounded cache shared across players with the same appearance and pose.
 export function heroRenderer(make){
- const cache=new Map(),swings=new Map(),flights=new Map();
- function clear(){cache.clear();swings.clear();flights.clear()}
- function sync(players,now){
+ const cache=new Map(),parts=new Map(),swings=new Map(),flights=new Map();
+ let layered=false,viewer;
+ function clear(){cache.clear();parts.clear();swings.clear();flights.clear();layered=false}
+ // Reuse the oldest canvas on eviction. The two pools together hold at
+ // most 128 × 112² + 192 × 48² RGBA pixels, regardless of session duration.
+ function blit(g,key,large,paint,x=0,y=0){
+  const pool=large?cache:parts,size=large?112:48,half=size/2;
+  let tile=pool.get(key);
+  if(!tile){
+   if(pool.size>=(large?128:192)){
+    const oldest=pool.keys().next().value;
+    tile=pool.get(oldest);pool.delete(oldest);
+    tile.getContext('2d').clearRect(-half,-half,size,size);
+   }else{
+    tile=make();
+    if(tile.width!==size)tile.width=size;
+    if(tile.height!==size)tile.height=size;
+    tile.getContext('2d').translate(half,half);
+   }
+   paint(tile.getContext('2d'));
+  }else pool.delete(key);
+  pool.set(key,tile);
+  g.drawImage(tile,x-half,y-half);
+ }
+ function sync(players,now,self){
+  viewer=self;
+  layered=false;
+  if(players.length>24){
+   const looks=new Set();
+   for(const p of players){
+    looks.add(p.look+'/'+p.weapon);
+    if(looks.size>24){layered=true;break}
+   }
+  }
   if(!swings.size&&!flights.size&&!players.some(p=>p.attacking||p.shot))return;
-  const live=new Set(),shooting=new Set();
+  const live=new Set(),shooting=new Set(),others=[];
+  const me=players.find(p=>p.id===self);
   for(const p of players){
    const prior=flights.get(p.id);
    const fresh=p.shot&&prior?.shot[0]!==p.shot[0];
@@ -376,8 +459,16 @@ export function heroRenderer(make){
    live.add(p.id);
    const last=swings.get(p.id);
    if(fresh||!last||last.strike!==p.strike||last.weapon!==p.weapon)
-    swings.set(p.id,{start,strike:p.strike,weapon:p.weapon,ms:p.weapon==='dagger'?40:p.weapon==='dual'?44:p.weapon==='greatsword'||p.weapon==='bow'?80:p.weapon==='spear'?60:48});
+    swings.set(p.id,{start,strike:p.strike,weapon:p.weapon,ms:poseMs(p.weapon),rank:0});
+   const swing=swings.get(p.id);
+   if(me&&p!==me){
+    swing.distance=(p.x-me.x)**2+(p.y-me.y)**2;
+    others.push(swing);
+   }else swing.rank=0;
   }
+  // Only rank on changed network snapshots, never sort per rendered frame.
+  if(others.length>3)others.sort((a,b)=>a.distance-b.distance);
+  for(let i=0;i<others.length;i++)others[i].rank=i+1;
   for(const id of swings.keys())if(!live.has(id))swings.delete(id);
   for(const id of flights.keys())if(!shooting.has(id))flights.delete(id);
  }
@@ -392,27 +483,45 @@ export function heroRenderer(make){
    arrowFlight(g,x,y,tx,ty,dir,t);
   }
  }
- function draw(g,p,x,y,now){
+ function draw(g,p,x,y,now,mode='auto'){
   const dir=direction(p.dx,p.dy),mount=p.pet==='ม้า';
   const walk=p.moving&&!mount?1+Math.floor(now/110)%4:0;
   const swing=swings.get(p.id),ms=swing?.ms??48,age=now-(swing?.start??now);
   const attack=p.attacking&&age<4*ms?1+Math.max(0,Math.floor(age/ms)):0;
   const left=p.weapon==='dual'&&attack>0&&p.strike>0&&p.strike%2===0;
-  const key=[p.look,p.weapon,dir,walk,attack,mount,left].join('/');
-  let tile=cache.get(key);
-  if(!tile){
-   tile=make();tile.width=tile.height=112;
-   const ctx=tile.getContext('2d');ctx.translate(56,56);
-   paintHero(ctx,p.look,p.weapon,dir,walk,attack,mount,left);
-   if(cache.size>=128)cache.delete(cache.keys().next().value);
-   cache.set(key,tile);
+  const detail=attack&&swing?weaponDetail(mode,swing.rank):0;
+  const accents=attack>0&&detail===2;
+  const px=Math.round(x),py=Math.round(y);
+  if(layered&&p.id!==viewer){
+   g.save();g.translate(px,py);
+   paintHero(g,p.look,p.weapon,dir,walk,attack,mount,left,accents,blit);
+   g.restore();
+  }else{
+   const key=[p.look,p.weapon,dir,walk,attack,mount,left,accents].join('/');
+   blit(g,key,true,ctx=>paintHero(ctx,p.look,p.weapon,dir,walk,attack,mount,left,accents),px,py);
   }
-  g.drawImage(tile,Math.round(x)-56,Math.round(y)-56);
+  if(detail){
+   const phase=age/(4*ms);
+   if(phase>.36){
+    g.save();g.translate(px,py);
+    paintWeaponFX(g,p.weapon,dir,phase,left,detail);
+    g.restore();
+   }
+  }
+ }
+ function impact(g,code,x,y,elapsed,mode='auto'){
+  if(!Number.isInteger(code)||code<0||code>=hitWeapons.length*8)return;
+  const weapon=hitWeapons[code>>3],detail=weaponDetail(mode,0);
+  // A bow hit arrives after flight. Melee hits are immediate on the server,
+  // so align the visual spark with the third pose on the client.
+  const t=(elapsed-(weapon==='bow'?0:2*poseMs(weapon)))/200;
+  if(!detail||t<=0||t>=1)return;
+  g.save();g.translate(x,y);paintImpact(g,weapon,code&7,t,detail);g.restore();
  }
  function active(now){
   for(const {start,ms} of swings.values())if(now-start<4*ms)return true;
   for(const {start,shot} of flights.values())if(now-start<160+shot[4])return true;
   return false;
  }
- return {draw,arrows,sync,active,clear};
+ return {draw,arrows,impact,sync,active,clear};
 }

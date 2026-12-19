@@ -575,3 +575,8 @@ body:has(#game:not([hidden])){overflow:hidden}
  #socialHud #partyHud{max-height:calc(100dvh - 270px)}
  #socialHud #socialKey svg{display:none}
 }
+
+/* Keep visual quality independent of the frame limit. */
+.effect-choice{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0;font-size:15px}
+#effectsMode{font:inherit;min-height:44px;max-width:100%;color:#143e37;background:#f2faf5;border:1px solid #95bfb2;border-radius:10px;padding:6px 10px}
+#effectsMode:focus-visible{outline:2px solid #329d86;outline-offset:2px}

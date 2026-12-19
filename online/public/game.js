@@ -1182,6 +1182,16 @@ function renderSocial(s){
  for(const q of peers)row($('localList'),q,false,true);
  if(!peers.length)$('localList').textContent='ยังไม่มีผู้เล่นคนอื่นในแผนที่';
 }
+const fxKey='feed-days.weaponEffects';
+const validEffects=value=>['auto','full','light','off'].includes(value)?value:'auto';
+let effectsMode='auto';
+try{effectsMode=validEffects(window.localStorage.getItem(fxKey))}catch{}
+$('effectsMode').value=effectsMode;
+$('effectsMode').onchange=()=>{
+ effectsMode=validEffects($('effectsMode').value);
+ try{window.localStorage.setItem(fxKey,effectsMode)}catch{}
+ invalidate();
+};
 const rateKey='feed-days.fps';
 const validRate=v=>[30,45,60].includes(Number(v))?Number(v):30;
 let fps=30,frameId=null,due=null,animated=false,actors=[],field=null;
@@ -1223,7 +1233,7 @@ function refreshScene(s,packet){
    actors.push({id,kind,x,y,hp,alert,spec:s.world.species[kind]});
  if(s.monster?.hp>0)actors.push(s.monster);
  actors.sort((a,b)=>a.y-b.y);
- heroes.sync(s.players,typeof performance==='undefined'?0:performance.now());
+ heroes.sync(s.players,typeof performance==='undefined'?0:performance.now(),s.self);
  animated=s.players.some(p=>p.moving);
  if(field&&field.zone!==s.world.map)releaseField();
  invalidate();
@@ -1476,7 +1486,7 @@ function player(p,now){let {x,y,dx,dy}=p;if(snapshot.world.map==='town')y+=15;if
  if(mount)y-=14;
 }
  if(p.pet!=='ม้า')ellipse(x,y+14,16,5,'#153c3540');
- heroes.draw(g,p,x,y,now);
+ heroes.draw(g,p,x,y,now,effectsMode);
  text('Lv.'+p.level+' '+p.name,x,y-45,p.id===snapshot.self?'#c5ffff':'#fff');
 }
 function draw(now){if(!snapshot)return;const me=snapshot.players.find(p=>p.id===snapshot.self);
@@ -1598,10 +1608,10 @@ function paintMeadow(ctx){
 let floating=[],lastEffect=0,fxMap=null;
 function receiveEffects(s){
  if(fxMap!==s.world.map){floating=[];fxMap=s.world.map}
- for(const [id,,x,y,amount,kind,radius] of s.fx??[]){
+ for(const [id,,x,y,amount,kind,radius,hitCode] of s.fx??[]){
    if(id<=lastEffect)continue;
    lastEffect=id;
-   if(!document.hidden)floating.push({id,x,y,amount,kind,radius,start:null});
+   if(!document.hidden)floating.push({id,x,y,amount,kind,radius,hitCode,start:null});
  }
  if(floating.length>12)floating.splice(0,floating.length-12);
  if(floating.length)invalidate();
@@ -1614,13 +1624,14 @@ function drawEffects(now){
    const age=(now-f.start)/760,crit=f.kind==='crit',lift=1-(1-age)**2;
    const x=f.x+(f.id%3-1)*13,y=f.y-55-lift*45;
    const color=({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
+   if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start,effectsMode);
    g.globalAlpha=Math.min(1,3*(1-age));
    if(f.radius&&age<.5){
      const r=f.radius*Math.min(1,age*3+.16);
      g.beginPath();g.ellipse(f.x,f.y,r,r,0,0,Math.PI*2);
      g.fillStyle='#e4d6ff19';g.fill();g.strokeStyle='#e8d5ff';g.lineWidth=2;g.stroke();
    }
-   if(crit&&age<.45)for(let i=0;i<8;i++){
+   if(crit&&age<.45&&effectsMode!=='off'&&effectsMode!=='light')for(let i=0;i<8;i++){
      const a=i*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a),d=14+age*62;
      line(f.x+dx*d,f.y-8+dy*d,f.x+dx*(d+11),f.y-8+dy*(d+11),3,color);
    }
