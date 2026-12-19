@@ -29,7 +29,7 @@ test('drop to bag, one-time consumption and duplicate mastery, rollback on save 
  assert.equal(p.info.book.bar.filter(Boolean).length,1);
 });
 test('9 learned, 8 equipped, swap and clear without forgetting',()=>{
- const keys=Array.from({length:9},(_,i)=>scroll(()=>(i+.1)/9).skill);
+ const keys=Array.from({length:9},(_,i)=>scroll(()=>(i+.1)/9,false).skill);
  const info=learn(...keys);
  assert.equal(Object.keys(info.book.known).length,9);
  assert.deepEqual(info.book.bar,keys.slice(0,8));
@@ -103,7 +103,7 @@ test('moving, resting and restarting server preserve cooldown per character',asy
 
 test('skill cards match actual casts across all nine skills, including equipment bonuses',()=>{
  for(let i=0;i<9;i++){
-  const key=scroll(()=>(i+.1)/9).skill;
+  const key=scroll(()=>(i+.1)/9,false).skill;
   const info=learn(key);
   info.stats.INT=9;info.hp=1;info.book.known[key].level=3;
   const p={info,bag:emptyBag(),map:'field',x:0,y:0};
@@ -116,4 +116,55 @@ test('skill cards match actual casts across all nine skills, including equipment
   assert.equal(before-info.mp,card.mp);
   assert.equal(info.book.known[key].ready,card.cooldown+1);
  }
+});
+
+test('normal monsters offer 14 skills online but only the original nine in solo play',()=>{
+ const drops=(count,online)=>Array.from({length:count},(_,i)=>scroll(()=>(i+.5)/count,online).skill);
+ const all=drops(14,true),base=drops(9,false);
+ assert.deepEqual(all,[...base,'mend','bloom','rally','ward','flow']);
+ const info=learn(...all);
+ assert.deepEqual(info.book.bar,base.slice(0,8));
+ assert.equal(Object.keys(info.book.known).length,14);
+ for(const [slot,key] of all.slice(9).entries())assert.ok(bind(info,{slot,key}));
+ const first=skillView(info,0).known.slice(9);
+ let raised=info;
+ for(const {key} of first)for(let i=0;i<9;i++)raised=study(raised,key).info;
+ const upgraded=skillView(raised,0).known.slice(9);
+ for(const [i,card] of upgraded.entries()){
+   assert.equal(card.level,4);
+   assert.ok(card.cooldown<first[i].cooldown);
+   if(card.key==='flow')assert.equal(card.amount,10);
+   else assert.ok(card.amount>first[i].amount);
+ }
+ assert.deepEqual(raised.book.bar.slice(0,5),all.slice(9));
+});
+
+test('learned and temporary team skills share timers but only learned casts earn mastery',()=>{
+ const world=createWorld(()=>{}),a=world.join('Aaa',{id:'a',info:learn('dew','rally','ward')}),b=world.join('Bbb',{id:'b',info:fresh()});
+ const now=Date.now(),read=p=>world.state(p.token,now);
+ let seq=0;
+ const send=(p,cmd)=>world.input(p.token,{...cmd,seq:++seq},now);
+ send(a,{social:{type:'meetInvite',peer:b.id,group:null}});
+ send(b,{social:{type:'join',key:read(b).social.invite.key}});
+ const group=read(a).social.party.id,book=read(a).skills.bar;
+ const cmd=params=>send(a,{skill:{group,...params}});
+ const toggle=enabled=>cmd({type:'practice',enabled});
+ const rally={type:'cast',slot:1,key:'rally'},ward={type:'cast',slot:3,key:'ward',practice:true};
+ cmd(rally);
+ toggle(true);
+ assert.ok(read(a).skills.known[2].wait>0);
+ assert.equal(read(a).skills.known[2].xp,0);
+ cmd(ward);
+ toggle(false);
+ const s=read(a);
+ assert.deepEqual(s.skills.bar,book);
+ assert.equal(s.skills.known[1].xp,1);
+ assert.equal(s.skills.known[2].xp,0);
+ assert.ok(s.skills.known[2].wait>0);
+ assert.equal(s.progress.mp,24);
+ cmd(ward);
+ toggle(true);
+ assert.ok(read(a).skills.known[3].wait>0);
+ cmd(rally);
+ assert.equal(read(a).progress.mp,24);
 });

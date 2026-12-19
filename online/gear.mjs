@@ -35,7 +35,7 @@ export function gearStats(item){
   for(const a of item.affixes??[])stats[a.stat]+=a.value;
   return stats;
 }
-export function combat(p){
+export function combat(p,now=Date.now()){
   const gear=p.bag.equipped??{};
   const stats=derived(p.info,gear.weapon?.weapon??'none');
   let defense=0;
@@ -44,6 +44,8 @@ export function combat(p){
     defense+=bonus.def;
     stats.power+=bonus.atk;
   }
+  if(p.buffs?.rally?.until>now)stats.power+=p.buffs.rally.amount;
+  if(p.buffs?.ward?.until>now)defense+=p.buffs.ward.amount;
   const counter=Math.max(1,Math.floor(rules.counter*10/(10+defense)));
   return {...stats,defense,counter};
 }

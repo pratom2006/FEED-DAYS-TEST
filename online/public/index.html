@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.5.1</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.5.1"><link rel="stylesheet" href="./updates.css?v=4.5.1"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.5.1</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.6.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.6.0"><link rel="stylesheet" href="./updates.css?v=4.6.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.6.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
 <div class="testScene"><canvas width="1000" height="760" id="testGarden" aria-hidden="true"></canvas></div>
 <div class="testCard">
 <div class="testMode">เซิร์ฟเวอร์ทดสอบ · ออนไลน์</div>
@@ -18,6 +18,7 @@
 <li>เมื่อหัวหน้าไปอีกแผนที่ เปิด <b>นัดพบ</b> แล้วแตะ <b>ตามหัวหน้า</b> จากนั้นเดินตามลูกศรข้างชื่อเพื่อน</li>
 <li>ในทุ่งแสงจันทร์ ให้หัวหน้าแตะ <b>ล่าบอส</b> แล้วกด <b>ตั้งบอสเป็นเป้าทีม</b> แต่ละคนกด <b>เดินไปล็อกเป้า</b> แล้วโจมตีหรือใช้สกิลเอง</li>
 <li>เมื่อมีผู้รับรางวัลอย่างน้อย 2 คน เกมจะแบ่ง Gold และผลัดกันรับไอเทมเข้ากระเป๋า แตะแถบชื่อทีมแล้วดู <b>รางวัลปาร์ตี้</b> ย้อนหลัง 5 รายการ</li>
+<li>ลองสกิลสนับสนุนกับเพื่อนที่ <b>ลานฝึก</b> แตะแถบชื่อทีม → <b>ทดลอง 5 สกิลทีม</b> ใช้ช่อง 1–5 โดยช่อง 1 และ 5 ให้เลือกชื่อเพื่อน</li>
 </ol></details><span id="networkResult" role="status"></span></div>
 <div id="heroes" hidden><div id="grid"></div>
 <form id="make" hidden><input id="hero" required maxlength="18" placeholder="ชื่อตัวละคร"><select id="gender"><option>หญิง</option><option>ชาย</option></select><button>สร้างตัวละคร</button></form>
@@ -25,9 +26,9 @@
 <div id="socialHud"><button id="socialKey" aria-label="แชตและเพื่อน"><svg viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10H11l-6 5v-5H3V6q0-2 2-2ZM8 9h8m-8 3h5"/></svg>แชต<span id="chatBadge" hidden></span></button>
 <button id="meetKey" type="button" aria-haspopup="dialog" aria-controls="meetBox" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>นัดพบ</button>
 <button id="inviteAlert" hidden></button><button id="partyHud" hidden aria-label="ดูปาร์ตี้"></button></div><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span><label class="rate">FPS <select id="fps" aria-label="อัตราเฟรมเป้าหมาย"><option value="30">30 · ประหยัด</option><option value="45">45 · สมดุล</option><option value="60">60 · ลื่นไหล</option></select></label></div>
-<div id="bossPanel" hidden><strong id="bossName"></strong><progress id="bossHealth" aria-label="พลังชีวิตบอส"></progress><span id="bossInfo"></span></div><div class="arena"><div class="movePad"><div id="stick" aria-label="จอยเดิน"><i></i></div><span>เดิน</span></div><div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div class="fightPad"><div id="hotbar" aria-label="สกิลใช้งาน"></div><button id="attack" aria-label="โจมตี กดค้างเพื่อโจมตีต่อเนื่อง">โจมตี</button></div></div><div class="feedback"><div id="huntDock" hidden>
+<div id="bossPanel" hidden><strong id="bossName"></strong><progress id="bossHealth" aria-label="พลังชีวิตบอส"></progress><span id="bossInfo"></span></div><div class="arena"><div class="movePad"><div id="stick" aria-label="จอยเดิน"><i></i></div><span>เดิน</span></div><div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div class="fightPad"><div id="hotbar" aria-label="สกิลใช้งาน"></div><button id="attack" aria-label="โจมตี กดค้างเพื่อโจมตีต่อเนื่อง">โจมตี</button></div></div><div class="feedback"><span id="buffReadout" hidden></span><div id="huntDock" hidden>
 <button id="huntKey" type="button" aria-haspopup="dialog" aria-controls="huntBox">ล่าบอส</button><button id="huntQuick" type="button" hidden>เดินไปล็อกเป้า</button>
-</div><div id="tracking" hidden><span id="focusName"></span><button id="nearest">ปลดล็อก</button></div><div id="notice" role="status"></div></div><div class="controls"><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="meadow">ทุ่งแสงจันทร์</button><button id="weapon">อุปกรณ์</button><button id="menuJump">เมนู</button><button id="exit" class="quiet">ออก</button></div></div></div><div id="menus"><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.5.1</button><label class="effect-choice">เอฟเฟกต์อาวุธ <select id="effectsMode" aria-label="เอฟเฟกต์อาวุธ"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
+</div><div id="tracking" hidden><span id="focusName"></span><button id="nearest">ปลดล็อก</button></div><div id="notice" role="status"></div></div><div class="controls"><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="meadow">ทุ่งแสงจันทร์</button><button id="weapon">อุปกรณ์</button><button id="menuJump">เมนู</button><button id="exit" class="quiet">ออก</button></div></div></div><div id="menus"><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.6.0</button><label class="effect-choice">เอฟเฟกต์อาวุธ <select id="effectsMode" aria-label="เอฟเฟกต์อาวุธ"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
 <details hidden id="socialPanel" data-page="messages"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
 <nav id="socialTabs"><button data-to="messages">แชต</button><button data-to="nearby">ในแผนที่</button><button data-to="friends">เพื่อน</button><button data-to="group">ปาร์ตี้</button></nav>
 <div id="socialRequests" class="bagTools"></div>
@@ -36,7 +37,8 @@
 <div class="bagTools"><button id="mapChat">แผนที่</button><button id="partyChat">ปาร์ตี้</button><strong id="audience"></strong></div>
 <div class="bagTools"><input id="chatText" maxlength="160" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" autocomplete="off"><button id="chatSend">ส่ง</button></div>
 </section>
-<section id="group"><div id="partyTools" class="bagTools"></div><div id="partyMembers"></div><button type="button" id="partyRally" hidden></button><section id="partyRewards" hidden aria-labelledby="rewardHeading">
+<section id="group"><div id="partyTools" class="bagTools"></div><div id="partyMembers"></div><button type="button" id="partyRally" hidden></button><section id="supportDrill" hidden><h3>สกิลสนับสนุน</h3><p id="drillHint"></p><button type="button" id="trySupport" hidden>ทดลอง 5 สกิลทีม</button></section>
+<section id="partyRewards" hidden aria-labelledby="rewardHeading">
 <div class="rewardHead"><h3 id="rewardHeading">รางวัลปาร์ตี้</h3><span>5 รายการล่าสุด</span></div>
 <p id="rewardEmpty">รางวัลที่คุณได้รับร่วมกับทีมจะแสดงที่นี่</p>
 <ol id="rewardList"></ol>
@@ -66,7 +68,7 @@
 <details id="tradePanel" hidden><summary id="tradeTitle">แลกเปลี่ยน</summary><div id="tradeActions" class="bagTools"></div><div id="tradeBody" hidden><div class="deals"><div id="give"></div><div id="receive"></div></div><div class="bagTools"><label>เสนอ Gold <input id="tradeGold" type="number" inputmode="numeric" min="0" step="1"></label><button id="offerGold">ตั้งยอด</button></div><p id="tradeHelp"></p><div id="tradeItems" class="bagTools"></div><p id="tradeBalance"></p><button id="approveTrade">ตรวจสอบและยืนยัน</button></div><div id="tradeNotice" role="status"></div></details>
 
 <details id="spellbook"><summary id="skillTitle">คลังสกิล</summary>
-<p id="skillHelp"></p><div id="dest"></div><div class="skillActions"><span id="slotInfo"></span><button id="clearSkill" disabled>ล้างช่อง</button></div>
+<button type="button" id="trySupportBook" hidden>ทดลอง 5 สกิลทีม</button><p id="skillHelp"></p><div id="dest"></div><div class="skillActions"><span id="slotInfo"></span><button id="clearSkill" disabled>ล้างช่อง</button></div>
 <div id="library"></div></details>
 <div class="lootbar"><button id="rest" hidden>ฟื้น MP</button><button id="collect" disabled>เก็บทั้งหมด</button><label><input type="checkbox" id="auto"> เก็บอัตโนมัติ</label></div>
 <details id="bagPanel"><summary id="bagTitle">กระเป๋า 0/80</summary>
@@ -210,6 +212,10 @@
 <p id="meetHint"></p>
 <div class="meetActions"><button type="button" id="meetFriends">เพื่อน</button><button type="button" id="meetWalk"></button></div>
 </dialog>
+<dialog id="supportBox" aria-labelledby="supportTitle">
+<div class="supportTop"><small>เลือกเพื่อนในปาร์ตี้</small><button id="supportClose" type="button" autofocus>ยกเลิก</button></div>
+<h2 id="supportTitle"></h2><p id="supportHint"></p>
+<div id="supportList"></div></dialog>
 <dialog id="huntBox" aria-labelledby="huntHeading">
 <div class="huntHead"><div><small id="huntTeam">ปาร์ตี้ · ทุ่งแสงจันทร์</small><h2 id="huntHeading">ล่าบอส</h2></div>
 <button id="huntClose" type="button" aria-label="ปิดหน้าต่างล่าบอส" autofocus>ปิด</button></div>
@@ -233,4 +239,4 @@
 <p class="huntRules">เมื่อมีผู้รับรางวัลในระยะ 250 หน่วยอย่างน้อย 2 คน ทีมจะแบ่ง EXP และ Gold แล้วผลัดกันรับของ ดูย้อนหลังได้ที่ ปาร์ตี้ → รางวัลปาร์ตี้</p>
 <button id="huntClear" type="button" hidden>ยกเลิกเป้าทีม</button>
 </dialog>
-<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.5.1"></script></body></html>
+<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.6.0"></script></body></html>

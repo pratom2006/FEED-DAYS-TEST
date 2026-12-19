@@ -18,13 +18,13 @@ const valid=i=>Number.isInteger(i)&&i>=0&&i<limits.slots;
 const allowed=(p,d,now)=>p.map===d.map && now<d.expire &&
   (d.owner===p.id||now>=d.unlock) && Math.hypot(p.x-d.x,p.y-d.y)<=limits.range;
 
-export function createLoot(save,random=Math.random,market){
+export function createLoot(save,random=Math.random,market,withTeam=true){
   const ground=new Map();
   function roll(m){
     if(random()>=limits.chance)return;
     const roll=random(),id=randomUUID();
     const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
-    const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
+    const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random,withTeam):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
     return {...template,id};
   }
   function place(p,m,now,item){

@@ -220,3 +220,81 @@ test('HTTP hunt commands bind to the displayed mark and stop when leadership cha
   await b.sync({target: null});
   assert.equal((await b.sync({hunt: lock})).target, null);
 });
+
+async function trainingParty(t) {
+  const [a, b, outsider] = await clients(t, ['ดาว', 'เมฆ', 'ฟ้า']);
+  const {key, group} = await inviteFromTown(a, b);
+  await b.sync({social: {type: 'join', key}});
+  const before = await a.sync({travel: 'field'});
+  await b.sync({travel: 'field'});
+  await outsider.sync({travel: 'field'});
+  const practice = {type: 'practice', enabled: true, group};
+  const cast = (slot, key, ally) => ({type: 'cast', slot, key, practice: true, group, ally});
+  return {a, b, outsider, before, practice, cast};
+}
+
+test('HTTP training shares support effects only with the party and a lost reply cannot double-spend MP', async t => {
+  const {a, b, outsider, before, practice, cast} = await trainingParty(t);
+  const {power, mp} = before.progress;
+  const wrongGroup = randomUUID();
+  const stale = await a.sync({skill: {...practice, group: wrongGroup}});
+  assert.ok(!stale.skills.practice);
+  assert.deepEqual(stale.skills.bar, before.skills.bar);
+  for (const player of [a, b]) {
+    const state = await player.sync({skill: practice});
+    assert.equal(state.skills.practice, true);
+    assert.deepEqual(state.skills.bar, ['mend', 'bloom', 'rally', 'ward', 'flow', null, null, null]);
+  }
+  const rally = cast(2, 'rally');
+  const denied = await a.sync({skill: {...rally, group: wrongGroup}});
+  assert.equal(denied.progress.mp, mp);
+  assert.equal((await b.sync()).progress.power, power);
+  await a.sync({skill: rally}, true);
+  const restored = await a.sync();
+  assert.equal(a.packet.base, 0);
+  assert.equal(restored.progress.mp, mp - 8);
+  assert.equal(restored.progress.power, power + 5);
+  assert.equal((await b.sync()).progress.power, power + 5);
+  assert.equal((await a.sync({skill: rally})).progress.mp, mp - 8);
+
+  const stranger = await outsider.sync({skill: practice});
+  assert.ok(!stranger.skills.practice);
+  assert.equal(stranger.partyVitals, null);
+  assert.equal(stranger.progress.power, power);
+  assert.ok(!JSON.stringify(outsider.packet).includes(practice.group));
+  assert.equal((await b.sync({skill: cast(4, 'flow', outsider.id)})).progress.mp, mp);
+  const giver = await b.sync({skill: cast(4, 'flow', a.id)});
+  assert.equal(giver.progress.mp, mp - 10);
+  const receiver = await a.sync();
+  assert.equal(receiver.progress.mp, receiver.progress.maxMP);
+  for (const state of [giver, receiver]) {
+    assert.ok(state.skills.known.every(s => s.xp === 0), 'practice grants no mastery');
+  }
+  for (const player of [a, b]) {
+    const off = await player.sync({skill: {...practice, enabled: false}});
+    assert.ok(!off.skills.practice);
+    assert.deepEqual(off.skills.bar, before.skills.bar);
+    assert.deepEqual(off.skills.known, before.skills.known);
+  }
+});
+
+test('HTTP late practice casts cannot cross map boundaries or unlock skills in the meadow', async t => {
+  const {a, b, before, practice, cast} = await trainingParty(t);
+  for (const player of [a, b]) {
+    assert.equal((await player.sync({skill: practice})).skills.practice, true);
+  }
+  const late = cast(3, 'ward');
+  for (const player of [a, b]) {
+    const state = await player.sync({travel: 'meadow'});
+    assert.equal(state.world.map, 'meadow');
+    assert.ok(!state.skills.practice);
+    assert.deepEqual(state.skills.bar, before.skills.bar);
+  }
+  assert.ok(!(await a.sync({skill: practice})).skills.practice);
+  const sender = await a.sync({skill: late});
+  assert.equal(sender.progress.mp, before.progress.mp);
+  for (const state of [sender, await b.sync()]) {
+    assert.equal(state.progress.defense, before.progress.defense);
+    assert.deepEqual(state.skills.known, before.skills.known);
+  }
+});

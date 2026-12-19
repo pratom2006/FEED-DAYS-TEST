@@ -11,8 +11,113 @@ let pendingSkill=null,chosen=null,skillSignature='';
 function sendSkill(command){
  if(token&&!pendingSkill)pendingSkill=command;
 }
+let pickAlly=null;
+function stopPicking(){
+ pickAlly=null;
+ if($('supportBox').open)$('supportBox').close();
+ $('supportList').replaceChildren();
+}
+function buffLine(v){
+ return ['rally','ward'].filter(k=>v?.[k]).map(k=>(k==='rally'?'โจมตี':'ป้องกัน')+' +'+v[k][0]+' · '+v[k][1]+' วิ').join('  /  ');
+}
+function supportDetails(s){
+ const amount=s.amount;
+ const text={mend:'ฟื้น HP เพื่อน 1 คน สูงสุด '+amount,
+   bloom:'ฟื้น HP ทีมรวมตัวเอง สูงสุดคนละ '+amount,
+   rally:'โจมตีทีม +'+amount+' นาน 15 วิ',
+   ward:'ป้องกันทีม +'+amount+' นาน 15 วิ',
+   flow:'ส่ง MP ให้เพื่อน 1 คน สูงสุด '+amount};
+ return [text[s.key],s.mp+' MP · คูลดาวน์ '+s.cooldown/1000+' วิ · ระยะ '+s.range];
+}
+function teamCast(s,skill,slot){
+ const party=socialData?.party;
+ if(!party||party.members.length<2||s.world.map==='town'||skill.wait||s.progress.mp<skill.mp){
+   // Let the server return a reason while retaining the current enemy lock.
+   sendSkill({type:'cast',key:skill.key,slot,group:party?.id,practice:!!s.skills.practice});
+   return;
+ }
+ const cmd={type:'cast',key:skill.key,slot,group:party.id,practice:!!s.skills.practice};
+ if(skill.target==='party'){sendSkill(cmd);return}
+ if(pickAlly||pendingSkill||failures||away||travel)return;
+ reset();desktop?.closeAll();
+ pickAlly={cmd,map:s.world.map,roster:party.members.map(m=>m.id).join('/')};
+ $('supportBox').setAttribute('data-skill',skill.key);
+ $('supportTitle').textContent=skill.name;
+ $('supportHint').textContent=supportDetails(skill)[0]+' · ใช้ '+skill.mp+' MP · ระยะ '+skill.range;
+ $('supportBox').showModal();
+ updatePicker(s,party);
+}
+function updatePicker(s,party){
+ if(!pickAlly)return;
+ const {cmd,map,roster}=pickAlly;
+ const skill=s.skills.known.find(k=>k.key===cmd.key);
+ if(!party||cmd.group!==party.id||map!==s.world.map||s.skills.bar[cmd.slot]!==cmd.key||
+    cmd.practice!==!!s.skills.practice||!skill||skill.wait||s.progress.mp<skill.mp||
+    party.members.map(m=>m.id).join('/')!==roster)return stopPicking();
+ const list=$('supportList'),mana=cmd.key==='flow';
+ let count=0;
+ party.members.forEach((member,i)=>{
+   if(member.id===s.self)return;
+   const v=s.partyVitals?.find(q=>q.id===member.id);
+   const code=s.compass?.[i],near=code>=0&&code<=8;
+   const value=mana?v?.mp:v?.hp,max=mana?v?.maxMP:v?.maxHP;
+   const reason=!v||v.map!==map?'ต่างแผนที่':!near?'อยู่นอกระยะ':v.hp<=0?'หมดสติ':
+      !(value<max)?(mana?'MP เต็ม':'HP เต็ม'):'';
+   let b=list.children[count++];
+   if(!b){
+     b=document.createElement('button');
+     b.setAttribute('type','button');
+     for(const tag of ['strong','small','progress'])b.appendChild(document.createElement(tag));
+     b.onclick=()=>{
+       if(b.disabled||pickAlly?.cmd!==cmd||!token||pendingSkill||failures||away)return;
+       sendSkill({...cmd,ally:member.id});stopPicking();
+     };
+     list.appendChild(b);
+   }
+   const [name,detail,bar]=b.children;
+   const stat=mana?'MP':'HP';
+   name.textContent=member.name;
+   detail.textContent=reason||stat+' '+value+'/'+max+' · +'+Math.min(skill.amount,max-value);
+   bar.hidden=v?.map!==map||!max;
+   bar.max=max||1;bar.value=value||0;
+   bar.setAttribute('aria-label',stat+' '+member.name);
+   b.disabled=!!reason;
+ });
+}
+function renderSupport(s,d){
+ const party=d.party,active=!!s.skills.practice;
+ const canTry=!!party&&party.members.length>1&&s.world.map==='field';
+ for(const id of ['trySupport','trySupportBook']){
+   const b=$(id);b.hidden=!canTry;
+   if(canTry)updateText(id,active?'คืนชุดสกิลเดิม':'ทดลอง 5 สกิลทีม');
+ }
+ $('supportDrill').hidden=!party;
+ if(party)updateText('drillHint',active?
+   'ช่อง 1 ฮีลเพื่อน · 2 ฮีลหมู่ · 3 โจมตี ↑ · 4 ป้องกัน ↑ · 5 ส่ง MP · ใช้ MP จริง ไม่เพิ่ม EXP สกิล':
+   canTry?'ฝึกกับเพื่อนโดยใช้ MP จริง ออกจากลานฝึกเพื่อคืนชุดเดิม':
+   'ชวนเพื่อนแล้วไปลานฝึกเพื่อทดลอง 5 สกิลทีม เรียนถาวรด้วยตำราจากมอนสเตอร์');
+ const own=s.partyVitals?.find(q=>q.id===s.self);
+ const status=[active?'ฝึกทีม':null,buffLine(own)].filter(Boolean).join(' · ');
+ $('buffReadout').hidden=!status;
+ updateText('buffReadout',status);
+ updatePicker(s,party);
+}
+$('trySupport').onclick=$('trySupportBook').onclick=()=>{
+ const party=socialData?.party;
+ if(!party||!snapshot||pendingSkill||snapshot.world.map!=='field')return;
+ chosen=null;
+ sendSkill({type:'practice',enabled:!snapshot.skills.practice,group:party.id});
+ desktop?.closeAll();
+};
+$('supportClose').onclick=stopPicking;
+$('supportBox').oncancel=stopPicking;
+$('supportBox').onkeydown=$('supportBox').onkeyup=e=>e.stopPropagation();
+
 function useSlot(slot){
+ if(pickAlly)return;
  const key=snapshot?.skills.bar[slot];
+ const skill=key&&snapshot.skills.known.find(k=>k.key===key);
+ if(skill?.target)return teamCast(snapshot,skill,slot);
  if(key)sendSkill({type:'cast',slot,key});
  else if(snapshot){
    desktop?.show('spellbook');
@@ -25,6 +130,7 @@ function useSlot(slot){
 $('rest').onclick=()=>sendSkill({type:'rest'});
 $('clearSkill').onclick=()=>sendSkill({type:'bind',slot:chosen,key:null});
 function skillDetails(skill){
+ if(skill.target)return supportDetails(skill);
  const heal=skill.category==='รักษา';
  const weapon={staff:'ไม้เท้า',sword:'ดาบ'}[skill.weapon];
  const effect=(heal?'ฟื้น HP สูงสุด ':'ดาเมจ ')+skill.amount;
@@ -36,15 +142,21 @@ function skillDetails(skill){
 function slotLabel(i,skill){
  return 'ช่อง '+(i+1)+' · '+(skill?skill.name:'ว่าง');
 }
-function renderBook(bar,known){
+function renderBook(bar,known,practice){
  const current=known.find(k=>k.key===bar[chosen]);
  $('skillTitle').textContent='คลังสกิล · '+known.length+' วิชา';
  $('skillHelp').textContent=!known.length?'เก็บตำราจากสไลม์ แล้วแตะเรียนในกระเป๋า':chosen===null?'เลือกช่องด้านบน แล้วแตะสกิลที่ต้องการ':'แตะสกิลเพื่อใส่ช่อง '+(chosen+1)+' · ถ้ามีอยู่แล้วจะสลับช่อง';
  $('slotInfo').textContent=chosen===null?'ใช้งาน '+bar.filter(Boolean).length+' / 8':slotLabel(chosen,current);
- $('clearSkill').disabled=!bar[chosen];
+ $('clearSkill').disabled=practice||!bar[chosen];
+ if(practice){
+   $('skillTitle').textContent='ชุดทดลอง · สกิลทีม';
+   $('skillHelp').textContent='กดช่อง 1–5 เพื่อฝึกกับเพื่อน ใช้ MP จริง ไม่เพิ่ม EXP และไม่แก้ชุดที่บันทึกไว้';
+   $('slotInfo').textContent='สกิลทดลอง 5 วิชา';
+ }
  bar.forEach((key,i)=>{
    const b=$('dest').children[i]||$('dest').appendChild(document.createElement('button'));
    const skill=known.find(k=>k.key===key);
+   b.disabled=practice;
    b.textContent=String(i+1);
    b.setAttribute('data-skill',key||'');
    b.setAttribute('aria-pressed',String(i===chosen));
@@ -58,7 +170,7 @@ function renderBook(bar,known){
    const b=document.createElement('button');
    const pos=bar.indexOf(skill.key);
    const title=skill.name+' Lv.'+skill.level;
-   const xp='EXP '+skill.xp+'/'+skill.goal;
+   const xp=practice?'เฉพาะลานฝึก':'EXP '+skill.xp+'/'+skill.goal;
    const [effect,cost]=skillDetails(skill);
    const where=pos<0?'สำรอง':'ช่อง '+(pos+1);
    b.setAttribute('data-skill',skill.key);
@@ -69,7 +181,7 @@ function renderBook(bar,known){
      }
      b.style.setProperty('--mastery',100*skill.xp/skill.goal+'%');
    }else b.textContent=[where,title,xp,effect,cost].join(' · ');
-   b.disabled=chosen===null;
+   b.disabled=practice||chosen===null;
    b.onclick=()=>{if(chosen!==null)sendSkill({type:'bind',slot:chosen,key:skill.key})};
    list.append(b);
  }
@@ -93,10 +205,10 @@ function renderSkills(s){
    if(skill)b.style.setProperty?.('--remaining',Math.min(100,skill.wait*100000/skill.cooldown)+'%');
    skillButton(b,i);
  }
- const signature=JSON.stringify([chosen,bar,known.map(k=>[k.key,k.level,k.xp,k.amount])]);
+ const signature=JSON.stringify([!!s.skills.practice,chosen,bar,known.map(k=>[k.key,k.level,k.xp,k.amount])]);
  if(signature===skillSignature)return;
  skillSignature=signature;
- renderBook(bar,known);
+ renderBook(bar,known,!!s.skills.practice);
 }
 
 async function api(path,body,auth=token,signal){const r=await fetch(path,body===undefined?{headers:{Authorization:'Bearer '+auth}}:{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(String(r.status));return r.json();}
@@ -1121,7 +1233,8 @@ function drawParty(s,d){
      name.prepend(pointer);
    }
    hp.textContent=v.hp+'/'+v.maxHP;
-   detail.textContent='Lv. '+v.level+' · '+placeName(v.map)+(direction?' · '+direction:'');
+   detail.textContent='Lv. '+v.level+' · '+placeName(v.map)+(direction?' · '+direction:'')+
+     (v.mp!=null?' · MP '+v.mp+'/'+v.maxMP:'')+(buffLine(v)?' · '+buffLine(v):'');
    row.style.setProperty('--life',Math.max(0,Math.min(100,100*v.hp/v.maxHP))+'%');
    if(v.hp*3<v.maxHP)row.classList.add('low');
    row.append(name,hp,detail);
@@ -1208,6 +1321,7 @@ function renderSocial(s){
  }
  const d=socialData;
  if(!d)return;
+ renderSupport(s,d);
  renderRewards(d.party?s.rewards:null);
  if(panel.hidden)panel.hidden=false;
  if(desktop&&(s.social||s.partyVitals||partyKey))drawParty(s,d);
@@ -1382,6 +1496,7 @@ function durable(cmd){
    skill:skill?.type==='bind'?skill:undefined};
 }
 function disconnected(){
+ stopPicking();
  huntOrder=null;huntUI?.off();meeting?.close();
  reset();suspend();
  // Inputs tapped while the failed request was still pending have no confirmed baseline.
@@ -1396,6 +1511,7 @@ function disconnected(){
 function retryDelay(){return failures?Math.min(5000,250*2**(failures-1)):80}
 let polling=null;
 function pauseGame(){
+ stopPicking();
  if(away)return;
  away=true;
  // A frozen page can still receive an earlier response after it is restored.
@@ -1510,6 +1626,7 @@ function exit(send=true){
  $('spellbook').open=false;
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
+ stopPicking();$('buffReadout').hidden=true;$('supportDrill').hidden=true;
  renderRewards(null);
  socialData=socialOrder=recipient=null;socialKey=lastChat='';unread=0;
  inviteUntil=0;$('partyRally').hidden=true;$('partyRally').onclick=null;partyKey='';partyChannel=null;chatDrafts.clear();clearTimeout(chatPause);chatPause=null;
@@ -1766,7 +1883,7 @@ function drawEffects(now){
    const enemyHit=['skill','pet','hit','crit'].includes(f.kind);
    const side=f.x-camX>c.width-120?-1:1;
    const x=f.x+(enemyHit?side*60:0)+(f.id%3-1)*10,y=f.y-(enemyHit?25:55)-lift*45;
-   const color=({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
+   const color=({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',mana:'#8ceaff',rally:'#ffdd89',ward:'#a9ceff',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
    if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start,effectsMode);
    g.globalAlpha=Math.min(1,3*(1-age));
    if(f.radius&&age<.5){
@@ -1778,7 +1895,8 @@ function drawEffects(now){
      const a=i*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a),d=14+age*62;
      line(f.x+dx*d,f.y-8+dy*d,f.x+dx*(d+11),f.y-8+dy*(d+11),3,color);
    }
-   const label=(crit?'คริติคอล! ':f.kind==='heal'?'+':'−')+f.amount;
+   const unit=({mana:' MP',rally:' โจมตี',ward:' ป้องกัน'})[f.kind];
+   const label=(crit?'คริติคอล! ':unit||f.kind==='heal'?'+':'−')+f.amount+(unit||'');
    g.font='bold '+(crit?23:18)+'px system-ui';g.textAlign='center';
    g.lineWidth=4;g.strokeStyle='#182738';g.fillStyle=color;
    const tx=Math.max(camX+65,Math.min(camX+c.width-65,x));
@@ -1920,14 +2038,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.5.1').then(({installUpdates})=>{
+ import('./updates.js?v=4.6.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.5.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.5.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.5.1').then(({paintGarden})=>{
+   import('./hunt.js?v=4.6.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.6.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.6.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

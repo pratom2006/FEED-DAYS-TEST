@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {createServer} from './server.mjs';
+import {study} from './skills.mjs';
 
 // Minimal DOM harness, using the unmodified client and real HTTP handlers.
 function client(base,inspect){
@@ -545,7 +546,7 @@ test('drafts stay with their original chat, stale parties never fall back to pub
  assert.equal(ui.chatText.value,'private draft');
 });
 
-async function partyInMeadow(t,strong=false){
+async function partyInMeadow(t,prepareHero){
  let database;
  const server=createServer(':memory:',(_,db)=>{database=db});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -582,9 +583,9 @@ async function partyInMeadow(t,strong=false){
    await c.grid.children[0].onclick();
    c.hero.value=name;c.gender.value='หญิง';
    await c.make.onsubmit({preventDefault(){}});
-   if(strong){
+   if(prepareHero){
      const hero=database.load(name.toLowerCase(),0);
-     hero.info.stats.STR=320;
+     prepareHero(hero,name);
      database.save(hero);
    }
    await c.grid.children[0].onclick();
@@ -623,7 +624,7 @@ test('two touch clients invite and accept in นัดพบ, see the countdown 
 });
 
 test('two touch clients hunt the real boss, see equal shares and clear personal reward history on leaving', {timeout:20000},async t=>{
- const {a,b}=await partyInMeadow(t,true);
+ const {a,b}=await partyInMeadow(t,hero=>{hero.info.stats.STR=320});
  for(const c of [a,b]){
    assert.equal(c.rewardList.children.length,0);
    assert.equal(c.huntDock.hidden,false);
@@ -681,4 +682,69 @@ test('two touch clients hunt the real boss, see equal shares and clear personal 
  assert.equal(a.huntTotal.textContent,'600');
  assert.deepEqual(a.huntScores.children.map(r=>r.children[0].textContent),['★ Lead (คุณ)','Guest']);
  assert.deepEqual(a.huntScores.children.map(r=>r.children[2].textContent),['330','270']);
+});
+
+test('two touch clients try party skills, select a mana recipient and restore their saved bars',async t=>{
+ const {a,b}=await partyInMeadow(t,(hero,name)=>{
+   hero.info=study(hero.info,name==='Lead'?'spark':'leaf').info;
+ });
+ const pair=[a,b];
+ for(const c of pair){
+   c.supportBox.showModal=c.meetBox.showModal;
+   c.supportBox.close=c.meetBox.close;
+   c.supportList.replaceChildren=c.meetList.replaceChildren;
+   assert.equal(c.trySupport.hidden,true);
+   assert.equal(c.trySupportBook.hidden,true);
+ }
+ for(const destination of ['เมือง','ลานฝึก']){
+   for(const c of pair)c.travel.onclick();
+   await waitFor(()=>pair.every(c=>c.area.textContent===destination));
+ }
+ const bar=c=>c.hotbar.children.map(button=>button['data-skill']);
+ const saved=pair.map(bar);
+ assert.deepEqual(saved.map(slots=>slots[0]),['spark','leaf']);
+ for(const c of pair){
+   c.socialPanel.open=true;
+   c.socialTabs.children[0].onclick();
+   assert.equal(c.socialPanel.dataset.page,'group');
+   assert.equal(c.trySupport.hidden,false);
+   assert.equal(c.trySupport.textContent,'ทดลอง 5 สกิลทีม');
+   c.trySupport.onclick();
+ }
+ await waitFor(()=>pair.every(c=>c.trySupport.textContent==='คืนชุดสกิลเดิม'));
+ for(const c of pair){
+   assert.deepEqual(bar(c),['mend','bloom','rally','ward','flow','','','']);
+   assert.equal(c.trySupportBook.hidden,false);
+   assert.equal(c.trySupportBook.textContent,'คืนชุดสกิลเดิม');
+   c.socialPanel.open=false;
+ }
+ // A full recipient is not selectable. Canceling the picker cannot cost mana.
+ b.hotbar.children[4].onclick();
+ assert.equal(b.supportBox.open,true);
+ assert.equal(b.supportList.children.length,1);
+ assert.equal(b.supportList.children[0].children[0].textContent,'Lead');
+ await waitFor(()=>b.supportList.children[0]?.children[1].textContent==='MP เต็ม');
+ assert.equal(b.supportList.children[0].disabled,true);
+ b.supportClose.onclick();
+ assert.equal(b.supportBox.open,false);
+ a.hotbar.children[2].onclick();
+ await waitFor(()=>a.mana.textContent==='MP 32/40');
+ await waitFor(()=>pair.every(c=>c.buffReadout.textContent.includes('โจมตี +5')));
+ assert.equal(a.hotbar.children[2].disabled,true);
+ assert.equal(b.mana.textContent,'MP 40/40');
+ assert.equal(b.hotbar.children[4].disabled,false);
+ b.hotbar.children[4].onclick();
+ await waitFor(()=>b.supportList.children.length===1&&!b.supportList.children[0].disabled);
+ assert.equal(b.supportList.children[0].children[1].textContent,'MP 32/40 · +8');
+ b.supportList.children[0].onclick();
+ await waitFor(()=>a.mana.textContent==='MP 40/40'&&b.mana.textContent==='MP 30/40');
+ assert.equal(b.supportBox.open,false);
+ assert.equal(b.hotbar.children[4].disabled,true);
+ a.socialPanel.open=true;
+ a.socialTabs.children[0].onclick();
+ a.trySupport.onclick();
+ b.spellbook.open=true;
+ b.trySupportBook.onclick();
+ await waitFor(()=>pair.every(c=>c.trySupport.textContent==='ทดลอง 5 สกิลทีม'));
+ assert.deepEqual(pair.map(bar),saved);
 });

@@ -56,6 +56,8 @@ export function community(notice,store){
     for(const key of Object.keys(group.turns??{})){
       group.turns[key]=group.turns[key].filter(id=>id!==p.id);
     }
+    p.buffs=null;p.practice=false;
+    if(group.ids.length===1)online.get(group.ids[0]).practice=false;
     p.s.rewards=[];
     groups.delete(p.id);touch(p);
     for(const id of group.ids)touch(online.get(id));
@@ -202,12 +204,26 @@ export function community(notice,store){
     const ids=groups.get(p.id)?.ids??[];
     return [p,...ids.map(id=>online.get(id)).filter(q=>q!==p&&q.map===p.map&&eligible(q,monster,now))];
   }
-  function vitals(p){
+  function supportTeam(p,now,range){
+    const g=groups.get(p.id);
+    if(!g)return [];
+    return g.ids.map(id=>online.get(id)).filter(q=>activeNow(q,now)&&
+      q.map===p.map&&q.info.hp>0&&Math.hypot(q.x-p.x,q.y-p.y)<=range);
+  }
+  function vitals(p,now){
     const group=groups.get(p.id);
     if(!group)return null;
     return group.ids.map(id=>{
-      const q=online.get(id);
-      return {id,hp:q.info.hp,maxHP:derived(q.info).maxHP,level:q.info.level,map:q.map};
+      const q=online.get(id),attr=derived(q.info);
+      const row={id,hp:q.info.hp,maxHP:attr.maxHP,level:q.info.level,map:q.map};
+      if(q.map===p.map&&p.map!=='town'){
+        row.mp=q.info.mp;row.maxMP=attr.maxMP;
+        for(const key of ['rally','ward']){
+          const b=q.buffs?.[key];
+          if(b?.until>now)row[key]=[b.amount,Math.ceil((b.until-now)/1000)];
+        }
+      }
+      return row;
     });
   }
   // Indexed like partyVitals. Quantize to eight directions so movement
@@ -223,5 +239,5 @@ export function community(notice,store){
       return (d<=250?1:9)+(Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8;
     });
   }
-  return {join,leave,check,action,view,recipients,vitals,canRally,compass,partyOf,huntRange};
+  return {join,leave,check,action,view,recipients,vitals,canRally,compass,partyOf,huntRange,supportTeam};
 }

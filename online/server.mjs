@@ -11,7 +11,8 @@ import {rewardBatch} from './rewards.mjs';
 import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
 import {train,petView} from './pets.mjs';
-import {bind,cast,skillView} from './skills.mjs';
+import {bind,cast,skillView,teamKeys} from './skills.mjs';
+import {partySupport} from './support.mjs';
 import {attackRange} from './public/stats.js';
 import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
@@ -22,7 +23,7 @@ function place(p,map,players,reactionFloor){
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
- Object.assign(p,{map,reactionFloor,route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
+ Object.assign(p,{map,reactionFloor,buffs:null,practice:false,route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
 }
 import {storage,selectPet,canFight,fight,demoTeam} from './stable.mjs';
 import http from 'node:http';
@@ -34,10 +35,11 @@ const townMap=Object.freeze({map:'town',width:FD_TOWN_W,height:FD_TOWN_H});
 export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:attackRange(),monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
-export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db){
+export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=false}={}){
  const social=community(notice,db?.contacts);
  const market=stalls(notice,savePair);
- const loot=createLoot(save,random,market);
+ const loot=createLoot(save,random,market,!solo);
+ const support=partySupport(social,notice,effect,save,db);
  const meadow=createMeadow();
  const hunts=partyHunts(social,meadow);
  const players=new Map(); const training={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
@@ -56,7 +58,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
+   const hero={buffs:p.buffs,practice:p.practice,route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
  }
@@ -241,6 +243,14 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
+  if(cmd.skill&&(cmd.skill.type==='practice'||(cmd.skill.type==='cast'&&
+       (teamKeys.includes(cmd.skill.key)||p.practice||cmd.skill.practice)))){
+    support(p,cmd.skill,now);
+    return true;
+  }
+  if(p.practice&&cmd.skill?.type==='bind'){
+    notice(p,now,'คืนชุดสกิลเดิมก่อนจัดช่อง');return true;
+  }
   if(p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target)){
     notice(p,now,'เลือกเป้าหมายใหม่');return true;
   }
@@ -253,7 +263,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
       if(!persist(p,now,before))return true;
       notice(p,now,'บันทึกช่องสกิลแล้ว');
     }else if(action.type==='rest'&&p.map==='town'){
-      const max=combat(p).maxMP;
+      const max=combat(p,now).maxMP;
       if(p.info.mp<max){p.info.mp=max;if(!persist(p,now,before))return true}
       notice(p,now,'ฟื้น MP เต็มแล้ว');
     }else if(action.type==='cast'){
@@ -288,7 +298,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      Math.hypot(monster.x-p.x,monster.y-p.y)<=attackRange(p.bag.equipped?.weapon?.weapon)){
     const weapon=p.bag.equipped?.weapon?.weapon??'none';
     const before=weapon==='bow'?null:checkpoint(p,monster);
-    const stats=combat(p);
+    const stats=combat(p,now);
     p.attackAt=now+stats.cooldown;
     p.swingUntil=now+(weapon==='bow'?320:weapon==='greatsword'?360:weapon==='spear'?300:240);
     // Preserve movement while all weapon animations face their attack target.
@@ -322,7 +332,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
    if(now<shot.impact)return;
    p.pendingShot=null;
    const {target,power,critical}=shot;
-   if(target.hp>0)normalHit(p,target,now,checkpoint(p,target),power,critical,combat(p),shot.hitCode);
+   if(target.hp>0)normalHit(p,target,now,checkpoint(p,target),power,critical,combat(p,now),shot.hitCode);
  }
  // The damage roll is fixed on attack. Current defense applies to a counter.
  function normalHit(p,monster,now,before,power,critical,stats,hitCode){
@@ -395,7 +405,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
    }
   }
   meadow.tick(players,now,CONFIG.tickMs/1000,(p,m)=>{
-    const before=checkpoint(p,m),stats=combat(p);
+    const before=checkpoint(p,m),stats=combat(p,now);
     const shield=m.boss&&hunts.guard(p,m,now);
     const base=shield?m.spec.damage*.75:m.spec.damage;
     const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
@@ -414,7 +424,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),hunt:hunts.view(p,now),rewards:p.s.rewards,social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p,now);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p,now),compass:social.compass(p,now),hunt:hunts.view(p,now),rewards:p.s.rewards,social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr,p),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
@@ -448,7 +458,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.5.1',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.6.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

@@ -509,6 +509,8 @@ function community(notice,store){
     for(const key of Object.keys(group.turns??{})){
       group.turns[key]=group.turns[key].filter(id=>id!==p.id);
     }
+    p.buffs=null;p.practice=false;
+    if(group.ids.length===1)online.get(group.ids[0]).practice=false;
     p.s.rewards=[];
     groups.delete(p.id);touch(p);
     for(const id of group.ids)touch(online.get(id));
@@ -655,12 +657,26 @@ function community(notice,store){
     const ids=groups.get(p.id)?.ids??[];
     return [p,...ids.map(id=>online.get(id)).filter(q=>q!==p&&q.map===p.map&&eligible(q,monster,now))];
   }
-  function vitals(p){
+  function supportTeam(p,now,range){
+    const g=groups.get(p.id);
+    if(!g)return [];
+    return g.ids.map(id=>online.get(id)).filter(q=>activeNow(q,now)&&
+      q.map===p.map&&q.info.hp>0&&Math.hypot(q.x-p.x,q.y-p.y)<=range);
+  }
+  function vitals(p,now){
     const group=groups.get(p.id);
     if(!group)return null;
     return group.ids.map(id=>{
-      const q=online.get(id);
-      return {id,hp:q.info.hp,maxHP:derived(q.info).maxHP,level:q.info.level,map:q.map};
+      const q=online.get(id),attr=derived(q.info);
+      const row={id,hp:q.info.hp,maxHP:attr.maxHP,level:q.info.level,map:q.map};
+      if(q.map===p.map&&p.map!=='town'){
+        row.mp=q.info.mp;row.maxMP=attr.maxMP;
+        for(const key of ['rally','ward']){
+          const b=q.buffs?.[key];
+          if(b?.until>now)row[key]=[b.amount,Math.ceil((b.until-now)/1000)];
+        }
+      }
+      return row;
     });
   }
   // Indexed like partyVitals. Quantize to eight directions so movement
@@ -676,7 +692,7 @@ function community(notice,store){
       return (d<=250?1:9)+(Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8;
     });
   }
-  return {join,leave,check,action,view,recipients,vitals,canRally,compass,partyOf,huntRange};
+  return {join,leave,check,action,view,recipients,vitals,canRally,compass,partyOf,huntRange,supportTeam};
 }
 return {community};
 })();
@@ -948,7 +964,7 @@ function gearStats(item){
   for(const a of item.affixes??[])stats[a.stat]+=a.value;
   return stats;
 }
-function combat(p){
+function combat(p,now=Date.now()){
   const gear=p.bag.equipped??{};
   const stats=derived(p.info,gear.weapon?.weapon??'none');
   let defense=0;
@@ -957,6 +973,8 @@ function combat(p){
     defense+=bonus.def;
     stats.power+=bonus.atk;
   }
+  if(p.buffs?.rally?.until>now)stats.power+=p.buffs.rally.amount;
+  if(p.buffs?.ward?.until>now)defense+=p.buffs.ward.amount;
   const counter=Math.max(1,Math.floor(rules.counter*10/(10+defense)));
   return {...stats,defense,counter};
 }
@@ -1277,10 +1295,16 @@ const catalog={
   frost:['เกล็ดน้ำแข็ง','เวท',5,2400,155,13],
   quake:['ทุบพื้น','กายภาพ',9,4200,80,27],
   dew:['หยดน้ำค้าง','รักษา',4,2900,0,10],
-  ray:['ลำแสง','เวท',10,5100,205,25]
+  ray:['ลำแสง','เวท',10,5100,205,25],
+  mend:['แสงเยียวยา','สนับสนุน',6,4000,250,26],
+  bloom:['สวนฟื้นใจ','สนับสนุน',10,8000,250,18],
+  rally:['ใจนักสู้','สนับสนุน',8,20000,250,5],
+  ward:['ม่านพิทักษ์','สนับสนุน',8,20000,250,4],
+  flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10]
 };
-function scroll(random){
-  const keys=Object.keys(catalog);
+const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow']);
+function scroll(random,withTeam=true){
+  const keys=Object.keys(catalog).filter(key=>withTeam||!teamKeys.includes(key));
   const skill=keys[Math.floor(random()*keys.length)];
   const [name,category]=catalog[skill];
   return {name:'ตำรา'+name,category,skill,tier:1,icon:'📜'};
@@ -1318,15 +1342,30 @@ function bind(info,{slot,key}){
 function spec(key,record){
   const [name,category,mp,ms,range,base,weapon]=catalog[key];
   const n=record.level-1;
-  return {key,name,category,mp,range,weapon,radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
-    cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+Math.floor(4*Math.log2(1+n))};
+  const support=teamKeys.includes(key),buff=key==='rally'||key==='ward';
+  const bonus=key==='flow'?0:buff?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
+  return {key,name,category,mp,range,weapon,
+    ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration:buff?15000:0}:{}),radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
+    cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+bonus};
 }
 function potency(skill,info,attr){
+  if(skill.duration||skill.key==='flow')return skill.power;
   return skill.power+(skill.category==='กายภาพ'?Math.floor(attr.power/2):info.stats.INT);
 }
-function skillView(info,now,attr=combat({info,bag:{}})){
+function teamCard(p,key,now){
+  if(!teamKeys.includes(key))return null;
+  const learned=p.info.book?.known[key];
+  const record=p.practice?{level:1,xp:0}:learned;
+  if(!record)return null;
+  const skill=spec(key,record);
+  const ready=Math.max(learned?.ready??0,p.practiceReady?.[key]??0);
+  return {...skill,amount:potency(skill,p.info),wait:Math.max(0,Math.ceil((ready-now)/100)/10)};
+}
+function skillView(info,now,attr=combat({info,bag:{}}),p){
+  if(p?.practice)return {practice:true,bar:[...teamKeys,null,null,null],known:teamKeys.map(k=>teamCard(p,k,now))};
   if(!info.book)return {bar:Array(8).fill(null),known:[]};
   return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>{
+    if(teamKeys.includes(key))return teamCard(p??{info},key,now);
     const skill=spec(key,r);
     return {...skill,amount:potency(skill,info,attr),wait:Math.max(0,Math.ceil((r.ready-now)/100)/10)};
   })};
@@ -1334,12 +1373,12 @@ function skillView(info,now,attr=combat({info,bag:{}})){
 function cast(p,monster,cmd,now){
   const {book}=p.info;
   const key=book?.bar[cmd.slot];
-  if(!valid(cmd.slot)||!key||cmd.key!==key)return {error:'ตรวจสอบช่องสกิล'};
+  if(!valid(cmd.slot)||!key||teamKeys.includes(key)||cmd.key!==key)return {error:'ตรวจสอบช่องสกิล'};
   const record=book.known[key],s=spec(key,record);
   if(now<record.ready)return {error:'สกิลกำลังฟื้น'};
   if(s.weapon&&s.weapon!==p.bag.equipped?.weapon?.weapon)return {error:s.weapon==='staff'?'ต้องถือไม้เท้า':'ต้องถือดาบ'};
   if(p.info.mp<s.mp)return {error:'MP ไม่พอ · กลับเมืองเพื่อพัก'};
-  const attr=combat(p);
+  const attr=combat(p,now);
   let amount,power;
   if(s.category==='รักษา'){
     amount=Math.min(attr.maxHP-p.info.hp,potency(s,p.info,attr));
@@ -1358,7 +1397,93 @@ function cast(p,monster,cmd,now){
   advance(record,1);
   return {amount,power,radius:s.radius,kill:s.category!=='รักษา'&&!monster.hp,message:s.name+' · '+(s.category==='รักษา'?'+':'−')+amount+' HP'+(record.level>s.level?' · สกิล Lv.'+record.level:'')};
 }
-return {scroll,study,bind,skillView,cast};
+return {teamKeys,scroll,advance,study,bind,teamCard,skillView,cast};
+})();
+const $support=(()=>{
+const {advance,teamCard,teamKeys}=$skills;
+const {derived}=$public_stats;
+
+// Party spells never consult or change the current monster target. Resolve all
+// targets, amounts and timers from the same server tick, then commit once.
+function partySupport(social,notice,effect,save,db){
+  return function support(p,cmd,now){
+    const g=social.partyOf(p),reject=msg=>notice(p,now,msg);
+    if(!g||cmd.group!==g.id)return reject('ตรวจสอบปาร์ตี้อีกครั้ง');
+    if(cmd.type==='practice'){
+      if(p.map!=='field'||g.ids.length<2||typeof cmd.enabled!=='boolean')
+        return reject('ทดลองกับเพื่อนในปาร์ตี้ที่ลานฝึก');
+      p.practice=cmd.enabled;
+      notice(p,now,p.practice?'ชุดทดลอง · สกิลทีมช่อง 1–5':'คืนชุดสกิลเดิมแล้ว');
+      return;
+    }
+    const {slot,key}=cmd;
+    const practice=!!p.practice;
+    const bar=practice?teamKeys:p.info.book?.bar;
+    if(practice!==(cmd.practice??false)||!Number.isInteger(slot)||slot<0||slot>=8||!bar||
+       bar[slot]!==key||!teamKeys.includes(key))return reject('ตรวจสอบชุดและช่องสกิล');
+    if(!['field','meadow'].includes(p.map)||p.info.hp<=0||practice&&p.map!=='field')
+      return reject('ใช้สกิลทีมที่ลานฝึกหรือทุ่งแสงจันทร์');
+    const s=teamCard(p,key,now);
+    if(!s)return reject('ยังไม่ได้เรียนสกิลนี้');
+    if(s.wait)return reject('สกิลกำลังฟื้น');
+    if(p.info.mp<s.mp)return reject('MP ไม่พอ · กลับเมืองเพื่อพัก');
+    const nearby=social.supportTeam(p,now,s.range);
+    if(nearby.length<2||!nearby.includes(p))return reject('เข้าใกล้เพื่อนในทีมอีกนิด · ระยะ '+s.range);
+    const single=s.target==='ally';
+    const targets=single?nearby.filter(q=>q!==p&&q.id===cmd.ally):nearby;
+    if(!targets.length)return reject('เลือกเพื่อนในทีมที่อยู่ในระยะ');
+    const mana=key==='flow',resource=mana?'mp':'hp';
+    const applied=[];
+    for(const q of targets){
+      if(s.duration){
+        if(q.buffs?.[key]?.until>now)continue;
+        applied.push({q,amount:s.amount,kind:key});
+      }else{
+        const stats=derived(q.info),cap=mana?stats.maxMP:stats.maxHP;
+        const amount=Math.min(s.amount,cap-q.info[resource]);
+        if(amount>0)applied.push({q,amount,kind:mana?'mana':'heal'});
+      }
+    }
+    if(!applied.length)return reject(s.duration?'บัฟนี้ยังทำงานอยู่':mana?'MP เพื่อนเต็มแล้ว':'HP เต็มแล้ว');
+
+    const info={...p.info,mp:p.info.mp-s.mp};
+    const changes=new Map([[p,info]]);
+    const ready=now+s.cooldown;
+    if(!practice){
+      info.book=structuredClone(info.book);
+      const record=info.book.known[key];
+      record.ready=ready;
+      advance(record,1);
+    }
+    if(!s.duration)for(const {q,amount} of applied){
+      const draft=changes.get(q)??{...q.info};
+      draft[resource]+=amount;
+      changes.set(q,draft);
+    }
+    const drafts=Array.from(changes,([player,info])=>({...player,info,operation:'support'}));
+    try{
+      if(drafts.length>1&&db?.saveGroup)db.saveGroup(...drafts);
+      else for(const draft of drafts)save(draft);
+    }catch{
+      return reject('บันทึกสกิลทีมไม่ได้ · ลองใหม่อีกครั้ง');
+    }
+    // The temporary kit never writes a learned skill, binding or mastery.
+    if(practice)(p.practiceReady??={})[key]=ready;
+    for(const [q,value] of changes)q.info=value;
+    for(const {q,kind,amount} of applied){
+      if(s.duration)(q.buffs??={})[key]={amount,until:now+s.duration};
+      if(q!==p){
+        notice(q,now,p.name+' ใช้ '+s.name+' · +'+amount+(mana?' MP':s.duration?' · 15 วิ':' HP'));
+        effect(q,q,now,amount,kind);
+      }
+      effect(p,q,now,amount,kind);
+    }
+    const who=single?applied[0].q.name+' +'+applied[0].amount+(mana?' MP':' HP'):applied.length+' คน';
+    const level=practice?0:info.book.known[key].level;
+    notice(p,now,s.name+' · '+who+(level>s.level?' · สกิล Lv.'+level:''));
+  };
+}
+return {partySupport};
 })();
 const $commerce=(()=>{
 const {makeGear}=$gear;
@@ -1500,13 +1625,13 @@ const valid=i=>Number.isInteger(i)&&i>=0&&i<limits.slots;
 const allowed=(p,d,now)=>p.map===d.map && now<d.expire &&
   (d.owner===p.id||now>=d.unlock) && Math.hypot(p.x-d.x,p.y-d.y)<=limits.range;
 
-function createLoot(save,random=Math.random,market){
+function createLoot(save,random=Math.random,market,withTeam=true){
   const ground=new Map();
   function roll(m){
     if(random()>=limits.chance)return;
     const roll=random(),id=randomUUID();
     const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
-    const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
+    const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random,withTeam):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
     return {...template,id};
   }
   function place(p,m,now,item){
@@ -1682,7 +1807,8 @@ const {rewardBatch}=$rewards;
 const {stalls}=$stalls;
 const {trading}=$trade;
 const {train,petView}=$pets;
-const {bind,cast,skillView}=$skills;
+const {bind,cast,skillView,teamKeys}=$skills;
+const {partySupport}=$support;
 const {attackRange}=$public_stats;
 const {combat}=$gear;
 const {createLoot,emptyBag}=$loot;
@@ -1693,7 +1819,7 @@ function place(p,map,players,reactionFloor){
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
- Object.assign(p,{map,reactionFloor,route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
+ Object.assign(p,{map,reactionFloor,buffs:null,practice:false,route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
 }
 const {selectPet,canFight,fight,demoTeam}=$stable;
 
@@ -1701,10 +1827,11 @@ const townMap=Object.freeze({map:'town',width:FD_TOWN_W,height:FD_TOWN_H});
 const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:attackRange(),monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
-function createWorld(save=()=>{},random=Math.random,savePair,exchange,db){
+function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=false}={}){
  const social=community(notice,db?.contacts);
  const market=stalls(notice,savePair);
- const loot=createLoot(save,random,market);
+ const loot=createLoot(save,random,market,!solo);
+ const support=partySupport(social,notice,effect,save,db);
  const meadow=createMeadow();
  const hunts=partyHunts(social,meadow);
  const players=new Map(); const training={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
@@ -1723,7 +1850,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
+   const hero={buffs:p.buffs,practice:p.practice,route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
  }
@@ -1908,6 +2035,14 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
+  if(cmd.skill&&(cmd.skill.type==='practice'||(cmd.skill.type==='cast'&&
+       (teamKeys.includes(cmd.skill.key)||p.practice||cmd.skill.practice)))){
+    support(p,cmd.skill,now);
+    return true;
+  }
+  if(p.practice&&cmd.skill?.type==='bind'){
+    notice(p,now,'คืนชุดสกิลเดิมก่อนจัดช่อง');return true;
+  }
   if(p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target)){
     notice(p,now,'เลือกเป้าหมายใหม่');return true;
   }
@@ -1920,7 +2055,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
       if(!persist(p,now,before))return true;
       notice(p,now,'บันทึกช่องสกิลแล้ว');
     }else if(action.type==='rest'&&p.map==='town'){
-      const max=combat(p).maxMP;
+      const max=combat(p,now).maxMP;
       if(p.info.mp<max){p.info.mp=max;if(!persist(p,now,before))return true}
       notice(p,now,'ฟื้น MP เต็มแล้ว');
     }else if(action.type==='cast'){
@@ -1955,7 +2090,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      Math.hypot(monster.x-p.x,monster.y-p.y)<=attackRange(p.bag.equipped?.weapon?.weapon)){
     const weapon=p.bag.equipped?.weapon?.weapon??'none';
     const before=weapon==='bow'?null:checkpoint(p,monster);
-    const stats=combat(p);
+    const stats=combat(p,now);
     p.attackAt=now+stats.cooldown;
     p.swingUntil=now+(weapon==='bow'?320:weapon==='greatsword'?360:weapon==='spear'?300:240);
     // Preserve movement while all weapon animations face their attack target.
@@ -1989,7 +2124,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
    if(now<shot.impact)return;
    p.pendingShot=null;
    const {target,power,critical}=shot;
-   if(target.hp>0)normalHit(p,target,now,checkpoint(p,target),power,critical,combat(p),shot.hitCode);
+   if(target.hp>0)normalHit(p,target,now,checkpoint(p,target),power,critical,combat(p,now),shot.hitCode);
  }
  // The damage roll is fixed on attack. Current defense applies to a counter.
  function normalHit(p,monster,now,before,power,critical,stats,hitCode){
@@ -2062,7 +2197,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
    }
   }
   meadow.tick(players,now,CONFIG.tickMs/1000,(p,m)=>{
-    const before=checkpoint(p,m),stats=combat(p);
+    const before=checkpoint(p,m),stats=combat(p,now);
     const shield=m.boss&&hunts.guard(p,m,now);
     const base=shield?m.spec.damage*.75:m.spec.damage;
     const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
@@ -2081,7 +2216,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),hunt:hunts.view(p,now),rewards:p.s.rewards,social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p,now);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p,now),compass:social.compass(p,now),hunt:hunts.view(p,now),rewards:p.s.rewards,social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr,p),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,

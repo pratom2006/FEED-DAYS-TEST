@@ -65,7 +65,7 @@ export function createSolo(store,notify=()=>{}){
   }catch{temporary('บันทึกไม่สำเร็จ ตรวจพื้นที่เก็บข้อมูลในเครื่อง')}
  }
  if(!hero){hero=newHero();save(hero)}
- const world=createWorld(save);
+ const world=createWorld(save,Math.random,undefined,undefined,undefined,{solo:true});
  const {token}=world.join(hero.name,hero,'meadow');
  function tick(at=Date.now()){
   if(!paused&&!closed)world.tick(at);

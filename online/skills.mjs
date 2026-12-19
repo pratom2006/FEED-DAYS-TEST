@@ -10,17 +10,23 @@ const catalog={
   frost:['เกล็ดน้ำแข็ง','เวท',5,2400,155,13],
   quake:['ทุบพื้น','กายภาพ',9,4200,80,27],
   dew:['หยดน้ำค้าง','รักษา',4,2900,0,10],
-  ray:['ลำแสง','เวท',10,5100,205,25]
+  ray:['ลำแสง','เวท',10,5100,205,25],
+  mend:['แสงเยียวยา','สนับสนุน',6,4000,250,26],
+  bloom:['สวนฟื้นใจ','สนับสนุน',10,8000,250,18],
+  rally:['ใจนักสู้','สนับสนุน',8,20000,250,5],
+  ward:['ม่านพิทักษ์','สนับสนุน',8,20000,250,4],
+  flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10]
 };
-export function scroll(random){
-  const keys=Object.keys(catalog);
+export const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow']);
+export function scroll(random,withTeam=true){
+  const keys=Object.keys(catalog).filter(key=>withTeam||!teamKeys.includes(key));
   const skill=keys[Math.floor(random()*keys.length)];
   const [name,category]=catalog[skill];
   return {name:'ตำรา'+name,category,skill,tier:1,icon:'📜'};
 }
 const valid=i=>Number.isInteger(i)&&i>=0&&i<8;
 const goal=l=>10+5*(l-1);
-function advance(record,amount){
+export function advance(record,amount){
   record.xp+=amount;
   while(record.xp>=goal(record.level)){
     record.xp-=goal(record.level);
@@ -51,15 +57,30 @@ export function bind(info,{slot,key}){
 function spec(key,record){
   const [name,category,mp,ms,range,base,weapon]=catalog[key];
   const n=record.level-1;
-  return {key,name,category,mp,range,weapon,radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
-    cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+Math.floor(4*Math.log2(1+n))};
+  const support=teamKeys.includes(key),buff=key==='rally'||key==='ward';
+  const bonus=key==='flow'?0:buff?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
+  return {key,name,category,mp,range,weapon,
+    ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration:buff?15000:0}:{}),radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
+    cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+bonus};
 }
 function potency(skill,info,attr){
+  if(skill.duration||skill.key==='flow')return skill.power;
   return skill.power+(skill.category==='กายภาพ'?Math.floor(attr.power/2):info.stats.INT);
 }
-export function skillView(info,now,attr=combat({info,bag:{}})){
+export function teamCard(p,key,now){
+  if(!teamKeys.includes(key))return null;
+  const learned=p.info.book?.known[key];
+  const record=p.practice?{level:1,xp:0}:learned;
+  if(!record)return null;
+  const skill=spec(key,record);
+  const ready=Math.max(learned?.ready??0,p.practiceReady?.[key]??0);
+  return {...skill,amount:potency(skill,p.info),wait:Math.max(0,Math.ceil((ready-now)/100)/10)};
+}
+export function skillView(info,now,attr=combat({info,bag:{}}),p){
+  if(p?.practice)return {practice:true,bar:[...teamKeys,null,null,null],known:teamKeys.map(k=>teamCard(p,k,now))};
   if(!info.book)return {bar:Array(8).fill(null),known:[]};
   return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>{
+    if(teamKeys.includes(key))return teamCard(p??{info},key,now);
     const skill=spec(key,r);
     return {...skill,amount:potency(skill,info,attr),wait:Math.max(0,Math.ceil((r.ready-now)/100)/10)};
   })};
@@ -67,12 +88,12 @@ export function skillView(info,now,attr=combat({info,bag:{}})){
 export function cast(p,monster,cmd,now){
   const {book}=p.info;
   const key=book?.bar[cmd.slot];
-  if(!valid(cmd.slot)||!key||cmd.key!==key)return {error:'ตรวจสอบช่องสกิล'};
+  if(!valid(cmd.slot)||!key||teamKeys.includes(key)||cmd.key!==key)return {error:'ตรวจสอบช่องสกิล'};
   const record=book.known[key],s=spec(key,record);
   if(now<record.ready)return {error:'สกิลกำลังฟื้น'};
   if(s.weapon&&s.weapon!==p.bag.equipped?.weapon?.weapon)return {error:s.weapon==='staff'?'ต้องถือไม้เท้า':'ต้องถือดาบ'};
   if(p.info.mp<s.mp)return {error:'MP ไม่พอ · กลับเมืองเพื่อพัก'};
-  const attr=combat(p);
+  const attr=combat(p,now);
   let amount,power;
   if(s.category==='รักษา'){
     amount=Math.min(attr.maxHP-p.info.hp,potency(s,p.info,attr));
