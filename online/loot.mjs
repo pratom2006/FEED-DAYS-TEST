@@ -20,16 +20,22 @@ const allowed=(p,d,now)=>p.map===d.map && now<d.expire &&
 
 export function createLoot(save,random=Math.random,market){
   const ground=new Map();
-  function drop(p,m,now){
+  function roll(m){
     if(random()>=limits.chance)return;
-    const roll=random(),id=randomUUID(),index=ground.size%8;
-    const angle=index*Math.PI/4;
+    const roll=random(),id=randomUUID();
     const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
     const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
-    const item={...template,id};
+    return {...template,id};
+  }
+  function place(p,m,now,item){
+    const id=item.id,angle=ground.size%8*Math.PI/4;
     ground.set(id,{map:p.map,item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
       owner:p.id,unlock:now+limits.ownerMs,expire:now+limits.lifeMs});
     return item.name;
+  }
+  function drop(p,m,now){
+    const item=roll(m);
+    if(item)return place(p,m,now,item);
   }
   function expire(now){
     for(const [id,d] of ground)if(now>=d.expire)ground.delete(id);
@@ -141,5 +147,5 @@ export function createLoot(save,random=Math.random,market){
     for(const id of taken)ground.delete(id);
     return message;
   }
-  return {drop,expire,view,action};
+  return {drop,roll,place,expire,view,action};
 }

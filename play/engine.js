@@ -395,7 +395,7 @@ return {actorViews};
 const $stream=(()=>{
 const {motion}=$public_wire;
 const margin=128;
-const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','drops'];
+const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','drops'];
 const once=['bag','shop','market','exchange'];
 function overlap(previous,next){
   const last=previous.at(-1);
@@ -473,7 +473,7 @@ function community(notice,store){
   function join(p){
     const friends=store?new Map(store.list(p.id).map(x=>[x.id,x])):cache.get(p.id)??new Map();
     if(!store)cache.set(p.id,friends);
-    p.s={friends,rev:0,chat:[],requests:new Map(),invite:null,nextChat:0,nextInvite:0,away:false};
+    p.s={friends,rewards:[],rev:0,chat:[],requests:new Map(),invite:null,nextChat:0,nextInvite:0,away:false};
     online.set(p.id,p);
     for(const id of friends.keys())touch(online.get(id));
   }
@@ -503,6 +503,11 @@ function community(notice,store){
       group.leader=group.ids.find(id=>id!==p.id);
     }
     group.ids=group.ids.filter(id=>id!==p.id);
+    // A returning member joins the back, even with no intervening drops.
+    for(const key of Object.keys(group.turns??{})){
+      group.turns[key]=group.turns[key].filter(id=>id!==p.id);
+    }
+    p.s.rewards=[];
     groups.delete(p.id);touch(p);
     for(const id of group.ids)touch(online.get(id));
   }
@@ -768,6 +773,7 @@ function partyHunts(social,meadow){
     if(!m.hp){
       const share=win?.shares.get(p.id);
       row.xp=share?.xp??0;row.gold=share?.gold??0;
+      if(share?.award)row.award={...share.award};
       if(win?.owner===p.id&&win.drop)row.drop=win.drop;
     }
     return row;
@@ -775,6 +781,68 @@ function partyHunts(social,meadow){
   return {action,view,hit,match,approach,guard};
 }
 return {partyHunts};
+})();
+const $rewards=(()=>{
+// One draft per attack, including every monster defeated by an area skill.
+// Keep the three independent queues local until the database has committed.
+function rewardBatch(group,loot,random){
+  const turns={...group?.turns},grants=new Map(),ground=[];
+  function next(key,eligible){
+    const previous=turns[key]??[];
+    const ids=previous.filter(id=>group.ids.includes(id));
+    for(const id of group.ids)if(!ids.includes(id))ids.push(id);
+    const pool=ids.filter(id=>eligible.has(id));
+    const first=!previous.length&&key!=='coin';
+    const winner=first?pool[Math.min(pool.length-1,Math.floor(random()*pool.length))]:pool[0];
+    const cut=ids.indexOf(winner)+1;
+    turns[key]=ids.slice(cut).concat(ids.slice(0,cut));
+    return eligible.get(winner);
+  }
+  function add(killer,m,members,{xp,gold}){
+    const count=members.length,shared=count>1;
+    const eligible=new Map(members.map(p=>[p.id,p]));
+    const extra=new Set();
+    for(let i=0;i<gold%count;i++)extra.add(next('coin',eligible));
+    const shares=new Map();
+    const mob=m.spec?.name??(m.boss?'ราชาสไลม์':'สไลม์');
+    for(const p of members){
+      const row={mob,count,xp:Math.floor(xp/count)+(p===killer?xp%count:0),
+        gold:Math.floor(gold/count)+Number(extra.has(p))};
+      shares.set(p.id,row);
+      const g=grants.get(p)??{xp:0,gold:0,rows:[],drops:[],bag:p.bag};
+      g.xp+=row.xp;g.gold+=row.gold;
+      if(shared)g.rows.push(row);
+      grants.set(p,g);
+    }
+    // Only an actual drop consumes a turn. A lone recipient keeps normal pickup.
+    const item=loot.roll(m);
+    if(!item)return {shares};
+    const owner=shared?next(m.boss?'boss':'normal',eligible):killer;
+    const grant=grants.get(owner),slot=shared?grant.bag.slots.indexOf(null):-1;
+    if(slot<0){
+      ground.push({owner,m,item});
+    }else{
+      if(grant.bag===owner.bag)grant.bag={...owner.bag,slots:owner.bag.slots.slice()};
+      grant.bag.slots[slot]=item;
+    }
+    grant.drops.push({name:item.name,shared,ground:slot<0});
+    if(shared)for(const [id,row] of shares){
+      row.award={name:item.name,owner:owner.name,mine:id===owner.id,ground:slot<0};
+    }
+    return {shares,owner:owner.id,drop:item.name};
+  }
+  function publish(now){
+    if(group)group.turns=turns;
+    for(const {owner,m,item} of ground)loot.place(owner,m,now,item);
+    for(const [p,g] of grants){
+      p.info=g.info;
+      if(g.bag!==p.bag){p.bag=g.bag;p.bagVersion++}
+      if(g.rows.length)p.s.rewards=g.rows.reverse().concat(p.s.rewards).slice(0,5);
+    }
+  }
+  return {add,grants,publish};
+}
+return {rewardBatch};
 })();
 const $progress=(()=>{
 const {rules,derived,threshold}=$public_stats;
@@ -1420,16 +1488,22 @@ const allowed=(p,d,now)=>p.map===d.map && now<d.expire &&
 
 function createLoot(save,random=Math.random,market){
   const ground=new Map();
-  function drop(p,m,now){
+  function roll(m){
     if(random()>=limits.chance)return;
-    const roll=random(),id=randomUUID(),index=ground.size%8;
-    const angle=index*Math.PI/4;
+    const roll=random(),id=randomUUID();
     const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
     const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
-    const item={...template,id};
+    return {...template,id};
+  }
+  function place(p,m,now,item){
+    const id=item.id,angle=ground.size%8*Math.PI/4;
     ground.set(id,{map:p.map,item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
       owner:p.id,unlock:now+limits.ownerMs,expire:now+limits.lifeMs});
     return item.name;
+  }
+  function drop(p,m,now){
+    const item=roll(m);
+    if(item)return place(p,m,now,item);
   }
   function expire(now){
     for(const [id,d] of ground)if(now>=d.expire)ground.delete(id);
@@ -1541,7 +1615,7 @@ function createLoot(save,random=Math.random,market){
     for(const id of taken)ground.delete(id);
     return message;
   }
-  return {drop,expire,view,action};
+  return {drop,roll,place,expire,view,action};
 }
 return {limits,emptyBag,createLoot};
 })();
@@ -1590,6 +1664,7 @@ const {actorViews}=$actors;
 const {sender}=$stream;
 const {community}=$social;
 const {partyHunts}=$hunt;
+const {rewardBatch}=$rewards;
 const {stalls}=$stalls;
 const {trading}=$trade;
 const {train,petView}=$pets;
@@ -1684,21 +1759,14 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  }
  // Accumulate each monster's eligible party shares, then save each hero once.
  function finish(p,now,before,dead=[before.monster]){
-   const grants=new Map();
+   const batch=rewardBatch(social.partyOf(p),loot,random);
+   const {grants}=batch;
    let report;
    for(const monster of dead){
-     const {xp:total,gold}=monster.spec??rules;
      const members=social.recipients(p,monster,now);
+     const win=batch.add(p,monster,members,monster.spec??rules);
      const mark=hunts.match(p,monster,now);
-     if(mark)report={mark,shares:new Map()};
-     for(const q of members){
-       const g=grants.get(q)??{xp:0,gold:0};
-       const xp=Math.floor(total/members.length)+(q===p?total%members.length:0);
-       g.xp+=xp;
-       if(mark)report.shares.set(q.id,{xp,gold:q===p?gold:0});
-       if(q===p)g.gold+=gold;
-       grants.set(q,g);
-     }
+     if(mark)report={mark,win};
      train(p.active,monster.boss);
    }
    const drafts=[];
@@ -1707,7 +1775,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      reward(info,g.xp,g.gold);
      g.levels=info.level-q.info.level;
      g.info=info;
-     drafts.push({...q,info,operation:'reward'});
+     drafts.push({...q,info,bag:g.bag,operation:'reward'});
    }
    try{
      if(db?.saveGroup&&drafts.length>1)db.saveGroup(...drafts);
@@ -1717,7 +1785,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      for(const q of grants.keys())notice(q,now,'บันทึกรางวัลไม่ได้');
      return false;
    }
-   const drops=[];
+   batch.publish(now);
+   if(report)report.mark.win=report.win;
    for(const m of dead){
      m.reviveAt=now+(m.spec?.delay??CONFIG.respawnMs);
      if(m===training)m.count=m.boss?0:m.count+1;
@@ -1727,15 +1796,15 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      }
      // A later respawn reuses the monster object. No arrow may hit a new life.
      for(const q of players.values())if(q.pendingShot?.target===m)q.pendingShot=null;
-     const item=loot.drop(p,m,now);
-     if(report?.mark.mob===m)report.mark.win={shares:report.shares,owner:p.id,drop:item};
-     if(item)drops.push(item);
    }
    for(const [q,g] of grants){
-     q.info=g.info;
-     const items=drops.length>1?drops.length+' ชิ้น':drops[0];
+     const {drops}=g;
+     const label=(items,action)=>items.length?' · '+action+' '+(items.length===1?items[0].name:items.length+' ชิ้น'):'';
+     const note=label(drops.filter(d=>!d.ground),'เข้ากระเป๋า')+
+       label(drops.filter(d=>!d.shared),'ดรอป')+
+       label(drops.filter(d=>d.shared&&d.ground),'กระเป๋าเต็ม เก็บก่อน 60 วิ');
      notice(q,now,(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
-       '+'+g.xp+' EXP'+(q===p?' · +'+g.gold+' Gold'+(items?' · ดรอป '+items:''):' · ปาร์ตี้'));
+       '+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
    }
    return true;
  }
@@ -1995,7 +2064,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),hunt:hunts.view(p,now),social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),hunt:hunts.view(p,now),rewards:p.s.rewards,social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,

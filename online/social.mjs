@@ -20,7 +20,7 @@ export function community(notice,store){
   function join(p){
     const friends=store?new Map(store.list(p.id).map(x=>[x.id,x])):cache.get(p.id)??new Map();
     if(!store)cache.set(p.id,friends);
-    p.s={friends,rev:0,chat:[],requests:new Map(),invite:null,nextChat:0,nextInvite:0,away:false};
+    p.s={friends,rewards:[],rev:0,chat:[],requests:new Map(),invite:null,nextChat:0,nextInvite:0,away:false};
     online.set(p.id,p);
     for(const id of friends.keys())touch(online.get(id));
   }
@@ -50,6 +50,11 @@ export function community(notice,store){
       group.leader=group.ids.find(id=>id!==p.id);
     }
     group.ids=group.ids.filter(id=>id!==p.id);
+    // A returning member joins the back, even with no intervening drops.
+    for(const key of Object.keys(group.turns??{})){
+      group.turns[key]=group.turns[key].filter(id=>id!==p.id);
+    }
+    p.s.rewards=[];
     groups.delete(p.id);touch(p);
     for(const id of group.ids)touch(online.get(id));
   }

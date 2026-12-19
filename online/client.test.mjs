@@ -562,6 +562,12 @@ async function partyInMeadow(t,strong=false){
    const js=readFileSync('public/meet.js','utf8').replace(/^export /gm,'');
    vm.runInContext('(()=>{'+js+'\n attachMeeting({installMeet});})()',ctx);
    c.huntScores.replaceChildren=c.meetList.replaceChildren;
+   c.rewardList.replaceChildren=c.meetList.replaceChildren;
+   c.socialPanel.dataset={page:'messages'};
+   const groupTab=ctx.document.createElement('button');
+   groupTab.dataset={to:'group'};
+   c.socialTabs.append(groupTab);
+   vm.runInContext('mountSocial()',ctx);
    c.huntBox.close=c.meetBox.close;
    c.huntBox.showModal=c.meetBox.showModal;
    const hunt=readFileSync('public/hunt.js','utf8').replace(/^export /gm,'');
@@ -616,9 +622,10 @@ test('two touch clients invite and accept in นัดพบ, see the countdown 
  assert.equal(b.meetList.children.length,0);assert.equal(b.meetLeader.textContent,'');
 });
 
-test('two touch clients choose to approach, attack the real boss and see individual hunt results', {timeout:20000},async t=>{
+test('two touch clients hunt the real boss, see equal shares and clear personal reward history on leaving', {timeout:20000},async t=>{
  const {a,b}=await partyInMeadow(t,true);
  for(const c of [a,b]){
+   assert.equal(c.rewardList.children.length,0);
    assert.equal(c.huntDock.hidden,false);
    c.huntKey.onclick();
    assert.ok(c.huntBox.open);
@@ -650,9 +657,22 @@ test('two touch clients choose to approach, attack the real boss and see individ
    assert.equal(c.huntTotal.textContent,'600');
    assert.deepEqual(c.huntScores.children.map(r=>r.children[2].textContent),['330','270']);
    assert.equal(c.huntMove.hidden,true);
+   assert.match(c.huntReward.textContent,/120 EXP · 25 Gold/);
+   assert.equal(c.gold.textContent,'25 Gold');
+   c.huntClose.onclick();
+   assert.equal(c.huntScores.children.length,0);
+   c.socialPanel.open=true;
+   c.socialTabs.children[0].onclick();
+   assert.equal(c.socialPanel.dataset.page,'group');
+   assert.equal(c.partyRewards.hidden,false);
+   assert.equal(c.rewardList.children.length,1);
+   const receipt=c.rewardList.children[0].children.map(node=>node.textContent).join(' ');
+   assert.match(receipt,/ราชันกวาง.*2 คน/);
+   assert.match(receipt,/120 EXP · 25 Gold/);
  }
- assert.match(a.huntReward.textContent,/120 EXP · 0 Gold/);
- assert.match(b.huntReward.textContent,/120 EXP · 50 Gold/);
- a.huntClose.onclick();
- assert.equal(a.huntScores.children.length,0);
+ b.partyTools.children.find(x=>x.textContent==='ออกจากปาร์ตี้').onclick();
+ await waitFor(()=>b.partyTools.children.some(x=>x.textContent==='สร้างปาร์ตี้'));
+ assert.equal(b.partyRewards.hidden,true);
+ assert.equal(b.rewardList.children.length,0);
+ assert.equal(b.gold.textContent,'25 Gold');
 });

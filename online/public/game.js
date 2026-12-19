@@ -1171,6 +1171,35 @@ $('chatSend').onclick=()=>{
 $('chatText').onkeydown=e=>{
  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('chatSend').onclick()}
 };
+// The per-player list arrives only when changed. Reuse the last DOM between frames.
+let shownRewards=null;
+function awardLabel(a){
+ if(a.ground)return a.name+' · กระเป๋าเต็ม วางที่พื้นให้'+(a.mine?'คุณ':a.owner)+'เก็บก่อน 60 วิ';
+ return a.name+' → '+(a.mine?'กระเป๋าของคุณ':'กระเป๋าของ '+a.owner);
+}
+function renderRewards(rows){
+ if(rows===shownRewards)return;
+ shownRewards=rows;
+ const list=$('rewardList');
+ $('partyRewards').hidden=!rows;
+ list.replaceChildren();
+ if(!rows)return;
+ $('rewardEmpty').hidden=rows.length>0;
+ for(const row of rows){
+   const item=document.createElement('li');
+   const line=text=>{
+     const node=document.createElement('span');
+     node.textContent=text;item.appendChild(node);
+   };
+   line(row.mob+' · '+row.count+' คน');
+   line(row.xp+' EXP · '+row.gold+' Gold');
+   if(row.award){
+     line(awardLabel(row.award));
+     item.className=row.award.ground?'onGround':row.award.mine?'received':'';
+   }
+   list.appendChild(item);
+ }
+}
 function renderSocial(s){
  const panel=$('socialPanel');
  if(s.social){
@@ -1179,6 +1208,7 @@ function renderSocial(s){
  }
  const d=socialData;
  if(!d)return;
+ renderRewards(d.party?s.rewards:null);
  if(panel.hidden)panel.hidden=false;
  if(desktop&&(s.social||s.partyVitals||partyKey))drawParty(s,d);
  if(d.invite)updateText('inviteAlert','ชวนเข้าปาร์ตี้ · '+inviteSeconds()+' วิ');
@@ -1480,6 +1510,7 @@ function exit(send=true){
  $('spellbook').open=false;
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
+ renderRewards(null);
  socialData=socialOrder=recipient=null;socialKey=lastChat='';unread=0;
  inviteUntil=0;$('partyRally').hidden=true;$('partyRally').onclick=null;partyKey='';partyChannel=null;chatDrafts.clear();clearTimeout(chatPause);chatPause=null;
  if(desktop){
@@ -1854,6 +1885,7 @@ function mountWindows(){
 
 function attachHunt({installHunt}){
  huntUI=installHunt({
+   awardLabel,
    state:()=>snapshot,team:()=>socialData?.party,
    onOpen:()=>{reset();desktop?.closeAll()},
    send:cmd=>{
@@ -1888,14 +1920,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.4.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.5.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.4.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.4.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.4.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.5.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.5.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.5.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

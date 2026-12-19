@@ -23,12 +23,12 @@ function setup(db){
   const mark=(target,p=a)=>send(p,{hunt:{type:'mark',group,target}});
   const lock=(p,serial)=>send(p,{hunt:{type:'lock',group,serial}});
   const clear=(p,serial)=>send(p,{hunt:{type:'clear',group,serial}});
-  const frame=(p,client)=>JSON.parse(JSON.stringify(w.state(p.token,time,null,null,
+  const frame=(p,client,bagVersion=null)=>JSON.parse(JSON.stringify(w.state(p.token,time,bagVersion,null,
     new URLSearchParams({frame:String(client.ack)}))));
   return {a,b,c,group,read,send,tick,mark,lock,clear,frame};
 }
 
-test('two players approach the deer boss, lock voluntarily, split EXP and see only their actual hunt rewards',()=>{
+test('two players approach the deer boss, lock voluntarily, split EXP and Gold and see the egg recipient',()=>{
   const {a,b,c,read,send,mark,lock,tick}=setup();
   assert.equal(read(a).hunt,null);
   mark('boss');
@@ -69,7 +69,7 @@ test('two players approach the deer boss, lock voluntarily, split EXP and see on
   assert.equal(read(b).hunt.hp,270);
   send(b,{attack:true});
   for(const p of [a,b]){
-    const s=read(p),gold=p===b?50:0;
+    const s=read(p),gold=25;
     assert.equal(s.hunt.status,'won');
     assert.deepEqual(s.hunt.damage,[330,270],'overkill cannot inflate contribution');
     assert.equal(s.hunt.xp,120);
@@ -77,12 +77,17 @@ test('two players approach the deer boss, lock voluntarily, split EXP and see on
     assert.deepEqual([s.progress.level,s.progress.xp,s.progress.gold],[2,20,gold]);
     assert.equal(s.target,null);
     assert.equal(s.bossState[3],60);
-    assert.equal(s.drops.length,1);
-    assert.equal(s.drops[0].icon,'🥚');
-    assert.equal(s.drops[0].locked,p!==b);
+    assert.equal(s.drops.length,0);
+    assert.deepEqual(s.hunt.award,{name:'ไข่หมาป่า',owner:'ดาว',mine:p===a,ground:false});
+    assert.equal(s.hunt.drop,p===a?'ไข่หมาป่า':undefined);
+    assert.equal(s.bagVersion,p===a?1:0);
+    assert.deepEqual(s.bag.slots.filter(Boolean).map(item=>item.icon),p===a?['🥚']:[]);
   }
   assert.equal(read(c).hunt,null);
   assert.equal(read(c).progress.xp,0);
+  assert.equal(read(c).progress.gold,0);
+  assert.equal(read(c).bag.slots.some(Boolean),false);
+  assert.deepEqual(read(c).rewards,[]);
   tick(12001);
   assert.equal(read(b).hunt,null);
   for(let i=0;i<4;i++){read(a);read(b);tick(12000)}
@@ -135,11 +140,16 @@ test('a different player finishing the marked mob cannot pay a party or carry it
   const {serial}=read(b).hunt;
   send(c,{target:1,attack:true});
   assert.equal(read(c).progress.gold,5);
+  assert.equal(read(c).drops.length,1);
+  assert.equal(read(c).drops[0].locked,false);
   for(const p of [a,b]){
     const s=read(p);
     assert.equal(s.hunt.status,'ended');
     assert.deepEqual(s.hunt.damage,[0,0]);
     assert.equal(s.progress.gold+s.progress.xp,0);
+    assert.equal(s.drops[0].locked,true);
+    assert.equal(s.hunt.award,undefined);
+    assert.equal(s.bag.slots.some(Boolean),false);
   }
   tick(5000);
   assert.ok(read(a).herd.some(row=>row[0]===1&&row[4]===60));
@@ -163,6 +173,13 @@ test('failed group save rolls back a marked secondary hit; retry credits just th
   assert.deepEqual(rollback.hunt.damage,[0,0]);
   assert.equal(rollback.drops.length,0);
   assert.equal(rollback.progress.xp,0);
+  for(const s of [read(a),rollback]){
+    assert.equal(s.progress.gold,0);
+    assert.deepEqual(s.rewards,[]);
+    assert.equal(s.hunt.award,undefined);
+    assert.equal(s.bagVersion,0);
+    assert.equal(s.bag.slots.some(Boolean),false);
+  }
   assert.equal(read(a).progress.mp,40);
   send(a,attack);
   assert.equal(attempts,2);
@@ -170,8 +187,14 @@ test('failed group save rolls back a marked secondary hit; retry credits just th
   assert.equal(lead.hunt.status,'won');
   assert.equal(lead.hunt.id,3);
   assert.deepEqual(guest.hunt.damage,[60,0]);
-  assert.deepEqual([lead.hunt.xp,guest.hunt.xp,lead.hunt.gold,guest.hunt.gold],[13,12,5,0]);
-  assert.deepEqual([lead.progress.xp,guest.progress.xp,lead.progress.gold,guest.progress.gold],[39,36,15,0]);
+  // The closer secondary target (id 3) receives the second split and loot turn.
+  assert.deepEqual([lead.hunt.xp,guest.hunt.xp,lead.hunt.gold,guest.hunt.gold],[13,12,2,3]);
+  assert.deepEqual([lead.progress.xp,guest.progress.xp,lead.progress.gold,guest.progress.gold],[39,36,8,7]);
+  assert.deepEqual(lead.hunt.award,{name:'วุ้นสไลม์',owner:'เมฆ',mine:false,ground:false});
+  assert.deepEqual(guest.hunt.award,{...lead.hunt.award,mine:true});
+  assert.deepEqual([lead.bagVersion,guest.bagVersion],[1,1]);
+  assert.deepEqual([lead,guest].map(s=>s.bag.slots.filter(Boolean).length),[2,1]);
+  assert.equal(lead.drops.length,0);
 });
 
 test('lost marker packet recovers on a full frame, unchanged markers are omitted and leaving clears the client',()=>{
@@ -190,6 +213,39 @@ test('lost marker packet recovers on a full frame, unchanged markers are omitted
   send(b,{social:{type:'leave'}});
   assert.equal(wire.read(frame(b,wire)).hunt,null);
   assert.equal(read(b).social.party,null);
+});
+
+test('lost reward reply resends the same assigned item only to its recipient until the bag is acknowledged',()=>{
+  const {a,b,send,mark,frame}=setup();
+  const owner=receiver(),peer=receiver();
+  send(a,{target:1});mark(1);
+  for(const [p,client] of [[a,owner],[b,peer]]){
+    assert.equal(client.read(frame(p,client)).bagVersion,0);
+  }
+  send(a,{attack:true});
+  const lost=frame(a,owner,'0');
+  const retry=frame(a,owner,'0');
+  assert.equal(retry.base,0);
+  const state=owner.read(retry);
+  assert.equal(state.hunt.status,'won');
+  assert.equal(state.hunt.award.mine,true);
+  assert.equal(state.rewards.length,1);
+  assert.deepEqual(state.rewards[0].award,state.hunt.award);
+  assert.equal(state.bag.slots.filter(Boolean).length,1);
+  assert.equal(state.bag.slots[0].id,lost.once.bag.slots[0].id);
+  assert.equal(state.progress.gold,3);
+  const friend=peer.read(frame(b,peer,'0'));
+  assert.deepEqual(friend.hunt.award,{...state.hunt.award,mine:false});
+  assert.deepEqual(friend.rewards[0].award,friend.hunt.award);
+  assert.equal(friend.progress.gold,2);
+  assert.equal(friend.bag,undefined);
+  const next=frame(a,owner,String(state.bagVersion));
+  assert.ok(!Object.hasOwn(next.set,'hunt'));
+  assert.ok(!Object.hasOwn(next.set,'rewards'));
+  assert.ok(!Object.hasOwn(next.once,'bag'));
+  assert.equal(owner.read(next).bagVersion,1);
+  send(b,{social:{type:'leave'}});
+  assert.deepEqual(peer.read(frame(b,peer,'0')).rewards,[]);
 });
 
 // The supplied coordinates deliberately point the opposite way. Only the

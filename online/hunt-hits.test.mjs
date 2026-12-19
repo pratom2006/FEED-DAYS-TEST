@@ -75,17 +75,18 @@ test('a party arrow scores on impact, only for the HP remaining after a teammate
   tick(910);score(910,0,[55,5]);
   assert.equal(read(a,910).hunt.xp,12);
   assert.equal(read(b,910).hunt.xp,13);
-  assert.equal(read(b,910).hunt.gold,5);
+  assert.deepEqual([read(a,910).hunt.gold,read(b,910).hunt.gold],[3,2]);
+  assert.ok(!read(a,910).hunt.award&&!read(b,910).hunt.award);
 });
 
 test('pet damage belongs to the summoner and cannot exceed the remaining target HP',()=>{
-  const {a,send,tick,read,score}=scene({first:{str:46}});
+  const {a,b,send,tick,read,score}=scene({first:{str:46}});
   const pet=read(a,10).team[0].id;
   send(a,10,{attack:true,pet});
   score(10,4,[56,0]);
   tick(60);score(60,0,[60,0]);
   assert.equal(read(a,60).team[0].xp,10);
-  assert.equal(read(a,60).progress.gold,5);
+  assert.deepEqual([read(a,60).progress.gold,read(b,60).progress.gold],[3,2]);
 });
 
 test('area hits count only the marked secondary target, with its own share of a three-kill payout',()=>{
@@ -95,8 +96,9 @@ test('area hits count only the marked secondary target, with its own share of a 
   send(b,20,{target:1,skill:{type:'cast',key:'star',slot:0}});
   score(20,0,[32,28]);
   const x=read(a,20),y=read(b,20);
-  assert.deepEqual([x.progress.xp,y.progress.xp,y.progress.gold],[36,39,15]);
-  assert.deepEqual([x.hunt.xp,y.hunt.xp,x.hunt.gold,y.hunt.gold],[12,13,0,5]);
+  assert.deepEqual([x.progress.xp,y.progress.xp,x.progress.gold,y.progress.gold],[36,39,8,7]);
+  // Area hits resolve in distance order 1, 3, 2. The last coin goes to Lead.
+  assert.deepEqual([x.hunt.xp,y.hunt.xp,x.hunt.gold,y.hunt.gold],[12,13,3,2]);
 });
 
 test('rolling back a nonlethal area spell also rolls back party damage before a fresh cast',()=>{

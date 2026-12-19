@@ -19,7 +19,7 @@ export function huntView(s,party){
    near:distance<s.progress.attackRange-2,ready:locked&&s.targetInRange,direction:bearing+' '+distance+' หน่วย'};
 }
 
-export function installHunt({state,team,onOpen,send,walk,stop,walking}){
+export function installHunt({state,team,onOpen,send,walk,stop,walking,awardLabel}){
  const el=id=>document.getElementById(id);
  const set=(id,value)=>{const e=el(id);if(e.textContent!==value)e.textContent=value};
  const hide=(id,value)=>{const e=el(id);if(e.hidden!==value)e.hidden=value};
@@ -99,7 +99,9 @@ export function installHunt({state,team,onOpen,send,walk,stop,walking}){
    hide('huntStats',!h);
    if(h){
      scores(h,party,s);
-     set('huntReward',done?(won?'คุณได้รับ '+h.xp+' EXP · '+h.gold+' Gold'+(h.drop?' · ของตก '+h.drop:''):''):
+     const item=h.award?awardLabel(h.award):h.drop?h.drop+' · เก็บที่พื้น':'';
+     const result=h.inRange?'คุณได้รับ '+h.xp+' EXP · '+h.gold+' Gold'+(item?'\n'+item:''):'คุณอยู่นอกระยะตอนเป้าหมายล้ม';
+     set('huntReward',done?(won?result:''):
        h.inRange?'คุณอยู่ในระยะแบ่ง EXP':'คุณอยู่นอกระยะแบ่ง EXP');
    }else{lastScore='';el('huntScores').replaceChildren();set('huntReward','')}
    set('huntStatus',s.notice||'');

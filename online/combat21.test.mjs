@@ -78,12 +78,29 @@ test('real SQLite party rollback across three kills, then single retry with a ne
  assert.equal(s.drops.length+s.fx.length,0);
  assert.equal(db.load('demo',0).info.gold,0);
  assert.equal(db.load('demo',1).info.xp,0);
+ for(const [slot,actor] of [a,b].entries()){
+   const state=w.state(actor.token,now+5);
+   assert.equal(state.bagVersion,0);
+   assert.equal(state.bag.slots.some(Boolean),false);
+   assert.equal(db.load('demo',slot).bag.slots.some(Boolean),false);
+ }
+ assert.equal(sql.prepare('SELECT count(*) AS n FROM economy_log').get().n,0);
  sql.exec('DROP TRIGGER fail');
  w.input(a.token,{...quake,seq:3},now+6);
- const x=db.load('demo',0).info,y=db.load('demo',1).info;
- assert.equal(x.xp+y.xp,75);assert.ok(y.xp>0);
- assert.equal(x.gold,15);assert.equal(y.gold,0);assert.equal(x.mp,31);
- assert.equal(w.state(a.token,now+7).drops.length,3);
+ w.input(a.token,{...quake,seq:3},now+7); // replay the successful command
+ const saved=[0,1].map(slot=>db.load('demo',slot)),[x,y]=saved.map(p=>p.info);
+ assert.deepEqual([x.xp,y.xp,x.gold,y.gold,x.mp],[39,36,8,7,31]);
+ const states=[a,b].map(actor=>w.state(actor.token,now+8));
+ assert.deepEqual(states.map(s=>s.bagVersion),[1,1]);
+ assert.deepEqual(states.map(s=>s.drops.length),[0,0]);
+ const ids=p=>p.bag.slots.filter(Boolean).map(item=>item.id);
+ assert.deepEqual(states.map(ids),saved.map(ids));
+ assert.deepEqual(saved.map(p=>ids(p).length),[2,1]);
+ assert.equal(new Set(saved.flatMap(ids)).size,3);
+ const log=sql.prepare('SELECT tx, changes FROM economy_log').all();
+ assert.equal(log.length,2);
+ assert.equal(log[0].tx,log[1].tx);
+ assert.deepEqual(log.flatMap(r=>JSON.parse(r.changes).map(it=>it.id)).sort(),saved.flatMap(ids).sort());
 });
 test('boss hunt, egg, two levels at once, map-wide status and independent respawn',()=>{
  const w=createWorld(()=>{},()=>0);
@@ -115,4 +132,26 @@ test('critical hit is doubled by server, visible only to attacker and cleared on
  assert.equal(s.fx[1][5],'hurt');assert.deepEqual(w.state(b.token,now).fx,[]);
  w.input(a.token,{seq:2,travel:'field'},now+1);
  assert.deepEqual(w.state(a.token,now+1).fx,[]);
+});
+
+test('a party area hit fills the last slot once and reserves only the overflow drop on the ground',()=>{
+ const w=createWorld(()=>{},()=>0);
+ const heroA=hero();
+ for(let i=0;i<79;i++)heroA.bag.slots[i]={id:'keep-'+i,name:'วัตถุดิบ',tier:1};
+ const a=w.join('Caster',heroA,'meadow'),b=w.join('Scout',null,'meadow');
+ w.input(a.token,{seq:1,social:{type:'meetInvite',peer:b.id,group:null}},now);
+ const key=w.state(b.token,now).social.invite.key;
+ w.input(b.token,{seq:1,social:{type:'join',key}},now+1);
+ w.input(a.token,{...quake,seq:2},now+2);
+ const sa=w.state(a.token,now+3),sb=w.state(b.token,now+3);
+ assert.deepEqual([sa.bagVersion,sb.bagVersion],[1,1]);
+ assert.equal(sa.bag.slots.filter(Boolean).length,80);
+ assert.equal(sb.bag.slots.filter(Boolean).length,1);
+ assert.equal(sa.drops.length,1);
+ assert.equal(sa.drops[0].locked,false);
+ assert.equal(sb.drops[0].locked,true);
+ assert.equal(new Set([sa.bag.slots[79].id,sb.bag.slots[0].id,sa.drops[0].id]).size,3);
+ assert.deepEqual(sa.rewards.map(r=>[r.award.mine,r.award.ground]),[[true,true],[false,false],[true,false]]);
+ assert.match(sa.notice,/เข้ากระเป๋า.*กระเป๋าเต็ม/);
+ assert.equal(sa.progress.gold+sb.progress.gold,15);
 });

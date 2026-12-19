@@ -730,3 +730,21 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #play #huntDock #huntKey.guard{color:#ebffff;background:#175460f5;border-color:#86ecff}
 #play #huntDock #huntKey.won{color:#533a0e;background:#ffe5a6;border-color:#fff3cd}
 #huntGuard{background:#e6f4f5;color:#1d5362;font-size:13px;line-height:1.55;border-radius:10px;padding:8px 10px;margin:9px 0}
+
+/* 4.5 · Personal shares in the party panel */
+#partyRewards{margin-top:14px;text-align:left;color:#eefbf3;font-size:14px;line-height:1.55}
+.rewardHead{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#partyRewards h3{font-size:16px;margin:0}
+#partyRewards .rewardHead span,#rewardEmpty{font-size:13px;color:#bdd7de}
+#rewardList{list-style:none;padding:0;margin:8px 0 0;font-variant-numeric:tabular-nums}
+#rewardList li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;padding:9px 11px;border-radius:11px;background:#12363f;overflow-wrap:anywhere}
+#rewardList li+li{margin-top:5px}
+#rewardList span:nth-child(2){color:#ffe0a2;font-weight:650}
+#rewardList span:nth-child(3){flex-basis:100%;font-size:13px;color:#c5dedf}
+#rewardList .received{background:#16483f}
+#rewardList .received span:last-child{color:#aef6d6}
+#rewardList .onGround span:last-child{color:#ffcd9c}
+#partyRewards details{margin:2px 0;padding:0;background:none;border:0}
+#partyRewards summary{cursor:pointer;min-height:44px;padding:11px 2px;color:#adf0da}
+#partyRewards details p{margin:0 0 8px;color:#d4e5e7}
+#huntReward{white-space:pre-line;overflow-wrap:anywhere}

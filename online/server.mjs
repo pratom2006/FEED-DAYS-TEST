@@ -7,6 +7,7 @@ import {actorViews} from './actors.mjs';
 import {sender} from './stream.mjs';
 import {community} from './social.mjs';
 import {partyHunts} from './hunt.mjs';
+import {rewardBatch} from './rewards.mjs';
 import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
 import {train,petView} from './pets.mjs';
@@ -105,21 +106,14 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  }
  // Accumulate each monster's eligible party shares, then save each hero once.
  function finish(p,now,before,dead=[before.monster]){
-   const grants=new Map();
+   const batch=rewardBatch(social.partyOf(p),loot,random);
+   const {grants}=batch;
    let report;
    for(const monster of dead){
-     const {xp:total,gold}=monster.spec??rules;
      const members=social.recipients(p,monster,now);
+     const win=batch.add(p,monster,members,monster.spec??rules);
      const mark=hunts.match(p,monster,now);
-     if(mark)report={mark,shares:new Map()};
-     for(const q of members){
-       const g=grants.get(q)??{xp:0,gold:0};
-       const xp=Math.floor(total/members.length)+(q===p?total%members.length:0);
-       g.xp+=xp;
-       if(mark)report.shares.set(q.id,{xp,gold:q===p?gold:0});
-       if(q===p)g.gold+=gold;
-       grants.set(q,g);
-     }
+     if(mark)report={mark,win};
      train(p.active,monster.boss);
    }
    const drafts=[];
@@ -128,7 +122,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      reward(info,g.xp,g.gold);
      g.levels=info.level-q.info.level;
      g.info=info;
-     drafts.push({...q,info,operation:'reward'});
+     drafts.push({...q,info,bag:g.bag,operation:'reward'});
    }
    try{
      if(db?.saveGroup&&drafts.length>1)db.saveGroup(...drafts);
@@ -138,7 +132,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      for(const q of grants.keys())notice(q,now,'บันทึกรางวัลไม่ได้');
      return false;
    }
-   const drops=[];
+   batch.publish(now);
+   if(report)report.mark.win=report.win;
    for(const m of dead){
      m.reviveAt=now+(m.spec?.delay??CONFIG.respawnMs);
      if(m===training)m.count=m.boss?0:m.count+1;
@@ -148,15 +143,15 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      }
      // A later respawn reuses the monster object. No arrow may hit a new life.
      for(const q of players.values())if(q.pendingShot?.target===m)q.pendingShot=null;
-     const item=loot.drop(p,m,now);
-     if(report?.mark.mob===m)report.mark.win={shares:report.shares,owner:p.id,drop:item};
-     if(item)drops.push(item);
    }
    for(const [q,g] of grants){
-     q.info=g.info;
-     const items=drops.length>1?drops.length+' ชิ้น':drops[0];
+     const {drops}=g;
+     const label=(items,action)=>items.length?' · '+action+' '+(items.length===1?items[0].name:items.length+' ชิ้น'):'';
+     const note=label(drops.filter(d=>!d.ground),'เข้ากระเป๋า')+
+       label(drops.filter(d=>!d.shared),'ดรอป')+
+       label(drops.filter(d=>d.shared&&d.ground),'กระเป๋าเต็ม เก็บก่อน 60 วิ');
      notice(q,now,(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
-       '+'+g.xp+' EXP'+(q===p?' · +'+g.gold+' Gold'+(items?' · ดรอป '+items:''):' · ปาร์ตี้'));
+       '+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
    }
    return true;
  }
@@ -416,7 +411,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),hunt:hunts.view(p,now),social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),hunt:hunts.view(p,now),rewards:p.s.rewards,social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
@@ -450,7 +445,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.4.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.5.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

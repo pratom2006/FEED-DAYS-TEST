@@ -92,6 +92,7 @@ export function partyHunts(social,meadow){
     if(!m.hp){
       const share=win?.shares.get(p.id);
       row.xp=share?.xp??0;row.gold=share?.gold??0;
+      if(share?.award)row.award={...share.award};
       if(win?.owner===p.id&&win.drop)row.drop=win.drop;
     }
     return row;

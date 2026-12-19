@@ -66,25 +66,37 @@ test('friendship requires consent, survives restart, reports presence and suppor
  x.send(c,'unfriend',d);
  assert.equal(x.read(x.enter(1)).friends.length,0);
 });
-test('nearby members split 25 EXP once, killer gets Gold, both saves persist including level up',async t=>{
+test('nearby members split 25 EXP and 5 Gold once, both saves persist including level up and loot',async t=>{
  const data=await database(t);
  const h=data.db.load('user',1);h.info.xp=90;data.db.save(h);
  const {enter,send,invite,kill,state}=setup(data.db);
  const a=enter(0),b=enter(1),c=enter(2,'town');
  send(a,'create');invite(a,b);invite(a,c);kill(a);
- assert.equal(state(a).progress.xp,13);assert.equal(state(a).progress.gold,5);
+ assert.equal(state(a).progress.xp,13);assert.equal(state(a).progress.gold,3);
  assert.equal(state(b).progress.level,2);assert.equal(state(b).progress.xp,2);
- assert.equal(state(b).progress.gold,0);assert.equal(state(c).progress.xp,0);
+ assert.equal(state(b).progress.gold,2);assert.equal(state(c).progress.xp,0);
+ assert.equal(state(c).progress.gold,0);
+ assert.equal(state(a).drops.length,0);
+ const ownerItem=state(a).bag.slots[0];
+ assert.equal(ownerItem.name,'วุ้นสไลม์');
  const db=data.reopen();
  assert.equal(db.load('user',0).info.xp,13);
  assert.equal(db.load('user',1).info.points,10);
+ const saved=[0,1,2].map(slot=>db.load('user',slot));
+ assert.deepEqual(saved.map(p=>p.info.gold),[3,2,0]);
+ assert.deepEqual(saved.flatMap(p=>p.bag.slots.filter(Boolean).map(it=>it.id)),[ownerItem.id]);
 });
-test('distant members receive no experience',()=>{
+test('distant members receive no experience, Gold or items and the sole eligible player keeps ground loot',()=>{
  const {enter,send,invite,kill,state,input,step}=setup();
  const a=enter(0),b=enter(1);
  send(a,'create');invite(a,b);
  for(let i=0;i<24;i++){input(b,{x:-1});step(50)}
  kill(a);assert.equal(state(b).progress.xp,0);assert.equal(state(a).progress.xp,25);
+ assert.deepEqual([state(a).progress.gold,state(b).progress.gold],[5,0]);
+ assert.equal(state(a).drops.length,1);
+ assert.equal(state(a).drops[0].locked,false);
+ assert.equal(state(b).drops[0].locked,true);
+ assert.equal(state(b).bag.slots.some(Boolean),false);
 });
 test('only leader invites, limit is five, leadership moves on leave and inactive members leave',()=>{
  const {enter,send,read,invite,w,step}=setup();
