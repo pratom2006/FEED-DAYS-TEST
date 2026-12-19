@@ -311,7 +311,7 @@ function dress(gear,it){
  for(const layer of $('doll').querySelectorAll('[data-part]')){
    layer.style.display=gear[layer.dataset.part]?'':'none';
  }
- const weaponLayers={staff:'wand',dagger:'knife',dual:'twins',greatsword:'greatBlade',spear:'spearBlade',sword:'blade'};
+ const weaponLayers={staff:'wand',dagger:'knife',dual:'twins',greatsword:'greatBlade',spear:'spearBlade',bow:'willowBow',sword:'blade'};
  const shown=weaponLayers[gear.weapon?.weapon]??'blade';
  for(const id of Object.values(weaponLayers))$(id).style.display=id===shown?'':'none';
  $('outfitCount').textContent='สวมอยู่ '+Object.values(gear).filter(Boolean).length+' / '+Object.keys(parts).length;
@@ -606,13 +606,14 @@ function renderStats(v){
  const bonus=v.power-base.power;
  const staff=weapon==='staff';
  $('points').textContent='Lv. '+v.level+' · เหลือ '+left+' แต้ม';
- const physical={greatsword:'ดาบใหญ่',dual:'ดาบคู่',dagger:'มีดสั้น',spear:'หอก'};
+ const physical={greatsword:'ดาบใหญ่',dual:'ดาบคู่',dagger:'มีดสั้น',spear:'หอก',bow:'ธนู'};
  let detail=staff?'ไม้เท้าใช้ INT':'ดาบและมือเปล่าใช้ STR';
  if(physical[weapon]){
-   const reach=weapon==='spear'?' · ระยะ '+base.attackRange+' หน่วย':'';
-   detail=physical[weapon]+' ใช้ STR'+reach+' · ตีปกติ '+Math.round(base.normalScale*100)+'% ของ ATK ('+Math.round(v.power*base.normalScale)+')';
+   const reach=base.attackRange>95?' · ระยะ '+base.attackRange+' หน่วย':'';
+   detail=physical[weapon]+(weapon==='bow'?' ใช้ DEX':' ใช้ STR')+reach+' · ตีปกติ '+Math.round(base.normalScale*100)+'% ของ ATK ('+Math.round(v.power*base.normalScale)+')';
  }
- $('power').textContent=detail+' · DEX อีก '+(2-stats.DEX%2)+' แต้ม เพิ่มโจมตี 1 · รับดาเมจสวน '+v.counter;
+ const secondary=weapon==='bow'?'STR':'DEX';
+ $('power').textContent=detail+' · '+secondary+' อีก '+(2-stats[secondary]%2)+' แต้ม เพิ่มโจมตี 1 · รับดาเมจสวน '+v.counter;
  Object.entries(labelsByKey).forEach(([key,label],i)=>{
    let row=$('attributes').children[i];
    if(!row){
@@ -620,13 +621,14 @@ function renderStats(v){
      row.innerHTML='<div><b></b><small></small></div><button>−</button><span></span><button>+</button>';
      row.dataset.stat=key;
      row.querySelector('b').textContent=key;
-     row.querySelector('small').textContent=label;
      row.children[1].setAttribute('aria-label','ลด '+key);
      row.children[3].setAttribute('aria-label','เพิ่ม '+key);
      row.children[1].onclick=()=>changePoints(key,-1);
      row.children[3].onclick=()=>changePoints(key,1);
      $('attributes').append(row);
    }
+   row.querySelector('small').textContent=weapon==='bow'&&key==='DEX'?'ธนู +1 ต่อแต้ม':
+     weapon==='bow'&&key==='STR'?'ธนู +1 ทุก 2 แต้ม':label;
    row.children[1].disabled=locked||!draft[key];
    row.children[3].disabled=locked||left<=0;
    row.children[2].textContent=stats[key];
@@ -1513,6 +1515,7 @@ for(const actor of actors){
  else player(actor,now);
 }
 drawDrops(snapshot.drops);
+heroes.arrows(g,now,snapshot.herd,snapshot.monster);
 drawEffects(now);
 g.restore();
 }

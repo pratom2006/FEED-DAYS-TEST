@@ -417,7 +417,7 @@ test('gear comparison uses upgraded totals and handles an empty slot',()=>{
     assert.deepEqual([...ctx.gearDifference(item,item)],[0,0]);
   });
 });
-test('portrait covers every equipment slot and six weapon types',()=>{
+test('portrait covers every equipment slot and seven weapon types',()=>{
   const html=readFileSync('public/index.html','utf8');
   const slots=[...html.matchAll(/data-part="([^"]+)"/g)].map(m=>m[1]);
   client('',ctx=>assert.deepEqual(slots.sort(),vm.runInNewContext('Object.keys(parts).sort().join(",")',ctx).split(',')));
@@ -427,6 +427,7 @@ test('portrait covers every equipment slot and six weapon types',()=>{
   assert.match(html,/id="twins"/);
   assert.match(html,/id="greatBlade"/);
   assert.match(html,/id="spearBlade"/);
+  assert.match(html,/id="willowBow"/);
 });
 
 test('pet window switches tabs and incubates the selected bag egg directly',async t=>{

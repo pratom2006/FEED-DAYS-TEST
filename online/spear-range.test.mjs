@@ -39,7 +39,7 @@ function scene(index,map='field',info=fresh()){
   return {read,input,tick,standAt};
 }
 
-test('training: spear reaches exactly 135, all other normal attacks stop at 95',()=>{
+test('training: spear reaches exactly 135, other melee attacks stop at 95',()=>{
   for(const index of [null,sword,1,11,12,13,spear]){
     const range=index===spear?135:95;
     const {standAt,input,read}=scene(index);

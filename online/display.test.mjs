@@ -294,3 +294,22 @@ test('skill pointer remains independent of joystick and held normal attack',asyn
  assert.ok(h.run("sent.at(-1).skill.key==='spark'&&sent.at(-1).x===1&&sent.at(-1).attack"));
  await h.poll();assert.ok(h.run("!sent.at(-1).skill&&sent.at(-1).x===1&&sent.at(-1).attack"));
 });
+
+test('the game canvas shows a released arrow and goes idle after impact',async()=>{
+ const h=screen();
+ await h.start();h.step(1);
+ h.run(`
+   const release={...snapshot.players[0],weapon:'bow',attacking:true,shot:[71,0,425,310,147,1,0]};
+   const tips=[];
+   g.rotate=g.closePath=()=>{};
+   g.translate=(x,y)=>{if(x>425&&x<=570)tips.push([x,y])};
+   snapshot.players=[release];refreshScene(snapshot,{base:0});
+ `);
+ h.step(12);
+ assert.ok(h.run('tips.length>=3 && tips.every(([x,y])=>Number.isFinite(x+y))'));
+ const before=h.run('tips.length');
+ h.run(`snapshot.players=[{...release,attacking:false,shot:undefined}];refreshScene(snapshot,{base:0})`);
+ h.step(20);
+ assert.equal(h.run('tips.length'),before);
+ assert.equal(h.queue.size,0);
+});

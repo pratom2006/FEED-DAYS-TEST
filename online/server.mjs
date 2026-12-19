@@ -19,7 +19,7 @@ function place(p,map,players){
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
- Object.assign(p,{map,route:null,effects:[],target:null,x:origin.x+offset,y:origin.y,vx:0,vy:0});
+ Object.assign(p,{map,route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
 }
 import {storage,selectPet,canFight,fight,demoTeam} from './stable.mjs';
 import http from 'node:http';
@@ -50,8 +50,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
-   const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,spearAim}=p;
-   const hero={route:p.route,target:p.target,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,spearAim,
+   const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
+   const hero={route:p.route,target:p.target,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
  }
@@ -109,6 +109,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
        meadow.hit(m,p);
        for(const q of players.values())if(q.target===m.id)q.target=null;
      }
+     // A later respawn reuses the monster object. No arrow may hit a new life.
+     for(const q of players.values())if(q.pendingShot?.target===m)q.pendingShot=null;
      const item=loot.drop(p,m,now);
      if(item)drops.push(item);
    }
@@ -142,8 +144,14 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
   }
   if(cmd.trade){trades.action(p,cmd.trade,now);return true}
   if(cmd.inventory){
+    releaseArrow(p,now);
+    const priorWeapon=p.bag.equipped?.weapon;
     const before=p.bagVersion;
     const msg=loot.action(p,cmd.inventory,now);
+    if(priorWeapon?.weapon==='bow'&&priorWeapon.id!==p.bag.equipped?.weapon?.id){
+      if(p.pendingShot&&!p.pendingShot.view[5])p.pendingShot=null;
+      p.attackAim=null;p.swingUntil=0;
+    }
     if(p.bagVersion!==before)trades.close(p,now,'กระเป๋าเปลี่ยน ยกเลิกการแลกเปลี่ยนแล้ว');
     if(msg)notice(p,now,msg);
   }
@@ -213,26 +221,53 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     }
     return true;
   }
-  if(p.map!=='town' && cmd.attack===true && monster?.hp>0 && now>=p.attackAt &&
+  if(p.map!=='town' && cmd.attack===true && monster?.hp>0 && !p.pendingShot && now>=p.attackAt &&
      Math.hypot(monster.x-p.x,monster.y-p.y)<=attackRange(p.bag.equipped?.weapon?.weapon)){
-    const before=checkpoint(p,monster);
+    const weapon=p.bag.equipped?.weapon?.weapon;
+    const before=weapon==='bow'?null:checkpoint(p,monster);
     const stats=combat(p);
     p.attackAt=now+stats.cooldown;
-    const weapon=p.bag.equipped?.weapon?.weapon;
-    p.swingUntil=now+(weapon==='greatsword'?360:weapon==='spear'?300:240);
-    if(weapon==='spear'){
-      const aim={dx:p.dx,dy:p.dy,until:p.swingUntil};
+    p.swingUntil=now+(weapon==='bow'?320:weapon==='greatsword'?360:weapon==='spear'?300:240);
+    if(weapon==='spear'||weapon==='bow'){
+      const aim={weapon,dx:p.dx,dy:p.dy,until:p.swingUntil};
       face(aim,monster.x-p.x,monster.y-p.y);
-      p.spearAim=aim;
+      p.attackAim=aim;
     }
     const critical=stats.crit>0&&random()<stats.crit;
-    if(p.bag.equipped?.weapon?.weapon==='dual')p.strike=(p.strike??0)+1;
+    if(weapon==='dual')p.strike=(p.strike??0)+1;
     const normal=Math.round(stats.power*stats.normalScale);
-    const damage=Math.min(monster.hp,normal*(critical?2:1));
+    const power=normal*(critical?2:1);
+    if(weapon==='bow'){
+      // Lock one living target, the attack roll and travel time on the server.
+      const ms=Math.max(80,Math.ceil(Math.hypot(monster.x-p.x,monster.y-p.y)));
+      p.pendingShot={target:monster,power,critical,release:now+160,impact:now+160+ms,
+        view:[cmd.seq,monster.id??0,Math.round(p.x),Math.round(p.y),ms]};
+    }else normalHit(p,monster,now,before,power,critical,stats);
+  }
+  return true;
+ }
+ function releaseArrow(p,now){
+   const shot=p.pendingShot;
+   if(!shot||shot.view[5]||now<shot.release)return;
+   // Replace the tuple rather than changing a previously sent snapshot.
+   const [seq,id,,,ms]=shot.view;
+   shot.view=[seq,id,Math.round(p.x),Math.round(p.y),ms,1,p.active?.mount?1:0];
+ }
+ function resolveArrow(p,now){
+   const shot=p.pendingShot;
+   releaseArrow(p,now);
+   if(now<shot.impact)return;
+   p.pendingShot=null;
+   const {target,power,critical}=shot;
+   if(target.hp>0)normalHit(p,target,now,checkpoint(p,target),power,critical,combat(p));
+ }
+ // The damage roll is fixed on attack. Current defense applies to a counter.
+ function normalHit(p,monster,now,before,power,critical,stats){
+    const damage=Math.min(monster.hp,power);
     monster.hp-=damage;
     if(!monster.hp){
       if(finish(p,now,before))effect(p,monster,now,damage,critical?'crit':'hit');
-      return true;
+      return;
     }
     if(monster.spec&&monster.kind!==0){
       notice(p,now,'โจมตี '+monster.spec.name+' '+damage);
@@ -250,8 +285,6 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
       effect(p,monster,now,damage,critical?'crit':'hit');
       if(p.info.hp<before.hero.info.hp)effect(p,p,now,stats.counter,'hurt');
     }
-  }
-  return true;
  }
  function tick(now=Date.now()){
   loot.expire(now);
@@ -265,6 +298,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      p.x=clamp(p.x+p.vx*step,22,bounds.width-22);
      p.y=clamp(p.y+p.vy*step,22,bounds.height-22);
    }
+   if(p.pendingShot)resolveArrow(p,now);
    if(p.map==='town')continue;
    if((p.bag.auto||(p.active&&p.bag.petMin))&&now>=p.nextCollect&&now-p.inputAt<=CONFIG.inputTimeout){
      p.nextCollect=now+700;

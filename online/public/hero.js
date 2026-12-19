@@ -52,6 +52,44 @@ export function spearPose(dir,frame,step=0){
  const u=Math.sin(tilt),v=-Math.cos(tilt),slide=frame===3?4:6;
  return {x,y,tilt,lean:[0,0,-2,3,0][frame],bob:[0,0,1,1,0][frame],right:[x-5*u,y-5*v],left:[x+slide*u,y+slide*v]};
 }
+// Right hand pulls the nock while the left hand anchors the grip.
+// Positions are local to the leaning torso. Angle points along the arrow.
+const arrowLength=23;
+export function bowPose(dir,frame,step=0){
+ const aim=dir*Math.PI/4,dx=Math.cos(aim),dy=Math.sin(aim);
+ const side=dx<-.1?-1:dx>.1?1:dy>0?1:-1;
+ const profile=Math.abs(dy)<.1,back=dy<-.1;
+ const angle=aim+side*[(profile?1.24:.62)+.05*step,.16,0,0,profile?.93:.28][frame];
+ const reach=[10+step,16,20,20,13][frame];
+ // On the far side of the head, project the bow past the leading shoulder.
+ const offset=dir===6?-13:back?side*10:frame===0?dy*9:0;
+ const x=dx*reach+offset,y=dy*reach+[0,-3,-5,-5,-1][frame];
+ const u=Math.cos(angle),v=Math.sin(angle);
+ const draw=[9,11,16,7,9][frame],bend=[9,10,11,7,9][frame];
+ const nock=[x-u*draw,y-v*draw];
+ const right=frame===0?[-dy*10+dx*(4-3*step),-1+dx*3]:
+   frame===3?[x-u*23,y-v*23]:frame===4?[-dy*8,-3+dx*2]:nock;
+ return {x,y,angle,draw,bend,half:Math.sqrt(23**2-(draw-bend)**2),
+   lean:[0,0,-1,1,0][frame],bob:[0,0,-1,0,1][frame],right,left:[x,y],
+   tip:[nock[0]+u*arrowLength,nock[1]+v*arrowLength]};
+}
+// Same arrow for the nocked sprite and the independently moving projectile.
+export function paintArrow(g,x,y,angle){
+ g.save();g.translate(x,y);g.rotate(angle);g.lineCap=g.lineJoin='round';
+ const ink='#302634';
+ function shape(color,...points){
+  g.beginPath();g.moveTo(points[0],points[1]);
+  for(let i=2;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
+  g.closePath();g.fillStyle=color;g.fill();g.strokeStyle=ink;g.lineWidth=.9;g.stroke();
+ }
+ g.beginPath();g.moveTo(-arrowLength,0);g.lineTo(-4,0);
+ g.lineWidth=2.6;g.strokeStyle=ink;g.stroke();
+ g.lineWidth=1;g.strokeStyle='#ffe5a0';g.stroke();
+ shape('#e86847',-23,-2.6,-18,-2.6,-15,0,-18,2.6,-23,2.6,-21,0);
+ shape('#4ab3ac',0,0,-6,3,-5,0,-6,-3);
+ g.beginPath();g.moveTo(-4,-1.4);g.lineTo(-1.7,-.3);g.strokeStyle='#edfffd';g.stroke();
+ g.restore();
+}
 // Anchor at hips. +Y is south. Both feet and hands follow the same stride.
 export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false){
  const dual=weapon==='dual';
@@ -60,9 +98,9 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
  const step=mounted?0:[0,1,0,-1,0][walk],lift=mounted?0:[0,0,1,0,-1][walk];
  const casting=weapon==='staff'&&attack;
  const thrust=weapon==='dagger'&&attack;
- const spear=weapon==='spear';
- const heavy=spear?spearPose(dir,attack,step):weapon==='greatsword'?greatPose(dir,attack,step):null;
- const bob=(lift?-1.7:0)+(spear?heavy.bob:heavy?[0,1,-1,2,1][attack]:0),lean=spear?heavy.lean:heavy?[0,-1,-3,4,2][attack]:thrust?[0,0,-2,4,1][attack]:casting?[0,-1,-1.5,2.5,.5][attack]:attack>=3?2:0;
+ const spear=weapon==='spear',bow=weapon==='bow';
+ const heavy=bow?bowPose(dir,attack,step):spear?spearPose(dir,attack,step):weapon==='greatsword'?greatPose(dir,attack,step):null;
+ const bob=(lift?-1.7:0)+(heavy?.bob??(heavy?[0,1,-1,2,1][attack]:0)),lean=heavy?.lean??(heavy?[0,-1,-3,4,2][attack]:thrust?[0,0,-2,4,1][attack]:casting?[0,-1,-1.5,2.5,.5][attack]:attack>=3?2:0);
  const pose=thrust?thrustPose(dir,attack):casting?castPose(dir,attack):null;
  const ink='#302634',skin='#ffd3aa',hair=girl?'#693d40':'#413145',shine=girl?'#ab6050':'#715164';
  const leather='#955139',trim='#ffc86a',cloth=armor?'#884b37':'#fff9df',jade='#218580';
@@ -106,17 +144,38 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   }
  }
  if(!back)cloak();
+ function curvedBow(){
+  const {draw,bend,half}=heavy;
+  // The two segments of string keep their length as the limbs flex.
+  for(const s of [-1,1]){
+   const h=s*half,t=-bend;
+   line(t,h,-draw,0,1.35,'#563745');line(t,h,-draw,0,.54,'#fff3cd');
+   shape(()=>{
+    g.moveTo(-1.6,0);g.quadraticCurveTo(-2,h*.51,t-1,h);
+    g.quadraticCurveTo(t+1,h*.79,t+1.5,h*.78);
+    g.quadraticCurveTo(3,h*.51,1.6,0);
+   },'#bc6c37',1.15);
+   g.beginPath();g.moveTo(.6,s*5);g.quadraticCurveTo(.3,h*.5,t+2.7,h*.77);
+   g.strokeStyle='#ffcf6e';g.lineWidth=1.1;g.stroke();
+   oval(t,h,1.7,1.7,trim,.8);
+   poly(jade,-2,s*3,-2.5,s*7,0,s*10,2,s*6,2,s*3);
+   line(-2,s*4,2,s*4,1.5,trim);
+  }
+  limb(0,-3,0,3,2.5,leather);
+ }
  function twoHands(){
   const {x,y,tilt,right,left}=heavy;
   for(const s of [-1,1]){
    const [hx,hy]=s===1?right:left,ax=-dy*s*7,ay=-9+dx*s*2;
-   const ex=(ax+hx)/2-dy*s*2,ey=(ay+hy)/2+3;
+   const pull=bow&&s===1&&(attack===2||attack===3)?9:0;
+   const ex=(ax+hx)/2-dy*s*2-dx*pull,ey=(ay+hy)/2+3-dy*pull*.35;
    limb(ax,ay,ex,ey,4.7,skin);limb(ex,ey,hx,hy,4.6,look&8?leather:skin);
    oval(ax,ay,3.7,3.2,cloth);
    if(look&8)oval(ex,ey,2.9,2.2,trim);
   }
-  g.save();g.translate(x,y);g.rotate(tilt);
-  if(spear){
+  g.save();g.translate(x,y);g.rotate(bow?heavy.angle:tilt);
+  if(bow)curvedBow();
+  else if(spear){
    limb(0,24,0,-26,2.7,'#865335');
    line(-.6,20,-.6,-24,.65,'#ebac63');
    oval(0,23,1.9,2.4,trim,.9);
@@ -145,6 +204,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   oval(0,-7,2.3,2.3,jade,.9);oval(0,8,2.1,2,trim);
   }
   g.restore();
+  if(bow&&(attack===1||attack===2))paintArrow(g,...heavy.tip,heavy.angle);
   for(const [hx,hy] of [left,right])oval(hx,hy,2.9,2.9,skin,1);
   if(look&128)oval(right[0],right[1],1.2,1.2,trim,.5);
  }
@@ -277,19 +337,60 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
  g.restore();
 }
 
+// A visual projectile follows the confirmed target. Combat stays on the server.
+export function arrowFlight(g,x,y,tx,ty,dir,t){
+ const a=dir*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
+ const {tip,lean,bob}=bowPose(dir,3);
+ const dist=Math.hypot(tx-x,ty-y);
+ // Never launch beyond a point-blank target and fly backwards.
+ const scale=Math.min(1,dist/70);
+ const fromX=x+(tip[0]+dx*lean)*scale,fromY=y+(tip[1]+bob+dy*lean*.5)*scale;
+ const u=tx-fromX,v=ty-fromY;
+ const arc=Math.min(11,dist*.05);
+ paintArrow(g,fromX+u*t,fromY+v*t-4*arc*t*(1-t),Math.atan2(v-4*arc*(1-2*t),u));
+}
 // Bounded cache shared across players with the same appearance and pose.
 export function heroRenderer(make){
- const cache=new Map(),swings=new Map();
- function clear(){cache.clear();swings.clear()}
+ const cache=new Map(),swings=new Map(),flights=new Map();
+ function clear(){cache.clear();swings.clear();flights.clear()}
  function sync(players,now){
-  if(!swings.size&&!players.some(p=>p.attacking))return;
-  const live=new Set();
-  for(const p of players)if(p.attacking){
+  if(!swings.size&&!flights.size&&!players.some(p=>p.attacking||p.shot))return;
+  const live=new Set(),shooting=new Set();
+  for(const p of players){
+   const prior=flights.get(p.id);
+   const fresh=p.shot&&prior?.shot[0]!==p.shot[0];
+   const start=p.shot?.[5]?now-160:now;
+   if(p.shot){
+    shooting.add(p.id);
+    // Between packets the bow moves with the archer, then the launch point stays fixed.
+    const flight=fresh?{start,dir:direction(p.dx,p.dy)}:prior;
+    flight.shot=p.shot;
+    if(!p.shot[5]){
+     flight.x=p.x;flight.y=p.y-(p.pet==='ม้า'?14:0);
+    }else{
+     flight.x=p.shot[2];flight.y=p.shot[3]-(p.shot[6]?14:0);
+    }
+    if(fresh)flights.set(p.id,flight);
+   }
+   if(!p.attacking)continue;
    live.add(p.id);
    const last=swings.get(p.id);
-   if(!last||last.strike!==p.strike)swings.set(p.id,{start:now,strike:p.strike,ms:p.weapon==='dagger'?40:p.weapon==='dual'?44:p.weapon==='greatsword'?80:p.weapon==='spear'?60:48});
+   if(fresh||!last||last.strike!==p.strike||last.weapon!==p.weapon)
+    swings.set(p.id,{start,strike:p.strike,weapon:p.weapon,ms:p.weapon==='dagger'?40:p.weapon==='dual'?44:p.weapon==='greatsword'||p.weapon==='bow'?80:p.weapon==='spear'?60:48});
   }
   for(const id of swings.keys())if(!live.has(id))swings.delete(id);
+  for(const id of flights.keys())if(!shooting.has(id))flights.delete(id);
+ }
+ function arrows(g,now,herd,monster){
+  for(const {shot,start,dir,x,y} of flights.values()){
+   const [,id,,,ms]=shot;
+   const t=(now-start-160)/ms;
+   if(t<0||t>1)continue;
+   const row=id?herd?.find(m=>m[0]===id):null;
+   if(id?!row:!monster?.hp)continue;
+   const tx=id?row[2]:monster.x,ty=(id?row[3]:monster.y)-5;
+   arrowFlight(g,x,y,tx,ty,dir,t);
+  }
  }
  function draw(g,p,x,y,now){
   const dir=direction(p.dx,p.dy),mount=p.pet==='ม้า';
@@ -308,6 +409,10 @@ export function heroRenderer(make){
   }
   g.drawImage(tile,Math.round(x)-56,Math.round(y)-56);
  }
- function active(now){for(const {start,ms} of swings.values())if(now-start<4*ms)return true;return false}
- return {draw,sync,active,clear};
+ function active(now){
+  for(const {start,ms} of swings.values())if(now-start<4*ms)return true;
+  for(const {start,shot} of flights.values())if(now-start<160+shot[4])return true;
+  return false;
+ }
+ return {draw,arrows,sync,active,clear};
 }

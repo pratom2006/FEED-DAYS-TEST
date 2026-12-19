@@ -39,11 +39,12 @@ export function sender(){
         if(a.live){(out.hide??=[]).push(a.i);a.live=false}
         continue;
       }
-      if(!a.live||a.level!==p.level||a.pet!==p.pet||a.weapon!==p.weapon||a.look!==p.look||a.strike!==p.strike){
+      if(!a.live||a.level!==p.level||a.pet!==p.pet||a.weapon!==p.weapon||a.look!==p.look||a.strike!==p.strike||a.shot!==p.shot){
         const meta=[a.i,p.level,p.pet,p.weapon,p.look];
-        if(p.strike!==undefined)meta.push(p.strike);
+        if(p.shot)meta.push(p.strike??null,p.shot);
+        else if(p.strike!==undefined)meta.push(p.strike);
         (out.meta??=[]).push(meta);
-        a.level=p.level;a.pet=p.pet;a.weapon=p.weapon;a.look=p.look;a.strike=p.strike;
+        a.level=p.level;a.pet=p.pet;a.weapon=p.weapon;a.look=p.look;a.strike=p.strike;a.shot=p.shot;
       }
       const packed=p.packed??motion(p);
       if(!a.live||a.motion!==packed)(out.move??=[]).push(a.i,packed);

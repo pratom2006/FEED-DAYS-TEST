@@ -1,4 +1,6 @@
 import {verifyEconomy} from './verify-economy.mjs';
+import {makeGear} from './gear.mjs';
+const bows=process.argv.includes('--bows');
 import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
 const meadow=process.argv.includes('--meadow');
@@ -40,6 +42,10 @@ function host(path,count){
       db.create(name,{slot:0,name,gender:'ชาย'});
       const hero=db.load(name,0);
       if(meadow)hero.info=study(hero.info,'quake').info;
+      if(bows){
+        hero.bag.equipped.weapon={...makeGear(15,1),id:'training-bow-'+i};
+        db.save(hero);
+      }
       ids.push({...world.join(name,hero,'town'),pet:hero.team[0].id});
     }
   });
@@ -72,13 +78,13 @@ function api(port,path,token,body){
 }
 async function stage(n,seconds){
   const dir=mkdtempSync(join(tmpdir(),'feed-load-')),path=join(dir,'test.db');
-  const child=fork(new URL(import.meta.url),[path,String(n),...(meadow?['--meadow']:[])]);
+  const child=fork(new URL(import.meta.url),[path,String(n),...(meadow?['--meadow']:[]),...(bows?['--bows']:[])]);
   const done=once(child,'exit');
   try{
     const [{port,ids}]=await Promise.race([once(child,'message'),done.then(()=>{throw Error('host exited')})]);
     async function signal(cmd){const reply=once(child,'message');child.send(cmd);return (await reply)[0]}
     const times=[],errors={},counts=Array(n).fill(0);
-    let bytes=0,failed=0,attacks=0;let bossDefeated=false,areas=0;const seen=new Set(),visited=new Set();
+    let bytes=0,failed=0,attacks=0,releases=0;let bossDefeated=false,areas=0;const seen=new Set(),visited=new Set();
     const bots=ids.map(({id,token,pet},i)=>({id,token,pet,i,stream:receiver(),seq:0,bag:-1,social:-1,market:-1}));
     async function player(bot,until,measure){
       const {id,token,i,pet}=bot;
@@ -92,7 +98,7 @@ async function stage(n,seconds){
           const prey=bot.herd?.find(([id])=>Math.floor((id-1)/3)===pack);
           const dx=(meadow?prey?.[2]??center[0]:570)-(me?.x??425);
           const dy=(meadow?prey?.[3]??center[1]:330)-(me?.y??310);
-          const near=Math.hypot(dx,dy)<65;
+          const near=Math.hypot(dx,dy)<(bows&&prey?212:65);
           const angle=i+seq/16;
           const cmd={token,seq,travel:bot.field?undefined:meadow?'meadow':'field',target:near?prey?.[0]:undefined,
             x:near?Math.cos(angle)*.25:dx/Math.max(150,Math.hypot(dx,dy)),y:near?Math.sin(angle)*.25:dy/Math.max(150,Math.hypot(dx,dy)),
@@ -115,6 +121,10 @@ async function stage(n,seconds){
           }
           if(!bot.me||s.self!==id||(split&&!r.data.ok))throw Error('invalid state');
           bot.bag=s.bagVersion;bot.social=s.social?.rev??bot.social;bot.market=s.market?.revision??bot.market;
+          if(bows&&bot.field&&bot.me.weapon!=='bow')throw Error('Missing bow');
+          if(measure&&bot.me.shot?.[5]&&bot.me.shot[0]!==bot.lastShot){
+            releases++;bot.lastShot=bot.me.shot[0];
+          }
           if(measure){
             counts[i]++;bytes+=(r?.bytes??0)+v.bytes;attacks+=Number(near);
             times.push(performance.now()-start);
@@ -140,8 +150,8 @@ async function stage(n,seconds){
     check.close();
     const economy=verifyEconomy(path);
     const minHz=round(Math.min(...counts)/duration);
-    const pass=(!meadow||(visited.size===n&&seen.size===37&&kills>0))&&healthy&&!failed&&minHz>=8&&pct(.95)<=100&&server.corePct<90&&server.loopP99ms<50;
-    return {economy,bossDefeated,areas,rewardBatchesIncludingWarmup:kills,map:meadow?'meadow':'field',playersEntered:visited.size,monstersSeen:seen.size,mode:legacy?'legacy':split?'delta':'sync',n,seconds:round(duration),cycles:times.length,failed,errors,attacks,minHz,p50:pct(.5),p95:pct(.95),p99:pct(.99),
+    const pass=(!bows||releases>0)&&(!meadow||(visited.size===n&&seen.size===37&&kills>0))&&healthy&&!failed&&minHz>=8&&pct(.95)<=100&&server.corePct<90&&server.loopP99ms<50;
+    return {economy,...(bows?{bows:n,observedReleases:releases}:{}),bossDefeated,areas,rewardBatchesIncludingWarmup:kills,map:meadow?'meadow':'field',playersEntered:visited.size,monstersSeen:seen.size,mode:legacy?'legacy':split?'delta':'sync',n,seconds:round(duration),cycles:times.length,failed,errors,attacks,minHz,p50:pct(.5),p95:pct(.95),p99:pct(.99),
       bytesPerCycle:round(bytes/times.length),outboundMbps:round(bytes*8/1e6/duration),server,clients,healthy,pass};
   }finally{
     child.kill();await done;rmSync(dir,{recursive:true,force:true});

@@ -103,3 +103,58 @@ test('spear hands stay aligned on the shaft and the tip extends, then retracts i
   assert.ok(reach[3]>reach[2]+10&&reach[3]>reach[4]+4);
  }
 });
+
+test('bow string stays taut and the nock follows the pulling hand through all eight directions',async()=>{
+ const {bowPose}=await import('./public/hero.js');
+ for(let d=0;d<8;d++)for(const step of [-1,0,1]){
+  const poses=[1,2,3,4].map(i=>bowPose(d,i,step));
+  assert.ok(poses[1].draw>poses[0].draw&&poses[1].draw>poses[2].draw);
+  assert.equal(poses[2].angle,d*Math.PI/4);
+  for(const {half,draw,bend} of poses)assert.ok(Math.abs(Math.hypot(half,draw-bend)-23)<1e-8);
+  for(const {angle,right,left,tip,draw} of poses.slice(0,2)){
+   const close=(a,b)=>Math.abs(a-b)<1e-8;
+   for(const [i,unit] of [Math.cos(angle),Math.sin(angle)].entries()){
+    assert.ok(close(right[i],left[i]-draw*unit));
+    assert.ok(close(tip[i]-right[i],23*unit));
+   }
+  }
+ }
+});
+
+test('bow release tracks the mob across snapshots, survives weapon swap and stops on impact',()=>{
+ const r=heroRenderer(()=>null);
+ const p={id:'a',weapon:'bow',dx:1,dy:0,x:50,y:87,attacking:true,shot:[1,2,50,87,240]};
+ const lines=[];
+ const ctx=new Proxy({translate:(x,y)=>lines.push([x,y])},{get:(o,k)=>o[k]??(()=>{})});
+ const shoot=(time,x)=>r.arrows(ctx,time,[[1,0,30,60],[2,0,x,87]],null);
+ r.sync([p],0);shoot(159,290);
+ assert.equal(lines.length,0);
+ p.shot=[1,2,60,87,240,1,0];
+ r.sync([p],180);shoot(180,290);
+ assert.ok(lines[0][0]>90&&lines[0][0]<120);
+ r.sync([{...p,weapon:'sword',attacking:false,x:10}],240);
+ assert.ok(r.active(399));shoot(400,300);
+ assert.deepEqual(lines[1],[300,82]);
+ assert.equal(r.active(401),false);
+ r.sync([{...p,shot:undefined,attacking:false}],401);
+ shoot(401,300);
+ assert.equal(lines.length,2);
+ // Joining the area after release must skip the draw. Hiding the actor ends flight.
+ r.sync([p],500);shoot(505,290);assert.equal(lines.length,3);
+ r.sync([],510);shoot(520,290);assert.equal(lines.length,3);
+ assert.ok(!r.active(520));
+});
+
+test('bow motion uses four 80ms frames and shots can finish before recovery',()=>{
+ let n=0;
+ const r=heroRenderer(()=>({id:++n,getContext:()=>new Proxy({},{get:()=>()=>{}})}));
+ const p={id:'a',weapon:'bow',dx:0,dy:1,attacking:true,shot:[1,0,0,0,80]};
+ r.sync([p],0);
+ const ids=[];
+ for(const t of [0,79,80,160,240,319,320]){
+  if(t===240)r.sync([{...p,shot:undefined}],t);
+  r.draw({drawImage(tile){ids.push(tile.id)}},p,0,0,t);
+ }
+ assert.deepEqual(ids,[1,1,2,3,4,4,5]);
+ assert.ok(!r.active(320));
+});

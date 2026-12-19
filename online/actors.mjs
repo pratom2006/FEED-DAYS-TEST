@@ -13,11 +13,12 @@ export function actorViews(players){
       const moving=!!(q.vx||q.vy),attacking=now<q.swingUntil;
       const pet=q.active?.name??null,weapon=q.bag.equipped?.weapon?.weapon??'none';
       const strike=weapon==='dual'?(q.strike??0):undefined;
-      // Aim the thrust independently of the movement vector for both local and remote views.
-      const {dx,dy}=attacking&&weapon==='spear'&&q.spearAim?.until>now?q.spearAim:q;
+      // Only the immutable presentation tuple goes on the wire. No damage or private gear.
+      const shot=q.pendingShot?.view;
+      const {dx,dy}=attacking&&weapon===q.attackAim?.weapon&&q.attackAim.until>now?q.attackAim:q;
       const look=appearance(q.gender,q.bag.equipped);
       if(!delta){
-        list.push({id:q.id,name:q.name,level:q.info.level,pet,weapon,look,strike,
+        list.push({id:q.id,name:q.name,level:q.info.level,pet,weapon,look,strike,shot,
           x:q.x,y:q.y,dx,dy,moving,attacking});
         continue;
       }
@@ -27,7 +28,7 @@ export function actorViews(players){
            x:NaN,y:0,dx:0,dy:0,moving:false,attacking:false,packed:0};
         cache.set(q,a);
       }
-      a.level=q.info.level;a.pet=pet;a.weapon=weapon;a.look=look;a.strike=strike;
+      a.level=q.info.level;a.pet=pet;a.weapon=weapon;a.look=look;a.strike=strike;a.shot=shot;
       if(a.x!==q.x||a.y!==q.y||a.dx!==dx||a.dy!==dy||
          a.moving!==moving||a.attacking!==attacking){
         a.x=q.x;a.y=q.y;a.dx=dx;a.dy=dy;
