@@ -1,22 +1,26 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 2.9</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 3.0</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
 <input id="login" placeholder="ID ผู้เล่น" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="username">
 <input type="password" id="pass" required minlength="8" maxlength="128" placeholder="รหัสทดสอบ" autocomplete="off">
 <button value="login">เข้าสู่ระบบ</button><button value="register" class="quiet">สมัครบัญชี</button></form>
 <p class="muted" id="hint">ID อังกฤษ ตัวเลข หรือ _ 3–24 ตัว · รหัส 8–128 ตัว ใช้รหัสสำหรับทดสอบเท่านั้น</p>
 <div id="heroes" hidden><div id="grid"></div>
 <form id="make" hidden><input id="hero" required maxlength="18" placeholder="ชื่อตัวละคร"><select id="gender"><option>หญิง</option><option>ชาย</option></select><button>สร้างตัวละคร</button></form>
-<button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></section><section id="game" hidden><div id="play"><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span><label class="rate">FPS <select id="fps" aria-label="อัตราเฟรมเป้าหมาย"><option value="30">30 · ประหยัด</option><option value="45">45 · สมดุล</option><option value="60">60 · ลื่นไหล</option></select></label></div>
+<button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></section><section id="game" hidden><div id="play">
+<div id="socialHud"><button id="socialKey" aria-label="แชตและเพื่อน"><svg viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10H11l-6 5v-5H3V6q0-2 2-2ZM8 9h8m-8 3h5"/></svg>แชต<span id="chatBadge" hidden></span></button>
+<button id="inviteAlert" hidden></button><button id="partyHud" hidden aria-label="ดูปาร์ตี้"></button></div><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span><label class="rate">FPS <select id="fps" aria-label="อัตราเฟรมเป้าหมาย"><option value="30">30 · ประหยัด</option><option value="45">45 · สมดุล</option><option value="60">60 · ลื่นไหล</option></select></label></div>
 <div id="bossPanel" hidden><strong id="bossName"></strong><progress id="bossHealth" aria-label="พลังชีวิตบอส"></progress><span id="bossInfo"></span></div><div class="arena"><div class="movePad"><div id="stick" aria-label="จอยเดิน"><i></i></div><span>เดิน</span></div><div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div class="fightPad"><div id="hotbar" aria-label="สกิลใช้งาน"></div><button id="attack" aria-label="โจมตี กดค้างเพื่อโจมตีต่อเนื่อง">โจมตี</button></div></div><div class="feedback"><div id="tracking" hidden><span id="focusName"></span><button id="nearest">ปลดล็อก</button></div><div id="notice" role="status"></div></div><div class="controls"><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="meadow">ทุ่งแสงจันทร์</button><button id="weapon">อุปกรณ์</button><button id="menuJump">เมนู</button><button id="exit" class="quiet">ออก</button></div></div></div><div id="menus"><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
-<details hidden id="socialPanel"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
-<div id="socialNote" role="status"></div>
+<details hidden id="socialPanel" data-page="messages"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
+<nav id="socialTabs"><button data-to="messages">แชต</button><button data-to="nearby">ในแผนที่</button><button data-to="friends">เพื่อน</button><button data-to="group">ปาร์ตี้</button></nav>
 <div id="socialRequests" class="bagTools"></div>
-<div id="chatLog" role="log"></div>
-<div class="bagTools"><strong id="audience"></strong><button id="mapChat">กลับแชตแผนที่</button></div>
+<section id="messages">
+<div id="chatLog" role="log" aria-label="ข้อความล่าสุด"></div>
+<div class="bagTools"><button id="mapChat">แผนที่</button><button id="partyChat">ปาร์ตี้</button><strong id="audience"></strong></div>
 <div class="bagTools"><input id="chatText" maxlength="160" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" autocomplete="off"><button id="chatSend">ส่ง</button></div>
-<div id="partyTools" class="bagTools"></div>
-<details><summary id="friendsTitle">เพื่อน</summary><div id="friendsList"></div></details>
-<details><summary>ผู้เล่นในแผนที่ · เลือกคนเพื่อกระซิบหรือเชิญ</summary><div id="localList"></div></details>
-</details>
+</section>
+<section id="group"><div id="partyTools" class="bagTools"></div><div id="partyMembers"></div><p class="muted">หัวหน้าชวนได้จากแท็บเพื่อนหรือในแผนที่ สมาชิกที่อยู่ใกล้มอนสเตอร์จะแชร์ EXP กัน</p></section>
+<section id="friends"><strong id="friendsTitle">เพื่อน</strong><div id="friendsList"></div></section>
+<section id="nearby"><p class="muted">แตะกระซิบเพื่อส่งข้อความส่วนตัว</p><div id="localList"></div></section>
+<div id="socialNote" role="status"></div></details>
 <details hidden id="exchange"><summary>ตลาดกลาง · ฝากขายออฟไลน์</summary>
 <div id="exNotice" role="status"></div><p id="exGold"></p>
 <details id="exOwn"><summary id="exCount">สินค้าของฉันและเงินรอรับ</summary>

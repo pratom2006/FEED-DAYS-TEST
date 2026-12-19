@@ -511,3 +511,29 @@ test('town selection cannot reuse a previous item price or sell after leaving to
  ui.sell.onclick();
  assert.equal(run('order'),null);
 });
+
+test('drafts stay with their original chat, stale parties never fall back to public chat',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const run=s=>vm.runInNewContext(s,ctx);
+ run("token='local';socialData={friends:[],party:{id:'first'}}");
+ ui.chatText.value='map draft';
+ ui.partyChat.onclick();
+ assert.equal(ui.chatText.value,'');
+ ui.chatText.value='team draft';
+ run("switchChat({id:'friend',name:'Bob'})");
+ assert.equal(ui.chatText.value,'');
+ ui.chatText.value='private draft';
+ ui.mapChat.onclick();
+ assert.equal(ui.chatText.value,'map draft');
+ ui.partyChat.onclick();
+ assert.equal(ui.chatText.value,'team draft');
+ run("socialData.party={id:'second'};targetChat(recipient)");
+ assert.ok(ui.chatSend.disabled);
+ ui.chatSend.onclick();
+ assert.equal(run('socialOrder'),null);
+ ui.partyChat.onclick();
+ assert.equal(ui.chatText.value,'');
+ run("switchChat({id:'friend',name:'Bob'})");
+ assert.equal(ui.chatText.value,'private draft');
+});

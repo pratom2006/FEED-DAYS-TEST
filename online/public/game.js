@@ -1004,20 +1004,82 @@ function renderTeam(team){
 }
 
 let socialData=null,socialOrder=null,recipient=null,socialKey='',unread=0,lastChat='';
+const placeName=id=>({town:'เมือง',field:'ลานฝึก',meadow:'ทุ่งแสงจันทร์'}[id]||'แผนที่');
+let socialPage='messages',partyChannel=null,partyKey='',chatDrafts=new Map(),chatPause=null;
+function socialTab(page){
+ socialPage=page;
+ $('socialPanel').dataset.page=page;
+ for(const b of $('socialTabs').children)b.setAttribute('aria-pressed',String(b.dataset.to===page));
+ socialKey='';
+ if(snapshot&&$('socialPanel').open)renderSocial(snapshot);
+}
+function mountSocial(){
+ for(const b of $('socialTabs').children)b.onclick=()=>socialTab(b.dataset.to);
+ $('inviteAlert').onclick=()=>{reset();desktop.show('socialPanel');socialTab(socialData?.invite?'group':'friends')};
+ $('partyHud').onclick=()=>{reset();desktop.show('socialPanel');socialTab('group')};
+}
+function drawParty(s,d){
+ const key=JSON.stringify([s.partyVitals,d.party?.leader,d.party?.id]);
+ if(key===partyKey)return;
+ partyKey=key;
+ const hud=$('partyHud'),members=$('partyMembers');
+ hud.replaceChildren();members.replaceChildren();
+ hud.hidden=true;
+ if(!d.party)return;
+ for(const p of d.party.members){
+   const v=s.partyVitals?.find(x=>x.id===p.id);
+   if(!v)continue;
+   const row=document.createElement('span');
+   row.className='partyLine';
+   const name=document.createElement('b'),hp=document.createElement('span'),detail=document.createElement('small');
+   name.textContent=(d.party.leader===p.id?'★ ':'')+p.name;
+   hp.textContent=v.hp+'/'+v.maxHP;
+   detail.textContent='Lv. '+v.level+' · '+placeName(v.map);
+   row.style.setProperty('--life',Math.max(0,Math.min(100,100*v.hp/v.maxHP))+'%');
+   if(v.hp*3<v.maxHP)row.classList.add('low');
+   row.append(name,hp,detail);
+   members.append(row);
+   if(p.id!==s.self){hud.hidden=false;hud.append(row.cloneNode(true))}
+ }
+}
+function channelKey(){
+ return recipient?'to/'+recipient.id:partyChannel?'party/'+partyChannel:'map';
+}
+function switchChat(person,group=null){
+ const input=$('chatText');
+ const prev=channelKey();
+ if(input.value)chatDrafts.set(prev,input.value);else chatDrafts.delete(prev);
+ recipient=person;partyChannel=group;
+ input.value=chatDrafts.get(channelKey())||'';
+ if(desktop)socialTab('messages');
+ targetChat(person);
+}
 const personName=p=>p.name+' · '+p.id.slice(0,6);
 function socialSend(type,args={}){
  if(socialOrder||!token)return false;
  socialOrder={type,...args};return true;
 }
 function targetChat(person){
- recipient=person;
- $('audience').textContent=person?'กระซิบถึง '+personName(person):'ทุกคนในแผนที่';
- $('mapChat').hidden=!person;
+ const stale=partyChannel&&partyChannel!==socialData?.party?.id;
+ const offline=person&&socialData?.friends.some(f=>f.id===person.id&&!f.online);
+ $('audience').textContent=person?'กระซิบถึง '+personName(person)+(offline?' · ออฟไลน์':''):
+   partyChannel?(stale?'ปาร์ตี้เปลี่ยนแล้ว · เลือกช่องใหม่':'เฉพาะปาร์ตี้'):placeName(snapshot?.world.map);
+ $('mapChat').setAttribute('aria-pressed',String(!person&&!partyChannel));
+ $('partyChat').setAttribute('aria-pressed',String(!!partyChannel&&!stale));
+ $('partyChat').disabled=!socialData?.party;
+ $('chatSend').disabled=!!(stale||offline||chatPause);
 }
-$('mapChat').onclick=()=>targetChat(null);
+$('mapChat').onclick=()=>switchChat(null);
+$('partyChat').onclick=()=>{if(socialData?.party)switchChat(null,socialData.party.id)};
 $('chatSend').onclick=()=>{
  const text=$('chatText').value.trim();
- if(text&&socialSend(recipient?'whisper':'map',{peer:recipient?.id,text}))$('chatText').value='';
+ if(!text||$('chatSend').disabled)return;
+ const type=recipient?'whisper':partyChannel?'party':'map';
+ if(socialSend(type,{peer:recipient?.id,group:partyChannel??undefined,text})){
+   chatDrafts.delete(channelKey());$('chatText').value='';
+   $('chatSend').disabled=true;
+   chatPause=setTimeout(()=>{chatPause=null;targetChat(recipient)},900);
+ }
 };
 $('chatText').onkeydown=e=>{
  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('chatSend').onclick()}
@@ -1028,19 +1090,23 @@ function renderSocial(s){
  const d=socialData;
  if(!d)return;
  if(panel.hidden)panel.hidden=false;
+ if(desktop)drawParty(s,d);
  if($('socialNote').textContent!==s.notice)$('socialNote').textContent=s.notice;
  const peers=panel.open?(s.roster??s.players).filter(q=>q.id!==s.self):[];
  const key=[d.rev,panel.open,s.world.map,...peers.map(q=>q.id)].join('/');
  if(socialKey===key)return;
  socialKey=key;
- const tail=d.chat.at(-1);
- if(tail){
-   const stamp=tail.from.id+'/'+tail.at;
-   if(lastChat!==stamp&&tail.from.id!==s.self)unread++;
-   lastChat=stamp;
- }
- if(panel.open)unread=0;
+ const stamp=m=>m.from.id+'/'+m.at;
+ const previous=d.chat.findIndex(m=>stamp(m)===lastChat);
+ for(const m of d.chat.slice(previous+1))if(m.from.id!==s.self)unread++;
+ if(d.chat.length)lastChat=stamp(d.chat.at(-1));
+ const catchUp=unread>0&&panel.open&&socialPage==='messages';
+ if(catchUp)unread=0;
  const count=d.requests.length+Number(!!d.invite);
+ $('chatBadge').hidden=!unread;
+ $('chatBadge').textContent=String(unread);
+ $('inviteAlert').hidden=!count;
+ $('inviteAlert').textContent='คำเชิญ '+count;
  $('socialTitle').textContent='แชต · เพื่อน · ปาร์ตี้'+(count?' · คำเชิญ '+count:'')+(unread?' · มีข้อความใหม่':'');
  if(!panel.open)return;
  targetChat(recipient);
@@ -1055,13 +1121,17 @@ function renderSocial(s){
  for(const el of [requests,party,log,$('friendsList'),$('localList')])el.replaceChildren();
  for(const m of d.chat){
    const row=document.createElement('p');
-   if(m.to)row.className='private';
+   if(m.to)row.className='private';else if(m.party)row.className='groupMsg';
    const channel=m.to?(m.from.id===s.self?'กระซิบถึง '+personName(m.to):'กระซิบจาก '+personName(m.from)):
-     (m.map==='town'?'เมือง':'ลานฝึก')+' · '+personName(m.from);
+     (m.party?'ปาร์ตี้':placeName(m.map))+' · '+personName(m.from);
    row.textContent=channel+' › '+m.text;
+   if(desktop&&m.to){
+     const person=m.from.id===s.self?m.to:m.from;
+     button(row,m.from.id===s.self?'กระซิบ':'ตอบ',()=>{switchChat(person);$('chatText').focus()});
+   }
    log.appendChild(row);
  }
- log.scrollTop=nearBottom||log.children.length===1?log.scrollHeight:previousTop;
+ log.scrollTop=nearBottom||log.children.length===1||catchUp?log.scrollHeight:previousTop;
  if(!d.chat.length)log.textContent='ยังไม่มีข้อความ';
  for(const r of d.requests){
    line(requests,personName(r.from)+' ขอเป็นเพื่อน');
@@ -1080,7 +1150,7 @@ function renderSocial(s){
    const el=document.createElement('div');el.className='bagTools';host.appendChild(el);
    line(el,personName(q)+(friend?(online?' · ออนไลน์':' · ออฟไลน์'):''));
    if(online){
-     button(el,'กระซิบ',()=>{targetChat(q);$('chatText').focus()});
+     button(el,'กระซิบ',()=>{switchChat(q);$('chatText').focus()});
      if(d.party?.leader===s.self&&!d.party.members.some(x=>x.id===q.id))
        button(el,'เชิญเข้าปาร์ตี้',()=>socialSend('invite',{peer:q.id}));
    }
@@ -1090,6 +1160,7 @@ function renderSocial(s){
    else if(!d.friends.some(x=>x.id===q.id))button(el,'เพิ่มเพื่อน',()=>socialSend('friend',{peer:q.id}));
  }
  $('friendsTitle').textContent='เพื่อนออนไลน์ '+d.friends.filter(x=>x.online).length+'/'+d.friends.length;
+ if(!d.friends.length)$('friendsList').textContent='เพิ่มเพื่อนจากแท็บในแผนที่';
  for(const q of d.friends)row($('friendsList'),q,true,q.online);
  for(const q of peers)row($('localList'),q,false,true);
  if(!peers.length)$('localList').textContent='ยังไม่มีผู้เล่นคนอื่นในแผนที่';
@@ -1265,6 +1336,12 @@ function exit(send=true){
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
  socialData=socialOrder=recipient=null;socialKey=lastChat='';unread=0;
+ partyKey='';partyChannel=null;chatDrafts.clear();clearTimeout(chatPause);chatPause=null;
+ if(desktop){
+   $('chatBadge').hidden=$('partyHud').hidden=$('inviteAlert').hidden=true;
+   $('partyHud').replaceChildren();$('partyMembers').replaceChildren();
+   socialTab('messages');
+ }
  $('socialPanel').open=false;$('socialPanel').hidden=true;$('chatText').value='';
  for(const id of ['chatLog','friendsList','localList','partyTools','socialRequests','audience','socialNote'])$(id).replaceChildren();
  exchangeData=null;exKey='';exPage=0;$('exchange').open=$('exOwn').open=false;
@@ -1577,7 +1654,7 @@ function mountWindows(){
  gearBox.prepend($('characterTabs'));
  gearBox.append($('panel'));
  gearBox.querySelector('#removeGear').onclick=()=>{if(worn)$('equip').click()};
- townMount();
+ mountSocial();townMount();
  $('menus').prepend(document.querySelector('.rate'),$('exit'));
  $('bagPanel').append(document.querySelector('.lootbar'));
  $('vitals').prepend($('who'));
@@ -1590,7 +1667,8 @@ function mountWindows(){
   ['spellbook','สกิล','M12 7Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 2v13'],
   ['menus','เมนู','M4 6h16M4 12h16M4 18h16'],
   ['workshop','ร้านช่าง',''],
-  ['townHub','ตลาดและคลัง','']
+  ['townHub','ตลาดและคลัง',''],
+  ['socialPanel','แชตและเพื่อน','']
  ];
  function front(w){for(const {box} of windows.values())box.style.zIndex=box===w?9:Math.max(3,+box.style.zIndex-1)}
  function place(w,x,y){
@@ -1614,9 +1692,9 @@ function mountWindows(){
  function toggle(id){reset();windows.get(id).box.hidden?show(id):hide(id)}
  function closeAll(){for(const id of windows.keys())hide(id)}
  entries.forEach(([id,title,path],i)=>{
-   const node=id==='outfit'?gearBox:$(id),box=document.createElement('aside'),key=id==='menus'?$('menuJump'):id==='workshop'?$('smith'):id==='townHub'?$('townButton'):document.createElement('button');
-   if(id!=='workshop'&&id!=='townHub')key.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+title;
-   key.setAttribute('aria-controls',id);key.onclick=()=>toggle(id);if(id!=='workshop'&&id!=='townHub')dock.append(key);
+   const node=id==='outfit'?gearBox:$(id),box=document.createElement('aside'),key=({menus:$('menuJump'),workshop:$('smith'),townHub:$('townButton'),socialPanel:$('socialKey')})[id]??document.createElement('button');
+   if(!['workshop','townHub','socialPanel'].includes(id))key.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+title;
+   key.setAttribute('aria-controls',id);key.onclick=()=>toggle(id);if(!['workshop','townHub','socialPanel'].includes(id))dock.append(key);
    box.dataset.window=id;box.className='float';box.setAttribute('aria-label',title);
    box.innerHTML='<div class="handle"><strong>'+title+'</strong><button aria-label="ปิด'+title+'">×</button></div><div class="sheet"></div>';
    box.lastChild.append(node);$('game').append(box);
@@ -1625,6 +1703,13 @@ function mountWindows(){
      if(!box.hidden&&box.offsetTop+box.offsetHeight>innerHeight)place(box,box.offsetLeft,box.offsetTop);
    }).observe(box);
    box.style.left=(i===1?'min(51vw, calc(100vw - 438px))':(i%2?51:6+i*3)+'vw');box.style.top=(i<2?14:14+i*3)+'dvh';
+   if(id==='socialPanel'){
+     box.style.top='15dvh';box.style.left='max(4px,min(24vw,calc(100vw - 690px)))';
+     key.onclick=()=>{
+       if(node.open&&unread){front(box);socialTab('messages');return}
+       toggle(id);if(node.open)socialTab(unread?'messages':socialPage);
+     };
+   }
    if(id==='townHub'){box.style.top='10dvh';box.style.left='min(49vw, calc(100vw - 474px))';key.onclick=()=>townPage(townView)}
    if(id==='workshop'){box.style.top='14dvh';box.style.left='min(51vw, calc(100vw - 440px))'}
    if(id==='spellbook'){box.style.left='max(6px, min(24vw, calc(100vw - 700px)))';box.style.top='12dvh'}

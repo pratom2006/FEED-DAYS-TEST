@@ -521,3 +521,57 @@ body:has(#game:not([hidden])){overflow:hidden}
 #townHub #sell:disabled{color:#fff0d7}
 #townHub :is(#exQuery,#exTier){flex:1;min-width:110px}
 #townHub #townNav button:focus-visible{outline:2px solid #ffdfa9}
+
+/* 3.0 · Chat and party */
+#socialHud{position:absolute;left:var(--pad);top:136px;display:flex;flex-wrap:wrap;align-items:center;width:clamp(158px,20vw,225px);gap:6px;z-index:1;pointer-events:none}
+#socialHud button{pointer-events:auto;background:#102c38e6;border:var(--edge);color:#ecfffa;display:flex;align-items:center;gap:5px;padding:7px 9px;font-size:13px;min-height:42px;border-radius:15px}
+#socialHud svg{width:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#socialHud #socialKey[aria-expanded=true]{background:#aeedd6;color:#173f3b}
+#socialHud #inviteAlert,#chatBadge{background:#ffcf89;color:#412e1d;font-weight:bold}
+#chatBadge{padding:1px 5px;border-radius:10px;font-size:11px}
+#socialHud #partyHud{width:100%;display:grid;min-height:0;padding:6px 9px;gap:4px;overflow:auto;max-height:max(50px,calc(100dvh - 365px));overscroll-behavior:contain}
+.partyLine{display:grid;gap:1px 6px;grid-template-columns:minmax(0,1fr) auto;position:relative;padding:2px 0 7px;font-size:12px;text-align:left;line-height:1.3;--tone:#79ebbc}
+.partyLine b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.partyLine small{grid-column:1/-1;color:#bfdbdf}
+.partyLine.low{--tone:#ff8f88}
+.partyLine:after{content:"";position:absolute;bottom:0;left:0;width:100%;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--tone) var(--life),#081e29 var(--life))}
+#partyMembers{display:grid;gap:10px}
+#partyMembers .partyLine{font-size:14px}
+.float[data-window=socialPanel]{width:min(385px,calc(100vw - 12px));background:linear-gradient(145deg,#1d454afa,#0c2630fc);border-color:#b0f7df7a}
+.sheet #socialPanel{padding:0;margin:0;border:none;background:none}
+#socialPanel #socialTitle{padding:0 0 9px;font-size:13px;pointer-events:none}
+#socialTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:9px}
+#socialPanel button{border-radius:12px;min-height:42px;font-size:13px;padding:6px 9px;background:#1b424b;border:1px solid #8de0c635}
+#socialPanel button[aria-pressed=true],#socialPanel #chatSend:enabled{background:#b1efd8;color:#113935;font-weight:700}
+#socialPanel:not([data-page=messages]) #messages,#socialPanel:not([data-page=nearby]) #nearby,#socialPanel:not([data-page=friends]) #friends,#socialPanel:not([data-page=group]) #group{display:none}
+#socialPanel #chatLog{min-height:130px;max-height:clamp(140px,34dvh,320px);background:#0c2731;padding:10px;font-size:14px;white-space:pre-wrap}
+#chatLog p{margin:0 0 7px;line-height:1.6}
+#chatLog .groupMsg{color:#95f3cb}
+#socialPanel #chatLog button{min-height:32px;margin-left:5px;padding:2px 8px;color:#ffdcaa}
+#socialPanel #socialRequests:not(:empty){background:#463c34;color:#ffe0ac;border-radius:14px;padding:9px}
+#socialPanel .bagTools>span,#audience{flex-basis:100%;overflow-wrap:anywhere}
+#socialPanel :is(#friendsList,#localList) .bagTools{padding:9px;border-radius:13px;background:#0f3039}
+#socialPanel :is(#friendsList,#localList){max-height:42dvh}
+#socialPanel #chatText{background:#102e37;border-color:#75d9be6b;min-height:44px}
+#socialNote,#audience{font-size:12px;line-height:1.55}
+@media(max-height:540px) and (orientation:landscape){
+ #socialHud{top:108px;gap:3px}
+ #socialHud #partyHud{max-height:max(36px,calc(100dvh - 282px))}
+ #partyHud small{display:none}
+ #socialHud button{min-height:36px;padding:5px;font-size:12px}
+ #socialHud #socialKey svg{width:16px}
+}
+@media(orientation:portrait){
+ #socialHud{top:clamp(158px,27dvh,232px);width:158px}
+ #socialHud #partyHud{max-height:90px}
+ #partyHud small{display:none}
+}
+#socialHud #inviteAlert{padding-inline:6px}
+#socialHud #socialKey{padding-inline:6px}
+#socialPanel #socialRequests:empty{display:none}
+#socialPanel #chatSend:disabled{opacity:.58}
+@media(max-height:400px) and (orientation:landscape){
+ #socialHud{width:167px;top:105px}
+ #socialHud #partyHud{max-height:calc(100dvh - 270px)}
+ #socialHud #socialKey svg{display:none}
+}

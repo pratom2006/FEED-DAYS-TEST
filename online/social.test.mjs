@@ -111,3 +111,35 @@ test('stale party invitations are rejected after leader departure or timeout',()
  for(let i=0;i<3;i++){step(10000);read(a);read(b)}
  assert.equal(read(b).invite,null);
 });
+
+test('party vitals and party messages follow membership across maps, never nearby strangers',()=>{
+ const {enter,send,state,invite,read,step}=setup();
+ const a=enter(0),b=enter(1,'town'),other=enter(2);
+ send(a,'create');invite(a,b);
+ const group=read(a).party.id;
+ send(a,'party',null,{group,text:'เฉพาะทีม'});
+ assert.equal(read(b).chat[0].text,'เฉพาะทีม');
+ assert.equal(read(other).chat.length,0);
+ assert.equal(state(other).partyVitals,null);
+ assert.deepEqual(state(a).partyVitals[1],{id:b.id,map:'town',level:1,hp:100,maxHP:100});
+ send(b,'leave');step(1000);
+ send(a,'party',null,{group,text:'หลังออก'});
+ assert.equal(read(b).chat.length,1);
+ assert.equal(state(b).partyVitals,null);
+ assert.equal(state(a).partyVitals.length,1);
+ send(b,'create');send(b,'party',null,{group,text:'stale'});
+ send(other,'party',null,{group,text:'invalid'});
+ assert.equal(read(a).chat.length,2);
+ assert.equal(read(b).chat.length,1);
+});
+test('party damage updates independently of chat revisions',()=>{
+ const {enter,send,invite,state,read,kill,w}=setup();
+ const a=enter(0),b=enter(1);
+ send(a,'create');invite(a,b);
+ const rev=read(b).rev;
+ kill(a);
+ const s=w.state(b.token,Date.now(),null,null,new URLSearchParams({social:rev}));
+ assert.equal(s.social,undefined);
+ assert.ok(s.partyVitals[0].hp<100);
+ assert.equal(s.partyVitals[0].hp,state(a).progress.hp);
+});
