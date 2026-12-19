@@ -1,3 +1,4 @@
+import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {receiver} from './public/wire.js';
@@ -29,7 +30,7 @@ function screen(saved,root='public'){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...fresh(),gold:40}});
- const ctx=vm.createContext({derived,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn){timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -41,7 +42,7 @@ function screen(saved,root='public'){
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats)[.]js';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero)[.]js';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);

@@ -1,0 +1,169 @@
+// Shared appearance bits. No item IDs or inventory data leave the server.
+export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
+export function appearance(gender,equipment){
+ let mask=gender==='หญิง'?1:0;
+ if(equipment)for(let i=0;i<slots.length;i++)if(equipment[slots[i]])mask|=2<<i;
+ return mask;
+}
+export function direction(dx,dy){
+ return dx||dy?(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8:2;
+}
+// Anchor at hips. +Y is south. Both feet and hands follow the same stride.
+export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
+ const a=dir*Math.PI/4,dx=Math.round(Math.cos(a)*100)/100,dy=Math.round(Math.sin(a)*100)/100;
+ const back=dy<0,profile=dy===0,girl=look&1,cap=look&2,armor=look&4;
+ const step=mounted?0:[0,1,0,-1,0][walk],lift=mounted?0:[0,0,1,0,-1][walk];
+ const bob=lift?-1.7:0,lean=attack>=3?2:0;
+ const ink='#302634',skin='#ffd3aa',hair=girl?'#693d40':'#413145',shine=girl?'#ab6050':'#715164';
+ const leather='#955139',trim='#ffc86a',cloth=armor?'#884b37':'#fff9df',jade='#218580';
+ function fill(color,w=1.25,edge=ink){
+  g.fillStyle=color;g.fill();if(w){g.lineWidth=w;g.strokeStyle=edge;g.stroke()}
+ }
+ function oval(x,y,w,h,c,b=1.25,r=0){
+  g.beginPath();g.ellipse(x,y,w,h,r,0,Math.PI*2);fill(c,b);
+ }
+ function shape(path,c,w=1.25){g.beginPath();path();g.closePath();fill(c,w)}
+ function line(x,y,u,v,w,c){
+  g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=c;g.lineWidth=w;g.stroke();
+ }
+ function limb(x,y,u,v,w,c){line(x,y,u,v,w+2,ink);line(x,y,u,v,w,c)}
+ function poly(c,...p){shape(()=>{g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1])},c)}
+ g.save();g.lineJoin=g.lineCap='round';
+ const side=profile?.36:Math.abs(dx)>.5?.76:1;
+ function leg(s){
+  const k=s*step,hip=s*4*side,x=hip+dx*k*6+(mounted?s*5:0),y=(mounted?8:13)+dy*k*3.2-Math.max(0,s*lift)*3;
+  limb(hip,2,x,y-2,5.1,skin);
+  limb(hip,1,x*.76,y*.5,6,look&16?'#53735e':'#394358');
+  if(look&32)limb(x,y-5,x,y,5.3,leather);
+  oval(x+dx*1.2,y,3.6+Math.abs(dx),2.3,look&32?leather:'#664039');
+  line(x-1,y-1,x+1,y-1,1,look&32?trim:skin);
+ }
+ leg(dx>=0?-1:1);leg(dx>=0?1:-1);
+ g.translate(dx*lean,bob+dy*lean*.5);
+ function cloak(){
+  if(look&256){
+   poly('#21556a',-7,-11,7,-11,11-dx*5,7,1-dx*5,10,-11-dx*5,7);
+   line(-9-dx*5,6,1-dx*5,8,1.3,trim);line(1-dx*5,8,9-dx*5,6,1.3,trim);
+  }
+  if(look&512)for(const s of [-1,1]){
+   g.save();g.scale(s,1);
+   for(let i=2;i>=0;i--){
+    const x=21-i*2,y=-17+i*7;
+    shape(()=>{g.moveTo(3,-4);g.quadraticCurveTo(8,y-1,x,y);g.quadraticCurveTo(x-2,y+12,3,-2)},['#78d8ac','#49ad91',jade][i]);
+    line(7,-5,x-4,y+3,1,'#dcffac');
+   }
+   g.restore();
+  }
+ }
+ if(!back)cloak();
+ // Right hand projects to viewer left when facing south.
+ function arm(right){
+  const sign=right?1:-1,ox=-dy*sign,oy=dx*sign;
+  const swing=right&&attack,reach=swing?[0,2,4,12,9][attack]:2+step*sign*4;
+  const x=ox*10+dx*reach+(profile&&right&&!swing?dx*4:0),y=-1+oy*3+dy*reach*.62-(swing?[0,6,11,3,0][attack]:0);
+  const shoulder=ox*7,sy=-9+oy*2;
+  limb(shoulder,sy,x,y,4.8,look&8?leather:skin);
+  oval(shoulder,sy,3.9,3.6,cloth);
+  if(look&8)oval(x,y-2,3.2,2,trim);
+  oval(x,y,3,2.9,skin);
+  if(!right)return;
+  if(look&128)oval(x-1,y,1.3,1.3,trim,.5);
+  if(weapon==='none')return;
+  g.save();g.translate(x,y);
+  const tilt=back?1:profile?dx:dx<0?-1:dx>0?1:-1;
+  const angle=swing?[0,-.85,-1.48,.05,.72][attack]:0;
+  const turn=back||dx<=0?-1:1;
+  g.rotate(swing?a+Math.PI/2+angle*turn:tilt*(weapon==='staff'?(back&&dx<0?1.05:profile?.6:.34):.93));
+  limb(0,4,0,-5,2,'#85472f');
+  if(weapon==='staff'){
+   limb(0,11,0,-21,2.5,leather);
+   oval(0,-22,5,5,trim);poly('#61eddc',0,-29,3,-23,0,-19,-3,-23);
+   oval(-.8,-24,1,1,'white',0);
+  }else{
+   poly('#cc8344',-2,-4,-2.6,-21,0,-27,2.6,-21,2,-4);
+   line(-1,-6,-1,-21,1.3,'#ffe19b');
+   limb(-5,-5,5,-5,2.3,trim);oval(0,-5,1.9,1.9,jade,.85);
+   oval(0,4,1.7,1.7,trim,.8);
+  }
+  oval(0,0,2.6,2.3,skin,.9);g.restore();
+  if(look&128)oval(x-1,y,1.3,1.3,trim,.5);
+ }
+ const farRight=dx<0||(dx===0&&back);
+ if(profile||back)arm(farRight);
+ if(back&&!profile)arm(!farRight);
+ oval(0,-4,8.1,9.7,cloth);
+ poly(cloth,-6,-9,6,-9,8,2,-8,2);
+ if(armor){line(-5,-8,5,0,2,trim);line(5,-8,-5,0,2,trim)}
+ limb(-6,1,6,1,2.4,'#63343a');oval(dx*4,1,1.7,1.7,trim,.7);
+ if(!back&&look&64){line(-4,-9,dx*4,-4,1.3,trim);line(4,-9,dx*4,-4,1.3,trim);oval(dx*4,-4,2,2,'#52e4cb',.8)}
+ if(back)cloak();
+ if(!profile&&!back)arm(false);
+ g.save();g.translate(0,-21);
+ if(girl){
+  const tx=-dx*12+step*1.4;
+  oval(tx,1,8,13,hair,1.3,dx*.28);
+  oval(tx,-9,5,3,jade);
+ }
+ oval(0,-1,15,14,hair);
+ if(!back){
+  const cx=dx*3.4;
+  oval(cx,2,12.5,10.7,skin);
+  for(const s of [-1,1]){
+   if(profile&&s*dx<0)continue;
+   const ex=cx+s*5.3+dx*2;
+   oval(ex,3,2,3.2,ink,0);oval(ex,4.2,1.25,1.3,'#995344',0);oval(ex-.5,1.6,.86,.95,'white',0);
+   oval(ex+s*1.4,6.4,2,1,'#f49a83',0);
+  }
+  const mx=cx+dx*4;
+  line(mx-1,7.4,mx,8,.9,ink);line(mx,8,mx+1,7.4,.9,ink);
+  g.save();if(dx<0)g.scale(-1,1);
+  shape(()=>{g.moveTo(-14,5);g.quadraticCurveTo(-18,-15,0,-15);g.quadraticCurveTo(13,-15,15,-2);g.lineTo(7,-6);g.lineTo(9,-2);g.quadraticCurveTo(3,-3,1,-7);g.quadraticCurveTo(-2,-2,-8,0);g.lineTo(-7,-4);g.lineTo(-12,6)},hair);
+  if(profile)oval(-6,-2,8,10,hair,0);
+  g.restore();
+ }else if(girl){
+  oval(-dx*8,-5,5,3,jade);oval(-dx*9,4,7,11,hair,1.2,dx*.28);
+ }
+ if(!cap){
+  oval(-5,-10,5,1.6,shine,0,-.38);oval(2,-11,1.7,1,shine,0);
+  if(girl){oval(-10,-5,3,3,jade,.8);oval(-10,-5,1.4,1.4,trim,0)}
+  else poly(hair,-5,-13,-2,-18,1,-14,6,-17,5,-12);
+ }else{
+  oval(0,-11,14,7,jade);oval(dx*3,-7,16,3.2,'#195766');
+  line(-11,-10,11,-10,1.6,trim);oval(-7,-11,2.5,2.5,trim,.8);
+ }
+ g.restore();
+ if(!back)arm(profile?!farRight:true);
+ g.restore();
+}
+
+// Bounded cache shared across players with the same appearance and pose.
+export function heroRenderer(make){
+ const cache=new Map(),swings=new Map();
+ function clear(){cache.clear();swings.clear()}
+ function sync(players,now){
+  if(!swings.size&&!players.some(p=>p.attacking))return;
+  const live=new Set();
+  for(const p of players)if(p.attacking){
+   live.add(p.id);if(!swings.has(p.id))swings.set(p.id,now);
+  }
+  for(const id of swings.keys())if(!live.has(id))swings.delete(id);
+ }
+ function draw(g,p,x,y,now){
+  const dir=direction(p.dx,p.dy),mount=p.pet==='ม้า';
+  const walk=p.moving&&!mount?1+Math.floor(now/110)%4:0;
+  const age=now-(swings.get(p.id)??now);
+  const attack=p.attacking&&age<192?1+Math.max(0,Math.floor(age/48)):0;
+  const key=[p.look,p.weapon,dir,walk,attack,mount].join('/');
+  let tile=cache.get(key);
+  if(!tile){
+   tile=make();tile.width=tile.height=112;
+   const ctx=tile.getContext('2d');ctx.translate(56,56);
+   paintHero(ctx,p.look,p.weapon,dir,walk,attack,mount);
+   if(cache.size>=128)cache.delete(cache.keys().next().value);
+   cache.set(key,tile);
+  }
+  g.drawImage(tile,Math.round(x)-56,Math.round(y)-56);
+ }
+ function active(now){for(const start of swings.values())if(now-start<192)return true;return false}
+ return {draw,sync,active,clear};
+}

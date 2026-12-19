@@ -1,5 +1,7 @@
 import {derived} from './stats.js';
 import {receiver} from './wire.js';
+import {heroRenderer} from './hero.js';
+const heroes=heroRenderer(()=>document.createElement('canvas'));
 const stream=receiver();
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),attack=false,loopTimer=null,epoch=0;let pointer=null;
 let pendingSkill=null,chosen=null,skillSignature='';
@@ -1194,7 +1196,7 @@ function frame(now){
  // Keep fractional deadlines for 45 FPS on a 60 Hz display. Skip missed frames.
  due=due===null||now-due>=step?now+step:due+step;
  draw(now);
- if(animated||floating.length)invalidate();
+ if(animated||heroes.active(now)||floating.length)invalidate();
 }
 function releaseField(){
  if(field){field.width=field.height=0;field=null}
@@ -1213,7 +1215,8 @@ function refreshScene(s,packet){
    actors.push({id,kind,x,y,hp,alert,spec:s.world.species[kind]});
  if(s.monster?.hp>0)actors.push(s.monster);
  actors.sort((a,b)=>a.y-b.y);
- animated=s.players.some(p=>p.moving||(p.attacking&&p.weapon!=='none'));
+ heroes.sync(s.players,typeof performance==='undefined'?0:performance.now());
+ animated=s.players.some(p=>p.moving);
  if(field&&field.zone!==s.world.map)releaseField();
  invalidate();
 }
@@ -1333,7 +1336,7 @@ function exit(send=true){
  for(const id of ['eggItems','petItems'])$(id).replaceChildren();
  $('eggTime').hidden=true;$('petInfo').hidden=false;
  $('eggArt').setAttribute('href','#shell');$('nursery').textContent='ห้องฟักไข่';
- desktop?.closeAll();lastEffect=0;fxMap=null;aim=undefined;camX=camY=0;clearConnection();suspend();actors=[];animated=false;polling=null;const t=token;token=null;++epoch;clearTimeout(loopTimer);stream.reset();snapshot=null;travel=undefined;allocation=undefined;
+ desktop?.closeAll();lastEffect=0;fxMap=null;aim=undefined;camX=camY=0;clearConnection();suspend();heroes.clear();actors=[];animated=false;polling=null;const t=token;token=null;++epoch;clearTimeout(loopTimer);stream.reset();snapshot=null;travel=undefined;allocation=undefined;
  draft={};savingStats=null;statMessage='';
  if(desktop)statusTab(false);
  $('petTools').hidden=true;$('claim').hidden=true;
@@ -1463,7 +1466,11 @@ function player(p,now){let {x,y,dx,dy}=p;if(snapshot.world.map==='town')y+=15;if
  g.font='28px system-ui';g.textAlign='center';
  g.fillText(mount?'🐎':p.pet==='หมาป่า'?'🐺':p.pet==='มังกร'?'🐉':'🦊',px,y+16);
  if(mount)y-=14;
-}const bob=p.moving?Math.sin(now/85)*2:0;ellipse(x,y+12,18,7,'#204c394d');line(x-5,y+3,x-7+bob,y+15,7,'#374852');line(x+5,y+3,x+7-bob,y+15,7,'#374852');ellipse(x,y-5,12,15,p.id===snapshot.self?'#e9fbff':'#edc38a');const drawWeapon=()=>{if(p.weapon==='none')return;const a=Math.atan2(dy,dx)+(p.attacking?Math.sin(now/60)*0.65:0);const hx=x+Math.cos(a)*13,hy=y+Math.sin(a)*10-5;line(x,y-6,hx,hy,6,'#f4c8a1');line(hx,hy,hx+Math.cos(a)*27,hy+Math.sin(a)*27,p.weapon==='staff'?5:7,p.weapon==='staff'?'#a47b50':'#d7eff4');if(p.weapon==='staff')ellipse(hx+Math.cos(a)*27,hy+Math.sin(a)*27,5,5,'#91f5ff');};if(dy<0)drawWeapon();ellipse(x,y-22+bob,15,15,'#78553d');ellipse(x+dx*4,y-19+bob+dy*2,12,11,'#f4c8a1');if(dy>=-.4){ellipse(x+dx*5-4,y-20+bob,1.5,2,'#263841');ellipse(x+dx*5+4,y-20+bob,1.5,2,'#263841');}if(dy>=0)drawWeapon();text('Lv.'+p.level+' '+p.name,x,y-43,p.id===snapshot.self?'#c5ffff':'#fff');}
+}
+ if(p.pet!=='ม้า')ellipse(x,y+14,16,5,'#153c3540');
+ heroes.draw(g,p,x,y,now);
+ text('Lv.'+p.level+' '+p.name,x,y-45,p.id===snapshot.self?'#c5ffff':'#fff');
+}
 function draw(now){if(!snapshot)return;const me=snapshot.players.find(p=>p.id===snapshot.self);
 if(!me)return;
 g.save();

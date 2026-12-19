@@ -1,0 +1,61 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FEED DAYS • ห้องลองชุด</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5eb;color:#203d38;margin:0;font:16px system-ui,sans-serif}
+main{max-width:960px;padding:22px 16px;margin:auto}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin-bottom:20px}b{font:900 21px Georgia;letter-spacing:2px}small,footer{color:#57746c;font-size:13px}
+section{display:grid;grid-template-columns:1.3fr 1fr;background:#fffefa;border:1px solid #dedfd0;border-radius:24px;overflow:hidden}
+article{padding:22px 24px}h1{font-size:23px;margin:0 0 12px}h2{font-size:14px;margin:14px 0 6px}
+aside{display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;padding:14px;background:radial-gradient(ellipse at 48% 40%,#f5ffde,#b7dfc9 66%,#93c3b5)}
+canvas{width:100%;max-height:375px;object-fit:contain;display:block}
+button{font:inherit;font-size:15px;cursor:pointer;border:1px solid #d6e1d9;border-radius:12px;background:#f6f8f2;color:inherit;min-height:43px;padding:6px 8px;flex:1;touch-action:manipulation}
+button[aria-pressed=true]{background:#20584b;color:white;border-color:#20584b}
+button:active{transform:scale(.96)}.rack{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.rack button[aria-pressed=true]{background:#dbf1dd;border-color:#75ad91;color:#134e3a}
+#dirs{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;width:100%;max-width:396px}#dirs button{font-size:20px;padding:2px}
+#playback{width:100%;max-width:396px;margin-top:9px}#phase{min-width:80px;text-align:center;font-size:14px}
+footer{margin-top:15px;flex-wrap:wrap}
+@media(max-width:720px){section{grid-template-columns:1fr}main{padding:12px 8px}article{padding:15px}canvas{height:215px}header{margin:0 4px 10px}aside{padding:9px}h1{font-size:20px}button{min-height:40px}#dirs button{min-width:0}}
+</style>
+<main><header><b>FEED DAYS</b><small>FOUNDATION　/　3.2</small></header>
+<section><aside>
+<canvas width="800" height="640" aria-label="ภาพตัวละคร"></canvas>
+<nav id="dirs" aria-label="ทิศที่หัน"></nav>
+<nav id="playback"><button id="stop">หยุด</button><span id="phase"></span><button id="step">เฟรมถัดไป</button></nav>
+</aside><article><h1>ห้องลองชุด</h1><nav id="body"></nav><h2>ท่าทาง</h2><nav id="act"></nav><h2>อาวุธ</h2><nav id="weapon"></nav><h2>เครื่องแต่งกาย</h2><div class="rack" id="gear"></div>
+<nav style="margin-top:12px"><button id="off">ถอดทั้งหมด</button><button id="all">ใส่ครบชุด</button></nav>
+</article></section><footer><span>ทดลองได้อิสระ โดยไม่เปลี่ยนอุปกรณ์ในเกม</span><span>8 ทิศทาง　·　4 เฟรม</span></footer></main>
+<script type="module">
+import {paintHero} from './hero.js';
+const el=id=>document.getElementById(id),g=document.querySelector('canvas').getContext('2d');
+let look=1,dir=2,mode=1,weapon=1,frame=0,play=true,timer;
+function group(id,labels,get,set){
+ labels.forEach((s,i)=>{
+  const b=document.createElement('button');b.textContent=s;b.onclick=()=>{set(i);render()};el(id).append(b);
+ });
+ updates.push(()=>[...el(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',!!get(i))));
+}
+const updates=[];
+group('body',['หญิง','ชาย'],i=>(look&1)===1-i,i=>look=(look&~1)|(1-i));
+group('act',['ยืน','เดิน','โจมตี'],i=>mode===i,i=>{mode=i;play=i!==0;frame=0});
+group('weapon',['มือเปล่า','ดาบไม้','ไม้เท้า'],i=>weapon===i,i=>weapon=i);
+group('gear',['หมวก','เกราะ','ปลอกแขน','กางเกง','รองเท้า','สร้อย','แหวน','ผ้าคลุม','ปีก'],i=>look&(2<<i),i=>look^=2<<i);
+group('dirs',['↑','↗︎','→','↘︎','↓','↙︎','←','↖︎'],i=>dir===(i+6)%8,i=>dir=(i+6)%8);
+el('off').onclick=()=>{look&=1;weapon=0;render()};
+el('all').onclick=()=>{look|=1022;render()};
+el('stop').onclick=()=>{play=!play;render()};
+el('step').onclick=()=>{play=false;frame=(frame+1)%4;render()};
+function render(){
+ clearTimeout(timer);updates.forEach(f=>f());
+ el('stop').disabled=el('step').disabled=!mode;
+ el('stop').textContent=play?'หยุด':'เล่น';
+ el('phase').textContent=mode?'เฟรม '+(frame+1)+'/4':'ยืน';
+ g.clearRect(0,0,800,640);g.save();g.translate(400,354);g.scale(7,7);
+ for(const [r,c] of [[39,'#ffffff59'],[36,'#84b699'],[35,'#dcf1c9'],[32,'#b5dda7'],[15,'#26534742']]){
+  g.beginPath();g.ellipse(0,14,r,r*.35,0,0,Math.PI*2);g.fillStyle=c;g.fill();
+ }
+ paintHero(g,look,['none','sword','staff'][weapon],dir,mode===1?frame+1:0,mode===2?frame+1:0);
+ g.restore();
+ if(play&&mode&&!document.hidden)timer=setTimeout(()=>{frame=(frame+1)%4;render()},mode===1?180:235);
+}
+document.addEventListener('visibilitychange',render);render();
+</script></html>

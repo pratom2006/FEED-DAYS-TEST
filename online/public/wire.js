@@ -33,9 +33,9 @@ export function receiver(){
     for(const i of packet.remove??[]){roster.delete(i);actors.delete(i)}
     for(const [i,id,name] of packet.add??[])roster.set(i,{id,name});
     for(const i of packet.hide??[])actors.delete(i);
-    for(const [i,level,pet,weapon] of packet.meta??[]){
+    for(const [i,level,pet,weapon,look] of packet.meta??[]){
       if(!roster.has(i))throw Error('Unknown actor');
-      actors.set(i,{...actors.get(i),...roster.get(i),level,pet,weapon});
+      actors.set(i,{...actors.get(i),...roster.get(i),level,pet,weapon,...(look==null?{}:{look})});
     }
     const moves=packet.move??[];
     for(let k=0;k<moves.length;k+=2){
