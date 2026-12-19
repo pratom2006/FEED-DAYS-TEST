@@ -956,7 +956,7 @@ function area(s){
 }
 let session,slot,pending,teamKey;
 function report(e){
- $('error').textContent=({'401':'ตรวจสอบ ID และรหัส หรือเข้าสู่ระบบใหม่','409':'ตรวจชื่อและช่องที่เลือกอีกครั้ง','429':'ลองใหม่ในอีกหนึ่งนาที'})[e.message]||'เชื่อมต่อไม่ได้';
+ $('error').textContent=({'401':registering?'ตรวจสอบรูปแบบ ID และรหัสผ่าน หรือเลือก ID ใหม่':'ตรวจสอบ ID และรหัสผ่านอีกครั้ง','403':'ตรวจสอบรหัสเชิญและเปิดจากลิงก์เซิร์ฟเวอร์ทดสอบ','503':'ขณะนี้บัญชีทดสอบเต็มแล้ว','409':'ตรวจชื่อและช่องที่เลือกอีกครั้ง','429':'ลองใหม่ในอีกหนึ่งนาที'})[e.message]||'เชื่อมต่อไม่ได้';
 }
 function beginPlaying(hero,joinedToken){
  if(desktop){
@@ -973,7 +973,7 @@ function lobby(heroes){
  $('heroes').hidden=!heroes;
  $('make').hidden=true;
  $('error').textContent='';
- document.querySelector('h2').textContent=heroes?'เลือกตัวละคร':'ประตูสู่โลกใหม่';
+ document.querySelector('h2').textContent=heroes?'เลือกตัวละคร':'เข้าสู่เกม';
  $('grid').replaceChildren();
  if(!heroes)return;
  for(let i=0;i<6;i++){
@@ -992,11 +992,29 @@ function lobby(heroes){
    $('grid').append(b);
  }
 }
+let registering=false;
+const localDev=typeof location!=='undefined'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+function authMode(register){
+ registering=register;
+ $('error').textContent='';
+ $('invite').value='';
+ $('inviteLabel').hidden=!register||localDev;
+ $('invite').required=!$('inviteLabel').hidden;
+ $('authSubmit').value=register?'register':'login';
+ $('authSubmit').textContent=register?'สร้างบัญชีทดสอบ':'เข้าสู่เกม';
+ $('authToggle').textContent=register?'มีบัญชีแล้ว · เข้าสู่เกม':'สมัครบัญชีทดสอบ';
+ $('pass').autocomplete=register?'new-password':'current-password';
+ document.querySelector('h2').textContent=register?'สมัครบัญชีทดสอบ':'เข้าสู่เกม';
+}
+$('authToggle').onclick=()=>authMode(!registering);
 $('join').onsubmit=async e=>{
  e.preventDefault();$('join').inert=true;
  try{
-   const j=await api('/api/'+e.submitter.value,{login:$('login').value,password:$('pass').value});
-   session=j.session;$('pass').value='';lobby(j.heroes);
+   const action=e.submitter?.value==='register'||registering?'register':'login';
+   const body={login:$('login').value,password:$('pass').value};
+   if(action==='register'&&$('invite').value)body.invite=$('invite').value.trim();
+   const j=await api('/api/'+action,body);
+   session=j.session;$('pass').value='';authMode(false);lobby(j.heroes);
  }catch(e){report(e)}finally{$('join').inert=false}
 };
 $('make').onsubmit=async e=>{
@@ -1726,3 +1744,17 @@ function mountWindows(){
 }
 
 if(solo)beginPlaying(solo,solo.token);
+if(document.body){
+ // Optional presentation modules must never prevent entering the game.
+ const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
+ import('./updates.js?v=4.1.0').then(({installUpdates})=>{
+   installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
+   for(const el of triggers)el.hidden=false;
+ }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
+ if(!solo){
+   import('./garden.js?v=4.1.0').then(({paintGarden})=>{
+     paintGarden($('testGarden').getContext('2d'),0,true);
+   }).catch(()=>{$('testGarden').hidden=true});
+ }
+}
+
