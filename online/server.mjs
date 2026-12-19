@@ -245,7 +245,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
 
   if(cmd.skill&&(cmd.skill.type==='practice'||(cmd.skill.type==='cast'&&
        (teamKeys.includes(cmd.skill.key)||p.practice||cmd.skill.practice)))){
-    support(p,cmd.skill,now);
+    support.cast(p,cmd.skill,now);
     return true;
   }
   if(p.practice&&cmd.skill?.type==='bind'){
@@ -417,6 +417,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     }
     if(persist(p,now,before)&&p.map==='meadow')effect(p,p,now,damage,'hurt');
   });
+  support.tick(now);
   const monster=training;
   if(monster.hp===0&&now>=monster.reviveAt){
     monster.boss=monster.count>=4;
@@ -458,7 +459,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.6.1',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.6.2',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

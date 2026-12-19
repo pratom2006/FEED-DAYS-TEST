@@ -118,13 +118,13 @@ test('skill cards match actual casts across all nine skills, including equipment
  }
 });
 
-test('normal monsters offer 14 skills online but only the original nine in solo play',()=>{
+test('normal monsters offer 16 skills online but only the original nine in solo play',()=>{
  const drops=(count,online)=>Array.from({length:count},(_,i)=>scroll(()=>(i+.5)/count,online).skill);
- const all=drops(14,true),base=drops(9,false);
- assert.deepEqual(all,[...base,'mend','bloom','rally','ward','flow']);
+ const all=drops(16,true),base=drops(9,false);
+ assert.deepEqual(all,[...base,'mend','bloom','rally','ward','flow','renew','spring']);
  const info=learn(...all);
  assert.deepEqual(info.book.bar,base.slice(0,8));
- assert.equal(Object.keys(info.book.known).length,14);
+ assert.equal(Object.keys(info.book.known).length,16);
  for(const [slot,key] of all.slice(9).entries())assert.ok(bind(info,{slot,key}));
  const first=skillView(info,0).known.slice(9);
  let raised=info;
@@ -134,9 +134,10 @@ test('normal monsters offer 14 skills online but only the original nine in solo 
    assert.equal(card.level,4);
    assert.ok(card.cooldown<first[i].cooldown);
    if(card.key==='flow')assert.equal(card.amount,10);
+   else if(card.key==='spring')assert.equal(card.amount,2);
    else assert.ok(card.amount>first[i].amount);
  }
- assert.deepEqual(raised.book.bar.slice(0,5),all.slice(9));
+ assert.deepEqual(raised.book.bar.slice(0,7),all.slice(9));
 });
 
 test('learned and temporary team skills share timers but only learned casts earn mastery',()=>{
@@ -167,4 +168,16 @@ test('learned and temporary team skills share timers but only learned casts earn
  assert.ok(read(a).skills.known[3].wait>0);
  cmd(rally);
  assert.equal(read(a).progress.mp,24);
+});
+
+test('renew scales with INT per interval, spring keeps its fixed output and each slot is unique',()=>{
+ const info=learn('renew','spring');
+ info.stats.INT=14;
+ const {known}=skillView(info,0);
+ assert.deepEqual(known.map(k=>[k.key,k.amount,k.interval,k.duration,k.range]),
+   [['renew',7,2000,10000,250],['spring',2,2000,10000,250]]);
+ const trial=skillView(info,0,undefined,{info,practice:true});
+ assert.deepEqual(trial.bar,['mend','bloom','rally','ward','flow','renew','spring',null]);
+ assert.deepEqual(trial.known.slice(-2),known);
+ assert.deepEqual(info.book.bar,['renew','spring',null,null,null,null,null,null]);
 });

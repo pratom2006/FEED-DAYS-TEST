@@ -5,9 +5,9 @@ import {randomUUID} from 'node:crypto';
 import {createServer} from './server.mjs';
 import {receiver} from './public/wire.js';
 
-async function clients(t, names) {
+async function clients(t, names, initialize) {
   const origin = 'https://party.example.test', invite = randomUUID();
-  const server = createServer(':memory:', undefined, {origin, invite});
+  const server = createServer(':memory:', initialize, {origin, invite});
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server[Symbol.asyncDispose]());
@@ -30,6 +30,7 @@ async function clients(t, names) {
     let seq = 0, social, packet;
     result.push({
       id,
+      get sequence() {return seq},
       get social() {return social},
       get packet() {return packet},
       async sync(command = {}, drop = false) {
@@ -221,8 +222,8 @@ test('HTTP hunt commands bind to the displayed mark and stop when leadership cha
   assert.equal((await b.sync({hunt: lock})).target, null);
 });
 
-async function trainingParty(t) {
-  const [a, b, outsider] = await clients(t, ['ดาว', 'เมฆ', 'ฟ้า']);
+async function trainingParty(t, initialize) {
+  const [a, b, outsider] = await clients(t, ['ดาว', 'เมฆ', 'ฟ้า'], initialize);
   const {key, group} = await inviteFromTown(a, b);
   await b.sync({social: {type: 'join', key}});
   const before = await a.sync({travel: 'field'});
@@ -243,7 +244,7 @@ test('HTTP training shares support effects only with the party and a lost reply 
   for (const player of [a, b]) {
     const state = await player.sync({skill: practice});
     assert.equal(state.skills.practice, true);
-    assert.deepEqual(state.skills.bar, ['mend', 'bloom', 'rally', 'ward', 'flow', null, null, null]);
+    assert.deepEqual(state.skills.bar, ['mend', 'bloom', 'rally', 'ward', 'flow', 'renew', 'spring', null]);
   }
   const rally = cast(2, 'rally');
   const denied = await a.sync({skill: {...rally, group: wrongGroup}});
@@ -276,6 +277,48 @@ test('HTTP training shares support effects only with the party and a lost reply 
     assert.deepEqual(off.skills.bar, before.skills.bar);
     assert.deepEqual(off.skills.known, before.skills.known);
   }
+});
+
+test('HTTP practice spring pulses once per interval despite a lost response, replay and kit change', async t => {
+  t.mock.timers.enable({apis: ['Date'], now: Date.now()});
+  let tick;
+  const {a, b, outsider, before, practice, cast} = await trainingParty(t, world => {tick = world.tick});
+  const {mp} = before.progress;
+  for (const player of [a, b]) await player.sync({skill: practice});
+  const skill = cast(6, 'spring');
+  const denied = await a.sync({skill});
+  assert.equal(denied.progress.mp, mp, 'no ally needs mana');
+  assert.equal(denied.skills.known.find(s => s.key === 'spring').wait, 0);
+  assert.equal((await b.sync({skill: cast(2, 'rally')})).progress.mp, mp - 8);
+  await a.sync({skill}, true);
+  const replay = await a.sync({skill, seq: a.sequence});
+  assert.equal(a.packet.base, 0);
+  assert.equal(replay.progress.mp, mp - 12);
+  assert.deepEqual(replay.partyVitals.find(v => v.id === b.id).spring, [2, 10]);
+  assert.equal(replay.partyVitals.find(v => v.id === a.id).spring, undefined);
+  assert.equal((await outsider.sync()).partyVitals, null);
+
+  await a.sync({skill: {...practice, enabled: false}});
+  await a.sync({skill: practice});
+  const retry = await a.sync({skill});
+  assert.equal(retry.progress.mp, mp - 12);
+  assert.ok(retry.skills.known.find(s => s.key === 'spring').wait > 0);
+  for (const deficit of [8, 6, 4, 2, 0]) {
+    t.mock.timers.tick(1999);
+    tick();
+    assert.equal((await b.sync()).progress.mp, mp - deficit);
+    t.mock.timers.tick(1);
+    tick();
+    const recipient = await b.sync();
+    assert.equal(recipient.progress.mp, mp - Math.max(0, deficit - 2));
+    assert.equal(recipient.partyVitals.find(v => v.id === b.id).mp, recipient.progress.mp);
+  }
+  const finished = await a.sync();
+  assert.equal(finished.partyVitals.find(v => v.id === b.id).spring, undefined);
+  assert.equal(finished.progress.mp, mp - 12);
+  assert.ok(finished.skills.known.every(s => s.xp === 0));
+  const off = await a.sync({skill: {...practice, enabled: false}});
+  assert.deepEqual(off.skills, before.skills);
 });
 
 test('HTTP late practice casts cannot cross map boundaries or unlock skills in the meadow', async t => {

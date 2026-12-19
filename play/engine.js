@@ -671,7 +671,7 @@ function community(notice,store){
       const row={id,hp:q.info.hp,maxHP:attr.maxHP,level:q.info.level,map:q.map};
       if(q.map===p.map&&p.map!=='town'){
         row.mp=q.info.mp;row.maxMP=attr.maxMP;
-        for(const key of ['rally','ward']){
+        for(const key of ['rally','ward','renew','spring']){
           const b=q.buffs?.[key];
           if(b?.until>now)row[key]=[b.amount,Math.ceil((b.until-now)/1000)];
         }
@@ -1325,9 +1325,11 @@ const catalog={
   bloom:['สวนฟื้นใจ','สนับสนุน',10,8000,250,18],
   rally:['ใจนักสู้','สนับสนุน',8,20000,250,5],
   ward:['ม่านพิทักษ์','สนับสนุน',8,20000,250,4],
-  flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10]
+  flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10],
+  renew:['สายลมเยียวยา','สนับสนุน',12,20000,250,5],
+  spring:['ธารพลังเวท','สนับสนุน',12,20000,250,2]
 };
-const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow']);
+const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow','renew','spring']);
 function scroll(random,withTeam=true){
   const keys=Object.keys(catalog).filter(key=>withTeam||!teamKeys.includes(key));
   const skill=keys[Math.floor(random()*keys.length)];
@@ -1368,12 +1370,17 @@ function spec(key,record){
   const [name,category,mp,ms,range,base,weapon]=catalog[key];
   const n=record.level-1;
   const support=teamKeys.includes(key),buff=key==='rally'||key==='ward';
-  const bonus=key==='flow'?0:buff?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
+  const periodic=key==='renew'||key==='spring';
+  // Mana skills improve by cooldown only. Healing scales per pulse.
+  const bonus=key==='flow'||key==='spring'?0:buff||periodic?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
   return {key,name,category,mp,range,weapon,
-    ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration:buff?15000:0}:{}),radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
+    ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration:periodic?10000:buff?15000:0}:{}),
+    ...(periodic?{interval:2000}:{}),
+    radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
     cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+bonus};
 }
 function potency(skill,info,attr){
+  if(skill.key==='renew')return skill.power+Math.floor(info.stats.INT/5);
   if(skill.duration||skill.key==='flow')return skill.power;
   return skill.power+(skill.category==='กายภาพ'?Math.floor(attr.power/2):info.stats.INT);
 }
@@ -1387,7 +1394,7 @@ function teamCard(p,key,now){
   return {...skill,amount:potency(skill,p.info),wait:Math.max(0,Math.ceil((ready-now)/100)/10)};
 }
 function skillView(info,now,attr=combat({info,bag:{}}),p){
-  if(p?.practice)return {practice:true,bar:[...teamKeys,null,null,null],known:teamKeys.map(k=>teamCard(p,k,now))};
+  if(p?.practice)return {practice:true,bar:[...teamKeys,null],known:teamKeys.map(k=>teamCard(p,k,now))};
   if(!info.book)return {bar:Array(8).fill(null),known:[]};
   return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>{
     if(teamKeys.includes(key))return teamCard(p??{info},key,now);
@@ -1431,14 +1438,90 @@ const {derived}=$public_stats;
 // Party spells never consult or change the current monster target. Resolve all
 // targets, amounts and timers from the same server tick, then commit once.
 function partySupport(social,notice,effect,save,db,recordAssist){
-  return function support(p,cmd,now){
+  // A schedule belongs to this world only. Never store live player references
+  // in a character save or run independent timers outside the world clock.
+  const routines=new Set();
+  function commit(changes){
+    const drafts=Array.from(changes,([player,info])=>({...player,info,operation:'support'}));
+    try{
+      if(drafts.length>1&&db?.saveGroup)db.saveGroup(...drafts);
+      else for(const draft of drafts)save(draft);
+    }catch{return false}
+    for(const [player,value] of changes)player.info=value;
+    return true;
+  }
+  function remaining(q,mana){
+    const stats=derived(q.info);
+    return mana?stats.maxMP-q.info.mp:stats.maxHP-q.info.hp;
+  }
+  function publish(p,applied,now){
+    if(p.map==='meadow')recordAssist?.(p,applied,now);
+    for(const {q,kind,amount} of applied){
+      if(q!==p)effect(q,q,now,amount,kind);
+      effect(p,q,now,amount,kind);
+    }
+  }
+  function begin(p,s,targets,now){
+    const tag={amount:s.amount,until:now+s.duration};
+    const origin=p.buffs??={};
+    for(const q of targets){
+      (q.buffs??={})[s.key]=tag;
+      if(q!==p)notice(q,now,p.name+' ใช้ '+s.name+' · '+s.duration/1000+' วิ');
+    }
+    routines.add({p,s,targets:new Set(targets),origin,tag,next:now+s.interval});
+  }
+  function detach(r,q){
+    if(q.buffs?.[r.s.key]===r.tag)delete q.buffs[r.s.key];
+    r.targets.delete(q);
+  }
+  function stop(r){
+    for(const q of r.targets)detach(r,q);
+    routines.delete(r);
+  }
+  function tick(now){
+    for(const r of routines){
+      const {p,s,targets,origin,tag}=r;
+      // Travel, death and leaving replace the buff object. Rejoining or
+      // walking back cannot revive an interrupted spell.
+      if(p.buffs!==origin){stop(r);continue}
+      const nearby=social.supportTeam(p,now,s.range);
+      if(nearby.length<2||!nearby.includes(p)){stop(r);continue}
+      for(const q of targets){
+        if(q.buffs?.[s.key]!==tag||!nearby.includes(q))detach(r,q);
+      }
+      if(!targets.size){stop(r);continue}
+      if(now<r.next)continue;
+      // If a tick arrives late, combine only due installments. Each deadline
+      // can be spent once, even when multiple ticks have the same timestamp.
+      const due=1+Math.floor((Math.min(now,tag.until)-r.next)/s.interval);
+      const mana=s.key==='spring',resource=mana?'mp':'hp';
+      const changes=new Map(),applied=[];
+      for(const q of targets){
+        const amount=Math.min(due*s.amount,remaining(q,mana));
+        if(amount<=0)continue;
+        changes.set(q,{...q.info,[resource]:q.info[resource]+amount});
+        applied.push({q,amount,kind:mana?'mana':'heal'});
+      }
+      if(changes.size){
+        if(!commit(changes)){
+          stop(r);
+          notice(p,now,'บันทึกการฟื้นพลังไม่ได้ · หยุด '+s.name);
+          continue;
+        }
+        publish(p,applied,now);
+      }
+      r.next+=due*s.interval;
+      if(r.next>tag.until)stop(r);
+    }
+  }
+  function cast(p,cmd,now){
     const g=social.partyOf(p),reject=msg=>notice(p,now,msg);
     if(!g||cmd.group!==g.id)return reject('ตรวจสอบปาร์ตี้อีกครั้ง');
     if(cmd.type==='practice'){
       if(p.map!=='field'||g.ids.length<2||typeof cmd.enabled!=='boolean')
         return reject('ทดลองกับเพื่อนในปาร์ตี้ที่ลานฝึก');
       p.practice=cmd.enabled;
-      notice(p,now,p.practice?'ชุดทดลอง · สกิลทีมช่อง 1–5':'คืนชุดสกิลเดิมแล้ว');
+      notice(p,now,p.practice?'ชุดทดลอง · สกิลทีมช่อง 1–7':'คืนชุดสกิลเดิมแล้ว');
       return;
     }
     const {slot,key}=cmd;
@@ -1457,20 +1540,25 @@ function partySupport(social,notice,effect,save,db,recordAssist){
     const single=s.target==='ally';
     const targets=single?nearby.filter(q=>q!==p&&q.id===cmd.ally):nearby;
     if(!targets.length)return reject('เลือกเพื่อนในทีมที่อยู่ในระยะ');
-    const mana=key==='flow',resource=mana?'mp':'hp';
+    const mana=key==='flow'||key==='spring',resource=mana?'mp':'hp';
     const applied=[];
     for(const q of targets){
+      if(s.interval&&mana&&q===p)continue;
       if(s.duration){
-        if(q.buffs?.[key]?.until>now)continue;
+        // The final installment may still be pending between the deadline
+        // and the next world tick. Only detach() releases a periodic tag.
+        const active=q.buffs?.[key];
+        if(s.interval?active:active?.until>now)continue;
         applied.push({q,amount:s.amount,kind:key});
       }else{
-        const stats=derived(q.info),cap=mana?stats.maxMP:stats.maxHP;
-        const amount=Math.min(s.amount,cap-q.info[resource]);
+        const amount=Math.min(s.amount,remaining(q,mana));
         if(amount>0)applied.push({q,amount,kind:mana?'mana':'heal'});
       }
     }
     if(!applied.length)return reject(s.duration?'บัฟนี้ยังทำงานอยู่':mana?'MP เพื่อนเต็มแล้ว':'HP เต็มแล้ว');
 
+    if(s.interval&&!applied.some(({q})=>remaining(q,mana)>0))
+      return reject(mana?'MP เพื่อนเต็มแล้ว':'HP เต็มแล้ว');
     const info={...p.info,mp:p.info.mp-s.mp};
     const changes=new Map([[p,info]]);
     const ready=now+s.cooldown;
@@ -1485,29 +1573,22 @@ function partySupport(social,notice,effect,save,db,recordAssist){
       draft[resource]+=amount;
       changes.set(q,draft);
     }
-    const drafts=Array.from(changes,([player,info])=>({...player,info,operation:'support'}));
-    try{
-      if(drafts.length>1&&db?.saveGroup)db.saveGroup(...drafts);
-      else for(const draft of drafts)save(draft);
-    }catch{
-      return reject('บันทึกสกิลทีมไม่ได้ · ลองใหม่อีกครั้ง');
-    }
-    // The temporary kit never writes a learned skill, binding or mastery.
+    if(!commit(changes))return reject('บันทึกสกิลทีมไม่ได้ · ลองใหม่อีกครั้ง');
     if(practice)(p.practiceReady??={})[key]=ready;
-    for(const [q,value] of changes)q.info=value;
-    if(p.map==='meadow')recordAssist?.(p,applied,now);
-    for(const {q,kind,amount} of applied){
-      if(s.duration)(q.buffs??={})[key]={amount,until:now+s.duration};
-      if(q!==p){
-        notice(q,now,p.name+' ใช้ '+s.name+' · +'+amount+(mana?' MP':s.duration?' · 15 วิ':' HP'));
-        effect(q,q,now,amount,kind);
+    if(s.interval){
+      begin(p,s,applied.map(a=>a.q),now);
+    }else{
+      for(const {q,amount} of applied){
+        if(s.duration)(q.buffs??={})[key]={amount,until:now+s.duration};
+        if(q!==p)notice(q,now,p.name+' ใช้ '+s.name+' · +'+amount+(mana?' MP':s.duration?' · 15 วิ':' HP'));
       }
-      effect(p,q,now,amount,kind);
+      publish(p,applied,now);
     }
     const who=single?applied[0].q.name+' +'+applied[0].amount+(mana?' MP':' HP'):applied.length+' คน';
     const level=practice?0:info.book.known[key].level;
     notice(p,now,s.name+' · '+who+(level>s.level?' · สกิล Lv.'+level:''));
-  };
+  }
+  return {cast,tick};
 }
 return {partySupport};
 })();
@@ -2063,7 +2144,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
 
   if(cmd.skill&&(cmd.skill.type==='practice'||(cmd.skill.type==='cast'&&
        (teamKeys.includes(cmd.skill.key)||p.practice||cmd.skill.practice)))){
-    support(p,cmd.skill,now);
+    support.cast(p,cmd.skill,now);
     return true;
   }
   if(p.practice&&cmd.skill?.type==='bind'){
@@ -2235,6 +2316,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     }
     if(persist(p,now,before)&&p.map==='meadow')effect(p,p,now,damage,'hurt');
   });
+  support.tick(now);
   const monster=training;
   if(monster.hp===0&&now>=monster.reviveAt){
     monster.boss=monster.count>=4;

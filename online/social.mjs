@@ -218,7 +218,7 @@ export function community(notice,store){
       const row={id,hp:q.info.hp,maxHP:attr.maxHP,level:q.info.level,map:q.map};
       if(q.map===p.map&&p.map!=='town'){
         row.mp=q.info.mp;row.maxMP=attr.maxMP;
-        for(const key of ['rally','ward']){
+        for(const key of ['rally','ward','renew','spring']){
           const b=q.buffs?.[key];
           if(b?.until>now)row[key]=[b.amount,Math.ceil((b.until-now)/1000)];
         }

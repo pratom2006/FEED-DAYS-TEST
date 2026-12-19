@@ -17,17 +17,28 @@ function stopPicking(){
  if($('supportBox').open)$('supportBox').close();
  $('supportList').replaceChildren();
 }
+const buffNames={rally:'โจมตี',ward:'ป้องกัน',renew:'HP',spring:'MP'};
 function buffLine(v){
- return ['rally','ward'].filter(k=>v?.[k]).map(k=>(k==='rally'?'โจมตี':'ป้องกัน')+' +'+v[k][0]+' · '+v[k][1]+' วิ').join('  /  ');
+ if(!v)return '';
+ const labels=[];
+ for(const key in buffNames){
+   if(v[key])labels.push(buffNames[key]+' +'+v[key][0]+'\u202f('+v[key][1]+'\u202fวิ)');
+ }
+ return labels.join(' · ');
 }
 function supportDetails(s){
  const amount=s.amount;
+ const cost=s.mp+' MP · คูลดาวน์ '+s.cooldown/1000+' วิ · ระยะ '+s.range;
+ if(s.interval){
+   const who=s.key==='renew'?'ฟื้น HP ทีมรวมตัวเอง':'ฟื้น MP เฉพาะเพื่อน';
+   return [who+' ครั้งละ '+amount+' ทุก '+s.interval/1000+' วิ × '+s.duration/s.interval+' ครั้ง',cost];
+ }
  const text={mend:'ฟื้น HP เพื่อน 1 คน สูงสุด '+amount,
    bloom:'ฟื้น HP ทีมรวมตัวเอง สูงสุดคนละ '+amount,
    rally:'โจมตีทีม +'+amount+' นาน 15 วิ',
    ward:'ป้องกันทีม +'+amount+' นาน 15 วิ',
    flow:'ส่ง MP ให้เพื่อน 1 คน สูงสุด '+amount};
- return [text[s.key],s.mp+' MP · คูลดาวน์ '+s.cooldown/1000+' วิ · ระยะ '+s.range];
+ return [text[s.key],cost];
 }
 function teamCast(s,skill,slot){
  const party=socialData?.party;
@@ -102,13 +113,13 @@ function renderSupport(s,d){
  const canTry=!!party&&party.members.length>1&&s.world.map==='field';
  for(const id of ['trySupport','trySupportBook']){
    const b=$(id);b.hidden=!canTry;
-   if(canTry)updateText(id,active?'คืนชุดสกิลเดิม':'ทดลอง 5 สกิลทีม');
+   if(canTry)updateText(id,active?'คืนชุดสกิลเดิม':'ทดลอง 7 สกิลทีม');
  }
  $('supportDrill').hidden=!party;
  if(party)updateText('drillHint',active?
-   'ช่อง 1 ฮีลเพื่อน · 2 ฮีลหมู่ · 3 โจมตี ↑ · 4 ป้องกัน ↑ · 5 ส่ง MP · ใช้ MP จริง ไม่เพิ่ม EXP สกิล':
+   'ช่อง 1 ฮีลเพื่อน · 2 ฮีลหมู่ · 3 โจมตี ↑ · 4 ป้องกัน ↑ · 5 ส่ง MP · 6 ฟื้น HP ต่อเนื่อง · 7 ฟื้น MP ให้เพื่อนต่อเนื่อง · ใช้ MP จริง ไม่เพิ่ม EXP สกิล':
    canTry?'ฝึกกับเพื่อนโดยใช้ MP จริง ออกจากลานฝึกเพื่อคืนชุดเดิม':
-   'ชวนเพื่อนแล้วไปลานฝึกเพื่อทดลอง 5 สกิลทีม เรียนถาวรด้วยตำราจากมอนสเตอร์');
+   'ชวนเพื่อนแล้วไปลานฝึกเพื่อทดลอง 7 สกิลทีม เรียนถาวรด้วยตำราจากมอนสเตอร์');
  const own=s.partyVitals?.find(q=>q.id===s.self);
  const status=[active?'ฝึกทีม':null,buffLine(own)].filter(Boolean).join(' · ');
  $('buffReadout').hidden=!status;
@@ -163,8 +174,8 @@ function renderBook(bar,known,practice){
  $('clearSkill').disabled=practice||!bar[chosen];
  if(practice){
    $('skillTitle').textContent='ชุดทดลอง · สกิลทีม';
-   $('skillHelp').textContent='กดช่อง 1–5 เพื่อฝึกกับเพื่อน ใช้ MP จริง ไม่เพิ่ม EXP และไม่แก้ชุดที่บันทึกไว้';
-   $('slotInfo').textContent='สกิลทดลอง 5 วิชา';
+   $('skillHelp').textContent='กดช่อง 1–7 เพื่อฝึกกับเพื่อน ใช้ MP จริง ไม่เพิ่ม EXP และไม่แก้ชุดที่บันทึกไว้';
+   $('slotInfo').textContent='สกิลทดลอง 7 วิชา';
  }
  bar.forEach((key,i)=>{
    const b=$('dest').children[i]||$('dest').appendChild(document.createElement('button'));
@@ -1246,8 +1257,9 @@ function drawParty(s,d){
      name.prepend(pointer);
    }
    hp.textContent=v.hp+'/'+v.maxHP;
+   const buffs=buffLine(v);
    detail.textContent='Lv. '+v.level+' · '+placeName(v.map)+(direction?' · '+direction:'')+
-     (v.mp!=null?' · MP '+v.mp+'/'+v.maxMP:'')+(buffLine(v)?' · '+buffLine(v):'');
+     (v.mp!=null?' · MP '+v.mp+'/'+v.maxMP:'')+(buffs?' · '+buffs:'');
    row.style.setProperty('--life',Math.max(0,Math.min(100,100*v.hp/v.maxHP))+'%');
    if(v.maxMP>0){
      row.setAttribute('data-mana','true');
@@ -2055,14 +2067,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.6.1').then(({installUpdates})=>{
+ import('./updates.js?v=4.6.2').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.6.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.6.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.6.1').then(({paintGarden})=>{
+   import('./hunt.js?v=4.6.2').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.6.2').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.6.2').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

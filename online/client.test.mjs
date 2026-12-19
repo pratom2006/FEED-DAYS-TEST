@@ -728,12 +728,12 @@ test('two touch clients try party skills, select a mana recipient and restore th
    c.socialTabs.children[0].onclick();
    assert.equal(c.socialPanel.dataset.page,'group');
    assert.equal(c.trySupport.hidden,false);
-   assert.equal(c.trySupport.textContent,'ทดลอง 5 สกิลทีม');
+   assert.equal(c.trySupport.textContent,'ทดลอง 7 สกิลทีม');
    c.trySupport.onclick();
  }
  await waitFor(()=>pair.every(c=>c.trySupport.textContent==='คืนชุดสกิลเดิม'));
  for(const c of pair){
-   assert.deepEqual(bar(c),['mend','bloom','rally','ward','flow','','','']);
+   assert.deepEqual(bar(c),['mend','bloom','rally','ward','flow','renew','spring','']);
    assert.equal(c.trySupportBook.hidden,false);
    assert.equal(c.trySupportBook.textContent,'คืนชุดสกิลเดิม');
    c.socialPanel.open=false;
@@ -764,12 +764,16 @@ test('two touch clients try party skills, select a mana recipient and restore th
  await waitFor(()=>a.mana.textContent==='MP 40/40'&&b.mana.textContent==='MP 30/40');
  assert.equal(b.supportBox.open,false);
  assert.equal(b.hotbar.children[4].disabled,true);
+ a.hotbar.children[6].onclick();
+ await waitFor(()=>a.mana.textContent==='MP 28/40'&&b.buffReadout.textContent.includes('MP +2'));
+ assert.equal(a.hotbar.children[6].disabled,true);
+ assert.ok(!a.buffReadout.textContent.includes('MP +2'));
  a.socialPanel.open=true;
  a.socialTabs.children[0].onclick();
  a.trySupport.onclick();
  b.spellbook.open=true;
  b.trySupportBook.onclick();
- await waitFor(()=>pair.every(c=>c.trySupport.textContent==='ทดลอง 5 สกิลทีม'));
+ await waitFor(()=>pair.every(c=>c.trySupport.textContent==='ทดลอง 7 สกิลทีม'));
  assert.deepEqual(pair.map(bar),saved);
 });
 

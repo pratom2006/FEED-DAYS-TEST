@@ -15,9 +15,11 @@ const catalog={
   bloom:['สวนฟื้นใจ','สนับสนุน',10,8000,250,18],
   rally:['ใจนักสู้','สนับสนุน',8,20000,250,5],
   ward:['ม่านพิทักษ์','สนับสนุน',8,20000,250,4],
-  flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10]
+  flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10],
+  renew:['สายลมเยียวยา','สนับสนุน',12,20000,250,5],
+  spring:['ธารพลังเวท','สนับสนุน',12,20000,250,2]
 };
-export const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow']);
+export const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow','renew','spring']);
 export function scroll(random,withTeam=true){
   const keys=Object.keys(catalog).filter(key=>withTeam||!teamKeys.includes(key));
   const skill=keys[Math.floor(random()*keys.length)];
@@ -58,12 +60,17 @@ function spec(key,record){
   const [name,category,mp,ms,range,base,weapon]=catalog[key];
   const n=record.level-1;
   const support=teamKeys.includes(key),buff=key==='rally'||key==='ward';
-  const bonus=key==='flow'?0:buff?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
+  const periodic=key==='renew'||key==='spring';
+  // Mana skills improve by cooldown only. Healing scales per pulse.
+  const bonus=key==='flow'||key==='spring'?0:buff||periodic?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
   return {key,name,category,mp,range,weapon,
-    ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration:buff?15000:0}:{}),radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
+    ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration:periodic?10000:buff?15000:0}:{}),
+    ...(periodic?{interval:2000}:{}),
+    radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
     cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+bonus};
 }
 function potency(skill,info,attr){
+  if(skill.key==='renew')return skill.power+Math.floor(info.stats.INT/5);
   if(skill.duration||skill.key==='flow')return skill.power;
   return skill.power+(skill.category==='กายภาพ'?Math.floor(attr.power/2):info.stats.INT);
 }
@@ -77,7 +84,7 @@ export function teamCard(p,key,now){
   return {...skill,amount:potency(skill,p.info),wait:Math.max(0,Math.ceil((ready-now)/100)/10)};
 }
 export function skillView(info,now,attr=combat({info,bag:{}}),p){
-  if(p?.practice)return {practice:true,bar:[...teamKeys,null,null,null],known:teamKeys.map(k=>teamCard(p,k,now))};
+  if(p?.practice)return {practice:true,bar:[...teamKeys,null],known:teamKeys.map(k=>teamCard(p,k,now))};
   if(!info.book)return {bar:Array(8).fill(null),known:[]};
   return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>{
     if(teamKeys.includes(key))return teamCard(p??{info},key,now);
