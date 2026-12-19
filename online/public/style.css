@@ -625,3 +625,25 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  #join #inviteLabel{grid-column:1/-1}
  #testHeader{margin:0 0 12px}
 }
+
+/* 4.2 · online meeting point */
+#lobby #networkTools:not([hidden]){display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:14px;border-top:1px solid #dfebdf;padding-top:13px;font-size:14px;color:#21594c}
+#lobby #networkCheck{padding:8px 12px;background:#f2f7ef}
+#networkResult:empty,#socialHud #meetKey[hidden],#meetBox:not([open]){display:none}
+#socialHud #meetKey{color:#ffedbd;padding-inline:7px}
+#meetBox{color:#153f37;background:#fffef8;border:1px solid #c8dacd;box-shadow:0 16px 60px #081c2455;border-radius:22px;width:min(420px,94vw);padding:clamp(14px,4vw,24px);max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+#meetBox::backdrop{background:#09221f75}
+#meetBox .meetTop,#meetBox .meetActions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#meetBox h2,#meetBox h3{margin:0;font-size:21px;color:#143f36}
+#meetBox h3{font-size:16px}
+#meetBox .meetCounts{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px;margin-top:14px}
+#meetBox .meetCounts div{background:#eef4ec;color:#446458;padding:11px 2px;border-radius:12px;text-align:center;font-size:13px}
+#meetBox .meetCounts strong{display:block;font-size:18px}
+#meetBox .meetCounts .current{background:#206052;color:#fffef6}
+#meetBox .meetSub{font-size:13px;color:#546b60;margin:8px 0 16px}
+#meetList{display:flex;gap:6px;flex-wrap:wrap;list-style:none;padding:0;margin:8px 0;max-height:20dvh;overflow:auto}
+#meetList li{background:#f5efdd;color:#654b26;border-radius:10px;padding:5px 10px;overflow-wrap:anywhere;font-size:14px}
+#meetBox #meetHint{font-size:14px;line-height:1.6;margin:16px 0 10px}
+#meetBox button{min-height:44px;min-width:50px;border:1px solid #b9cfc0;border-radius:12px;background:#f7faf3;color:#184c41;padding:8px 13px;font-size:15px}
+#meetBox #meetWalk{flex:1;background:#206052;color:#fff;border-color:#206052}
+@media(max-width:600px),(max-height:500px){#socialHud #meetKey svg{display:none}}

@@ -1,14 +1,22 @@
 import {appearance} from './public/hero.js';
 import {motion} from './public/wire.js';
 
+// Match the social presence window. A sleeping client can resume its longer
+// session without appearing on other players' screens while it is away.
+const presenceWindow=15000;
+
 // Private to one world. Only the synchronous encoder borrows this array.
 // Legacy responses receive independent copies without internal fields.
 export function actorViews(players){
   const cache=new WeakMap(), visible=[];
-  return function views(map,now,delta){
+  return function views(map,now,delta,population){
     const list=delta?visible:[];
     let count=0;
     for(const q of players.values()){
+      if(now-q.lastSeen>presenceWindow)continue;
+      // Count active heroes in the existing pass, without disclosing who is
+      // in a different map or including any coordinates in the counts.
+      if(population)population[q.map]++;
       if(q.map!==map)continue;
       const moving=!!(q.vx||q.vy),attacking=now<q.swingUntil;
       const pet=q.active?.name??null,weapon=q.bag.equipped?.weapon?.weapon??'none';

@@ -954,7 +954,7 @@ function area(s){
  if(travel===s.world.map)travel=undefined;
  if($('travel').disabled!==!!travel)$('travel').disabled=!!travel;
 }
-let session,slot,pending,teamKey;
+let session,slot,pending,teamKey,meeting;
 function report(e){
  $('error').textContent=({'401':registering?'ตรวจสอบรูปแบบ ID และรหัสผ่าน หรือเลือก ID ใหม่':'ตรวจสอบ ID และรหัสผ่านอีกครั้ง','403':'ตรวจสอบรหัสเชิญและเปิดจากลิงก์เซิร์ฟเวอร์ทดสอบ','503':'ขณะนี้บัญชีทดสอบเต็มแล้ว','409':'ตรวจชื่อและช่องที่เลือกอีกครั้ง','429':'ลองใหม่ในอีกหนึ่งนาที'})[e.message]||'เชื่อมต่อไม่ได้';
 }
@@ -1218,7 +1218,7 @@ $('effectsMode').onchange=()=>{
 };
 const rateKey='feed-days.fps';
 const validRate=v=>[30,45,60].includes(Number(v))?Number(v):30;
-let fps=30,frameId=null,due=null,animated=false,actors=[],field=null;
+let fps=30,frameId=null,due=null,animated=false,actors=[],field=null,away=!!document.hidden;
 try{fps=validRate(window.localStorage.getItem(rateKey))}catch{}
 $('fps').value=String(fps);
 $('fps').onchange=()=>{
@@ -1228,11 +1228,11 @@ $('fps').onchange=()=>{
  invalidate();
 };
 function invalidate(){
- if(snapshot&&!failures&&!document.hidden&&frameId===null)frameId=requestAnimationFrame(frame);
+ if(snapshot&&!failures&&!away&&!document.hidden&&frameId===null)frameId=requestAnimationFrame(frame);
 }
 function frame(now){
  frameId=null;
- if(!snapshot||document.hidden)return;
+ if(!snapshot||away||document.hidden)return;
  const step=1000/fps;
  if(due!==null&&now<due-0.5){invalidate();return}
  // Keep fractional deadlines for 45 FPS on a 60 Hz display. Skip missed frames.
@@ -1266,10 +1266,14 @@ function refreshScene(s,packet){
  invalidate();
 }
 town.onload=town.onerror=invalidate;
-let failures=0,retry=null,controller=null,recoveredUntil=0;
+let failures=0,retry=null,controller=null,syncTimer=null,recoveredUntil=0;
 const syncTimeout=4000,replayWindow=10000;
-function clearConnection(){
+function abortSync(){
+ clearTimeout(syncTimer);syncTimer=null;
  controller?.abort();controller=null;
+}
+function clearConnection(){
+ abortSync();
  failures=0;retry=null;recoveredUntil=0;
  $('game').inert=false;
  $('reconnect').hidden=true;
@@ -1279,11 +1283,10 @@ async function sync(query,command){
  if(solo)return solo.sync(query,command);
  const current=typeof AbortController==='function'?new AbortController():null;
  controller=current;
- const timer=current?setTimeout(()=>current.abort(),syncTimeout):null;
+ syncTimer=current?setTimeout(()=>current.abort(),syncTimeout):null;
  try{return await api('/api/sync'+query,command,token,current?.signal)}
  finally{
-   if(timer!==null)clearTimeout(timer);
-   if(controller===current)controller=null;
+   if(controller===current){clearTimeout(syncTimer);syncTimer=null;controller=null}
  }
 }
 // Repeat only durable actions, with the original sequence in the same session.
@@ -1294,6 +1297,7 @@ function durable(cmd){
    skill:skill?.type==='bind'?skill:undefined};
 }
 function disconnected(){
+ meeting?.close();
  reset();suspend();
  // Inputs tapped while the failed request was still pending have no confirmed baseline.
  pendingSkill=socialOrder=stallOrder=tradeOrder=order=null;
@@ -1306,17 +1310,37 @@ function disconnected(){
 }
 function retryDelay(){return failures?Math.min(5000,250*2**(failures-1)):80}
 let polling=null;
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden){
-   reset();clearTimeout(loopTimer);suspend();
- }else if(token){
-   if(!failures)invalidate();
-   if(polling!==epoch){clearTimeout(loopTimer);poll(epoch)}
+function pauseGame(){
+ if(away)return;
+ away=true;
+ // A frozen page can still receive an earlier response after it is restored.
+ ++epoch;polling=null;clearTimeout(loopTimer);abortSync();
+ reset();aim=undefined;socialOrder=null;suspend();
+ if(pendingSkill?.type==='rest')pendingSkill=null;
+ if(retry){
+   // Use a fresh sequence to stop a previous walk unless an action needs replay.
+   const {token,seq,...actions}=retry.command;
+   if(Object.values(actions).every(v=>v===undefined))retry=null;
+ }
+}
+function resumeGame(){
+ if(!away||document.hidden)return;
+ away=false;
+ if(!token)return;
+ reset();aim=undefined;
+ poll(epoch,true);
+}
+document.addEventListener('visibilitychange',()=>document.hidden?pauseGame():resumeGame());
+window.addEventListener('pagehide',pauseGame);
+window.addEventListener('pageshow',resumeGame);
+window.addEventListener('online',()=>{
+ if(!solo&&token&&failures&&!away&&!document.hidden&&polling!==epoch){
+   clearTimeout(loopTimer);poll(epoch);
  }
 });
-async function poll(run){
+async function poll(run,refresh=false){
  const t=token;
- if(!t||run!==epoch||document.hidden||polling===run)return;
+ if(!t||run!==epoch||away||document.hidden||polling===run)return;
  polling=run;
  try{
    const x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
@@ -1336,7 +1360,7 @@ async function poll(run){
      attack=false;pendingSkill=socialOrder=stallOrder=tradeOrder=order=null;
      allocation=undefined;pending=undefined;travel=undefined;aim=undefined;
    }
-   const query=failures?'?frame=0&bag=-1&market=-1&social=-1'+exchangeQuery():
+   const query=failures||refresh?'?frame=0&bag=-1&market=-1&social=-1'+exchangeQuery():
      '?frame='+stream.ack+'&bag='+revision+'&market='+(market?.revision??-1)+
      exchangeQuery()+'&social='+(socialData?.rev??-1);
    const packet=await sync(query,command);
@@ -1365,6 +1389,7 @@ async function poll(run){
    if(s.bag||changed.team||changed.world||'monster' in changed||'hatch' in changed)renderPets(s);
    if(Date.now()>=recoveredUntil)updateText('status',solo?solo.label:'● ออนไลน์ (ทดสอบ)');
    updateText('count',solo?solo.label:'ผู้เล่น '+(s.roster??s.players).length);
+   meeting?.update(s);
    updateText('who',s.players.find(p=>p.id===s.self)?.name||'');
  }catch(e){
    if(run!==epoch)return;
@@ -1375,9 +1400,10 @@ async function poll(run){
    disconnected();
  }
  if(polling===run)polling=null;
- if(run===epoch&&!document.hidden)loopTimer=setTimeout(()=>poll(run),retryDelay());
+ if(run===epoch&&!away&&!document.hidden)loopTimer=setTimeout(()=>poll(run),retryDelay());
 }
 function exit(send=true){
+ meeting?.close();
  if(solo){++epoch;token=null;clearTimeout(loopTimer);suspend();solo.close();location.replace('../');return}
  petListKey='';petTab(false);
  for(const id of ['eggItems','petItems'])$(id).replaceChildren();
@@ -1497,7 +1523,6 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 window.addEventListener('blur',reset);
-window.addEventListener('pagehide',reset);
 window.addEventListener('orientationchange',reset);
 $('menuJump').onclick=()=>{reset();$('menus').scrollIntoView?.({block:'start'})};
 $('backPlay').onclick=()=>$('play').scrollIntoView?.({block:'start'});
@@ -1532,6 +1557,13 @@ if(snapshot.world.map==='town'){
  g.fillStyle='#23473b';g.fillRect(0,0,width,height);
  if(town.naturalWidth)g.drawImage(town,0,0,width,height);
  else text(town.complete?'โหลดภาพเมืองไม่ได้':'กำลังโหลดเมือง',x+c.width/2,y+100);
+ if(meeting){
+   const pin=meeting.point;
+   ellipse(pin.x,pin.y+30,21,10,'#21463dcc');
+   ellipse(pin.x,pin.y+30,17,7,'#ffe096');
+   ellipse(pin.x,pin.y+30,11,4,'#31635b');
+   text('จุดนัดพบ',pin.x,pin.y+56,'#fff2ca');
+ }
 }else{
  if(!field){
    field=document.createElement('canvas');
@@ -1747,12 +1779,23 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.1.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.2.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./garden.js?v=4.1.0').then(({paintGarden})=>{
+   import('./meet.js?v=4.2.0').then(({installMeet})=>{
+     meeting=installMeet({
+       getState:()=>snapshot,placeName,
+       canMove:()=>!!snapshot&&!failures&&!away&&!travel&&!$('travel').disabled&&!moving&&!snapshot.trade&&!tradeOrder&&!order,
+       onOpen:()=>{reset();desktop.closeAll()},
+       goTown:()=>$('travel').click(),
+       walk:({x,y})=>{reset();go={map:'town',id:++tapSerial,x,y};invalidate()},
+       friends:()=>{desktop.show('socialPanel');socialTab('friends')}
+     });
+     invalidate();
+   }).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.2.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

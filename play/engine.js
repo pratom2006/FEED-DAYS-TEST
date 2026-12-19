@@ -311,14 +311,22 @@ const $actors=(()=>{
 const {appearance}=$public_hero;
 const {motion}=$public_wire;
 
+// Match the social presence window. A sleeping client can resume its longer
+// session without appearing on other players' screens while it is away.
+const presenceWindow=15000;
+
 // Private to one world. Only the synchronous encoder borrows this array.
 // Legacy responses receive independent copies without internal fields.
 function actorViews(players){
   const cache=new WeakMap(), visible=[];
-  return function views(map,now,delta){
+  return function views(map,now,delta,population){
     const list=delta?visible:[];
     let count=0;
     for(const q of players.values()){
+      if(now-q.lastSeen>presenceWindow)continue;
+      // Count active heroes in the existing pass, without disclosing who is
+      // in a different map or including any coordinates in the counts.
+      if(population)population[q.map]++;
       if(q.map!==map)continue;
       const moving=!!(q.vx||q.vy),attacking=now<q.swingUntil;
       const pet=q.active?.name??null,weapon=q.bag.equipped?.weapon?.weapon??'none';
@@ -355,7 +363,7 @@ return {actorViews};
 const $stream=(()=>{
 const {motion}=$public_wire;
 const margin=128;
-const fields=['self','world','bagVersion','progress','partyVitals','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','drops'];
+const fields=['self','world','population','bagVersion','progress','partyVitals','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','drops'];
 const once=['bag','shop','market','exchange'];
 function overlap(previous,next){
   const last=previous.at(-1);
@@ -1398,6 +1406,7 @@ function place(p,map,players,reactionFloor){
 }
 const {selectPet,canFight,fight,demoTeam}=$stable;
 
+const townMap=Object.freeze({map:'town',width:FD_TOWN_W,height:FD_TOWN_H});
 const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:attackRange(),monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
@@ -1571,7 +1580,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
   p.vx=x;p.vy=y;p.inputAt=now;
   face(p,x,y);
-  const issue=destination(p,cmd.destination,p.map==='meadow'?meadowMap:CONFIG,now);
+  const issue=destination(p,cmd.destination,p.map==='town'?townMap:p.map==='meadow'?meadowMap:CONFIG,now);
   if(issue)notice(p,now,issue);
   if(p.route){
     const goal=p.route.steps[p.route.index];
@@ -1746,8 +1755,9 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
- team:petView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?{map:p.map,width:FD_TOWN_W,height:FD_TOWN_H}:{map:p.map,width:CONFIG.width,height:CONFIG.height},
- players:views(p.map,now,params?.has('frame')),monster:p.map!=='field'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+ team:petView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
+ population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   result.players=views(p.map,now,params?.has('frame'),result.population);
    if(!params?.has('frame'))return result;
    p.stream??=sender();
    return p.stream(result,params.get('frame'));

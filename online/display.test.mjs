@@ -4,6 +4,7 @@ import {derived} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {receiver} from './public/wire.js';
 import {createWorld} from './server.mjs';
+import {createSolo} from '../play/solo.js';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
@@ -11,7 +12,7 @@ import assert from 'node:assert/strict';
 
 // Exercise the actual game script with deterministic refresh timestamps.
 // Count canvas calls only. This is not a GPU or energy measurement.
-function screen(saved,root='public'){
+function screen(saved,root='public',solo){
  const queue=new Map(),listeners={},timers=new Map(),nodes={},layers=[];
  let id=0,clock=0;
  const stats={draw:0,tiles:0,requests:0,monsters:0};
@@ -47,6 +48,7 @@ function screen(saved,root='public'){
     const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
+ ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
  run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions)[.]js';/gm,''));
  function step(n,hz=60){
@@ -95,7 +97,9 @@ test('hidden and resumed during sync, no duplicate timer or stuck input',async()
  await h.start();h.step(10);
  h.run("keys.add('w')");const work=h.poll();
  h.hide(true);h.hide(false);h.hide(false);
- await work;assert.equal(h.stats.requests,2);
+ await work;await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.stats.requests,3); // Initial sync, interrupted sync, one fresh sync.
+ assert.ok(h.run('snapshot.players.every(p=>!p.moving)'));
  assert.equal(h.timers.size,1);
  h.hide(true);
  const before=h.stats.draw;
@@ -105,7 +109,7 @@ test('hidden and resumed during sync, no duplicate timer or stuck input',async()
  assert.equal(h.run('keys.size'),0);
  assert.equal(h.layers[0].width,0);
  h.hide(false);await new Promise(resolve=>setImmediate(resolve));
- assert.equal(h.stats.requests,3);h.step(60);
+ assert.equal(h.stats.requests,4);h.step(60);
  assert.equal(h.timers.size,1);
  assert.equal(h.queue.size,0);
  h.run('exit(false)');
@@ -143,6 +147,75 @@ test('many background transitions release the old canvas and resume one poll',as
    assert.equal(h.queue.size,1);assert.equal(h.timers.size,1);
  }
  assert.equal(h.stats.requests,51);
+});
+
+for(const after of [false,true])test('page restore after lost '+(after?'response':'request')+' preserves a purchase and drops stale input and expiry',async()=>{
+ const h=controls();await h.start();
+ h.nodes.travel.onclick();await h.poll();
+ h.run(`
+   sent.length=0;
+   fetch=(url,opts)=>{
+     sent.push(JSON.parse(opts.body));
+     if(sent.length!==1)return real(url,opts);
+     if(${after})real(url,opts);
+     globalThis.oldSignal=opts.signal;
+     return new Promise(resolve=>globalThis.late=()=>resolve({ok:false,status:401}));
+   };
+   pendingSkill={type:'cast',key:'spark'};aim=1;
+   enqueue({type:'buy',sku:'potion',price:10});
+ `);
+ h.nodes.stick.onpointerdown(touch(1));h.nodes.attack.onpointerdown(touch(2));
+ const old=h.poll();
+ h.run("pendingSkill={type:'cast',key:'spark'};aim=1;go={id:1};socialOrder={type:'say'}");
+ h.listeners.pagehide();h.listeners.pagehide();
+ h.run('town.onload()');
+ assert.equal(h.timers.size+h.queue.size,0);
+ assert.ok(h.run('oldSignal.aborted && !pointer && !held && !go && !pendingSkill'));
+ h.listeners.pageshow();h.listeners.pageshow();h.hide(false);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(h.run('sent.length===2 && sent[1].seq===sent[0].seq'));
+ assert.ok(h.run('!sent[1].attack && !sent[1].x && !sent[1].skill && !sent[1].target'));
+ h.run('late()');await old;await h.poll();
+ assert.ok(h.run('token && snapshot.progress.gold===30 && bag.slots.filter(Boolean).length===1'));
+ assert.ok(h.run('!sent[2].destination && !sent[2].skill && !sent[2].social && !sent[2].target'));
+ assert.equal(h.timers.size,1);
+});
+
+test('online wakes a failed connection only while visible and a real expiry returns to login',async()=>{
+ const h=screen();await h.start();
+ h.run("globalThis.real=fetch;fetch=async()=>{throw Error('offline')}");
+ await h.poll();h.hide(true);h.listeners.online();h.listeners.pageshow();
+ assert.equal(h.timers.size,0);
+ h.hide(false);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.nodes.reconnect.hidden,false);
+ h.run('fetch=real');h.listeners.online();h.listeners.online();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.stats.requests,2);assert.equal(h.nodes.reconnect.hidden,true);
+ assert.equal(h.timers.size,1);
+ h.hide(true);h.run('fetch=async()=>({ok:false,status:401})');
+ h.hide(false);await new Promise(resolve=>setImmediate(resolve));
+ h.listeners.online();h.listeners.pageshow();
+ assert.match(h.nodes.error.textContent,/เข้าสู่ระบบใหม่/);
+ assert.equal(h.nodes.game.hidden,true);
+ assert.equal(h.timers.size+h.queue.size,0);
+});
+
+test('solo restores once after overlapping page and visibility events without network access',async()=>{
+ const solo=createSolo(),sent=[],sync=solo.sync;
+ solo.sync=(query,cmd)=>{sent.push(cmd);return sync(query,cmd)};
+ const h=screen(null,'public',solo);
+ await new Promise(resolve=>setImmediate(resolve));
+ h.run("keys.add('w');attack=true;pendingSkill={type:'cast',key:'spark'}");
+ h.hide(true);h.listeners.pagehide();h.listeners.online();
+ assert.equal(h.timers.size+h.queue.size,0);
+ h.hide(false);h.listeners.pageshow();h.listeners.online();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(sent.length,2);
+ assert.ok(!sent[1].y&&!sent[1].attack&&!sent[1].skill);
+ assert.equal(h.stats.requests,0);
+ assert.equal(h.timers.size,1);
+ h.run("keys.add('d')");await h.poll();
+ assert.equal(sent.at(-1).x,1);
 });
 
 for(const after of [false,true])test('reconnect after lost '+(after?'response':'request')+' purchases exactly once',async()=>{
@@ -270,6 +343,7 @@ test('brief tap before sync sends one attack, cancellation and blur release both
    stick.onpointerdown(touch(5));attack.onpointerdown(touch(6));h.listeners[event]();
    assert.ok(h.run('held===null&&pointer===null&&!attack&&!stick.x'));
  }
+ h.listeners.pageshow();await new Promise(resolve=>setImmediate(resolve));
  stick.onpointerdown(touch(7));attack.onpointerdown(touch(8));
  attack.onpointercancel(touch(8));stick.onlostpointercapture(touch(7));
  await h.poll();assert.ok(h.run('!sent.at(-1).attack&&!sent.at(-1).x'));

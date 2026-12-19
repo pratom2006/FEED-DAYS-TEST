@@ -5,9 +5,10 @@
 ## เล่นบน iPad หรือคอมพิวเตอร์
 
 - **[ทดสอบออนไลน์](https://feed-days-game-production.up.railway.app/)** ใช้รหัสเชิญเฉพาะตอนกดสมัครครั้งแรก ตั้ง ID และรหัสผ่านทดสอบของตัวเอง เลือกช่องว่างเพื่อสร้างตัวละคร แล้วแตะตัวละครเพื่อเข้าเมือง ใช้คนละบัญชีเมื่อเล่นพร้อมกัน บัญชีเดิมใช้เปิดเซฟออนไลน์จากอุปกรณ์อื่นได้ ปัจจุบันรองรับการสมัครแบบจำกัด 12 บัญชี เฉพาะกลุ่มทดสอบ
+- **เล่นด้วยกันในรุ่น 4.2** แตะ “ทดสอบการเชื่อมต่อ” ที่หน้าเข้าสู่เกมเพื่อดูเวอร์ชันเซิร์ฟเวอร์และเวลาตอบกลับ จากนั้นใช้คนละบัญชี เข้าเมืองแล้วแตะ “นัดพบ” → “เดินไปจุดนัดพบ” ทั้งสองเครื่อง ดูรายชื่อคนในแผนที่เดียวกันและยอดรวมของแต่ละแผนที่ได้ที่นี่
 - **ดูรายการอัปเดต** เปิดจากหน้าเลือกเกมหรือกดเมนูในเกมแล้วเลือกอัปเดตเกม กดตรวจสอบอัปเดตเพื่อดูว่ามีรุ่นใหม่หรือยัง เลือกโหลดใหม่เมื่อพร้อมกลับเข้าเกม หลีกเลี่ยงการโหลดระหว่างแลกของ
 
-- **Foundation 4.1** กดเล่นคนเดียวเพื่อเริ่มในทุ่งแสงจันทร์ แตะมอนสเตอร์แล้วกดโจมตีค้าง ลองเปลี่ยนอาวุธในกระเป๋าหรือกดสกิลบนหน้าจอ ตัวละครเริ่มต้นมีดาบ เงิน 80 Gold และสกิล 4 ช่องจากทั้งหมด 8 ช่อง
+- **Foundation 4.2** กดเล่นคนเดียวเพื่อเริ่มในทุ่งแสงจันทร์ แตะมอนสเตอร์แล้วกดโจมตีค้าง ลองเปลี่ยนอาวุธในกระเป๋าหรือกดสกิลบนหน้าจอ ตัวละครเริ่มต้นมีดาบ เงิน 80 Gold และสกิล 4 ช่องจากทั้งหมด 8 ช่อง
 - **Fantasy Realm 0.9.6** กดเข้าเกมเดิมจากเบราว์เซอร์และอุปกรณ์ที่เคยเล่น ใช้บัญชีทดสอบเดิม หลีกเลี่ยงการใช้รหัสผ่านจริง
 - **ห้องลองชุด** ใช้ดูท่าทาง อาวุธ และเอฟเฟกต์ การเปลี่ยนชุดที่นี่ไม่มีผลต่อเซฟ
 - โหมดเล่นคนเดียวและเกมเดิมเก็บเซฟแยกกันในเบราว์เซอร์ การล้างข้อมูลเว็บไซต์อาจทำให้เซฟหาย เล่นในโหมดปกติและเปิดทีละแท็บ เซฟ Foundation เก็บความคืบหน้าตัวละคร กระเป๋าและสัตว์เลี้ยง การเข้าเกมรอบใหม่เริ่มที่ทุ่งแสงจันทร์เสมอ
@@ -18,7 +19,7 @@
 
 - The Classic key `feed_days_realm_v01` stays on its original origin. Solo writes only its own character key `feed-days.foundation.solo.v1`. A corrupt save, a storage failure or a changed save detected from another tab switches the current session to temporary mode. Never import these browser saves into a trusted server economy.
 - The [Node multiplayer prototype](online/README.md) uses separate accounts and storage. Use Node.js 24 or newer. From `online/`, run `node build-solo.mjs` after changing shared game rules, then `npm test`. Commit the generated `play/engine.js` with the source. Run `npm start` for separate server tests. The production Pages site only hosts static files.
-- The pre-launch main branch is archived at [backup/pages-before-foundation-4-0](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-0). This is a code snapshot. Browser saves live on player devices. The [4.0 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-1) predates the 4.1 TEST server.
+- The pre-launch main branch is archived at [backup/pages-before-foundation-4-0](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-0). This is a code snapshot. Browser saves live on player devices. The [4.0 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-1) predates the 4.1 TEST server. The [4.1 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-2) predates the town meetup.
 
 ## Fantasy Realm v0.9.6
 

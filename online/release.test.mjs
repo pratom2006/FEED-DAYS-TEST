@@ -18,7 +18,7 @@ test('TEST and Pages use the same release manifest, build numbers and optional u
  assert.match(read('../index.html'),/id="homeUpdates"/);
  assert.match(read('public/index.html'),/id="gameUpdates"/);
  assert.match(read('public/index.html'),/id="lobbyUpdates"/);
- for(const asset of ['releases.json','updates.js','updates.css','garden.js','index.html','game.js']){
+ for(const asset of ['releases.json','updates.js','updates.css','garden.js','meet.js','index.html','game.js']){
    const res=await fetch(root+(asset==='index.html'?'/':'/'+asset)+'?v='+clientVersion);
    assert.equal(res.status,200,asset);
    assert.equal(res.headers.get('cache-control'),'no-store');

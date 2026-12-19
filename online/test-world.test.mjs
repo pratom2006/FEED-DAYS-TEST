@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 import {createServer, CONFIG} from './server.mjs';
 import {receiver} from './public/wire.js';
+import {meetingSpot} from './public/meet.js';
 
 async function withServer(path, run) {
   const server = createServer(path);
@@ -50,7 +51,34 @@ async function enter(post, {login, hero}, register) {
   };
 }
 
-test('two HTTP clients share town, chat and movement, then restore separate heroes after restart', async t => {
+async function meetInTown(a, b, townA, townB) {
+  const goalA = meetingSpot(townA);
+  const goalB = meetingSpot(townB);
+  assert.notDeepEqual(goalA, goalB);
+  const walk = spot => ({destination: {map: 'town', id: 1, x: spot.x, y: spot.y}});
+  const distance = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  const peer = state => state.players.find(p => p.id !== state.self);
+  let sawA = false, sawB = false;
+  // The browser keeps sending its destination until the server finishes the walk.
+  for (let i = 0; i < 60; i++) {
+    const [viewA, viewB] = await Promise.all([a.sync(walk(goalA)), b.sync(walk(goalB))]);
+    const seenA = peer(viewB), seenB = peer(viewA);
+    assert.equal(seenA?.id, a.id);
+    assert.equal(seenB?.id, b.id);
+    sawA ||= seenA.moving && distance(seenA, peer(townB)) > 1;
+    sawB ||= seenB.moving && distance(seenB, peer(townA)) > 1;
+    if (!viewA.walking && !viewB.walking && !seenA.moving && !seenB.moving) {
+      assert.ok(distance(seenA, goalA) <= 5, 'first hero should reach their spot');
+      assert.ok(distance(seenB, goalB) <= 5, 'second hero should reach their spot');
+      assert.ok(sawA && sawB, 'each client should see the other walking');
+      return;
+    }
+    await wait(CONFIG.tickMs);
+  }
+  assert.fail('town meetup did not finish within 60 syncs');
+}
+
+test('two HTTP clients meet in town, chat and move, then restore separate heroes after restart', {timeout: 15000}, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'feed-days-world-'));
   t.after(() => rm(dir, {recursive: true, force: true}));
   const path = join(dir, 'world.sqlite');
@@ -61,8 +89,12 @@ test('two HTTP clients share town, chat and movement, then restore separate hero
     const a = await enter(post, first, true);
     const b = await enter(post, second, true);
     const town = await a.sync();
+    const townB = await b.sync();
     assert.equal(town.world.map, 'town');
     assert.equal(town.players.find(p => p.id === b.id)?.name, second.hero.name);
+    assert.deepEqual(town.population, {town: 2, field: 0, meadow: 0});
+    assert.deepEqual(townB.population, town.population);
+    await meetInTown(a, b, town, townB);
     await a.sync({social: {type: 'map', text: 'ไปทุ่งหญ้ากัน'}});
     const reply = await b.sync();
     assert.equal(reply.world.map, 'town');
@@ -74,10 +106,16 @@ test('two HTTP clients share town, chat and movement, then restore separate hero
     assert.equal(town.bag.auto, false);
     const updated = await a.sync({inventory: {type: 'auto', version: town.bagVersion, enabled: true}});
     assert.equal(updated.bag.auto, true);
-    assert.equal((await a.sync({travel: 'meadow'})).world.map, 'meadow');
-    assert.deepEqual((await b.sync()).roster.map(p => p.id), [b.id]);
+    const away = await a.sync({travel: 'meadow'});
+    const alone = await b.sync();
+    assert.equal(away.world.map, 'meadow');
+    assert.deepEqual(away.population, {town: 1, field: 0, meadow: 1});
+    assert.deepEqual(alone.population, away.population);
+    assert.deepEqual(alone.roster.map(p => p.id), [b.id]);
     const meadow = await b.sync({travel: 'meadow'});
     assert.equal(meadow.world.map, 'meadow');
+    assert.deepEqual(meadow.population, {town: 0, field: 0, meadow: 2});
+    assert.deepEqual((await a.sync()).population, meadow.population);
     const observedX = state => state.players.find(p => p.id === a.id).x;
     const initialX = observedX(meadow);
     let x = initialX;
