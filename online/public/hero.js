@@ -392,6 +392,11 @@ export function weaponHitCode(weapon,dx,dy){
 function poseMs(weapon){
  return weapon==='dagger'?40:weapon==='dual'?44:weapon==='greatsword'||weapon==='bow'?80:weapon==='spear'?60:48;
 }
+// Shared with the server so the creature and impact use the same contact frame.
+export function weaponContactDelay(code){
+ const weapon=hitWeapons[code>>3];
+ return weapon==='bow'?0:2*poseMs(weapon);
+}
 // Automatic detail is deterministic and viewer-relative. Limit decoration only;
 // silhouettes, projectiles, combat labels and skill radii remain visible.
 export function weaponDetail(mode,rank){
@@ -514,7 +519,7 @@ export function heroRenderer(make){
   const weapon=hitWeapons[code>>3],detail=weaponDetail(mode,0);
   // A bow hit arrives after flight. Melee hits are immediate on the server,
   // so align the visual spark with the third pose on the client.
-  const t=(elapsed-(weapon==='bow'?0:2*poseMs(weapon)))/200;
+  const t=(elapsed-weaponContactDelay(code))/200;
   if(!detail||t<=0||t>=1)return;
   g.save();g.translate(x,y);paintImpact(g,weapon,code&7,t,detail);g.restore();
  }

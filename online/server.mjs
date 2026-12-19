@@ -1,4 +1,4 @@
-import {weaponHitCode} from './public/hero.js';
+import {weaponHitCode,direction,weaponContactDelay} from './public/hero.js';
 import {face,destination,advance,prepareTown} from './navigation.mjs';
 import {createMeadow,meadowMap} from './meadow.mjs';
 import {inspect} from './guard.mjs';
@@ -15,12 +15,12 @@ import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
 import {rules,fresh,spend,spendPlan,reward} from './progress.mjs';
 import {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide} from './town.mjs';
-function place(p,map,players){
+function place(p,map,players,reactionFloor){
  const offsets=[0,-52,52,-26,26];
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
- Object.assign(p,{map,route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
+ Object.assign(p,{map,reactionFloor,route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
 }
 import {storage,selectPet,canFight,fight,demoTeam} from './stable.mjs';
 import http from 'node:http';
@@ -47,12 +47,12 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db)
  }
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
-const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players);players.set(token,p);social.join(p);return {token,id:p.id};}
+const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq);players.set(token,p);social.join(p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={route:p.route,target:p.target,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
+   const hero={route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
  }
@@ -73,6 +73,32 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
    if(hitCode!==undefined)event.push(hitCode);
    p.effects.push(event);
    if(p.effects.length>12)p.effects.shift();
+ }
+ // A reaction never changes a creature's coordinates or hit box. The latest
+ // confirmed hit per target suffices between frames. No attacker or loot data.
+ const recent=new Map();
+ let reactionSeq=0;
+ function react(m,now,source,{code,heavy=false}={}){
+   const id=m.id??0,kind=m.kind??(m.boss?5:4);
+   const dir=code==null?direction(m.x-source.x,m.y-source.y):code&7;
+   const delay=code==null?0:weaponContactDelay(code);
+   const row=[++reactionSeq,id,kind,Math.round(m.x),Math.round(m.y),dir,
+     Number(heavy||(code>>3)===5),Number(!m.hp),delay];
+   recent.set(id,{now,row});
+ }
+ function reactions(p,now){
+   const result=[];
+   if(p.map==='town'||!recent.size)return result;
+   const meadow=p.map==='meadow';
+   const left=clamp(p.x-480,0,960),top=clamp(p.y-320,0,640);
+   for(const [id,event] of recent){
+     if(now-event.now>=850){recent.delete(id);continue}
+     if(event.row[0]<=p.reactionFloor||meadow!==(id!==0))continue;
+     const [,,,x,y]=event.row;
+     if(meadow&&(x<left-70||x>left+1030||y<top-70||y>top+710))continue;
+     result.push(event.row);
+   }
+   return result;
  }
  // Accumulate each monster's eligible party shares, then save each hero once.
  function finish(p,now,before,dead=[before.monster]){
@@ -169,7 +195,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
   if(['town','field','meadow'].includes(cmd.travel)&&cmd.travel!==p.map){
     trades.close(p,now);
     market.close(p);
-    place(p,cmd.travel,players);
+    place(p,cmd.travel,players,reactionSeq);
     return true;
   }
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
@@ -217,6 +243,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
           if(!dead.length)notice(p,now,result.message+(hits.length>1?' · '+hits.length+' เป้าหมาย':''));
           for(const [m,amount] of hits){
             if(m.hp&&m.spec)meadow.hit(m,p);
+            react(m,now,p,{heavy:!!result.radius});
             effect(p,m,now,amount,'skill',m===monster?result.radius:0);
           }
         }
@@ -269,7 +296,10 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     const damage=Math.min(monster.hp,power);
     monster.hp-=damage;
     if(!monster.hp){
-      if(finish(p,now,before))effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
+      if(finish(p,now,before)){
+        react(monster,now,p,{code:hitCode,heavy:critical});
+        effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
+      }
       return;
     }
     if(monster.spec&&monster.kind!==0){
@@ -278,12 +308,14 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
       p.info.hp-=stats.counter;
       notice(p,now,(critical?'คริติคอล! ':'')+'โจมตี '+damage+' · เสีย '+stats.counter+' HP');
       if(p.info.hp<=0){
-        place(p,'town',players);
+        place(p,'town',players,reactionSeq);
         p.info.hp=stats.maxHP;
         notice(p,now,'พ่ายแพ้ · กลับเมืองโดยไม่เสีย EXP');
       }
     }
-    if(persist(p,now,before)&&p.map!=='town'){
+    if(persist(p,now,before)){
+      react(monster,now,before.hero,{code:hitCode,heavy:critical});
+      if(p.map==='town')return;
       if(monster.spec)meadow.hit(monster,p);
       effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
       if(p.info.hp<before.hero.info.hp)effect(p,p,now,stats.counter,'hurt');
@@ -316,6 +348,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
        const ok=monster.hp?persist(p,now,before):finish(p,now,before);
        if(ok){
          if(monster.hp&&monster.spec)meadow.hit(monster,p);
+         react(monster,now,p);
          effect(p,monster,now,before.enemy.hp-monster.hp,'pet');
        }
      }
@@ -327,7 +360,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     p.info.hp-=damage;
     notice(p,now,m.spec.name+' โจมตี · −'+damage+' HP');
     if(p.info.hp<=0){
-      place(p,'town',players);p.info.hp=stats.maxHP;
+      place(p,'town',players,reactionSeq);p.info.hp=stats.maxHP;
       notice(p,now,'พ่ายแพ้ · กลับเมืองโดยไม่เสีย EXP');
     }
     if(persist(p,now,before)&&p.map==='meadow')effect(p,p,now,damage,'hurt');
@@ -339,7 +372,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),social:social.view(p,params?.get('social')),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),social:social.view(p,params?.get('social')),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
@@ -406,7 +439,7 @@ const timer=setInterval(()=>world.tick(),CONFIG.tickMs);const root=fileURLToPath
     res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=3600'});
     return res.end(data);
   }
-  const files={'/combat-fx.js':['combat-fx.js','text/javascript'],'/fitting':['fitting.html','text/html'],'/hero.js':['hero.js','text/javascript'],'/stats.js':['stats.js','text/javascript'],'/wire.js':['wire.js','text/javascript'],'/':['index.html','text/html'],'/game.js':['game.js','text/javascript'],'/style.css':['style.css','text/css']};const file=files[url.pathname];if(req.method==='GET'&&file){res.writeHead(200,{'Content-Type':file[1]+'; charset=utf-8','Cache-Control':'no-store'});return res.end(await readFile(resolve(root,file[0])));}return json(404,{error:'not found'});
+  const files={'/creatures.js':['creatures.js','text/javascript'],'/reactions.js':['reactions.js','text/javascript'],'/combat-fx.js':['combat-fx.js','text/javascript'],'/fitting':['fitting.html','text/html'],'/hero.js':['hero.js','text/javascript'],'/stats.js':['stats.js','text/javascript'],'/wire.js':['wire.js','text/javascript'],'/':['index.html','text/html'],'/game.js':['game.js','text/javascript'],'/style.css':['style.css','text/css']};const file=files[url.pathname];if(req.method==='GET'&&file){res.writeHead(200,{'Content-Type':file[1]+'; charset=utf-8','Cache-Control':'no-store'});return res.end(await readFile(resolve(root,file[0])));}return json(404,{error:'not found'});
  }catch(e){if(!res.headersSent)json(400,{error:'invalid request'});else res.end();}});server.on('close',()=>{clearInterval(timer);clearInterval(cleanup);db.close()});return server;}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const port=Number(process.env.PORT||3000),path=process.env.DB_PATH||'feed-days.sqlite';

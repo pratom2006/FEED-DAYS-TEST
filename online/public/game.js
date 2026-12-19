@@ -1,6 +1,8 @@
 import {derived} from './stats.js';
 import {receiver} from './wire.js';
 import {heroRenderer} from './hero.js';
+import {creatureRenderer} from './reactions.js';
+const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
 const stream=receiver();
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),attack=false,loopTimer=null,epoch=0;let pointer=null;
@@ -1214,18 +1216,21 @@ function frame(now){
  // Keep fractional deadlines for 45 FPS on a 60 Hz display. Skip missed frames.
  due=due===null||now-due>=step?now+step:due+step;
  draw(now);
- if(animated||heroes.active(now)||floating.length)invalidate();
+ if(animated||heroes.active(now)||creatures.active()||floating.length)invalidate();
 }
 function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
+ creatures.pause();
  floating=[];
  if(frameId!==null)cancelAnimationFrame(frameId);
  frameId=due=null;
  releaseField();
 }
 function refreshScene(s,packet){
+ creatures.sync(s,document.hidden);
+ if(s.reactions?.length)invalidate();
  if(packet.base&&!packet.move&&!packet.meta&&!packet.hide&&!packet.remove&&
     !('herd' in packet.set)&&!('target' in packet.set)&&!('monster' in packet.set)&&!('world' in packet.set)&&!('drops' in packet.set))return;
  actors=s.players.slice();
@@ -1354,7 +1359,7 @@ function exit(send=true){
  for(const id of ['eggItems','petItems'])$(id).replaceChildren();
  $('eggTime').hidden=true;$('petInfo').hidden=false;
  $('eggArt').setAttribute('href','#shell');$('nursery').textContent='ห้องฟักไข่';
- desktop?.closeAll();lastEffect=0;fxMap=null;aim=undefined;camX=camY=0;clearConnection();suspend();heroes.clear();actors=[];animated=false;polling=null;const t=token;token=null;++epoch;clearTimeout(loopTimer);stream.reset();snapshot=null;travel=undefined;allocation=undefined;
+ desktop?.closeAll();lastEffect=0;fxMap=null;aim=undefined;camX=camY=0;clearConnection();suspend();heroes.clear();creatures.clear();actors=[];animated=false;polling=null;const t=token;token=null;++epoch;clearTimeout(loopTimer);stream.reset();snapshot=null;travel=undefined;allocation=undefined;
  draft={};savingStats=null;statMessage='';
  if(desktop)statusTab(false);
  $('petTools').hidden=true;$('claim').hidden=true;
@@ -1519,9 +1524,12 @@ if(go&&go.map===snapshot.world.map){
  ellipse(x,foot,11,5,'#a5ffdb');
  ellipse(x,foot,7,3,'#216358');
 }
-for(const actor of actors){
- if(actor.spec)drawWild(actor);
- else if(actor===snapshot.monster)drawMonster(actor);
+creatures.frame(now);
+for(const actor of creatures.compose(actors)){
+ if(actor.fall){
+   const {id,kind,x,y}=actor.fall;
+   creatures.draw(g,id,kind,x,y,now,effectsMode);
+ }else if(actor.spec||actor===snapshot.monster)drawCreature(actor,now);
  else player(actor,now);
 }
 drawDrops(snapshot.drops);
@@ -1529,54 +1537,23 @@ heroes.arrows(g,now,snapshot.herd,snapshot.monster);
 drawEffects(now);
 g.restore();
 }
-function drawMonster(m){
- ellipse(m.x,m.y+12,21,7,'#30594355');ellipse(m.x,m.y-3,m.boss?34:23,m.boss?24:17,m.boss?'#eaae44':'#62dbad');ellipse(m.x-7,m.y-5,3,4,'#244a41');ellipse(m.x+7,m.y-5,3,4,'#244a41');healthBar(m.x,m.y-30,m.boss?90:52,m.hp,m.maxHP,m.boss?'#ffd282':'#d4f5ac');text(m.boss?'ราชาสไลม์':'สไลม์ทดสอบ',m.x,m.y-38);
+const creatureColors=['#bdf689','#f8d6ff','#ff987b','#ffd282','#d4f5ac','#ffd282'];
+const creatureBars=[68,68,62,99,55,69];
+function drawCreature(m,now){
+ const {x,y,hp}=m,id=m.id??0,kind=m.kind??(m.boss?5:4);
+ const chosen=!!id&&snapshot.target===id,stag=kind===3;
+ if(chosen){
+   ellipse(x,y+(stag?17:11),stag?49:33,stag?16:14,'#ffdc67');
+   ellipse(x,y+(stag?17:11),stag?44:29,stag?12:11,stag?'#473962':'#526b66');
+ }
+ creatures.draw(g,id,kind,x,y,now,effectsMode);
+ const accent=creatureColors[kind],bar=y-creatureBars[kind];
+ const name=m.spec?(stag?'♛ ':m.alert?'! ':'')+m.spec.name:m.boss?'ราชาสไลม์':'สไลม์ทดสอบ';
+ healthBar(x,bar,stag?106:m.boss?90:chosen?70:52,hp,m.spec?.hp??m.maxHP,accent);
+ text(name,x,bar-8,chosen?'#ffe98d':m.spec?accent:'#fff');
 }
 function paintField(ctx){
  ctx.fillStyle='#79a987';ctx.fillRect(0,0,960,640);for(let y=0;y<640;y+=40)for(let x=0;x<960;x+=40){ctx.fillStyle=(x+y)%80?'#75a482':'#7cab8a';ctx.fillRect(x,y,40,40);}ctx.fillStyle='#b8c39a';ctx.beginPath();ctx.ellipse(480,320,245,150,0,0,Math.PI*2);ctx.fill();for(const [x,y] of [[72,65],[850,90],[110,540],[870,555],[220,120],[720,520]]){paintEllipse(ctx,x,y+12,31,11,'#416c5255');paintEllipse(ctx,x,y-15,28,31,'#42775f');paintEllipse(ctx,x-10,y-29,17,19,'#54936b');}
-}
-function drawWild(m){
- const {x,y,kind,hp,spec}=m;
- const chosen=snapshot.target===m.id;
- if(kind===3){stag(m,chosen);return}
- const accent=['#bdf689','#f8d6ff','#ff987b'][kind];
- if(chosen){
-   ellipse(x,y+9,33,15,'#ffdc67');
-   ellipse(x,y+9,29,12,'#526b66');
- }
- ellipse(x,y+11,23,8,'#0e1e3640');
- const dot=(a,b,w,h,color)=>ellipse(x+a,y+b,w,h,color);
- const stroke=(a,b,d,e,width,color)=>line(x+a,y+b,x+d,y+e,width,color);
- const ink='#243548',cream='#fff1d8';
- if(kind===0){
-   dot(0,-3,23,18,ink);dot(0,-4,21,15,'#57c199');dot(-2,-7,17,11,'#96e49d');
-   stroke(0,-17,-2,-26,3,'#314d40');dot(-7,-25,7,4,'#609f40');dot(4,-28,8,4,'#c5ed68');
-   dot(-11,-11,4,2,'#efffbd');dot(0,3,3,2,'#477c60');
- }else if(kind===1){
-   dot(0,2,16,13,'#b59dc6');
-   for(const side of [-1,1]){
-     const ear=w=>[side*6,-11,side*11,-30,w];
-     stroke(...ear(10),ink);stroke(...ear(8),'#fff6eb');stroke(...ear(4),'#ed9eae');
-     dot(side*9,10,6,4,cream);
-   }
-   dot(0,-6,18,15,ink);dot(0,-6,16,13,cream);dot(0,-1,2,2,'#c55e76');
-   dot(-11,-1,3,2,'#ffc2b9');dot(11,-1,3,2,'#ffc2b9');
- }else{
-   stroke(9,4,25,-4,10,ink);stroke(22,-3,26,-7,7,'#d5deed');
-   for(const side of [-1,1]){
-     stroke(side*10,1,side*10,11,7,ink);
-     stroke(side*10,-12,side*15,-24,9,ink);
-     dot(side*14,-20,3,5,'#bb8f95');
-   }
-   dot(0,-5,20,17,ink);dot(0,-6,17,14,'#73859c');
-   dot(-6,1,8,6,'#e4ecf2');dot(6,1,8,6,'#e4ecf2');dot(0,-1,4,3,ink);
- }
- for(const side of [-1,1]){
-   dot(side*7,-6,2.5,3.5,ink);
-   dot(side*7-0.5,-7,1,1,kind===2?'#ffbd66':'#fff');
- }
- healthBar(x,y-40,chosen?70:48,hp,spec.hp,accent);
- text((m.alert?'! ':'')+spec.name,x,y-48,chosen?'#ffe98d':accent);
 }
 function paintMeadow(ctx){
  let seed=578;
@@ -1622,7 +1599,9 @@ function drawEffects(now){
  for(const f of floating){
    f.start??=now;
    const age=(now-f.start)/760,crit=f.kind==='crit',lift=1-(1-age)**2;
-   const x=f.x+(f.id%3-1)*13,y=f.y-55-lift*45;
+   const enemyHit=['skill','pet','hit','crit'].includes(f.kind);
+   const side=f.x-camX>c.width-120?-1:1;
+   const x=f.x+(enemyHit?side*60:0)+(f.id%3-1)*10,y=f.y-(enemyHit?25:55)-lift*45;
    const color=({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
    if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start,effectsMode);
    g.globalAlpha=Math.min(1,3*(1-age));
@@ -1651,30 +1630,6 @@ function healthBar(x,y,w,hp,max,color){
  g.fillStyle=color;g.fillRect(x-w/2,y,width,6);
  g.fillStyle='#ffffff70';g.fillRect(x-w/2,y,width,1.5);
 }
-function stag(m,chosen){
- const {x,y}=m;
- const ink='#222441',gold='#ffd282';
- ellipse(x,y+17,chosen?49:40,chosen?16:12,chosen?gold:'#17284455');
- if(chosen)ellipse(x,y+17,44,12,'#473962');
- for(const d of [-1,1]){
-   line(x+15*d,y-5,x+19*d,y+15,11,ink);
-   line(x+15*d,y-6,x+19*d,y+11,6,'#948de1');
-   for(const [a,b,c,e] of [[13,-34,38,-55],[38,-55,36,-73],[30,-48,23,-67],[37,-57,51,-65]]){
-     line(x+d*a,y+b,x+d*c,y+e,8,ink);line(x+d*a,y+b,x+d*c,y+e,4,gold);
-   }
-   ellipse(x+26*d,y-31,14,8,ink);ellipse(x+26*d,y-32,10,5,'#c7b1ff');
- }
- ellipse(x,y-8,29,24,ink);ellipse(x,y-8,25,21,'#8373c4');
- ellipse(x,y-25,27,24,ink);ellipse(x,y-25,24,21,'#c9c5ff');
- ellipse(x,y-15,15,10,'#fff3d6');ellipse(x,y-18,6,4,ink);
- for(const d of [-1,1]){
-   ellipse(x+12*d,y-26,4,6,ink);ellipse(x+12*d,y-28,2,2,'#a9fffc');
- }
- ellipse(x,y-39,7,7,gold);ellipse(x+3,y-41,6,6,'#c9c5ff');
- healthBar(x,y-87,106,m.hp,m.spec.hp,gold);
- text('♛ '+m.spec.name,x,y-96,gold);
-}
-
 // Foundation 2.3 • Keep the live controls and their listeners when docking.
 const desktop=document.body?mountWindows():null;
 function mountWindows(){

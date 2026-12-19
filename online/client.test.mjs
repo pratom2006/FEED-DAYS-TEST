@@ -1,3 +1,4 @@
+import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
 import {receiver} from './public/wire.js';
@@ -22,8 +23,8 @@ function client(base,inspect){
     querySelector:element,addEventListener(){}};
   const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,
     requestAnimationFrame(){return 1},cancelAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
-  context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero)[.]js';/gm,''),
+  context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions)[.]js';/gm,''),
     context);
   inspect?.(context);
   return els;

@@ -100,6 +100,9 @@ async function stage(n,seconds){
     const times=[],errors={},counts=Array(n).fill(0);
     const observedSwings=Object.fromEntries(weapons.map(w=>[w,0]));
     let peakVisibleAttackers=0;
+    // Count each sampled event once, separately from copies delivered to observers.
+    const observedReactions=new Set(),observedFalls=new Set(),strongHits=new Set();
+    let reactionCopies=0,duplicateCopies=0;
     let bytes=0,failed=0,attacks=0,releases=0;let bossDefeated=false,areas=0;const seen=new Set(),visited=new Set();
     const bots=ids.map(({id,token,pet},i)=>({id,token,pet,i,stream:receiver(),seq:0,bag:-1,social:-1,market:-1}));
     async function player(bot,until,measure){
@@ -144,6 +147,17 @@ async function stage(n,seconds){
           if(mixed&&bot.field){
             if(bot.me.weapon!==weaponFor(i))throw Error('Unexpected bot weapon');
             bot.range=s.progress.attackRange;
+            bot.seenReactions??=new Map();
+            for(const [seq,id,,,,,power,dead] of s.reactions??[]){
+              if(measure){
+                reactionCopies++;
+                if(bot.seenReactions.get(id)===seq)duplicateCopies++;
+                observedReactions.add(seq);
+                if(dead)observedFalls.add(seq);
+                else if(power)strongHits.add(seq);
+              }
+              bot.seenReactions.set(id,seq);
+            }
             if(measure){
               // Only count the owner's observed rising edge, never each peer's copy or a button press.
               if(bot.me.attacking&&!me?.attacking)observedSwings[bot.me.weapon]++;
@@ -178,9 +192,10 @@ async function stage(n,seconds){
     check.close();
     const economy=verifyEconomy(path);
     const minHz=round(Math.min(...counts)/duration);
-    const activeMix=!mixed||(weapons.every(w=>observedSwings[w]>0)&&peakVisibleAttackers>0&&releases>0);
+    const activeMix=!mixed||(weapons.every(w=>observedSwings[w]>0)&&peakVisibleAttackers>0&&releases>0&&observedFalls.size>0&&(legacy||!duplicateCopies));
     const pass=activeMix&&(!bows||releases>0)&&(!meadow||(visited.size===n&&seen.size===37&&kills>0))&&healthy&&!failed&&minHz>=8&&pct(.95)<=100&&server.corePct<90&&server.loopP99ms<50;
-    return {economy,...(mixed?{observedSwings,peakVisibleAttackers,observedReleases:releases}:{}),
+    return {economy,...(mixed?{observedSwings,peakVisibleAttackers,observedReleases:releases,
+       reactions:{distinct:observedReactions.size,falls:observedFalls.size,strongSurviving:strongHits.size,reactionCopies,duplicateCopies}}:{}),
       ...(bows?{bows:n,observedReleases:releases}:{}),bossDefeated,areas,rewardBatchesIncludingWarmup:kills,map:meadow?'meadow':'field',playersEntered:visited.size,monstersSeen:seen.size,mode:legacy?'legacy':split?'delta':'sync',n,seconds:round(duration),cycles:times.length,failed,errors,attacks,minHz,p50:pct(.5),p95:pct(.95),p99:pct(.99),
       bytesPerCycle:round(bytes/times.length),outboundMbps:round(bytes*8/1e6/duration),server,clients,healthy,pass};
   }finally{

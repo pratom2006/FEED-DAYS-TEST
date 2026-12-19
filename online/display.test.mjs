@@ -1,3 +1,4 @@
+import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
 import {fresh} from './progress.mjs';
@@ -15,7 +16,7 @@ function screen(saved,root='public'){
  let id=0,clock=0;
  const stats={draw:0,tiles:0,requests:0,monsters:0};
  function node(){
-   const ctx={save(){stats.draw++},restore(){},fillRect(x,y,w,h){if(w===40&&h===40)stats.tiles++},
+   const ctx={globalAlpha:1,save(){},restore(){},fillRect(x,y,w,h){if(w===40&&h===40)stats.tiles++},
     rotate(){},scale(){},closePath(){},quadraticCurveTo(){},ellipse(){},beginPath(){},fill(){},moveTo(){},lineTo(){},stroke(){},drawImage(){},translate(){},
     strokeText(){},fillText(t){if(t==='สไลม์ทดสอบ')stats.monsters++}};
    return {width:960,height:640,children:[],style:{},getContext:()=>ctx,
@@ -23,6 +24,11 @@ function screen(saved,root='public'){
      replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v}};
  }
  for(const [,key] of readFileSync(root+'/index.html','utf8').matchAll(/id="([^"]+)"/g))nodes[key]=node();
+ // Count frames on the world canvas only. Sprite layers have their own transforms.
+ const world=nodes.map.getContext();
+ world.save=()=>{if(!depth++)stats.draw++};
+ world.restore=()=>{assert.ok(depth>0);depth--};
+ let depth=0;
  nodes.stick.firstElementChild=node();
  const document={hidden:false,getElementById:id=>nodes[id],querySelector:node,
    createElement(tag){const el=node();if(tag==='canvas')layers.push(el);return el},
@@ -30,7 +36,7 @@ function screen(saved,root='public'){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...fresh(),gold:40}});
- const ctx=vm.createContext({heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn){timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -42,7 +48,7 @@ function screen(saved,root='public'){
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero)[.]js';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions)[.]js';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -327,4 +333,24 @@ test('weapon effect preference updates without changing FPS or starting another 
  const disabled=screen(false);
  disabled.nodes.effectsMode.value='off';disabled.nodes.effectsMode.onchange();
  assert.equal(disabled.run('effectsMode'),'off');
+});
+
+test('confirmed fall animates after herd removal and goes idle without a targeting ghost',async()=>{
+ const h=screen('60');await h.start();h.step(5);
+ h.run(`
+  snapshot={...snapshot,monster:{...snapshot.monster,hp:0},reactions:[[1,0,4,570,330,0,1,1,160]]};
+  refreshScene(snapshot,{base:0});
+ `);
+ const before=h.stats.monsters;
+ h.step(45);
+ assert.ok(h.run('creatures.active()&&!actors.includes(snapshot.monster)'));
+ assert.equal(h.run('creatures.compose(actors).filter(x=>x.fall).length'),1);
+ assert.equal(h.stats.monsters,before);
+ h.step(23);assert.equal(h.queue.size,0);assert.ok(!h.run('creatures.active()'));
+ h.run('refreshScene(snapshot,{base:0})');h.step(3);
+ assert.equal(h.queue.size,0);
+ h.run(`snapshot={...snapshot,monster:{...snapshot.monster,hp:60},reactions:[]};
+  refreshScene(snapshot,{base:0})`);
+ h.step(2);
+ assert.equal(h.stats.monsters,before+1);assert.equal(h.queue.size,0);
 });

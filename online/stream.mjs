@@ -10,11 +10,19 @@ function overlap(previous,next){
 }
 // One acknowledged baseline per session. A lost reply forces a fresh frame.
 export function sender(){
-  let frame=0,next=0,map,actors,encoded,chat;
+  let frame=0,next=0,map,actors,encoded,chat,reactions;
   return (s,ack)=>{
     const base=ack===String(frame)&&map===s.world.map?frame:0;
-    if(!base){actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
+    if(!base){reactions=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
     const out={frame:++frame,base,set:{},once:{}};
+    // Delta by creature rather than resending every recent event. If an
+    // acknowledgement is lost the new baseline carries still-visible hits.
+    for(const row of s.reactions??[]){
+      const [seq,id]=row;
+      if(reactions.get(id)===seq)continue;
+      reactions.set(id,seq);
+      (out.once.reactions??=[]).push(row);
+    }
     for(const key of fields){
       const value=JSON.stringify(s[key]);
       if(!base||encoded[key]!==value){out.set[key]=s[key];encoded[key]=value}

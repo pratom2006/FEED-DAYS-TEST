@@ -1,0 +1,207 @@
+// World-space artwork. The impact offset only affects the drawing, never AI or hit tests.
+// Kinds 0–3 follow meadowMap.species, 4 and 5 are the two training slimes.
+const creatureSides=[-1,1];
+const creatureClamp=x=>Math.max(0,Math.min(1,x));
+function creatureEase(x){
+ const t=creatureClamp(x);
+ return t*t*(3-2*t);
+}
+export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2){
+ if(dead&&age>=800)return;
+ const stag=kind===3,king=kind===5,boss=stag||king,jelly=kind===0||kind>=4;
+ const t=age<0?0:age,hard=power>0||dead;
+ const duration=hard?460:320,phase=creatureClamp(t/duration);
+ const a=dir*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
+ const side=Math.abs(dx)>.01?Math.sign(dx):Math.sign(dy);
+ const motion=detail===0?.16:1;
+ // A short shove, then a ballistic hop and a damped recovery. Heavy bosses brace.
+ const weight=motion*(stag?.40:king?.56:1);
+ const air=creatureClamp((t-18)/(hard?225:133));
+ const hop=4*air*(1-air)*weight*(hard?11:4);
+ const drive=1-(1-creatureClamp(t/(hard?142:82)))**3;
+ const recoil=drive*(dead?1:1-creatureEase((phase-.32)/.68));
+ const travel=recoil*weight*(hard?16:6);
+ const sag=dead?creatureEase((t-145)/183):0;
+ const fade=dead?1-creatureEase((t-430)/270):1;
+ const bend=motion*(.90*Math.sin(phase*Math.PI*2.7)*(1-phase)+.75*sag);
+ const press=motion*(.18*creatureEase(t/34)*(1-creatureEase((t-34)/48))+
+    .13*Math.max(0,1-Math.abs(t-(hard?243:151))/49)-hop*.006);
+ const tilt=side*motion*(recoil*(boss?.075:.19)+sag*(stag?.28:jelly?.035:.78));
+ const wink=t>0&&(dead||phase<.62);
+ const feet=boss?18:14;
+ const ink=stag?'#292444':'#2e2b3b',gold='#ffd472',snow='#fff9e3';
+ function finish(c,w){
+  g.fillStyle=c;g.fill();
+  if(w){g.lineWidth=w;g.strokeStyle=ink;g.stroke()}
+ }
+ function oval(x,y,w,h,c,b=0,r=0){
+  g.beginPath();g.ellipse(x,y,w,h,r,0,Math.PI*2);finish(c,b);
+ }
+ function stroke(x,y,u,v,w,c){
+  g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.lineWidth=w;g.strokeStyle=c;g.stroke();
+ }
+ // Closed shape made of consecutive quadratic spans.
+ function contour(c,b,x,y,...p){
+  g.beginPath();g.moveTo(x,y);
+  for(let i=0;i<p.length;i+=4)g.quadraticCurveTo(p[i],p[i+1],p[i+2],p[i+3]);
+  g.closePath();finish(c,b);
+ }
+ function eye(s,x,y,r,color){
+  x*=s;
+  if(wink){
+   const w=r*1.38;
+   if(dead&&sag>.4)stroke(x-w,y-.5,x+w,y+.5,1.55*r/2.3,ink);
+   else for(const k of creatureSides)stroke(x-s*w*.7,y,x+s*w*.75,y+k*r*.81,.84*r,ink);
+   return;
+  }
+  oval(x,y,r,r*1.42,ink);
+  oval(x,y+r*.66,r*.64,r*.48,color);
+  oval(x-r*.27,y-r*.62,r*.39,r*.43,'#fff');
+ }
+ function moon(x,y,r,c){
+  oval(x,y,r,r,gold,1);
+  oval(x+.36*r,y-.30*r,r*.75,r*.75,c);
+ }
+ function slime(){
+  const body=king?'#f09539':kind===0?'#319377':'#239f9c';
+  const top=king?'#ffcf4f':kind===0?'#87dc96':'#63e3c4';
+  const shine=king?'#ffe489':kind===0?'#b3e890':'#99f2d5';
+  if(king){g.translate(0,-1.6);g.scale(1.31,1.33)}
+  const shift=side*bend*4;
+  contour(body,1.8,0,13.7,-24,14,-22,0,-18,-21,shift,-21,18,-21,22,0,24,14,0,13.7);
+  contour(top,0,-20,1,-16,-20,shift,-20,16,-20,20,1,19,8,0,8,-19,8,-20,1);
+  oval(shift*.5-1,-10,14,7,shine);
+  oval(-10+shift*.5,-12,4.2,1.85,snow,0,-.49);oval(-15,-8,1.5,1.2,snow);
+  for(const s of creatureSides){
+   oval(s*12,0,3,1.55,king?'#eb8744':kind?'#4ac6ae':'#64ba83');
+   eye(s,7,-4,2.15,king?'#e5773d':'#35978d');
+  }
+  if(wink)oval(0,1,1.9,2,ink);
+  else for(const s of creatureSides)stroke(0,.95,s*1.9,.1,1.25,ink);
+  g.save();g.translate(shift,-19);g.rotate(-side*bend*.82);
+  if(kind===0){
+   stroke(0,1,-1.5,-7.5,2.3,ink);
+   contour('#6cb747',1.45,-1,-5,-11,-3,-14,-10,-4,-13,-1,-5);
+   contour('#bcdf58',1.45,-1,-6,2,-16,13,-14,9,-4,-1,-6);
+   stroke(0,-6,6,-10,1.1,'#548044');
+  }else if(king){
+   contour('#e8772d',1.4,-7,1,-9,-4,-9,-9,-6,-8,-4,-6,-2,-9,0,-11,2,-9,4,-6,6,-8,9,-9,9,-4,7,1,0,4,-7,1);
+   stroke(-6,0,6,0,2.3,gold);
+   for(const s of [-1,0,1])oval(s*8,-9+Math.abs(s)*1.2,1.7,1.7,gold,1);
+   oval(0,-2,2.4,3,'#62f2da',1.15);
+  }
+  g.restore();
+ }
+ function mammal(){
+  const bunny=kind===1,coat=bunny?'#fff3df':'#70819b',bib=bunny?'#efc2d0':'#d4e3ed';
+  const lag=side*bend;
+  g.save();g.translate(10,6);g.rotate(-.39*lag-.54*sag*side*motion);
+  if(bunny)oval(4,1,5.3,5.3,snow,1.55);
+  else{
+   contour('#516683',1.65,1,6,2,-9,11,-10,16,-11,18,-17,23,-7,16,1,11,6,1,6);
+   contour(bib,0,11,-9,16,-10,18,-15,20,-8,16,-2,16,-5,13,-5,14,-8,11,-9);
+  }
+  g.restore();
+  oval(0,4,13,10,bunny?'#dbaabe':'#455471',1.75);
+  oval(0,6,9,7,bib);
+  for(const s of creatureSides){
+   const kick=s*lag*3;
+   oval(s*(9+s*lag),11-kick,5.2,3.4,bunny?snow:'#a7b7c7',1.55,-s*.2+lag*.35);
+  }
+  g.save();g.translate(-lag*3,2.1*sag);g.rotate(-lag*.17);
+  for(const s of creatureSides){
+   g.save();g.translate(s*7,-14);g.rotate(s*(.27+bend*.63+.75*sag)-lag*.25);
+   if(bunny){
+    oval(0,-9.5,5.2,11.6,coat,1.6);
+    oval(0,-10,2.6,7.9,'#f793a7');
+   }else{
+    contour('#475a78',1.7,-7,0,-6,-9,0,-15,6,-12,7,0,0,3,-7,0);
+    contour('#dc9098',0,-4,-2,-3,-7,0,-11,3,-9,4,-2,0,1,-4,-2);
+   }
+   g.restore();
+  }
+  oval(0,-5,18.3,13.05,bunny?'#e2b2b9':'#53647a',1.8);
+  oval(0,-6,17.3,11.4,coat);
+  if(bunny){
+   moon(0,-13.6,3,coat);
+   for(const s of creatureSides)oval(s*12,-1.5,3.4,1.95,'#ffb5b0');
+  }else{
+   for(const s of creatureSides){
+    oval(s*6,.15,8.3,5.6,bib,0,-.25*s);
+    stroke(s*4,-10,s*9,-12,1.8,'#bbd0dd');
+   }
+   contour('#a7bcd0',0,-4,-17,0,-18,4,-17,2,-13,0,-11,-2,-13,-4,-17);
+  }
+  for(const s of creatureSides)eye(s,7.45,-5.95,2.35,bunny?'#c15d65':'#f4ad46');
+  oval(0,-2,2.05,1.49,bunny?'#dc7275':ink,bunny?.9:0);
+  if(!wink){
+   for(const s of creatureSides)stroke(0,-.3,s*2,1.1,1.1,ink);
+  }
+  g.restore();
+ }
+ function moonKing(){
+  const lilac='#c6beff';
+  for(const s of creatureSides){
+   const x=17*s;
+   stroke(x,-8,x+2*s,14,11,ink);
+   stroke(x,-9,x+2*s,11,6.6,'#877acf');
+   stroke(x+s,10,x+3*s,10,3.7,gold);
+  }
+  oval(0,-6,29,21,'#7767bc',2.5);
+  oval(0,-3,17,16,'#a391de');
+  g.save();g.translate(-side*3*bend,6*bend+9*sag);g.rotate(-side*bend*.16);
+  for(const s of creatureSides){
+   for(const b of [6.9,3.7]){
+    const c=b>4?ink:gold;
+    stroke(s*12,-36,s*38,-54,b,c);
+    stroke(s*38,-54,s*36,-72,b,c);
+    stroke(s*28,-47,s*22,-65,b,c);
+    stroke(s*38,-58,s*49,-66,b,c);
+   }
+   oval(28*s,-30,13,7,'#8374c0',2.1,-s*(.45-.42*bend));
+   oval(29*s,-30,9,3.8,'#f2bdbc',0,-s*(.45-.42*bend));
+   oval(s*36,-72,1.9,1.9,snow);
+  }
+  oval(0,-24,27,23.5,'#8981ce',2.5);
+  oval(0,-26,25.5,20.7,lilac);
+  oval(0,-14,15,9,snow);oval(0,-18,5.25,3.7,ink);
+  for(const s of creatureSides){
+   eye(s,12,-26,3.65,'#4cbab3');
+   oval(s*19,-19,3.5,1.7,'#e89fba');
+   for(let i=0;i<2;i++)oval(s*(12+i*5),-39+i*3,1.7,1.7,snow);
+  }
+  moon(0,-38,6.2,lilac);
+  g.restore();
+ }
+ g.save();g.lineCap=g.lineJoin='round';
+ g.translate(dx*travel,dy*travel*.60);
+ if(fade>0){
+  g.save();g.globalAlpha*=fade;
+  oval(Math.sin(tilt)*(stag?18:jelly?9:14),feet-1,(stag?39:king?30:20)*(1-hop*.022),boss?7:5,'#14253848');
+  // As the torso rolls, lower edge of the silhouette stays on the ground.
+  const support=Math.abs(Math.sin(tilt))*(stag?21:king?19:jelly?13:9);
+  g.translate(0,feet-hop-support);g.rotate(tilt);
+  const squash=press*(jelly?1.17:.68)+sag*motion*(jelly?.5:.16);
+  g.scale(1+squash*.41,1-squash);
+  g.translate(0,-feet);
+  if(jelly)slime();else if(stag)moonKing();else mammal();
+  g.restore();
+ }
+ if(dead&&detail&&t>345){
+  const n=detail===1?3:boss?11:7;
+  const u=(t-345)/455;
+  g.globalAlpha*=Math.sin(Math.PI*u);
+  for(let i=0;i<n;i++){
+   const theta=i*2.4+kind;
+   const x=side*7+Math.cos(theta)*(boss?35:19)*(.5+u);
+   const y=2+Math.sin(theta)*9-u*(32+11*(i%3));
+   const r=1+1.8*Math.sin(Math.PI*u);
+   if(i%2)oval(x,y,r*.66,r*.66,gold);
+   else{
+    stroke(x-r,y,x+r,y,1.55,gold);
+    stroke(x,y-r*1.45,x,y+r*1.45,1.65,snow);
+   }
+  }
+ }
+ g.restore();
+}
