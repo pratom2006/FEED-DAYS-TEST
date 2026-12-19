@@ -180,10 +180,20 @@ export function community(notice,store){
       party:g?{id:g.id,leader:g.leader,members:g.ids.map(id=>label(online.get(id))),limit,
         ...(g.leader===p.id?{pending:[...g.pending]}:{})}:null});
   }
+  const partyOf=p=>groups.get(p.id);
+  function eligible(q,monster,now){
+    return q.info.hp>0&&now-q.lastSeen<=idle&&Math.hypot(q.x-monster.x,q.y-monster.y)<=250;
+  }
+  function huntRange(g,m,now){
+    const members=g.ids.filter(id=>{
+      const q=online.get(id);
+      return q?.map==='meadow'&&eligible(q,m,now);
+    });
+    return {members,near:members.length};
+  }
   function recipients(p,monster,now){
     const ids=groups.get(p.id)?.ids??[];
-    return [p,...ids.map(id=>online.get(id)).filter(q=>q!==p&&q.map===p.map&&q.info.hp>0&&
-      now-q.lastSeen<=idle&&Math.hypot(q.x-monster.x,q.y-monster.y)<=250)];
+    return [p,...ids.map(id=>online.get(id)).filter(q=>q!==p&&q.map===p.map&&eligible(q,monster,now))];
   }
   function vitals(p){
     const group=groups.get(p.id);
@@ -206,5 +216,5 @@ export function community(notice,store){
       return (d<=250?1:9)+(Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8;
     });
   }
-  return {join,leave,check,action,view,recipients,vitals,canRally,compass};
+  return {join,leave,check,action,view,recipients,vitals,canRally,compass,partyOf,huntRange};
 }

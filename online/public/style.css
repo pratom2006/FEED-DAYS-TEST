@@ -684,3 +684,49 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #partyGuide ol{margin:0;padding:12px 12px 12px 34px;line-height:1.6;color:#264b40;background:#eef5eb;border-radius:14px}
 #partyGuide li+li{margin-top:6px}
 #partyGuide li::marker{font-weight:700;color:#27705e}
+
+/* 4.4 · Shared targets and hunt results */
+#huntDock:not([hidden]){display:flex;align-items:center;justify-content:center;gap:5px;flex-basis:100%;min-width:0;pointer-events:none}
+#play #huntDock button{border-radius:14px;min-height:41px;pointer-events:auto;border:1px solid #f6da94a3;background:#24283aee;color:#ffe39b;font-size:13px;font-weight:650;line-height:1.35;padding:6px 12px}
+#play #huntDock #huntQuick{color:#163e38;background:#a7efd9;border-color:#dbfff4;flex-shrink:0}
+#huntKey{overflow-wrap:anywhere}
+#huntBox{width:min(442px,94vw);max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;color:#143f37;background:#fffef8;border:1px solid #c8dacd;box-shadow:0 16px 60px #081c2455;border-radius:22px;padding:clamp(14px,4vw,23px);font-variant-numeric:tabular-nums}
+#huntBox::backdrop{background:#09221f75}
+#huntBox .huntHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#huntBox h2,#huntBox h3{font-size:21px;margin:0;color:#133e36}
+#huntBox h3{font-size:16px}
+#huntBox small,#huntBox .huntRules{color:#536e63;font-size:13px;line-height:1.6}
+#huntCard{margin:13px 0 8px;border-radius:16px;padding:14px 16px;background:#1c4c43;color:#f8fbf2}
+#huntName{color:#ffdfa2;font-size:16px}
+#huntHP{font-size:13px}
+#huntRange{font-size:14px;color:#def6ed}
+#huntBox progress{display:block;width:100%;border:0;border-radius:12px;overflow:hidden;height:8px;accent-color:#3f9379;background:#d3e8db}
+#huntBox progress::-webkit-progress-bar{background:#d3e8db}
+#huntBox progress::-webkit-progress-value{background:#3f9379;border-radius:8px}
+#huntBox #huntBar{margin:10px 0;accent-color:#ffcf8d;background:#123a34}
+#huntBar::-webkit-progress-bar{background:#123a34!important}
+#huntBar::-webkit-progress-value{background:#ffcf8d!important}
+#huntHint,#huntReward,#huntStatus{font-size:14px;line-height:1.6;margin:10px 0}
+#huntStatus{color:#78541f}
+#huntBox :empty:is(p,ul){display:none}
+#huntActions{display:flex;flex-wrap:wrap;gap:7px}
+#huntBox button{min-height:44px;border-radius:13px;background:#f7faf3;color:#184c41;border:1px solid #b8cebe;padding:8px 12px;font-size:15px}
+#huntBox button:focus-visible,#huntDock button:focus-visible{outline:3px solid #d39a37;outline-offset:2px}
+#huntActions button{flex:1 1 160px}
+#huntBox :is(#huntBoss,#huntMove){background:#206052;border-color:#206052;color:white}
+#huntStats{padding-top:12px;margin-top:14px;border-top:1px solid #d9e6db}
+#huntScores{list-style:none;padding:0;display:grid;gap:7px;margin:8px 0 0}
+#huntScores li{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(44px,1fr) 36px;align-items:center;gap:8px;font-size:14px}
+#huntScores li span{overflow-wrap:anywhere}
+#huntScores b{text-align:right}
+#huntReward{color:#226145;background:#e9f4e9;padding:8px 10px;border-radius:10px}
+#huntBox #huntClear{width:100%;color:#8c4c28;background:#fff6e6;border-color:#e8d6b7}
+@media(max-height:520px),(max-width:540px){
+ #play #huntDock button{min-height:36px;font-size:12px;padding:4px 7px;line-height:1.28}
+ #huntBox{max-height:95dvh;padding:14px}
+ #huntCard{padding:10px 12px;margin-top:9px}
+}
+
+#play #huntDock #huntKey.guard{color:#ebffff;background:#175460f5;border-color:#86ecff}
+#play #huntDock #huntKey.won{color:#533a0e;background:#ffe5a6;border-color:#fff3cd}
+#huntGuard{background:#e6f4f5;color:#1d5362;font-size:13px;line-height:1.55;border-radius:10px;padding:8px 10px;margin:9px 0}

@@ -545,8 +545,9 @@ test('drafts stay with their original chat, stale parties never fall back to pub
  assert.equal(ui.chatText.value,'private draft');
 });
 
-test('two touch clients invite and accept in นัดพบ, see the countdown and choose to follow once',async t=>{
- const server=createServer();
+async function partyInMeadow(t,strong=false){
+ let database;
+ const server=createServer(':memory:',(_,db)=>{database=db});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port;
  function meetingClient(){
@@ -560,6 +561,11 @@ test('two touch clients invite and accept in นัดพบ, see the countdown 
    c.meetBox.close=function(){this.open=false};
    const js=readFileSync('public/meet.js','utf8').replace(/^export /gm,'');
    vm.runInContext('(()=>{'+js+'\n attachMeeting({installMeet});})()',ctx);
+   c.huntScores.replaceChildren=c.meetList.replaceChildren;
+   c.huntBox.close=c.meetBox.close;
+   c.huntBox.showModal=c.meetBox.showModal;
+   const hunt=readFileSync('public/hunt.js','utf8').replace(/^export /gm,'');
+   vm.runInContext('(()=>{'+hunt+'\n attachHunt({installHunt});})()',ctx);
    return c;
  }
  const a=meetingClient(),b=meetingClient();
@@ -570,6 +576,11 @@ test('two touch clients invite and accept in นัดพบ, see the countdown 
    await c.grid.children[0].onclick();
    c.hero.value=name;c.gender.value='หญิง';
    await c.make.onsubmit({preventDefault(){}});
+   if(strong){
+     const hero=database.load(name.toLowerCase(),0);
+     hero.info.stats.STR=320;
+     database.save(hero);
+   }
    await c.grid.children[0].onclick();
  }
  await waitFor(()=>a.count.textContent==='ผู้เล่น 2'&&b.count.textContent==='ผู้เล่น 2');
@@ -592,10 +603,56 @@ test('two touch clients invite and accept in นัดพบ, see the countdown 
  b.meetRally.onclick();
  await waitFor(()=>b.area.textContent==='ทุ่งแสงจันทร์');
  assert.equal(b.meetBox.open,false);
+ return {a,b};
+}
+
+test('two touch clients invite and accept in นัดพบ, see the countdown and choose to follow once',async t=>{
+ const {a,b}=await partyInMeadow(t);
  b.meetKey.onclick();assert.equal(b.meetRally.hidden,true);
  a.travel.onclick();
  await waitFor(()=>b.meetRally.textContent.includes('เมือง'));
  assert.equal(b.area.textContent,'ทุ่งแสงจันทร์');
  b.meetClose.onclick();
  assert.equal(b.meetList.children.length,0);assert.equal(b.meetLeader.textContent,'');
+});
+
+test('two touch clients choose to approach, attack the real boss and see individual hunt results', {timeout:20000},async t=>{
+ const {a,b}=await partyInMeadow(t,true);
+ for(const c of [a,b]){
+   assert.equal(c.huntDock.hidden,false);
+   c.huntKey.onclick();
+   assert.ok(c.huntBox.open);
+ }
+ assert.equal(a.huntBoss.hidden,false);
+ assert.equal(b.huntBoss.hidden,true);
+ a.huntBoss.onclick();
+ await waitFor(()=>a.huntMove.hidden===false&&b.huntMove.hidden===false);
+ assert.match(b.huntName.textContent,/ราชันกวาง/);
+ assert.equal(b.huntClear.hidden,true);
+ assert.equal(b.huntLock.hidden,true);
+ a.huntMove.onclick();
+ await waitFor(()=>a.huntQuick.textContent==='หยุดเดิน');
+ assert.equal(b.huntMove.textContent,'เดินไปล็อกเป้า');
+ b.huntMove.onclick();
+ assert.ok(!b.huntBox.open&&!a.huntBox.open);
+ for(let i=0;i<180&&!(a.huntQuick.hidden&&b.huntQuick.hidden);i++)await sleep(50);
+ for(const c of [a,b]){
+   assert.equal(c.huntQuick.hidden,true);
+   assert.match(c.focusName.textContent,/ราชันกวาง/);
+   assert.equal(c.bossHealth.value,600);
+ }
+ a.attack.onclick();
+ await waitFor(()=>b.bossHealth.value===270);
+ b.attack.onclick();
+ await waitFor(()=>[a,b].every(c=>c.huntKey.textContent.includes('ชนะ')));
+ for(const c of [a,b]){
+   c.huntKey.onclick();
+   assert.equal(c.huntTotal.textContent,'600');
+   assert.deepEqual(c.huntScores.children.map(r=>r.children[2].textContent),['330','270']);
+   assert.equal(c.huntMove.hidden,true);
+ }
+ assert.match(a.huntReward.textContent,/120 EXP · 0 Gold/);
+ assert.match(b.huntReward.textContent,/120 EXP · 50 Gold/);
+ a.huntClose.onclick();
+ assert.equal(a.huntScores.children.length,0);
 });

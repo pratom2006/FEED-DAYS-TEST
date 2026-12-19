@@ -518,9 +518,9 @@ function inventory(s){
  $('collect').disabled=!count;
  $('collect').textContent='เก็บทั้งหมด'+(count?' ('+count+')':'');
 }
-let aim,camX=0,camY=0;
+let aim,camX=0,camY=0,huntUI=null,huntOrder=null;
 $('meadow').onclick=()=>{if(snapshot){travel='meadow';reset()}};
-$('nearest').onclick=()=>{aim=null};
+$('nearest').onclick=()=>{if(go?.mark)cancelWalk();aim=null};
 function tapMap(e){
  if(!snapshot||failures||travel)return;
  const r=c.getBoundingClientRect();
@@ -533,7 +533,7 @@ function tapMap(e){
      const d=Math.hypot(mx-x,my-(kind===3?22:8)-y);
      if(d<distance){choice=id;distance=d}
    }
-   if(choice){aim=choice;return}
+   if(choice){if(go?.mark)cancelWalk();aim=choice;return}
  }
  const m=snapshot.monster;
  if(m?.hp&&Math.hypot(x-m.x,y-m.y)<38)return;
@@ -1307,7 +1307,7 @@ function suspend(){
 }
 function refreshScene(s,packet){
  creatures.sync(s,document.hidden);
- if(s.reactions?.length)invalidate();
+ if(s.reactions?.length||packet.set&&'hunt' in packet.set||s.social)invalidate();
  if(packet.base&&!packet.move&&!packet.meta&&!packet.hide&&!packet.remove&&
     !('herd' in packet.set)&&!('target' in packet.set)&&!('monster' in packet.set)&&!('world' in packet.set)&&!('drops' in packet.set))return;
  actors=s.players.slice();
@@ -1352,7 +1352,7 @@ function durable(cmd){
    skill:skill?.type==='bind'?skill:undefined};
 }
 function disconnected(){
- meeting?.close();
+ huntOrder=null;huntUI?.off();meeting?.close();
  reset();suspend();
  // Inputs tapped while the failed request was still pending have no confirmed baseline.
  pendingSkill=socialOrder=stallOrder=tradeOrder=order=null;
@@ -1370,7 +1370,7 @@ function pauseGame(){
  away=true;
  // A frozen page can still receive an earlier response after it is restored.
  ++epoch;polling=null;clearTimeout(loopTimer);abortSync();
- reset();aim=undefined;socialOrder=null;suspend();
+ reset();aim=undefined;socialOrder=huntOrder=null;huntUI?.off();suspend();
  if(pendingSkill?.type==='rest')pendingSkill=null;
  if(retry){
    // Use a fresh sequence to stop a previous walk unless an action needs replay.
@@ -1410,6 +1410,12 @@ async function poll(run,refresh=false){
    if(retry){
      // Never replay old movement, attacks, or chat after an outage.
      command=Date.now()<retry.until?retry.command:{token:t,seq:command.seq};
+   }else if(huntOrder){
+     // Keep the next move or inventory command queued. Never replay a mark
+     // after a disconnect where the target or party may have changed.
+     command={token:t,seq:command.seq,hunt:huntOrder};
+     huntOrder=null;
+     retry={command:durable(command),until:Date.now()+replayWindow};
    }else{
      retry={command:durable(command),until:Date.now()+replayWindow};
      attack=false;pendingSkill=socialOrder=stallOrder=tradeOrder=order=null;
@@ -1444,7 +1450,8 @@ async function poll(run,refresh=false){
    if(s.bag||changed.team||changed.world||'monster' in changed||'hatch' in changed)renderPets(s);
    if(Date.now()>=recoveredUntil)updateText('status',solo?solo.label:'● ออนไลน์ (ทดสอบ)');
    updateText('count',solo?solo.label:'ผู้เล่น '+(s.roster??s.players).length);
-   meeting?.update(s);
+   if(go?.mark&&(s.hunt?.serial!==go.mark||s.hunt?.status!=='active'))cancelWalk();
+   meeting?.update(s);huntUI?.update(s);
    updateText('who',s.players.find(p=>p.id===s.self)?.name||'');
  }catch(e){
    if(run!==epoch)return;
@@ -1458,7 +1465,7 @@ async function poll(run,refresh=false){
  if(run===epoch&&!away&&!document.hidden)loopTimer=setTimeout(()=>poll(run),retryDelay());
 }
 function exit(send=true){
- meeting?.close();
+ huntOrder=null;huntUI?.off();meeting?.close();
  if(solo){++epoch;token=null;clearTimeout(loopTimer);suspend();solo.close();location.replace('../');return}
  petListKey='';petTab(false);
  for(const id of ['eggItems','petItems'])$(id).replaceChildren();
@@ -1595,6 +1602,11 @@ function player(p,now){let {x,y,dx,dy}=p;if(snapshot.world.map==='town')y+=15;if
  if(mount)y-=14;
 }
  if(p.pet!=='ม้า')ellipse(x,y+14,16,5,'#153c3540');
+ if(snapshot.hunt?.guard&&p.id===snapshot.self){
+   const foot=y+(p.pet==='ม้า'?30:15);
+   ellipse(x,foot,25,9,'#86e9ffc9');
+   ellipse(x,foot,22,7,'#28617ac4');
+ }
  heroes.draw(g,p,x,y,now,effectsMode);
  const party=socialData?.party;
  const teammate=party?.members.some(member=>member.id===p.id);
@@ -1634,7 +1646,7 @@ if(snapshot.world.map==='town'){
    for(let x=Math.floor(camX/c.width)*c.width;x<camX+c.width;x+=c.width)g.drawImage(field,x,y);
 }
 if(go&&go.map===snapshot.world.map){
- const {x,y}=go,foot=y+(go.map==='town'?30:12);
+ const {x,y}=go.mark&&snapshot.hunt?snapshot.hunt:go,foot=y+(go.map==='town'?30:12);
  ellipse(x,foot,14,7,'#0a283e99');
  ellipse(x,foot,11,5,'#a5ffdb');
  ellipse(x,foot,7,3,'#216358');
@@ -1657,6 +1669,12 @@ const creatureBars=[68,68,62,99,55,69];
 function drawCreature(m,now){
  const {x,y,hp}=m,id=m.id??0,kind=m.kind??(m.boss?5:4);
  const chosen=!!id&&snapshot.target===id,stag=kind===3;
+ const marked=!!id&&snapshot.hunt?.status==='active'&&snapshot.hunt.id===id;
+ if(marked){
+   const base=y+(stag?17:11),r=stag?56:40;
+   ellipse(x,base,r,stag?20:17,'#83ffe2');
+   ellipse(x,base,r-4,stag?17:14,'#16514c');
+ }
  if(chosen){
    ellipse(x,y+(stag?17:11),stag?49:33,stag?16:14,'#ffdc67');
    ellipse(x,y+(stag?17:11),stag?44:29,stag?12:11,stag?'#473962':'#526b66');
@@ -1665,7 +1683,7 @@ function drawCreature(m,now){
  const accent=creatureColors[kind],bar=y-creatureBars[kind];
  const name=m.spec?(stag?'♛ ':m.alert?'! ':'')+m.spec.name:m.boss?'ราชาสไลม์':'สไลม์ทดสอบ';
  healthBar(x,bar,stag?106:m.boss?90:chosen?70:52,hp,m.spec?.hp??m.maxHP,accent);
- text(name,x,bar-8,chosen?'#ffe98d':m.spec?accent:'#fff');
+ text((marked?'◆ ':'')+name,x,bar-8,marked?'#9effde':chosen?'#ffe98d':m.spec?accent:'#fff');
 }
 function paintField(ctx){
  ctx.fillStyle='#79a987';ctx.fillRect(0,0,960,640);for(let y=0;y<640;y+=40)for(let x=0;x<960;x+=40){ctx.fillStyle=(x+y)%80?'#75a482':'#7cab8a';ctx.fillRect(x,y,40,40);}ctx.fillStyle='#b8c39a';ctx.beginPath();ctx.ellipse(480,320,245,150,0,0,Math.PI*2);ctx.fill();for(const [x,y] of [[72,65],[850,90],[110,540],[870,555],[220,120],[720,520]]){paintEllipse(ctx,x,y+12,31,11,'#416c5255');paintEllipse(ctx,x,y-15,28,31,'#42775f');paintEllipse(ctx,x-10,y-29,17,19,'#54936b');}
@@ -1834,6 +1852,24 @@ function mountWindows(){
  return {toggle,show,hide,closeAll,isOpen:id=>!windows.get(id).box.hidden};
 }
 
+function attachHunt({installHunt}){
+ huntUI=installHunt({
+   state:()=>snapshot,team:()=>socialData?.party,
+   onOpen:()=>{reset();desktop?.closeAll()},
+   send:cmd=>{
+     if(huntOrder||!token||failures||away||travel||snapshot?.world.map!=='meadow')return false;
+     huntOrder=cmd;
+     return true;
+   },
+   walking:()=>!!go?.mark,stop:cancelWalk,
+   walk:(h,party)=>{
+     if(huntOrder||travelBlock()||snapshot?.hunt?.serial!==h.serial)return false;
+     reset();aim=undefined;
+     go={id:++tapSerial,map:'meadow',mark:h.serial,group:party.id,x:h.x,y:h.y};
+     invalidate();return true;
+   }
+ });
+}
 function attachMeeting({installMeet}){
  meeting=installMeet({
    getState:()=>snapshot,placeName,
@@ -1852,13 +1888,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.3.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.4.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./meet.js?v=4.3.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.3.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.4.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.4.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.4.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

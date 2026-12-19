@@ -28,6 +28,38 @@ export function createMeadow(){
  const boss={id:mobs.length+1,boss:true,kind:3,home,...home,spec,maxHP:spec.hp,hp:spec.hp,
    reviveAt:0,enemy:null,nextHit:0,leg:0,returning:false};
  mobs.push(boss);
+ for(const m of mobs)m.life=1;
+ function inView(p,m){
+   const x=Math.max(0,Math.min(960,p.x-480)),y=Math.max(0,Math.min(640,p.y-320));
+   return m.x>=x-70&&m.x<=x+1030&&m.y>=y-70&&m.y<=y+710;
+ }
+ function markable(p,target){
+   if(target==='boss')return boss.hp?boss:null;
+   const m=Number.isInteger(target)&&target===p.target&&mobs[target-1];
+   return m?.hp&&distance(p,m)<=650&&inView(p,m)?m:null;
+ }
+ // A short detour around patrolling wolves on the approach to the boss.
+ // Only steer while closing distance. No relocation or immunity to aggro.
+ function approachStep(p,m,d,reach,step){
+   step.x=m.x;step.y=m.y;
+   if(!m.boss||d<=reach+55)return;
+   const vx=(m.x-p.x)/d,vy=(m.y-p.y)/d;
+   let closest=260,turn=0;
+   for(const wolf of mobs){
+     if(wolf.kind!==2||!wolf.hp||wolf.enemy||wolf.returning)continue;
+     const dx=wolf.x-p.x,dy=wolf.y-p.y,ahead=dx*vx+dy*vy;
+     if(ahead<=0||ahead>d)continue;
+     const side=dy*vx-dx*vy;
+     if(Math.abs(side)>=205)continue;
+     const r=Math.hypot(dx,dy);
+     if(r>=closest)continue;
+     closest=r;
+     turn=(side>=0?-1:1)*Math.min(1.25,(205-Math.abs(side))/Math.max(75,ahead*.55));
+   }
+   if(!turn)return;
+   const x=p.x+80*(vx-turn*vy),y=p.y+80*(vy+turn*vx);
+   if(x>22&&y>22&&x<meadowMap.width-22&&y<meadowMap.height-22){step.x=x;step.y=y}
+ }
  function nearby(origin,radius){
    return mobs.filter(m=>m!==origin&&m.hp>0&&distance(m,origin)<=radius)
      .sort((a,b)=>distance(a,origin)-distance(b,origin)).slice(0,4);
@@ -61,7 +93,7 @@ export function createMeadow(){
    for(const p of players.values())if(p.map==='meadow'&&now-p.lastSeen<=3000)local.set(p.id,p);
    for(const m of mobs){
      if(!m.hp){
-       if(now>=m.reviveAt)Object.assign(m,m.home,{hp:m.maxHP,enemy:null,returning:false,reviveAt:0,nextHit:0});
+       if(now>=m.reviveAt)Object.assign(m,m.home,{life:m.life+1,hp:m.maxHP,enemy:null,returning:false,reviveAt:0,nextHit:0});
        continue;
      }
      if(!local.size){m.enemy=null;m.returning=true;continue}
@@ -101,5 +133,5 @@ export function createMeadow(){
    return {herd,targetInRange,bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
      Math.max(0,Math.ceil((boss.reviveAt-now)/1000))],target:p.target??null};
  }
- return {select,pick,hit,tick,view,nearby};
+ return {select,pick,hit,tick,view,nearby,inView,markable,approachStep};
 }

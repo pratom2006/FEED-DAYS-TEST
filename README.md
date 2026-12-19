@@ -5,11 +5,12 @@
 ## เล่นบน iPad หรือคอมพิวเตอร์
 
 - **[ทดสอบออนไลน์](https://feed-days-game-production.up.railway.app/)** ใช้รหัสเชิญเฉพาะตอนกดสมัครครั้งแรก ตั้ง ID และรหัสผ่านทดสอบของตัวเอง เลือกช่องว่างเพื่อสร้างตัวละคร แล้วแตะตัวละครเพื่อเข้าเมือง ใช้คนละบัญชีเมื่อเล่นพร้อมกัน บัญชีเดิมใช้เปิดเซฟออนไลน์จากอุปกรณ์อื่นได้ ปัจจุบันรองรับการสมัครแบบจำกัด 12 บัญชี เฉพาะกลุ่มทดสอบ
-- **เล่นด้วยกันในรุ่น 4.3** แตะ “ทดสอบการเชื่อมต่อ” ที่หน้าเข้าสู่เกมเพื่อดูเวอร์ชันเซิร์ฟเวอร์และเวลาตอบกลับ จากนั้นใช้คนละบัญชี เข้าเมืองแล้วแตะ “นัดพบ” → “เดินไปจุดนัดพบ” ทั้งสองเครื่อง ดูรายชื่อคนในแผนที่เดียวกันและยอดรวมของแต่ละแผนที่ได้ที่นี่
+- **เล่นด้วยกันในรุ่น 4.4** แตะ “ทดสอบการเชื่อมต่อ” ที่หน้าเข้าสู่เกมเพื่อดูเวอร์ชันเซิร์ฟเวอร์และเวลาตอบกลับ จากนั้นใช้คนละบัญชี เข้าเมืองแล้วแตะ “นัดพบ” → “เดินไปจุดนัดพบ” ทั้งสองเครื่อง ดูรายชื่อคนในแผนที่เดียวกันและยอดรวมของแต่ละแผนที่ได้ที่นี่
 - **ชวนเพื่อนออกล่า** แตะ “ชวนเข้าปาร์ตี้” ข้างชื่อเพื่อนในหน้าต่างนัดพบ ผู้รับกด “เข้าร่วม” ภายใน 30 วินาที เมื่อต้องการย้ายตามหัวหน้าให้เปิด “นัดพบ” อีกครั้งแล้วแตะ “ตามหัวหน้า” ลูกศรบอกทิศของสมาชิกที่อยู่แผนที่เดียวกัน ดาวแสดงหัวหน้า ปาร์ตี้รวมได้ 5 คน
+- **ล่าบอสเป็นทีม** เมื่ออยู่ในปาร์ตี้ที่ทุ่งแสงจันทร์ ให้หัวหน้าแตะ “ล่าบอส” → “ตั้งบอสเป็นเป้าทีม” แต่ละคนแตะ “เดินไปล็อกเป้า” แล้วกดโจมตีเอง ช่วยกันโจมตีบอสภายใน 3 วินาทีเพื่อเปิดเกราะทีม แตะ “ชนะ · ดูผลงาน” เพื่อดูความเสียหายและรางวัลของตัวเอง
 - **ดูรายการอัปเดต** เปิดจากหน้าเลือกเกมหรือกดเมนูในเกมแล้วเลือกอัปเดตเกม กดตรวจสอบอัปเดตเพื่อดูว่ามีรุ่นใหม่หรือยัง เลือกโหลดใหม่เมื่อพร้อมกลับเข้าเกม หลีกเลี่ยงการโหลดระหว่างแลกของ
 
-- **Foundation 4.3** กดเล่นคนเดียวเพื่อเริ่มในทุ่งแสงจันทร์ แตะมอนสเตอร์แล้วกดโจมตีค้าง ลองเปลี่ยนอาวุธในกระเป๋าหรือกดสกิลบนหน้าจอ ตัวละครเริ่มต้นมีดาบ เงิน 80 Gold และสกิล 4 ช่องจากทั้งหมด 8 ช่อง
+- **Foundation 4.4** กดเล่นคนเดียวเพื่อเริ่มในทุ่งแสงจันทร์ แตะมอนสเตอร์แล้วกดโจมตีค้าง ลองเปลี่ยนอาวุธในกระเป๋าหรือกดสกิลบนหน้าจอ ตัวละครเริ่มต้นมีดาบ เงิน 80 Gold และสกิล 4 ช่องจากทั้งหมด 8 ช่อง
 - **Fantasy Realm 0.9.6** กดเข้าเกมเดิมจากเบราว์เซอร์และอุปกรณ์ที่เคยเล่น ใช้บัญชีทดสอบเดิม หลีกเลี่ยงการใช้รหัสผ่านจริง
 - **ห้องลองชุด** ใช้ดูท่าทาง อาวุธ และเอฟเฟกต์ การเปลี่ยนชุดที่นี่ไม่มีผลต่อเซฟ
 - โหมดเล่นคนเดียวและเกมเดิมเก็บเซฟแยกกันในเบราว์เซอร์ การล้างข้อมูลเว็บไซต์อาจทำให้เซฟหาย เล่นในโหมดปกติและเปิดทีละแท็บ เซฟ Foundation เก็บความคืบหน้าตัวละคร กระเป๋าและสัตว์เลี้ยง การเข้าเกมรอบใหม่เริ่มที่ทุ่งแสงจันทร์เสมอ
@@ -20,7 +21,7 @@
 
 - The Classic key `feed_days_realm_v01` stays on its original origin. Solo writes only its own character key `feed-days.foundation.solo.v1`. A corrupt save, a storage failure or a changed save detected from another tab switches the current session to temporary mode. Never import these browser saves into a trusted server economy.
 - The [Node multiplayer prototype](online/README.md) uses separate accounts and storage. Use Node.js 24 or newer. From `online/`, run `node build-solo.mjs` after changing shared game rules, then `npm test`. Commit the generated `play/engine.js` with the source. Run `npm start` for separate server tests. The production Pages site only hosts static files.
-- The pre-launch main branch is archived at [backup/pages-before-foundation-4-0](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-0). This is a code snapshot. Browser saves live on player devices. The [4.0 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-1) predates the 4.1 TEST server. The [4.1 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-2) predates the town meetup. [4.2 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-3) is available for rollback.
+- The pre-launch main branch is archived at [backup/pages-before-foundation-4-0](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-0). This is a code snapshot. Browser saves live on player devices. The [4.0 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-1) predates the 4.1 TEST server. The [4.1 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-2) predates the town meetup. [4.2 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-3) is available for rollback. The [4.3 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-4) predates shared hunts.
 
 ## Fantasy Realm v0.9.6
 

@@ -1,0 +1,100 @@
+// A marker belongs to the party, not to a character or a monster slot.
+// No automatic attacks or extra drops are created by marking a target.
+export function partyHunts(social,meadow){
+  const marks=new WeakMap();
+  let serial=0;
+  const live=(g,now)=>{
+    const h=marks.get(g);
+    if(!h)return null;
+    const m=h.mob;
+    if(g.leader!==h.leader||h.life!==m.life||
+       (!m.hp&&m.reviveAt>0&&now>=m.reviveAt-m.spec.delay+12000)){
+      marks.delete(g);
+      return null;
+    }
+    return h;
+  };
+  function action(p,cmd,now){
+    const g=social.partyOf(p);
+    if(!g||g.id!==cmd?.group||p.map!=='meadow')return 'ตรวจสอบปาร์ตี้และแผนที่อีกครั้ง';
+    const old=live(g,now);
+    if(cmd.type==='lock'){
+      if(!old||old.serial!==cmd.serial||!old.mob.hp)return 'เป้าทีมเปลี่ยนแล้ว';
+      if(!meadow.inView(p,old.mob)||!meadow.select(p,old.mob.id))return 'เดินเข้าใกล้เป้าทีมอีกนิด';
+      return 'ล็อกเป้าทีมแล้ว';
+    }
+    if(g.leader!==p.id)return 'หัวหน้าปาร์ตี้เป็นผู้กำหนดเป้า';
+    if(cmd.type==='clear'){
+      if(!old||old.serial!==cmd.serial)return 'เป้าทีมเปลี่ยนแล้ว';
+      marks.delete(g);
+      return 'ยกเลิกเป้าทีมแล้ว';
+    }
+    if(cmd.type!=='mark')return;
+    const m=meadow.markable(p,cmd.target);
+    if(!m)return cmd.target==='boss'?'บอสยังไม่เกิด':'แตะเลือกมอนสเตอร์ที่มองเห็นก่อน';
+    if(m!==old?.mob){
+      marks.set(g,{serial:++serial,leader:p.id,mob:m,life:m.life,damage:new Map(),direct:new Map()});
+    }
+    return 'ตั้งเป้าทีม · '+m.spec.name;
+  }
+  // Use the normal per-tick walking budget. The client supplies a mark
+  // and a walk id only. Never use any coordinates sent alongside a mark.
+  function approach(p,goal,now,reach){
+    const g=social.partyOf(p),h=live(g,now);
+    const stop=()=>{p.route=null;p.vx=p.vy=0};
+    if(!h||p.map!=='meadow'||goal.map!==p.map||goal.group!==g.id||goal.mark!==h.serial||
+       !h.mob.hp||!Number.isSafeInteger(goal.id)||goal.id<1){
+      stop();return;
+    }
+    if(goal.id===p.lastGoal&&p.route?.mark!==goal.mark){stop();return}
+    const m=h.mob,d=Math.hypot(m.x-p.x,m.y-p.y);
+    p.lastGoal=goal.id;
+    if(d<=300)meadow.select(p,m.id);
+    else p.target=null;
+    if(d<=reach-6){stop();return}
+    if(!p.route?.mark||p.route.id!==goal.id){
+      p.route={id:goal.id,map:'meadow',mark:h.serial,group:g.id,index:0,steps:[{}]};
+    }
+    meadow.approachStep(p,m,d,reach,p.route.steps[0]);
+  }
+  function match(p,m,now){
+    if(!m?.spec)return null;
+    const h=live(social.partyOf(p),now);
+    return h?.mob===m?h:null;
+  }
+  // Call only after persistence succeeds. The caller supplies actual HP lost,
+  // including the final capped hit, independently of the client's animations.
+  function hit(p,m,amount,now,manual=true){
+    const h=match(p,m,now);
+    if(!h||amount<=0)return;
+    h.damage.set(p.id,(h.damage.get(p.id)??0)+amount);
+    if(manual&&m.boss&&m.hp>0)h.direct.set(p.id,now);
+  }
+  // The same authoritative predicate drives the HUD and the attack.
+  function guard(p,m,now,h=match(p,m,now),ready){
+    if(!h||!m.boss||!m.hp||h.direct.size<2)return false;
+    const {members}=ready??social.huntRange(social.partyOf(p),m,now);
+    if(!members.includes(p.id))return false;
+    let n=0;
+    for(const id of members)if(now-h.direct.get(id)<3000&&++n===2)return true;
+    return false;
+  }
+  function view(p,now){
+    if(p.map!=='meadow')return null;
+    const g=social.partyOf(p),h=live(g,now);
+    if(!h)return null;
+    const m=h.mob,win=h.win;
+    const ready=social.huntRange(g,m,now);
+    const row={serial:h.serial,id:m.id,kind:m.kind,x:Math.round(m.x),y:Math.round(m.y),
+      hp:m.hp,maxHP:m.maxHP,guard:guard(p,m,now,h,ready),near:win?win.shares.size:ready.near,
+      inRange:win?win.shares.has(p.id):ready.members.includes(p.id),
+      damage:g.ids.map(id=>h.damage.get(id)??0),status:m.hp?'active':win?'won':'ended'};
+    if(!m.hp){
+      const share=win?.shares.get(p.id);
+      row.xp=share?.xp??0;row.gold=share?.gold??0;
+      if(win?.owner===p.id&&win.drop)row.drop=win.drop;
+    }
+    return row;
+  }
+  return {action,view,hit,match,approach,guard};
+}

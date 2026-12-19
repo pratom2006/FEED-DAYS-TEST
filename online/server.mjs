@@ -6,6 +6,7 @@ import {schedule} from './automatic.mjs';
 import {actorViews} from './actors.mjs';
 import {sender} from './stream.mjs';
 import {community} from './social.mjs';
+import {partyHunts} from './hunt.mjs';
 import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
 import {train,petView} from './pets.mjs';
@@ -37,6 +38,7 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db)
  const market=stalls(notice,savePair);
  const loot=createLoot(save,random,market);
  const meadow=createMeadow();
+ const hunts=partyHunts(social,meadow);
  const players=new Map(); const training={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
@@ -104,12 +106,17 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  // Accumulate each monster's eligible party shares, then save each hero once.
  function finish(p,now,before,dead=[before.monster]){
    const grants=new Map();
+   let report;
    for(const monster of dead){
      const {xp:total,gold}=monster.spec??rules;
      const members=social.recipients(p,monster,now);
+     const mark=hunts.match(p,monster,now);
+     if(mark)report={mark,shares:new Map()};
      for(const q of members){
        const g=grants.get(q)??{xp:0,gold:0};
-       g.xp+=Math.floor(total/members.length)+(q===p?total%members.length:0);
+       const xp=Math.floor(total/members.length)+(q===p?total%members.length:0);
+       g.xp+=xp;
+       if(mark)report.shares.set(q.id,{xp,gold:q===p?gold:0});
        if(q===p)g.gold+=gold;
        grants.set(q,g);
      }
@@ -142,6 +149,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      // A later respawn reuses the monster object. No arrow may hit a new life.
      for(const q of players.values())if(q.pendingShot?.target===m)q.pendingShot=null;
      const item=loot.drop(p,m,now);
+     if(report?.mark.mob===m)report.mark.win={shares:report.shares,owner:p.id,drop:item};
      if(item)drops.push(item);
    }
    for(const [q,g] of grants){
@@ -153,11 +161,19 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
    return true;
  }
  function get(token){return players.get(token);}
+ function approach(p,goal,now){
+   hunts.approach(p,goal,now,attackRange(p.bag.equipped?.weapon?.weapon));
+ }
  function input(token,cmd,now=Date.now()){
   const p=get(token); if(!p)return false; social.check(p,now,true);market.check(p,now);trades.check(p,now);p.lastSeen=now;
   if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
   if(!inspect(p,cmd,now,db?.flag)){
     notice(p,now,'ข้อมูลคำสั่งกระเป๋าไม่ถูกต้อง');
+    return true;
+  }
+  if(cmd.hunt){
+    const msg=hunts.action(p,cmd.hunt,now);
+    if(msg)notice(p,now,msg);
     return true;
   }
   if(cmd.social){
@@ -216,8 +232,11 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
   p.vx=x;p.vy=y;p.inputAt=now;
   face(p,x,y);
-  const issue=destination(p,cmd.destination,p.map==='town'?townMap:p.map==='meadow'?meadowMap:CONFIG,now);
-  if(issue)notice(p,now,issue);
+  if(cmd.destination?.mark!==undefined&&!x&&!y)approach(p,cmd.destination,now);
+  else{
+    const issue=destination(p,cmd.destination,p.map==='town'?townMap:p.map==='meadow'?meadowMap:CONFIG,now);
+    if(issue)notice(p,now,issue);
+  }
   if(p.route){
     const goal=p.route.steps[p.route.index];
     const dx=goal.x-p.x,dy=goal.y-p.y,n=Math.max(1,Math.hypot(dx,dy));
@@ -257,6 +276,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
         if(ok){
           if(!dead.length)notice(p,now,result.message+(hits.length>1?' · '+hits.length+' เป้าหมาย':''));
           for(const [m,amount] of hits){
+            hunts.hit(p,m,amount,now);
             if(m.hp&&m.spec)meadow.hit(m,p);
             react(m,now,p,{heavy:!!result.radius});
             effect(p,m,now,amount,'skill',m===monster?result.radius:0);
@@ -312,6 +332,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     monster.hp-=damage;
     if(!monster.hp){
       if(finish(p,now,before)){
+        hunts.hit(p,monster,damage,now);
         react(monster,now,p,{code:hitCode,heavy:critical});
         effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
       }
@@ -329,6 +350,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
       }
     }
     if(persist(p,now,before)){
+      hunts.hit(p,monster,damage,now);
       react(monster,now,before.hero,{code:hitCode,heavy:critical});
       if(p.map==='town')return;
       if(monster.spec)meadow.hit(monster,p);
@@ -339,8 +361,12 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  function tick(now=Date.now()){
   loot.expire(now);
   for(const [token,p] of players){social.check(p,now);market.check(p,now);trades.check(p,now);if(now-p.lastSeen>CONFIG.sessionMs){leave(token);continue;}
-   if(now-p.inputAt>CONFIG.inputTimeout){p.vx=0;p.vy=0;p.route=null;}
+   if(now-p.inputAt>CONFIG.inputTimeout){
+     if(p.route?.mark)p.lastGoal=undefined;
+     p.vx=0;p.vy=0;p.route=null;
+   }
    const step=CONFIG.speed*CONFIG.tickMs/1000;
+   if(p.route?.mark)approach(p,p.route,now);
    if(p.route)advance(p,step);
    else if(p.map==='town')fdTownSlide(p,p.vx*step,p.vy*step);
    else{
@@ -363,6 +389,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
        const ok=monster.hp?persist(p,now,before):finish(p,now,before);
        if(ok){
          if(monster.hp&&monster.spec)meadow.hit(monster,p);
+         hunts.hit(p,monster,before.enemy.hp-monster.hp,now,false);
          react(monster,now,p);
          effect(p,monster,now,before.enemy.hp-monster.hp,'pet');
        }
@@ -371,9 +398,11 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
   }
   meadow.tick(players,now,CONFIG.tickMs/1000,(p,m)=>{
     const before=checkpoint(p,m),stats=combat(p);
-    const damage=Math.max(1,Math.floor(m.spec.damage*10/(10+stats.defense)));
+    const shield=m.boss&&hunts.guard(p,m,now);
+    const base=shield?m.spec.damage*.75:m.spec.damage;
+    const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
     p.info.hp-=damage;
-    notice(p,now,m.spec.name+' โจมตี · −'+damage+' HP');
+    notice(p,now,(shield?'เกราะทีม · ':'')+m.spec.name+' โจมตี · −'+damage+' HP');
     if(p.info.hp<=0){
       place(p,'town',players,reactionSeq);p.info.hp=stats.maxHP;
       notice(p,now,'พ่ายแพ้ · กลับเมืองโดยไม่เสีย EXP');
@@ -387,7 +416,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),hunt:hunts.view(p,now),social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
@@ -421,7 +450,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.3.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.4.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -508,7 +537,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

@@ -5,7 +5,7 @@ import {basename,dirname,resolve} from 'node:path';
 
 const root=import.meta.dirname;
 export const output=resolve(root,'../play/engine.js');
-const allow=new Set('server navigation town meadow guard actors stream social stalls trade pets skills gear progress loot commerce forge stable'.split(' '));
+const allow=new Set('server navigation town meadow guard actors stream social hunt stalls trade pets skills gear progress loot commerce forge stable'.split(' '));
 function cut(s,from,to){
  const start=s.indexOf(from),end=s.indexOf(to,start+1);
  if(start<0||end<0)throw Error('Review solo build boundary '+from+' / '+to);
