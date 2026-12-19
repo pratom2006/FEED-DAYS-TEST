@@ -193,10 +193,24 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     const selected=Object.hasOwn(cmd,'pet')&&selectPet(p,cmd.pet,now);
     if((spent||selected)&&!persist(p,now,before))return true;
   }
-  if(['town','field','meadow'].includes(cmd.travel)&&cmd.travel!==p.map){
+  // Rally is one deliberate map change. Revalidate the displayed destination
+  // against current membership, without ever accepting client coordinates.
+  let targetMap=cmd.travel;
+  if(targetMap&&typeof targetMap==='object'){
+    if(trades.check(p,now)||market.open(p)){
+      notice(p,now,'จบการแลกเปลี่ยนหรือปิดร้านก่อนตามหัวหน้า');
+      return true;
+    }
+    if(targetMap.map===p.map||!social.canRally(p,targetMap,now)){
+      notice(p,now,'ปาร์ตี้หรือแผนที่เปลี่ยนแล้ว ลองดูตำแหน่งหัวหน้าอีกครั้ง');
+      return true;
+    }
+    targetMap=targetMap.map;
+  }
+  if(['town','field','meadow'].includes(targetMap)&&targetMap!==p.map){
     trades.close(p,now);
     market.close(p);
-    place(p,cmd.travel,players,reactionSeq);
+    place(p,targetMap,players,reactionSeq);
     return true;
   }
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
@@ -373,7 +387,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),social:social.view(p,params?.get('social')),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
@@ -407,7 +421,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.2.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.3.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

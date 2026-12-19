@@ -647,3 +647,40 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #meetBox button{min-height:44px;min-width:50px;border:1px solid #b9cfc0;border-radius:12px;background:#f7faf3;color:#184c41;padding:8px 13px;font-size:15px}
 #meetBox #meetWalk{flex:1;background:#206052;color:#fff;border-color:#206052}
 @media(max-width:600px),(max-height:500px){#socialHud #meetKey svg{display:none}}
+
+/* 4.3 · party invitations and directions */
+#meetBox{width:min(450px,94vw)}
+#meetBox :is(#meetOffer,#meetParty){border-radius:14px;padding:12px;margin-bottom:14px;overflow-wrap:anywhere}
+#meetOffer{background:#fff1d6;color:#634310}
+#meetTime{display:block;font-size:14px;margin:3px 0 10px;font-variant-numeric:tabular-nums}
+#meetParty{background:#e6f2eb}
+#meetBox #meetManage{font-size:14px;padding:6px 10px}
+#meetLeader{margin:6px 0 0;font-size:14px}
+#meetBox :is(#meetYes,#meetRally){background:#206052;color:#fff;border-color:#206052;flex:1}
+#meetBox #meetRally{width:100%;margin-top:10px}
+#meetMessage{font-size:14px;margin:0 0 12px;color:#74501f;overflow-wrap:anywhere}
+#meetMessage:empty{display:none}
+#meetBox #meetList{display:grid;grid-template-columns:minmax(0,1fr);max-height:clamp(112px,26dvh,235px);overscroll-behavior:contain}
+#meetList li{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:39px;background:#f3f4eb;color:#264e43}
+#meetList li.inParty{background:#dff1e7;color:#12523e}
+#meetBox #meetList button{flex-shrink:0;min-height:44px;font-size:14px;padding:7px 11px;background:#fffef8}
+#meetBox button:focus-visible{outline:3px solid #d39a37;outline-offset:1px}
+#socialPanel #partyRally{margin-top:9px;width:100%;background:#b8f3dc;color:#173f3b;min-height:44px}
+.partyPointer{display:inline-block;min-width:1.15em;margin-right:3px;font:700 1.12em/1 system-ui;color:#9cffe3}
+.partyPointer.far{color:#ffdc9b}
+#socialHud #inviteAlert{font-variant-numeric:tabular-nums;line-height:1.2}
+@media(max-height:500px){
+ #meetBox[open]{width:min(490px,94vw);padding:12px 16px;max-height:96dvh}
+ #meetBox .meetCounts{margin-top:6px}
+ #meetBox .meetCounts div{padding:4px 2px}
+ #meetBox .meetSub{margin:4px 0 8px}
+ #meetBox .meetCounts strong{font-size:15px}
+}
+
+#partyGuide{background:none;border:0;color:#235b4e;margin:0;padding:0;font-size:14px}
+#partyGuide summary{font-weight:600;min-height:44px;cursor:pointer;padding:10px 4px}
+#partyGuide summary:focus-visible{outline:3px solid #d6a750;border-radius:8px}
+#partyGuide[open],#networkResult{flex-basis:100%}
+#partyGuide ol{margin:0;padding:12px 12px 12px 34px;line-height:1.6;color:#264b40;background:#eef5eb;border-radius:14px}
+#partyGuide li+li{margin-top:6px}
+#partyGuide li::marker{font-weight:700;color:#27705e}

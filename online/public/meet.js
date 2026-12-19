@@ -33,7 +33,8 @@ export async function checkConnection(request=fetch,clock=()=>performance.now(),
  }finally{clearTimeout(timer)}
 }
 
-export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeName}){
+export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeName,
+ getSocial=()=>null,send,inviteSeconds,rallyGoal,rally,bearingLabel,travelBlock,manage}){
  const el=id=>document.getElementById(id);
  const check=el('networkCheck'),result=el('networkResult');
  check.onclick=async()=>{
@@ -50,17 +51,71 @@ export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeNa
  el('networkTools').hidden=false;
  const box=el('meetBox'),button=el('meetKey'),move=el('meetWalk');
  if(typeof box.showModal!=='function')return null;
- let last='';
+ let last='',sentAt=0,offerKey=null;
+ const set=(id,value)=>{if(el(id).textContent!==value)el(id).textContent=value};
+ function clear(){
+   last='';sentAt=0;el('meetList').replaceChildren();offerKey=null;
+   for(const id of ['meetYes','meetNo','meetRally'])el(id).onclick=null;
+   for(const id of ['meetMessage','meetLeader','meetFrom','meetTime','meetTeam'])set(id,'');
+   el('meetOffer').hidden=el('meetParty').hidden=el('meetRally').hidden=true;
+ }
  function close(){
    if(box.open)box.close();
-   last='';el('meetList').replaceChildren();
+   clear();
+ }
+ function submit(type,args){
+   if(!box.open)return;
+   if(Date.now()<sentAt||!send(type,args)){
+     set('meetMessage','รอสักครู่แล้วลองอีกครั้ง');
+     return;
+   }
+   sentAt=Date.now()+(type==='meetInvite'?800:250);
+   set('meetMessage','กำลังส่ง…');
  }
  function update(s){
    if(!box.open)return;
    if(!s?.population){close();return}
    const map=s.world.map,roster=s.roster??s.players;
+   const info=getSocial(),invite=info?.invite,party=info?.party;
+   const blocked=travelBlock?.()||'';
    move.disabled=!canMove();
-   const stamp=JSON.stringify([map,s.self,s.population,roster.map(p=>[p.id,p.name])]);
+   if(Date.now()>=sentAt||s.social)set('meetMessage',blocked||s.notice||'');
+   el('meetOffer').hidden=!invite;
+   if(invite){
+     const left=inviteSeconds();
+     set('meetFrom',invite.from.name+' ชวนคุณเข้าปาร์ตี้');
+     set('meetTime',left>0?'เหลือ '+left+' วินาที':'หมดเวลา');
+     el('meetYes').disabled=el('meetNo').disabled=left<=0;
+     if(offerKey!==invite.key){
+       offerKey=invite.key;
+       el('meetYes').onclick=()=>submit('join',{key:invite.key});
+       el('meetNo').onclick=()=>submit('decline',{key:invite.key});
+     }
+   }
+   if(!invite&&offerKey){
+     offerKey=null;
+     el('meetYes').onclick=el('meetNo').onclick=null;
+     set('meetFrom','');set('meetTime','');
+   }
+   el('meetParty').hidden=!party;
+   const jump=el('meetRally');
+   if(party){
+     const index=party.members.findIndex(p=>p.id===party.leader);
+     const captain=party.members[index],own=party.leader===s.self;
+     const target=rallyGoal(s,party),direction=bearingLabel(s.compass?.[index]);
+     set('meetTeam','ปาร์ตี้ '+party.members.length+'/'+party.limit);
+     set('meetLeader',own?'★ คุณเป็นหัวหน้า'+(party.pending?.length?' · รอตอบรับ '+party.pending.length+' คน':''):
+       '★ '+captain.name+' · '+(target?placeName(target.map):direction||'แผนที่เดียวกัน'));
+     jump.hidden=!target;
+     if(target){
+       jump.disabled=!!blocked;
+       set('meetRally',blocked||'ตามหัวหน้าไป'+placeName(target.map));
+       jump.onclick=()=>{if(rally(target))close()};
+     }else jump.onclick=null;
+   }else{jump.hidden=true;jump.onclick=null}
+   // Leave the roster in place during countdown ticks, chat and movement.
+   const stamp=JSON.stringify([map,s.self,s.population,roster.map(p=>[p.id,p.name]),
+      !!invite,party?.id,party?.leader,party?.pending,party?.members.map(p=>p.id)]);
    if(stamp===last)return;
    last=stamp;
    for(const id of ['town','field','meadow']){
@@ -70,12 +125,23 @@ export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeNa
    }
    el('meetMap').textContent='รายชื่อใน'+placeName(map);
    el('meetList').replaceChildren(...roster.map(p=>{
-     const li=document.createElement('li');
-     li.textContent=p.name+(p.id===s.self?' (คุณ)':'');
+     const li=document.createElement('li'),member=party?.members.some(q=>q.id===p.id);
+     li.textContent=(party?.leader===p.id?'★ ':'')+p.name+(p.id===s.self?' (คุณ)':'');
+     if(member)li.className='inParty';
+     if(info&&p.id!==s.self&&!member&&!invite&&(!party||party.leader===s.self&&party.members.length<party.limit)){
+       const add=document.createElement('button');
+       const waiting=party?.pending?.includes(p.id);
+       add.type='button';
+       add.textContent=waiting?'รอตอบรับ':'ชวนเข้าปาร์ตี้';
+       add.setAttribute('aria-label',waiting?'รอ '+p.name+' ตอบรับ':'ชวน '+p.name+' เข้าปาร์ตี้');
+       add.disabled=!!waiting;
+       add.onclick=()=>submit('meetInvite',{peer:p.id,group:party?.id??null});
+       li.append(add);
+     }
      return li;
    }));
    move.textContent=map==='town'?'เดินไปจุดนัดพบ':'กลับเมือง';
-   el('meetHint').textContent=map==='town'?'ชวนเพื่อนกด “เดินไปจุดนัดพบ” ด้วยกัน':'กลับเมืองแล้วแตะ “นัดพบ” อีกครั้งเพื่อเดินไปหาเพื่อน';
+   el('meetHint').textContent=map==='town'?'กด “เดินไปจุดนัดพบ” เพื่อรวมตัวกันที่ลานในเมือง':'กลับเมืองแล้วแตะ “นัดพบ” อีกครั้งเพื่อเดินไปหาเพื่อน';
  }
  button.onclick=()=>{
    const s=getState();
@@ -83,7 +149,8 @@ export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeNa
    onOpen();box.showModal();last='';update(s);
  };
  box.onkeydown=box.onkeyup=e=>e.stopPropagation();
- box.oncancel=()=>{last=''};
+ box.oncancel=clear;
+ el('meetManage').onclick=()=>{close();manage()};
  el('meetClose').onclick=close;
  move.onclick=()=>{
    const s=getState();

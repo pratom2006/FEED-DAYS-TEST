@@ -1053,29 +1053,75 @@ function socialTab(page){
  socialKey='';
  if(snapshot&&$('socialPanel').open)renderSocial(snapshot);
 }
+// Direction is relative to the viewer. It is not a promise of shared EXP,
+// which depends on the final distance to the defeated monster.
+const partyArrows=['→','↘','↓','↙','←','↖','↑','↗'];
+function bearingLabel(code){
+ if(code===0)return 'อยู่ใกล้กัน';
+ return code>0&&code<=16?partyArrows[(code-1)%8]+' '+(code<=8?'ใกล้':'ไกล'):'';
+}
+function rallyGoal(s,party){
+ if(!party||party.leader===s.self)return null;
+ const map=s.partyVitals?.find(v=>v.id===party.leader)?.map;
+ if(!map||map===s.world.map)return null;
+ return {group:party.id,leader:party.leader,map};
+}
+function travelBlock(){
+ if(snapshot?.trade||tradeOrder)return 'จบการแลกเปลี่ยนก่อนย้ายแผนที่';
+ if(market?.stores.some(x=>x.seller===snapshot?.self))return 'ปิดร้านก่อนย้ายแผนที่';
+ return !snapshot||failures||away||travel||$('travel').disabled||moving||order||stallOrder?'รอสักครู่':'';
+}
+function rally(goal){
+ if(!snapshot||travelBlock())return false;
+ const live=rallyGoal(snapshot,socialData?.party);
+ if(!live||!goal||live.leader!==goal.leader||live.group!==goal.group||live.map!==goal.map)return false;
+ reset();desktop?.closeAll();travel=live;$('travel').disabled=true;
+ return true;
+}
+let inviteUntil=0;
+function inviteSeconds(){return Math.max(0,Math.ceil((inviteUntil-Date.now())/1000))}
 function mountSocial(){
  for(const b of $('socialTabs').children)b.onclick=()=>socialTab(b.dataset.to);
- $('inviteAlert').onclick=()=>{reset();desktop.show('socialPanel');socialTab(socialData?.invite?'group':'friends')};
+ $('inviteAlert').onclick=()=>{
+   if(socialData?.invite&&meeting){$('meetKey').click();return}
+   reset();desktop.show('socialPanel');socialTab(socialData?.invite?'group':'friends');
+ };
  $('partyHud').onclick=()=>{reset();desktop.show('socialPanel');socialTab('group')};
 }
 function drawParty(s,d){
  if(!d.party&&!partyKey)return;
- const key=d.party?JSON.stringify([s.partyVitals,d.party.leader,d.party.id]):'';
+ const goal=rallyGoal(s,d.party),jump=$('partyRally');
+ jump.hidden=!goal;
+ if(goal){
+   const blocked=travelBlock();
+   jump.disabled=!!blocked;
+   updateText('partyRally',blocked||'ตามหัวหน้าไป'+placeName(goal.map));
+ }
+ const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id]):'';
  if(key===partyKey)return;
  partyKey=key;
+ jump.onclick=goal?()=>rally(goal):null;
  const hud=$('partyHud'),members=$('partyMembers');
  hud.replaceChildren();members.replaceChildren();
  hud.hidden=true;
  if(!d.party)return;
- for(const p of d.party.members){
+ for(const [index,p] of d.party.members.entries()){
    const v=s.partyVitals?.find(x=>x.id===p.id);
    if(!v)continue;
    const row=document.createElement('span');
    row.className='partyLine';
    const name=document.createElement('b'),hp=document.createElement('span'),detail=document.createElement('small');
+   const code=s.compass?.[index],direction=bearingLabel(code);
    name.textContent=(d.party.leader===p.id?'★ ':'')+p.name;
+   if(direction){
+     const pointer=document.createElement('i');
+     pointer.textContent=code===0?'●':partyArrows[(code-1)%8];
+     pointer.className='partyPointer'+(code>8?' far':'');
+     pointer.setAttribute('aria-label',direction);
+     name.prepend(pointer);
+   }
    hp.textContent=v.hp+'/'+v.maxHP;
-   detail.textContent='Lv. '+v.level+' · '+placeName(v.map);
+   detail.textContent='Lv. '+v.level+' · '+placeName(v.map)+(direction?' · '+direction:'');
    row.style.setProperty('--life',Math.max(0,Math.min(100,100*v.hp/v.maxHP))+'%');
    if(v.hp*3<v.maxHP)row.classList.add('low');
    row.append(name,hp,detail);
@@ -1127,11 +1173,15 @@ $('chatText').onkeydown=e=>{
 };
 function renderSocial(s){
  const panel=$('socialPanel');
- if(s.social)socialData=s.social;
+ if(s.social){
+   socialData=s.social;
+   inviteUntil=s.social.invite?Date.now()+(s.social.invite.remainingMs??30000):0;
+ }
  const d=socialData;
  if(!d)return;
  if(panel.hidden)panel.hidden=false;
  if(desktop&&(s.social||s.partyVitals||partyKey))drawParty(s,d);
+ if(d.invite)updateText('inviteAlert','ชวนเข้าปาร์ตี้ · '+inviteSeconds()+' วิ');
  if($('socialNote').textContent!==s.notice)$('socialNote').textContent=s.notice;
  const peers=panel.open?(s.roster??s.players).filter(q=>q.id!==s.self):[];
  const key=[d.rev,panel.open,s.world.map,...peers.map(q=>q.id)].join('/');
@@ -1147,12 +1197,12 @@ function renderSocial(s){
  $('chatBadge').hidden=!unread;
  $('chatBadge').textContent=String(unread);
  $('inviteAlert').hidden=!count;
- $('inviteAlert').textContent='คำเชิญ '+count;
+ if(!d.invite)$('inviteAlert').textContent='คำขอเพื่อน '+count;
  $('socialTitle').textContent='แชต · เพื่อน · ปาร์ตี้'+(count?' · คำเชิญ '+count:'')+(unread?' · มีข้อความใหม่':'');
  if(!panel.open)return;
  targetChat(recipient);
  function button(host,title,onclick){
-   const b=document.createElement('button');b.textContent=title;b.onclick=onclick;host.appendChild(b);
+   const b=document.createElement('button');b.textContent=title;b.onclick=onclick;host.appendChild(b);return b;
  }
  function line(host,text){
    const p=document.createElement('span');p.textContent=text;host.appendChild(p);
@@ -1192,8 +1242,13 @@ function renderSocial(s){
    line(el,personName(q)+(friend?(online?' · ออนไลน์':' · ออฟไลน์'):''));
    if(online){
      button(el,'กระซิบ',()=>{switchChat(q);$('chatText').focus()});
-     if(d.party?.leader===s.self&&!d.party.members.some(x=>x.id===q.id))
-       button(el,'เชิญเข้าปาร์ตี้',()=>socialSend('invite',{peer:q.id}));
+     if(!d.invite&&(!d.party||d.party.leader===s.self&&!d.party.members.some(x=>x.id===q.id))){
+       const waiting=d.party?.pending?.includes(q.id),full=d.party&&d.party.members.length>=d.party.limit;
+       const b=button(el,waiting?'รอตอบรับ':full?'ปาร์ตี้เต็ม':'เชิญเข้าปาร์ตี้',()=>{
+         socialSend('meetInvite',{peer:q.id,group:d.party?.id??null});
+       });
+       b.disabled=!!(waiting||full);
+     }
    }
    if(friend)button(el,'ลบเพื่อน',()=>{
      if(window.confirm('ลบ '+personName(q)+' ออกจากรายชื่อเพื่อน?'))socialSend('unfriend',{peer:q.id});
@@ -1419,7 +1474,7 @@ function exit(send=true){
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
  socialData=socialOrder=recipient=null;socialKey=lastChat='';unread=0;
- partyKey='';partyChannel=null;chatDrafts.clear();clearTimeout(chatPause);chatPause=null;
+ inviteUntil=0;$('partyRally').hidden=true;$('partyRally').onclick=null;partyKey='';partyChannel=null;chatDrafts.clear();clearTimeout(chatPause);chatPause=null;
  if(desktop){
    $('chatBadge').hidden=$('partyHud').hidden=$('inviteAlert').hidden=true;
    $('partyHud').replaceChildren();$('partyMembers').replaceChildren();
@@ -1541,7 +1596,11 @@ function player(p,now){let {x,y,dx,dy}=p;if(snapshot.world.map==='town')y+=15;if
 }
  if(p.pet!=='ม้า')ellipse(x,y+14,16,5,'#153c3540');
  heroes.draw(g,p,x,y,now,effectsMode);
- text('Lv.'+p.level+' '+p.name,x,y-45,p.id===snapshot.self?'#c5ffff':'#fff');
+ const party=socialData?.party;
+ const teammate=party?.members.some(member=>member.id===p.id);
+ const leader=party?.leader===p.id;
+ text((leader?'★ ':'')+'Lv.'+p.level+' '+p.name,x,y-45,
+   leader?'#ffdf91':p.id===snapshot.self?'#c5ffff':teammate?'#9affc4':'#fff');
 }
 function draw(now){if(!snapshot)return;const me=snapshot.players.find(p=>p.id===snapshot.self);
 if(!me)return;
@@ -1775,27 +1834,31 @@ function mountWindows(){
  return {toggle,show,hide,closeAll,isOpen:id=>!windows.get(id).box.hidden};
 }
 
+function attachMeeting({installMeet}){
+ meeting=installMeet({
+   getState:()=>snapshot,placeName,
+   getSocial:()=>socialData,send:socialSend,inviteSeconds,rallyGoal,rally,bearingLabel,
+   canMove:()=>!travelBlock(),travelBlock,
+   manage:()=>{desktop.show('socialPanel');socialTab('group')},
+   onOpen:()=>{reset();desktop?.closeAll()},
+   goTown:()=>$('travel').click(),
+   walk:({x,y})=>{reset();go={map:'town',id:++tapSerial,x,y};invalidate()},
+   friends:()=>{desktop.show('socialPanel');socialTab('friends')}
+ });
+ invalidate();
+}
+
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.2.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.3.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./meet.js?v=4.2.0').then(({installMeet})=>{
-     meeting=installMeet({
-       getState:()=>snapshot,placeName,
-       canMove:()=>!!snapshot&&!failures&&!away&&!travel&&!$('travel').disabled&&!moving&&!snapshot.trade&&!tradeOrder&&!order,
-       onOpen:()=>{reset();desktop.closeAll()},
-       goTown:()=>$('travel').click(),
-       walk:({x,y})=>{reset();go={map:'town',id:++tapSerial,x,y};invalidate()},
-       friends:()=>{desktop.show('socialPanel');socialTab('friends')}
-     });
-     invalidate();
-   }).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.2.0').then(({paintGarden})=>{
+   import('./meet.js?v=4.3.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.3.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

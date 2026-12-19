@@ -363,7 +363,7 @@ return {actorViews};
 const $stream=(()=>{
 const {motion}=$public_wire;
 const margin=128;
-const fields=['self','world','population','bagVersion','progress','partyVitals','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','drops'];
+const fields=['self','world','population','bagVersion','progress','partyVitals','compass','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','drops'];
 const once=['bag','shop','market','exchange'];
 function overlap(previous,next){
   const last=previous.at(-1);
@@ -445,11 +445,29 @@ function community(notice,store){
     online.set(p.id,p);
     for(const id of friends.keys())touch(online.get(id));
   }
+  const activeNow=(p,now)=>!!p&&online.get(p.id)===p&&!p.s.away&&now-p.lastSeen<=idle;
+  function createGroup(p){
+    const group={id:randomUUID(),leader:p.id,ids:[p.id],pending:new Set()};
+    groups.set(p.id,group);
+    touch(p);
+    return group;
+  }
+  // An invitation belongs to both users. Invalidate both views in the same action.
+  function clearInvite(p){
+    const inv=p.s.invite;
+    if(!inv)return;
+    p.s.invite=null;
+    inv.group.pending.delete(p.id);
+    touch(p);touch(online.get(inv.from.id));
+  }
+  function cancelInvites(group){
+    for(const id of group.pending)clearInvite(online.get(id));
+  }
   function leaveGroup(p){
     const group=groups.get(p.id);
     if(!group)return;
     if(group.leader===p.id){
-      for(const q of online.values())if(q.s.invite?.group===group){q.s.invite=null;touch(q)}
+      cancelInvites(group);
       group.leader=group.ids.find(id=>id!==p.id);
     }
     group.ids=group.ids.filter(id=>id!==p.id);
@@ -462,7 +480,7 @@ function community(notice,store){
     for(const id of p.s.friends.keys())touch(online.get(id));
     if(away){
       leaveGroup(p);
-      p.s.invite=null;p.s.requests.clear();touch(p);
+      clearInvite(p);p.s.requests.clear();touch(p);
       for(const q of online.values())if(q.s.requests.delete(p.id))touch(q);
     }
   }
@@ -473,7 +491,14 @@ function community(notice,store){
   function check(p,now,active=false){
     if(now-p.lastSeen>idle)presence(p,true);
     if(active)presence(p,false);
-    if(p.s.invite?.until<=now){p.s.invite=null;touch(p)}
+    const inv=p.s.invite;
+    if(inv&&(inv.until<=now||!activeNow(online.get(inv.from.id),now)))clearInvite(p);
+    // Also expire the leader's pending list between simulation ticks.
+    const group=groups.get(p.id);
+    if(group?.leader===p.id)for(const id of group.pending){
+      const q=online.get(id);
+      if(q.s.invite.until<=now||!activeNow(q,now))clearInvite(q);
+    }
     for(const [id,r] of p.s.requests)if(r.until<=now){p.s.requests.delete(id);touch(p)}
   }
   function deliver(p,message){
@@ -513,17 +538,19 @@ function community(notice,store){
       touch(p);touch(q);return 'ลบเพื่อนแล้ว';
     }
     if(cmd.type==='create'&&!group){
-      groups.set(p.id,{id:randomUUID(),leader:p.id,ids:[p.id]});s.invite=null;touch(p);return 'สร้างปาร์ตี้แล้ว';
+      clearInvite(p);createGroup(p);return 'สร้างปาร์ตี้แล้ว';
     }
     if(cmd.type==='leave'){leaveGroup(p);return}
     if(cmd.type==='join'||cmd.type==='decline'){
       const inv=s.invite;
       if(!inv||cmd.key!==inv.key)return 'คำเชิญหมดอายุ';
-      s.invite=null;touch(p);
+      clearInvite(p);
       if(cmd.type==='decline')return;
       const g=inv.group;
-      if(group||g.leader!==inv.from.id||groups.get(g.leader)!==g||g.ids.length>=limit)return 'เข้าปาร์ตี้ไม่ได้';
+      if(group||inv.until<=now||!activeNow(online.get(inv.from.id),now)||
+         g.leader!==inv.from.id||groups.get(g.leader)!==g||g.ids.length>=limit)return 'เข้าปาร์ตี้ไม่ได้';
       g.ids.push(p.id);groups.set(p.id,g);
+      if(g.ids.length>=limit)cancelInvites(g);
       for(const id of g.ids)touch(online.get(id));
       return 'เข้าปาร์ตี้แล้ว';
     }
@@ -543,20 +570,36 @@ function community(notice,store){
       if(s.friends.has(q.id)||s.requests.has(q.id)||q.s.requests.has(p.id))return 'ตรวจสอบรายชื่อและคำขอเพื่อน';
       q.s.requests.set(p.id,{from:label(p),key:randomUUID(),until:now+120000});
       notice(q,now,p.name+' ขอเป็นเพื่อน');
-    }else if(cmd.type==='invite'){
-      if(!group||group.leader!==p.id||group.ids.length>=limit||groups.has(q.id)||q.s.invite)return 'เชิญสมาชิกไม่ได้';
-      q.s.invite={from:label(p),key:randomUUID(),until:now+30000,group};
+    }else if(cmd.type==='invite'||cmd.type==='meetInvite'){
+      if(cmd.type==='meetInvite'){
+        if(cmd.group!==(group?.id??null))return 'ปาร์ตี้เปลี่ยนแล้ว · ตรวจสอบสมาชิกอีกครั้ง';
+        if(q.map!==p.map&&!s.friends.has(q.id))return 'ผู้เล่นย้ายแผนที่แล้ว';
+      }else if(!group)return 'เชิญสมาชิกไม่ได้';
+      if(!activeNow(p,now)||s.invite||groups.has(q.id)||q.s.invite||
+         (group&&(group.leader!==p.id||group.ids.length>=limit)))return 'เชิญสมาชิกไม่ได้';
+      // A rejected first invitation must never create an empty party.
+      const g=group??createGroup(p);
+      q.s.invite={from:label(p),key:randomUUID(),until:now+30000,group:g};
+      g.pending.add(q.id);touch(p);
       notice(q,now,p.name+' เชิญเข้าปาร์ตี้');
     }else return;
     s.nextInvite=now+800;touch(q);return 'ส่งคำเชิญแล้ว';
   }
-  function view(p,known){
+  function canRally(p,goal,now=Date.now()){
+    const group=groups.get(p.id);
+    if(!group||!activeNow(p,now)||goal?.group!==group.id||
+       goal.leader!==group.leader||group.leader===p.id)return false;
+    const leader=online.get(group.leader);
+    return groups.get(group.leader)===group&&activeNow(leader,now)&&leader.map===goal.map;
+  }
+  function view(p,known,now=Date.now()){
     const s=p.s,g=groups.get(p.id);
     if(String(s.rev)===known)return;
     return structuredClone({rev:s.rev,chat:s.chat,requests:[...s.requests.values()],
       friends:[...s.friends.values()].map(x=>({...x,online:online.get(x.id)?.s.away===false})),
-      invite:s.invite?{from:s.invite.from,key:s.invite.key}:null,
-      party:g?{id:g.id,leader:g.leader,members:g.ids.map(id=>label(online.get(id))),limit}:null});
+      invite:s.invite?{from:s.invite.from,key:s.invite.key,remainingMs:Math.max(0,s.invite.until-now)}:null,
+      party:g?{id:g.id,leader:g.leader,members:g.ids.map(id=>label(online.get(id))),limit,
+        ...(g.leader===p.id?{pending:[...g.pending]}:{})}:null});
   }
   function recipients(p,monster,now){
     const ids=groups.get(p.id)?.ids??[];
@@ -571,7 +614,20 @@ function community(notice,store){
       return {id,hp:q.info.hp,maxHP:derived(q.info).maxHP,level:q.info.level,map:q.map};
     });
   }
-  return {join,leave,check,action,view,recipients,vitals};
+  // Indexed like partyVitals. Quantize to eight directions so movement
+  // outside the viewport never needs precise positions or per-tick updates.
+  function compass(p,now){
+    const group=groups.get(p.id);
+    if(!group)return null;
+    return group.ids.map(id=>{
+      const q=online.get(id);
+      if(q===p||!activeNow(q,now)||p.map!==q.map)return -1;
+      const x=q.x-p.x,y=q.y-p.y,d=Math.hypot(x,y);
+      if(d<=75)return 0;
+      return (d<=250?1:9)+(Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8;
+    });
+  }
+  return {join,leave,check,action,view,recipients,vitals,canRally,compass};
 }
 return {community};
 })();
@@ -1571,10 +1627,24 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     const selected=Object.hasOwn(cmd,'pet')&&selectPet(p,cmd.pet,now);
     if((spent||selected)&&!persist(p,now,before))return true;
   }
-  if(['town','field','meadow'].includes(cmd.travel)&&cmd.travel!==p.map){
+  // Rally is one deliberate map change. Revalidate the displayed destination
+  // against current membership, without ever accepting client coordinates.
+  let targetMap=cmd.travel;
+  if(targetMap&&typeof targetMap==='object'){
+    if(trades.check(p,now)||market.open(p)){
+      notice(p,now,'จบการแลกเปลี่ยนหรือปิดร้านก่อนตามหัวหน้า');
+      return true;
+    }
+    if(targetMap.map===p.map||!social.canRally(p,targetMap,now)){
+      notice(p,now,'ปาร์ตี้หรือแผนที่เปลี่ยนแล้ว ลองดูตำแหน่งหัวหน้าอีกครั้ง');
+      return true;
+    }
+    targetMap=targetMap.map;
+  }
+  if(['town','field','meadow'].includes(targetMap)&&targetMap!==p.map){
     trades.close(p,now);
     market.close(p);
-    place(p,cmd.travel,players,reactionSeq);
+    place(p,targetMap,players,reactionSeq);
     return true;
   }
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
@@ -1751,7 +1821,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     monster.hp=monster.maxHP;monster.reviveAt=0;
   }
  }
- function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),social:social.view(p,params?.get('social')),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
+ function state(token,now=Date.now(),version,marketVersion,params){const p=get(token);if(!p)return null;social.check(p,now,true);market.check(p,now);const marketView=market.view(p,now,marketVersion);const trade=trades.view(p,now);p.lastSeen=now;const {book,...progress}=p.info;const monster=training;const attr=combat(p);const result={reactions:reactions(p,now),walking:p.route?.id??null,fx:(p.effects??[]).filter(e=>now-e[1]<850),...(p.map==='meadow'?meadow.view(p,now):{}),self:p.id,partyVitals:social.vitals(p),compass:social.compass(p,now),social:social.view(p,params?.get('social'),now),exchange:exchange?.view(p,params),market:marketView,trade,skills:skillView(p.info,now,attr),...loot.view(p,now,version),
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,

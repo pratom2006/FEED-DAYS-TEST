@@ -544,3 +544,58 @@ test('drafts stay with their original chat, stale parties never fall back to pub
  run("switchChat({id:'friend',name:'Bob'})");
  assert.equal(ui.chatText.value,'private draft');
 });
+
+test('two touch clients invite and accept in นัดพบ, see the countdown and choose to follow once',async t=>{
+ const server=createServer();
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+server.address().port;
+ function meetingClient(){
+   let ctx;
+   const c=client(base,context=>{ctx=context});
+   const element=ctx.document.createElement;
+   ctx.document.createElement=()=>({...element(),append(...nodes){this.children.push(...nodes)}});
+   for(const id of ['town','field','meadow'])c['meet-'+id].parentElement={classList:{toggle(){}}};
+   c.meetList.replaceChildren=function(...kids){this.children=kids};
+   c.meetBox.showModal=function(){this.open=true};
+   c.meetBox.close=function(){this.open=false};
+   const js=readFileSync('public/meet.js','utf8').replace(/^export /gm,'');
+   vm.runInContext('(()=>{'+js+'\n attachMeeting({installMeet});})()',ctx);
+   return c;
+ }
+ const a=meetingClient(),b=meetingClient();
+ t.after(async()=>{a.exit.onclick();b.exit.onclick();await new Promise(r=>server.close(r))});
+ for(const [c,name] of [[a,'Lead'],[b,'Guest']]){
+   c.login.value=name;c.pass.value='demo-only';
+   await c.join.onsubmit({preventDefault(){},submitter:{value:'register'}});
+   await c.grid.children[0].onclick();
+   c.hero.value=name;c.gender.value='หญิง';
+   await c.make.onsubmit({preventDefault(){}});
+   await c.grid.children[0].onclick();
+ }
+ await waitFor(()=>a.count.textContent==='ผู้เล่น 2'&&b.count.textContent==='ผู้เล่น 2');
+ a.meetKey.onclick();b.meetKey.onclick();
+ const prompt=()=>a.meetList.children.find(x=>x.textContent==='Guest').children[0];
+ assert.equal(prompt().textContent,'ชวนเข้าปาร์ตี้');
+ prompt().onclick();
+ await waitFor(()=>!b.meetOffer.hidden&&a.meetTeam.textContent==='ปาร์ตี้ 1/5');
+ assert.equal(prompt().textContent,'รอตอบรับ');assert.equal(prompt().disabled,true);
+ assert.match(b.meetFrom.textContent,/Lead/);
+ assert.match(b.meetTime.textContent,/เหลือ (30|29|28) วินาที/);
+ assert.equal(b.meetParty.hidden,true);
+ b.meetYes.onclick();
+ await waitFor(()=>a.meetTeam.textContent==='ปาร์ตี้ 2/5'&&b.meetLeader.textContent.includes('อยู่ใกล้กัน'));
+ assert.equal(b.meetOffer.hidden,true);
+ a.meetClose.onclick();a.meadow.onclick();
+ await waitFor(()=>b.meetRally.hidden===false&&b.meetRally.textContent.includes('ทุ่งแสงจันทร์'));
+ assert.equal(b.area.textContent,'เมือง');
+ assert.equal(b.meetRally.disabled,false);
+ b.meetRally.onclick();
+ await waitFor(()=>b.area.textContent==='ทุ่งแสงจันทร์');
+ assert.equal(b.meetBox.open,false);
+ b.meetKey.onclick();assert.equal(b.meetRally.hidden,true);
+ a.travel.onclick();
+ await waitFor(()=>b.meetRally.textContent.includes('เมือง'));
+ assert.equal(b.area.textContent,'ทุ่งแสงจันทร์');
+ b.meetClose.onclick();
+ assert.equal(b.meetList.children.length,0);assert.equal(b.meetLeader.textContent,'');
+});

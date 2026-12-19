@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.2</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.2.0"><link rel="stylesheet" href="./updates.css?v=4.2.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.2</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.3</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.3.0"><link rel="stylesheet" href="./updates.css?v=4.3.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.3</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
 <div class="testScene"><canvas width="1000" height="760" id="testGarden" aria-hidden="true"></canvas></div>
 <div class="testCard">
 <div class="testMode">เซิร์ฟเวอร์ทดสอบ · ออนไลน์</div>
@@ -10,14 +10,20 @@
 <button id="authSubmit" value="login" type="submit">เข้าสู่เกม</button>
 <button id="authToggle" type="button" class="quiet">สมัครบัญชีทดสอบ</button></form>
 <p class="muted" id="hint">ใช้ ID 3–24 ตัวและรหัสผ่านสำหรับเกมทดสอบเท่านั้น เซฟออนไลน์แยกจากโหมดเล่นคนเดียว</p>
-<div id="networkTools" hidden><button id="networkCheck" type="button" class="quiet">ทดสอบการเชื่อมต่อ</button><span id="networkResult" role="status"></span></div>
+<div id="networkTools" hidden><button id="networkCheck" type="button" class="quiet">ทดสอบการเชื่อมต่อ</button><details id="partyGuide"><summary>วิธีชวนเพื่อนเล่น</summary>
+<ol>
+<li>ใช้คนละบัญชีแล้วเข้าเมือง ใช้รหัสเชิญเฉพาะตอนสมัครบัญชีใหม่</li>
+<li>แตะ <b>นัดพบ</b> ข้างปุ่มแชต แล้วกด <b>ชวนเข้าปาร์ตี้</b> ข้างชื่อเพื่อน</li>
+<li>ให้เพื่อนแตะคำชวนแล้วกด <b>เข้าร่วม</b> ภายใน 30 วินาที</li>
+<li>เมื่อหัวหน้าไปอีกแผนที่ เปิด <b>นัดพบ</b> แล้วแตะ <b>ตามหัวหน้า</b> จากนั้นเดินตามลูกศรข้างชื่อเพื่อน</li>
+</ol></details><span id="networkResult" role="status"></span></div>
 <div id="heroes" hidden><div id="grid"></div>
 <form id="make" hidden><input id="hero" required maxlength="18" placeholder="ชื่อตัวละคร"><select id="gender"><option>หญิง</option><option>ชาย</option></select><button>สร้างตัวละคร</button></form>
 <button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></div></section><section id="game" hidden><div id="play">
 <div id="socialHud"><button id="socialKey" aria-label="แชตและเพื่อน"><svg viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10H11l-6 5v-5H3V6q0-2 2-2ZM8 9h8m-8 3h5"/></svg>แชต<span id="chatBadge" hidden></span></button>
 <button id="meetKey" type="button" aria-haspopup="dialog" aria-controls="meetBox" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>นัดพบ</button>
 <button id="inviteAlert" hidden></button><button id="partyHud" hidden aria-label="ดูปาร์ตี้"></button></div><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span><label class="rate">FPS <select id="fps" aria-label="อัตราเฟรมเป้าหมาย"><option value="30">30 · ประหยัด</option><option value="45">45 · สมดุล</option><option value="60">60 · ลื่นไหล</option></select></label></div>
-<div id="bossPanel" hidden><strong id="bossName"></strong><progress id="bossHealth" aria-label="พลังชีวิตบอส"></progress><span id="bossInfo"></span></div><div class="arena"><div class="movePad"><div id="stick" aria-label="จอยเดิน"><i></i></div><span>เดิน</span></div><div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div class="fightPad"><div id="hotbar" aria-label="สกิลใช้งาน"></div><button id="attack" aria-label="โจมตี กดค้างเพื่อโจมตีต่อเนื่อง">โจมตี</button></div></div><div class="feedback"><div id="tracking" hidden><span id="focusName"></span><button id="nearest">ปลดล็อก</button></div><div id="notice" role="status"></div></div><div class="controls"><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="meadow">ทุ่งแสงจันทร์</button><button id="weapon">อุปกรณ์</button><button id="menuJump">เมนู</button><button id="exit" class="quiet">ออก</button></div></div></div><div id="menus"><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.2</button><label class="effect-choice">เอฟเฟกต์อาวุธ <select id="effectsMode" aria-label="เอฟเฟกต์อาวุธ"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
+<div id="bossPanel" hidden><strong id="bossName"></strong><progress id="bossHealth" aria-label="พลังชีวิตบอส"></progress><span id="bossInfo"></span></div><div class="arena"><div class="movePad"><div id="stick" aria-label="จอยเดิน"><i></i></div><span>เดิน</span></div><div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div class="fightPad"><div id="hotbar" aria-label="สกิลใช้งาน"></div><button id="attack" aria-label="โจมตี กดค้างเพื่อโจมตีต่อเนื่อง">โจมตี</button></div></div><div class="feedback"><div id="tracking" hidden><span id="focusName"></span><button id="nearest">ปลดล็อก</button></div><div id="notice" role="status"></div></div><div class="controls"><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="meadow">ทุ่งแสงจันทร์</button><button id="weapon">อุปกรณ์</button><button id="menuJump">เมนู</button><button id="exit" class="quiet">ออก</button></div></div></div><div id="menus"><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.3</button><label class="effect-choice">เอฟเฟกต์อาวุธ <select id="effectsMode" aria-label="เอฟเฟกต์อาวุธ"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
 <details hidden id="socialPanel" data-page="messages"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
 <nav id="socialTabs"><button data-to="messages">แชต</button><button data-to="nearby">ในแผนที่</button><button data-to="friends">เพื่อน</button><button data-to="group">ปาร์ตี้</button></nav>
 <div id="socialRequests" class="bagTools"></div>
@@ -26,7 +32,7 @@
 <div class="bagTools"><button id="mapChat">แผนที่</button><button id="partyChat">ปาร์ตี้</button><strong id="audience"></strong></div>
 <div class="bagTools"><input id="chatText" maxlength="160" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" autocomplete="off"><button id="chatSend">ส่ง</button></div>
 </section>
-<section id="group"><div id="partyTools" class="bagTools"></div><div id="partyMembers"></div><p class="muted">หัวหน้าชวนได้จากแท็บเพื่อนหรือในแผนที่ สมาชิกที่อยู่ใกล้มอนสเตอร์จะแชร์ EXP กัน</p></section>
+<section id="group"><div id="partyTools" class="bagTools"></div><div id="partyMembers"></div><button type="button" id="partyRally" hidden></button><p class="muted">ชวนได้จากหน้าต่างนัดพบหรือแท็บเพื่อน ลูกศรชี้ไปหาสมาชิกในแผนที่เดียวกัน สมาชิกที่อยู่ใกล้มอนสเตอร์จะแชร์ EXP กัน</p></section>
 <section id="friends"><strong id="friendsTitle">เพื่อน</strong><div id="friendsList"></div></section>
 <section id="nearby"><p class="muted">แตะกระซิบเพื่อส่งข้อความส่วนตัว</p><div id="localList"></div></section>
 <div id="socialNote" role="status"></div></details>
@@ -170,15 +176,25 @@
 <strong id="hatch"></strong><progress id="eggTime" aria-label="เวลาฟักที่ผ่านไป" hidden></progress><button hidden id="claim">รับสัตว์</button></div>
 <div id="eggItems"></div><p id="hunt"></p></div></section>
 </div></section><dialog id="meetBox" aria-labelledby="meetTitle">
-<div class="meetTop"><h2 id="meetTitle">นัดพบในเมือง</h2><button type="button" id="meetClose" aria-label="ปิดหน้าต่างนัดพบ" autofocus>ปิด</button></div>
+<div class="meetTop"><h2 id="meetTitle">นัดพบและปาร์ตี้</h2><button type="button" id="meetClose" aria-label="ปิดหน้าต่างนัดพบ" autofocus>ปิด</button></div>
 <div class="meetCounts">
 <div>เมือง<strong id="meet-town"></strong></div>
 <div>ลานฝึก<strong id="meet-field"></strong></div>
 <div>ทุ่งแสงจันทร์<strong id="meet-meadow"></strong></div>
 </div>
 <p class="meetSub">นับรวมคุณด้วย · ซ่อนผู้เล่นที่ขาดการติดต่อเกิน 15 วินาที</p>
+<section id="meetOffer" hidden>
+<strong id="meetFrom"></strong><span id="meetTime"></span>
+<div class="meetActions"><button id="meetNo" type="button">ปฏิเสธ</button><button id="meetYes" type="button">เข้าร่วม</button></div>
+</section>
+<section id="meetParty" hidden>
+<div class="meetTop"><h3 id="meetTeam"></h3><button type="button" id="meetManage">จัดการปาร์ตี้</button></div>
+<p id="meetLeader"></p>
+<button type="button" id="meetRally" hidden></button>
+</section>
+<p id="meetMessage" role="status"></p>
 <h3 id="meetMap"></h3><ul id="meetList"></ul>
 <p id="meetHint"></p>
 <div class="meetActions"><button type="button" id="meetFriends">เพื่อน</button><button type="button" id="meetWalk"></button></div>
 </dialog>
-<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.2.0"></script></body></html>
+<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.3.0"></script></body></html>
