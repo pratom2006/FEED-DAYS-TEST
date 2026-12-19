@@ -311,15 +311,9 @@ function dress(gear,it){
  for(const layer of $('doll').querySelectorAll('[data-part]')){
    layer.style.display=gear[layer.dataset.part]?'':'none';
  }
- const staff=gear.weapon?.weapon==='staff';
- $('wand').style.display=staff?'':'none';
- const knife=gear.weapon?.weapon==='dagger';
- const dual=gear.weapon?.weapon==='dual';
- $('twins').style.display=dual?'':'none';
- const heavy=gear.weapon?.weapon==='greatsword';
- $('greatBlade').style.display=heavy?'':'none';
- $('blade').style.display=staff||knife||dual||heavy?'none':'';
- $('knife').style.display=knife?'':'none';
+ const weaponLayers={staff:'wand',dagger:'knife',dual:'twins',greatsword:'greatBlade',spear:'spearBlade',sword:'blade'};
+ const shown=weaponLayers[gear.weapon?.weapon]??'blade';
+ for(const id of Object.values(weaponLayers))$(id).style.display=id===shown?'':'none';
  $('outfitCount').textContent='สวมอยู่ '+Object.values(gear).filter(Boolean).length+' / '+Object.keys(parts).length;
  const diff=$('compare');
  diff.hidden=!!worn||!it?.slot||moving;
@@ -612,7 +606,13 @@ function renderStats(v){
  const bonus=v.power-base.power;
  const staff=weapon==='staff';
  $('points').textContent='Lv. '+v.level+' · เหลือ '+left+' แต้ม';
- $('power').textContent=(staff?'ไม้เท้าใช้ INT':base.normalScale!==1?(weapon==='greatsword'?'ดาบใหญ่':weapon==='dual'?'ดาบคู่':'มีดสั้น')+' ใช้ STR · ตีปกติ '+Math.round(base.normalScale*100)+'% ของ ATK ('+Math.round(v.power*base.normalScale)+')':'ดาบและมือเปล่าใช้ STR')+' · DEX อีก '+(2-stats.DEX%2)+' แต้ม เพิ่มโจมตี 1 · รับดาเมจสวน '+v.counter;
+ const physical={greatsword:'ดาบใหญ่',dual:'ดาบคู่',dagger:'มีดสั้น',spear:'หอก'};
+ let detail=staff?'ไม้เท้าใช้ INT':'ดาบและมือเปล่าใช้ STR';
+ if(physical[weapon]){
+   const reach=weapon==='spear'?' · ระยะ '+base.attackRange+' หน่วย':'';
+   detail=physical[weapon]+' ใช้ STR'+reach+' · ตีปกติ '+Math.round(base.normalScale*100)+'% ของ ATK ('+Math.round(v.power*base.normalScale)+')';
+ }
+ $('power').textContent=detail+' · DEX อีก '+(2-stats.DEX%2)+' แต้ม เพิ่มโจมตี 1 · รับดาเมจสวน '+v.counter;
  Object.entries(labelsByKey).forEach(([key,label],i)=>{
    let row=$('attributes').children[i];
    if(!row){
@@ -938,7 +938,7 @@ function area(s){
    const meter=$('bossHealth');
    if(meter.max!==boss.hp)meter.max=boss.hp;
    if(meter.value!==hp)meter.value=hp;
-   const far=row&&Math.hypot(row[2]-me.x,row[3]-me.y)>95;
+   const far=row&&!(s.targetInRange??(Math.hypot(row[2]-me.x,row[3]-me.y)<=s.progress.attackRange));
    updateText('focusName',row?spec.name+' · '+spec.mood+' · HP '+row[4]+'/'+spec.hp+
      (far?' · เดินเข้าใกล้เพื่อโจมตีปกติ':''):'เป้าหมายใกล้สุด · แตะมอนสเตอร์เพื่อล็อก');
    if($('nearest').disabled!==!row)$('nearest').disabled=!row;

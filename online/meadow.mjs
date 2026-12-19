@@ -1,3 +1,4 @@
+import {attackRange} from './public/stats.js';
 // Coordinates in world units. Patrol and chase speeds are units per second.
 export const meadowMap={map:'meadow',width:1920,height:1280,species:[
  {name:'สไลม์ใบชา',mood:'ปกติ',hp:60,xp:25,gold:5,speed:32,damage:4,delay:5000},
@@ -95,7 +96,9 @@ export function createMeadow(){
    for(const m of mobs)if(m.hp&&m.x>=x-70&&m.x<=x+1030&&m.y>=y-70&&m.y<=y+710)
      herd.push([m.id,m.kind,Math.round(m.x),Math.round(m.y),m.hp,!!m.enemy]);
    if(p.target&&!herd.some(a=>a[0]===p.target))p.target=null;
-   return {herd,bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
+   // Use exact world coordinates; the display rows are rounded to whole units.
+   const targetInRange=p.target!=null&&distance(p,mobs[p.target-1])<=attackRange(p.bag?.equipped?.weapon?.weapon);
+   return {herd,targetInRange,bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
      Math.max(0,Math.ceil((boss.reviveAt-now)/1000))],target:p.target??null};
  }
  return {select,pick,hit,tick,view,nearby};

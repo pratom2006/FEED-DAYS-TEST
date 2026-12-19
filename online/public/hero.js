@@ -39,6 +39,19 @@ export function greatPose(dir,frame,step=0){
  const u=Math.sin(tilt),v=-Math.cos(tilt);
  return {x,y,tilt,right:[x+3*u,y+3*v],left:[x-3*u,y-3*v]};
 }
+// Rigid shaft: rear hand pushes, guide hand slides slightly during the lunge.
+export function spearPose(dir,frame,step=0){
+ const a=dir*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
+ const side=dx<-.1?-1:dx>.1?1:dy>0?-1:1;
+ const ready=side*(1.04+step*.045);
+ const wind=dir===2?1:side;
+ const tilt=[ready,side*1.27,a+Math.PI/2-wind*.14,a+Math.PI/2,a+Math.PI/2-wind*.28][frame];
+ const reach=[2,3,-5,9,4][frame];
+ const x=dx*reach-dy*(dir===2&&frame>=2?9:frame===3?3:5);
+ const y=-3+dy*reach*.7+(frame===2?1:0);
+ const u=Math.sin(tilt),v=-Math.cos(tilt),slide=frame===3?4:6;
+ return {x,y,tilt,lean:[0,0,-2,3,0][frame],bob:[0,0,1,1,0][frame],right:[x-5*u,y-5*v],left:[x+slide*u,y+slide*v]};
+}
 // Anchor at hips. +Y is south. Both feet and hands follow the same stride.
 export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false){
  const dual=weapon==='dual';
@@ -47,8 +60,9 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
  const step=mounted?0:[0,1,0,-1,0][walk],lift=mounted?0:[0,0,1,0,-1][walk];
  const casting=weapon==='staff'&&attack;
  const thrust=weapon==='dagger'&&attack;
- const heavy=weapon==='greatsword'?greatPose(dir,attack,step):null;
- const bob=(lift?-1.7:0)+(heavy?[0,1,-1,2,1][attack]:0),lean=heavy?[0,-1,-3,4,2][attack]:thrust?[0,0,-2,4,1][attack]:casting?[0,-1,-1.5,2.5,.5][attack]:attack>=3?2:0;
+ const spear=weapon==='spear';
+ const heavy=spear?spearPose(dir,attack,step):weapon==='greatsword'?greatPose(dir,attack,step):null;
+ const bob=(lift?-1.7:0)+(spear?heavy.bob:heavy?[0,1,-1,2,1][attack]:0),lean=spear?heavy.lean:heavy?[0,-1,-3,4,2][attack]:thrust?[0,0,-2,4,1][attack]:casting?[0,-1,-1.5,2.5,.5][attack]:attack>=3?2:0;
  const pose=thrust?thrustPose(dir,attack):casting?castPose(dir,attack):null;
  const ink='#302634',skin='#ffd3aa',hair=girl?'#693d40':'#413145',shine=girl?'#ab6050':'#715164';
  const leather='#955139',trim='#ffc86a',cloth=armor?'#884b37':'#fff9df',jade='#218580';
@@ -102,6 +116,19 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
    if(look&8)oval(ex,ey,2.9,2.2,trim);
   }
   g.save();g.translate(x,y);g.rotate(tilt);
+  if(spear){
+   limb(0,24,0,-26,2.7,'#865335');
+   line(-.6,20,-.6,-24,.65,'#ebac63');
+   oval(0,23,1.9,2.4,trim,.9);
+   poly('#c94b44',0,-25,-5,-15,-2,-16,-1,-11,1,-23);
+   poly('#69bfb1',0,-38,-4,-27,0,-23,4,-27);
+   poly('#dcffec',0,-36,0,-24,3,-27);
+   line(-2,-23,2,-23,2,trim);
+   if(attack===3){
+    line(-5,-22,-5,-34,1.4,'#feffdc');
+    line(5,-18,5,-30,1.25,'#fff2a2');
+   }
+  }else{
   if(attack===3){
    for(const k of [1,2]){
     const sign=dx<0?-1:1;
@@ -116,6 +143,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   line(-1,-12,-1,-26,1.1,'#ffe4a1');
   poly(trim,-8,-10,0,-8,8,-10,7,-6,0,-5,-7,-6);
   oval(0,-7,2.3,2.3,jade,.9);oval(0,8,2.1,2,trim);
+  }
   g.restore();
   for(const [hx,hy] of [left,right])oval(hx,hy,2.9,2.9,skin,1);
   if(look&128)oval(right[0],right[1],1.2,1.2,trim,.5);
@@ -259,7 +287,7 @@ export function heroRenderer(make){
   for(const p of players)if(p.attacking){
    live.add(p.id);
    const last=swings.get(p.id);
-   if(!last||last.strike!==p.strike)swings.set(p.id,{start:now,strike:p.strike,ms:p.weapon==='dagger'?40:p.weapon==='dual'?44:p.weapon==='greatsword'?80:48});
+   if(!last||last.strike!==p.strike)swings.set(p.id,{start:now,strike:p.strike,ms:p.weapon==='dagger'?40:p.weapon==='dual'?44:p.weapon==='greatsword'?80:p.weapon==='spear'?60:48});
   }
   for(const id of swings.keys())if(!live.has(id))swings.delete(id);
  }

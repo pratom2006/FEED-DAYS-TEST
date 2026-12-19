@@ -9,7 +9,7 @@ function gear(i,rarity=0){
  const values=[(i+.1)/catalog.length,rarity];
  return {id:'gear'+i,...rollGear(()=>values.shift())};
 }
-test('all ten slots and five tiers, including all five weapon types',()=>{
+test('all ten slots and five tiers, including all six weapon types',()=>{
  assert.equal(new Set(catalog.map(x=>x[0])).size,10);
  assert.equal(gear(5).slot,'pants');
  assert.deepEqual([0,.55,.82,.95,.99].map(n=>gear(0,n).tier),[1,2,3,4,5]);
@@ -24,7 +24,8 @@ test('all ten slots and five tiers, including all five weapon types',()=>{
  assert.equal(p.bag.slots[11].weapon,'staff');
  assert.equal(p.bag.slots[12].weapon,'dagger');
  assert.equal(p.bag.slots[13].weapon,'dual');
- assert.equal(p.bag.equipped.weapon.weapon,'greatsword');
+ assert.equal(p.bag.slots[14].weapon,'greatsword');
+ assert.equal(p.bag.equipped.weapon.weapon,'spear');
 });
 test('full bag permits swaps, guards removal, stale requests and failed saves',()=>{
  const bag=emptyBag();

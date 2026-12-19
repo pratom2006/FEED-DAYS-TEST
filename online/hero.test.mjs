@@ -88,3 +88,18 @@ test('greatsword wind-up plays four 80 ms frames and then stops',()=>{
  assert.deepEqual(frames,[1,1,2,3,4,4,5]);
  assert.ok(r.active(319));assert.ok(!r.active(320));
 });
+test('spear hands stay aligned on the shaft and the tip extends, then retracts in all directions',async()=>{
+ const {spearPose}=await import('./public/hero.js');
+ for(let d=0;d<8;d++)for(const step of [-1,0,1]){
+  const reach=[];
+  for(let f=0;f<=4;f++){
+   const {x,y,tilt,right,left,lean,bob}=spearPose(d,f,step);
+   const u=Math.sin(tilt),v=-Math.cos(tilt);
+   for(const [hx,hy] of [right,left])assert.ok(Math.abs((hx-x)*v-(hy-y)*u)<1e-8);
+   // Project the tip in world space, including the torso motion from paintHero.
+   const dx=Math.cos(d*Math.PI/4),dy=Math.sin(d*Math.PI/4);
+   reach.push((x+38*u+dx*lean)*dx+(y+38*v+dy*lean*.5+bob)*dy);
+  }
+  assert.ok(reach[3]>reach[2]+10&&reach[3]>reach[4]+4);
+ }
+});

@@ -9,6 +9,7 @@ import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
 import {train,petView} from './pets.mjs';
 import {bind,cast,skillView} from './skills.mjs';
+import {attackRange} from './public/stats.js';
 import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
 import {rules,fresh,spend,spendPlan,reward} from './progress.mjs';
@@ -26,7 +27,7 @@ import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:95,monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
+export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:attackRange(),monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
 export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db){
@@ -49,8 +50,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
-   const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike}=p;
-   const hero={route:p.route,target:p.target,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,
+   const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,spearAim}=p;
+   const hero={route:p.route,target:p.target,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,spearAim,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
  }
@@ -213,11 +214,17 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     return true;
   }
   if(p.map!=='town' && cmd.attack===true && monster?.hp>0 && now>=p.attackAt &&
-     Math.hypot(monster.x-p.x,monster.y-p.y)<=CONFIG.attackRange){
+     Math.hypot(monster.x-p.x,monster.y-p.y)<=attackRange(p.bag.equipped?.weapon?.weapon)){
     const before=checkpoint(p,monster);
     const stats=combat(p);
     p.attackAt=now+stats.cooldown;
-    p.swingUntil=now+(p.bag.equipped?.weapon?.weapon==='greatsword'?360:240);
+    const weapon=p.bag.equipped?.weapon?.weapon;
+    p.swingUntil=now+(weapon==='greatsword'?360:weapon==='spear'?300:240);
+    if(weapon==='spear'){
+      const aim={dx:p.dx,dy:p.dy,until:p.swingUntil};
+      face(aim,monster.x-p.x,monster.y-p.y);
+      p.spearAim=aim;
+    }
     const critical=stats.crit>0&&random()<stats.crit;
     if(p.bag.equipped?.weapon?.weapon==='dual')p.strike=(p.strike??0)+1;
     const normal=Math.round(stats.power*stats.normalScale);

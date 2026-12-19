@@ -13,10 +13,12 @@ export function actorViews(players){
       const moving=!!(q.vx||q.vy),attacking=now<q.swingUntil;
       const pet=q.active?.name??null,weapon=q.bag.equipped?.weapon?.weapon??'none';
       const strike=weapon==='dual'?(q.strike??0):undefined;
+      // Aim the thrust independently of the movement vector for both local and remote views.
+      const {dx,dy}=attacking&&weapon==='spear'&&q.spearAim?.until>now?q.spearAim:q;
       const look=appearance(q.gender,q.bag.equipped);
       if(!delta){
         list.push({id:q.id,name:q.name,level:q.info.level,pet,weapon,look,strike,
-          x:q.x,y:q.y,dx:q.dx,dy:q.dy,moving,attacking});
+          x:q.x,y:q.y,dx,dy,moving,attacking});
         continue;
       }
       let a=cache.get(q);
@@ -26,9 +28,9 @@ export function actorViews(players){
         cache.set(q,a);
       }
       a.level=q.info.level;a.pet=pet;a.weapon=weapon;a.look=look;a.strike=strike;
-      if(a.x!==q.x||a.y!==q.y||a.dx!==q.dx||a.dy!==q.dy||
+      if(a.x!==q.x||a.y!==q.y||a.dx!==dx||a.dy!==dy||
          a.moving!==moving||a.attacking!==attacking){
-        a.x=q.x;a.y=q.y;a.dx=q.dx;a.dy=q.dy;
+        a.x=q.x;a.y=q.y;a.dx=dx;a.dy=dy;
         a.moving=moving;a.attacking=attacking;a.packed=motion(a);
       }
       list[count++]=a;
