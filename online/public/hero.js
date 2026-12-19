@@ -8,12 +8,26 @@ export function appearance(gender,equipment){
 export function direction(dx,dy){
  return dx||dy?(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8:2;
 }
+// Staff stays upright for gathering, then points along the projected cast.
+// The hand, crystal and light all use the same local coordinate system.
+export function castPose(dir,frame){
+ const a=dir*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
+ const side=dy<-.1?1:dy>.1?-1:Math.sign(dx);
+ const reach=[0,3,5,Math.abs(dy)<.1?9:13,8][frame];
+ const x=dx*reach+side*[0,11,12,6,8][frame];
+ const y=[0,-5,-11,-6,-4][frame]+dy*reach*.65;
+ const tilt=frame===3?Math.atan2(dx*1.05+side*.36,.42-dy*.9)
+    :side*[0,.52,.35,0,.62][frame];
+ return {x,y,tilt};
+}
 // Anchor at hips. +Y is south. Both feet and hands follow the same stride.
 export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
  const a=dir*Math.PI/4,dx=Math.round(Math.cos(a)*100)/100,dy=Math.round(Math.sin(a)*100)/100;
  const back=dy<0,profile=dy===0,girl=look&1,cap=look&2,armor=look&4;
  const step=mounted?0:[0,1,0,-1,0][walk],lift=mounted?0:[0,0,1,0,-1][walk];
- const bob=lift?-1.7:0,lean=attack>=3?2:0;
+ const casting=weapon==='staff'&&attack;
+ const bob=lift?-1.7:0,lean=casting?[0,-1,-1.5,2.5,.5][attack]:attack>=3?2:0;
+ const pose=casting?castPose(dir,attack):null;
  const ink='#302634',skin='#ffd3aa',hair=girl?'#693d40':'#413145',shine=girl?'#ab6050':'#715164';
  const leather='#955139',trim='#ffc86a',cloth=armor?'#884b37':'#fff9df',jade='#218580';
  function fill(color,w=1.25,edge=ink){
@@ -60,7 +74,11 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
  function arm(right){
   const sign=right?1:-1,ox=-dy*sign,oy=dx*sign;
   const swing=right&&attack,reach=swing?[0,2,4,12,9][attack]:2+step*sign*4;
-  const x=ox*10+dx*reach+(profile&&right&&!swing?dx*4:0),y=-1+oy*3+dy*reach*.62-(swing?[0,6,11,3,0][attack]:0);
+  let x=ox*10+dx*reach+(profile&&right&&!swing?dx*4:0),y=-1+oy*3+dy*reach*.62-(swing?[0,6,11,3,0][attack]:0);
+  if(pose){
+   if(right){x=pose.x;y=pose.y}
+   else{x=ox*8+dx*(attack===3?10:4);y=-5+oy*3+(attack===3?dy*6:0)}
+  }
   const shoulder=ox*7,sy=-9+oy*2;
   limb(shoulder,sy,x,y,4.8,look&8?leather:skin);
   oval(shoulder,sy,3.9,3.6,cloth);
@@ -73,11 +91,23 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
   const tilt=back?1:profile?dx:dx<0?-1:dx>0?1:-1;
   const angle=swing?[0,-.85,-1.48,.05,.72][attack]:0;
   const turn=back||dx<=0?-1:1;
-  g.rotate(swing?a+Math.PI/2+angle*turn:tilt*(weapon==='staff'?(back&&dx<0?1.05:profile?.6:.34):.93));
+  g.rotate(pose?pose.tilt:swing?a+Math.PI/2+angle*turn:tilt*(weapon==='staff'?(back&&dx<0?1.05:profile?.6:.34):.93));
   limb(0,4,0,-5,2,'#85472f');
   if(weapon==='staff'){
+   if(pose){
+    const r=[0,7,10,13,8][attack];
+    oval(0,-23,r,r,'#56ffdf55',0);
+    g.beginPath();g.ellipse(0,-23,r-1,r-1,0,0,Math.PI*2);
+    g.strokeStyle='#dbffff';g.lineWidth=1;g.stroke();
+    for(let k=0;k<4;k++){
+     const t=k*Math.PI/2+attack*.52;
+     const u=Math.cos(t),v=Math.sin(t);
+     line(u*(r-2),v*(r-2)-23,u*(r+2),v*(r+2)-23,1.4,'#fffdd0');
+    }
+   }
    limb(0,11,0,-21,2.5,leather);
    oval(0,-22,5,5,trim);poly('#61eddc',0,-29,3,-23,0,-19,-3,-23);
+   if(pose)oval(0,-23,attack===3?3.4:1.9,attack===3?4.6:2.5,'#e5ffff',0);
    oval(-.8,-24,1,1,'white',0);
   }else{
    poly('#cc8344',-2,-4,-2.6,-21,0,-27,2.6,-21,2,-4);

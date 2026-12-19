@@ -31,3 +31,14 @@ test('swing clock survives new snapshots, stops at rest and frames are shared',(
  r.sync([],300);r.sync([p],310);draw(310);assert.equal(n,5);
  r.clear();assert.equal(r.active(311),false);
 });
+test('staff charge raises the crystal and releases toward all eight targets',async()=>{
+ const {castPose}=await import('./public/hero.js');
+ for(let d=0;d<8;d++){
+  const poses=[1,2,3,4].map(f=>castPose(d,f));
+  assert.equal(new Set(poses.map(p=>JSON.stringify(p))).size,4);
+  const [ready,charge,release,rest]=poses;
+  assert.ok(charge.y<ready.y&&rest.y>charge.y);
+  const x=release.x+23*Math.sin(release.tilt),y=release.y-23*Math.cos(release.tilt);
+  assert.ok(x*Math.cos(d*Math.PI/4)+y*Math.sin(d*Math.PI/4)>12);
+ }
+});
