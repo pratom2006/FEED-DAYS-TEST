@@ -580,3 +580,48 @@ body:has(#game:not([hidden])){overflow:hidden}
 .effect-choice{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0;font-size:15px}
 #effectsMode{font:inherit;min-height:44px;max-width:100%;color:#143e37;background:#f2faf5;border:1px solid #95bfb2;border-radius:10px;padding:6px 10px}
 #effectsMode:focus-visible{outline:2px solid #329d86;outline-offset:2px}
+
+/* Foundation 4.1 · test entrance */
+body:has(#lobby:not([hidden])){background:linear-gradient(155deg,#f5f6e9,#fcf8ef 65%,#eaf1df);color:#174439;min-height:100vh;min-height:100svh}
+body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFooter{display:none}
+#testHeader{margin:max(20px,env(safe-area-inset-top)) 0 24px;gap:16px}
+#testHeader h1{font:800 clamp(19px,3vw,28px) Georgia,serif;letter-spacing:.1em}
+#testHeader small,.testMode{color:#477566;font-weight:650;font-size:12px;letter-spacing:.10em}
+#testHeader button,#testCard button,#lobby button,#lobby input,#lobby select{min-height:45px;border-radius:13px}
+#testHeader button,#lobby button.quiet,#lobby select,#grid button{background:#fffef9;color:#205347;border:1px solid #bad0c0}
+#lobby:not([hidden]){display:grid;grid-template-columns:1.08fr 1fr;align-items:stretch;border:1px solid #d8e3d3;border-radius:26px;background:#fffef9;color:#143e37;overflow:hidden;padding:0;box-shadow:0 18px 50px #37593a0d}
+#lobby .testScene{position:relative;overflow:hidden;min-height:330px;background:#b8d8b2}
+#testGarden{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:48% 50%;touch-action:auto}
+.testCard{padding:clamp(20px,3.2vw,36px);min-width:0;align-self:center;text-align:start}
+.testCard h2{font-size:26px;line-height:1.3;margin:8px 0 18px}
+#lobby #join:not([hidden]),#lobby #make:not([hidden]){display:grid;grid-template-columns:1fr;gap:12px;width:100%}
+#join label{font-size:14px;font-weight:600}
+#lobby input,#lobby select{width:100%;min-width:0;padding:10px 12px;font-size:16px;border:1px solid #c3d7c8;background:#fcfdf8;color:#173e36}
+#join input{display:block;margin-top:4px}
+#join input:focus,#lobby button:focus-visible,#testHeader button:focus-visible{outline:3px solid #d6a750;outline-offset:2px}
+#lobby button:not(.quiet):not(#grid button){background:#205f50;color:white;border-color:#215442;font-weight:650}
+#lobby button:hover,#testHeader button:hover{filter:brightness(.95)}
+#lobby .muted,#testFooter{font-size:14px;line-height:1.55;color:#516b60}
+#hint{margin:14px 0 0}
+#lobby #error{color:#963815;font-size:15px;margin:10px 0 0}
+#lobby #error:empty{display:none}
+#testFooter{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+#testFooter a{color:#205f50;font-weight:600;text-decoration:none;padding:10px 0}
+#lobby #grid{grid-template-columns:1fr 1fr}#grid button{padding:7px;font-size:14px}
+#menus #gameUpdates{display:block;width:100%;margin:12px 0;border-color:#b7e8d780;background:#235c55;color:#eafff6}
+#menus #gameUpdates[hidden],#lobby [hidden],#testHeader [hidden]{display:none!important}
+@media(max-width:720px){
+ #lobby:not([hidden]){grid-template-columns:1fr}
+ #lobby .testScene{min-height:0;height:clamp(125px,46vw,235px)}
+ #testGarden{object-position:50% 62%}
+ #testHeader{margin:12px 2px 14px}
+ #testFooter{justify-content:center}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #lobby .testScene{display:none}
+ #lobby:not([hidden]){grid-template-columns:1fr}
+ #lobby .testCard{padding:16px}
+ #lobby #join:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+ #join #inviteLabel{grid-column:1/-1}
+ #testHeader{margin:0 0 12px}
+}

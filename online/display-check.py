@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     const proto=CanvasRenderingContext2D.prototype,save=proto.save;proto.save=function(...args){if(this.canvas.id==='map')n.frames++;return save.apply(this,args)};""")
     p.goto('http://127.0.0.1:'+str(port));p.set_default_timeout(5500)
     p.fill('#login','test'+str(w));p.fill('#pass','test-only')
-    p.tap('[value=register]');p.tap('#grid button');p.fill('#hero','ปุกปุย');p.tap('#make button');p.tap('#grid button')
+    p.tap('#authToggle');p.tap('[value=register]');p.tap('#grid button');p.fill('#hero','ปุกปุย');p.tap('#make button');p.tap('#grid button')
     p.wait_for_function("document.querySelector('#area').textContent==='เมือง'")
     p.evaluate("""new MutationObserver(ms=>{n.writes+=ms.length;for(const m of ms){const k=m.target.id+'.'+m.attributeName;n.ids[k]=(n.ids[k]||0)+1}}).observe(document.querySelector('#game'),{attributes:true,childList:true,subtree:true})""")
     def measure(label):

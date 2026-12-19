@@ -384,26 +384,54 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  }
  return {join,input,tick,state,leave};
 }
-export function createServer(path=':memory:',initialize){
- const db=storage(path),sessions=new Map(),attempts=new Map();
+export function createServer(path=':memory:',initialize,access){
+ const db=storage(path),sessions=new Map(),limiter=authLimiter(!!access);
+ let pendingAuth=0;
  const world=createWorld(db.save,Math.random,db.savePair,db.exchange,db);
  initialize?.(world,db);
  const cleanup=setInterval(()=>{
    const now=Date.now();
    for(const [id,a] of sessions)if(now>a.until)sessions.delete(id);
-   for(const [ip,a] of attempts)if(now>a.until)attempts.delete(ip);
+   limiter.cleanup(now);
  },60000);
-const timer=setInterval(()=>world.tick(),CONFIG.tickMs);const root=fileURLToPath(new URL('./public/',import.meta.url));
- const server=http.createServer(async(req,res)=>{const url=new URL(req.url,'http://localhost'); const json=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
- try{
-  if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){let data='';for await(const chunk of req){data+=chunk;if(data.length>4096)return json(413,{error:'too large'});}const body=JSON.parse(data||'{}');if(!body||typeof body!=='object')return json(400,{error:'invalid body'});
-   const route=url.pathname;
-   if(route==='/api/register'||route==='/api/login'){
-     const ip=req.socket.remoteAddress;
-     let bucket=attempts.get(ip);
-     if(!bucket||bucket.until<Date.now())attempts.set(ip,bucket={count:0,until:Date.now()+60000});
-     if(++bucket.count>20)return json(429,{});
-     const login=await db.auth(body,route==='/api/register');
+ const timer=setInterval(()=>world.tick(),CONFIG.tickMs);
+ const root=fileURLToPath(new URL('./public/',import.meta.url));
+ const server=http.createServer(async(req,res)=>{
+  applyHeaders(res,access);
+  const json=(code,data)=>{
+    res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+    res.end(JSON.stringify(data));
+  };
+  try{
+   const url=new URL(req.url,'http://localhost');
+   if(req.method==='GET'&&url.pathname==='/health')
+     return json(200,{ok:true,version:'4.1.0',mode:access?'test':'local'});
+   if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
+   if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
+    if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
+      return json(415,{error:'expected JSON'});
+    if(Number(req.headers['content-length'])>4096)return json(413,{error:'too large'});
+    const chunks=[];
+    let bytes=0;
+    for await(const chunk of req){
+      bytes+=chunk.length;
+      if(bytes>4096)return json(413,{error:'too large'});
+      chunks.push(chunk);
+    }
+    const body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
+    if(!body||typeof body!=='object'||Array.isArray(body))return json(400,{error:'invalid body'});
+    const route=url.pathname;
+    if(route==='/api/register'||route==='/api/login'){
+     const register=route==='/api/register';
+     if(!limiter.allow(req,body.login)||access&&pendingAuth>=4)return json(429,{error:'wait'});
+     if(register&&access&&!inviteMatches(body.invite,access.invite))return json(403,{error:'invite'});
+     let login;
+     pendingAuth++;
+     try{login=await db.auth(body,register,access?12:null)}
+     catch(e){
+       if(e.message==='TEST_FULL')return json(503,{error:'capacity'});
+       throw e;
+     }finally{pendingAuth--}
      if(!login)return json(401,{});
      const session=randomUUID();
      sessions.set(session,{login,until:Date.now()+CONFIG.sessionMs});
@@ -439,17 +467,42 @@ const timer=setInterval(()=>world.tick(),CONFIG.tickMs);const root=fileURLToPath
     res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=3600'});
     return res.end(data);
   }
-  const files={'/creatures.js':['creatures.js','text/javascript'],'/reactions.js':['reactions.js','text/javascript'],'/combat-fx.js':['combat-fx.js','text/javascript'],'/fitting':['fitting.html','text/html'],'/hero.js':['hero.js','text/javascript'],'/stats.js':['stats.js','text/javascript'],'/wire.js':['wire.js','text/javascript'],'/':['index.html','text/html'],'/game.js':['game.js','text/javascript'],'/style.css':['style.css','text/css']};const file=files[url.pathname];if(req.method==='GET'&&file){res.writeHead(200,{'Content-Type':file[1]+'; charset=utf-8','Cache-Control':'no-store'});return res.end(await readFile(resolve(root,file[0])));}return json(404,{error:'not found'});
- }catch(e){if(!res.headersSent)json(400,{error:'invalid request'});else res.end();}});server.on('close',()=>{clearInterval(timer);clearInterval(cleanup);db.close()});return server;}
+   const file=publicFiles.get(url.pathname);
+   if(req.method==='GET'&&file){
+     const [name,type]=file;
+     let data=await readFile(resolve(root,name),'utf8');
+     if(type==='text/html'){
+       const nonce=randomUUID();
+       res.setHeader('Content-Security-Policy',`default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'`);
+       data=data.replace(/<script\b/g,`<script nonce="${nonce}"`);
+     }
+     res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});
+     return res.end(data);
+   }
+   return json(404,{error:'not found'});
+  }catch(e){if(!res.headersSent)json(400,{error:'invalid request'});else res.end()}
+ });
+ server.on('close',()=>{clearInterval(timer);clearInterval(cleanup);db.close()});
+ return server;
+}
+
+// This import lives outside the shared world extracted by build-solo.mjs.
+import {serverConfig,allowedRequest,applyHeaders,authLimiter,inviteMatches} from './access.mjs';
+const publicFiles=new Map([
+ ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
+ ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
+ ['/releases.json',['releases.json','application/json']],
+ ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const port=Number(process.env.PORT||3000),path=process.env.DB_PATH||'feed-days.sqlite';
+ const {port,path,host,access}=serverConfig();
  prepareTown();
- const server=createServer(path);
- server.listen(port,process.env.HOST||'127.0.0.1',()=>{
+ const server=createServer(path,undefined,access);
+ server.listen(port,host,()=>{
    if(path!==':memory:'&&process.env.BACKUP_MINUTES!=='0'){
      const job=schedule(path,{minutes:Number(process.env.BACKUP_MINUTES??30),folder:process.env.BACKUP_DIR});
      server.once('close',()=>job.stop());
    }
-   console.log('FEED DAYS: http://localhost:'+server.address().port);
+   console.log('FEED DAYS '+(access?'TEST':'local')+' listening on port '+server.address().port);
  });
 }

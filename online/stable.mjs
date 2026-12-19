@@ -84,14 +84,20 @@ export function storage(path){
   }
   return {
     contacts:contacts(db),saveGroup,flag:log.flag,
-    async auth({login,password},register){
+    async auth({login,password},register,limit=null){
       if(typeof login!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(login)||
         typeof password!=='string'||password.length<8||password.length>128)return null;
       login=login.toLowerCase();
       const user=sql('SELECT * FROM users WHERE login=?').get(login);
       const salt=user?.salt??randomBytes(16).toString('hex');
       const digest=await hash(password,salt,64);
-      if(register)return sql('INSERT OR IGNORE INTO users VALUES(?,?,?)').run(login,salt,digest).changes?login:null;
+      if(register){
+        // Enforce capacity in the INSERT itself, even with concurrent signups.
+        const insert=sql('INSERT OR IGNORE INTO users SELECT ?,?,? WHERE ? IS NULL OR (SELECT COUNT(*) FROM users) < ?');
+        if(insert.run(login,salt,digest,limit,limit).changes)return login;
+        if(limit!=null&&sql('SELECT COUNT(*) AS n FROM users').get().n>=limit)throw Error('TEST_FULL');
+        return null;
+      }
       return user&&timingSafeEqual(user.digest,digest)?login:null;
     },
     list:login=>sql('SELECT slot,name,gender FROM heroes WHERE login=? ORDER BY slot').all(login),
