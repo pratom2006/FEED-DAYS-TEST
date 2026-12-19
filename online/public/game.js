@@ -314,7 +314,9 @@ function dress(gear,it){
  const staff=gear.weapon?.weapon==='staff';
  $('wand').style.display=staff?'':'none';
  const knife=gear.weapon?.weapon==='dagger';
- $('blade').style.display=staff||knife?'none':'';
+ const dual=gear.weapon?.weapon==='dual';
+ $('twins').style.display=dual?'':'none';
+ $('blade').style.display=staff||knife||dual?'none':'';
  $('knife').style.display=knife?'':'none';
  $('outfitCount').textContent='สวมอยู่ '+Object.values(gear).filter(Boolean).length+' / '+Object.keys(parts).length;
  const diff=$('compare');
@@ -608,7 +610,7 @@ function renderStats(v){
  const bonus=v.power-base.power;
  const staff=weapon==='staff';
  $('points').textContent='Lv. '+v.level+' · เหลือ '+left+' แต้ม';
- $('power').textContent=(staff?'ไม้เท้าใช้ INT':weapon==='dagger'?'มีดสั้นใช้ STR · แทงปกติ 80% ของ ATK ('+Math.round(v.power*.8)+')':'ดาบและมือเปล่าใช้ STR')+' · DEX อีก '+(2-stats.DEX%2)+' แต้ม เพิ่มโจมตี 1 · รับดาเมจสวน '+v.counter;
+ $('power').textContent=(staff?'ไม้เท้าใช้ INT':base.normalScale<1?(weapon==='dual'?'ดาบคู่':'มีดสั้น')+' ใช้ STR · ตีปกติ '+Math.round(base.normalScale*100)+'% ของ ATK ('+Math.round(v.power*base.normalScale)+')':'ดาบและมือเปล่าใช้ STR')+' · DEX อีก '+(2-stats.DEX%2)+' แต้ม เพิ่มโจมตี 1 · รับดาเมจสวน '+v.counter;
  Object.entries(labelsByKey).forEach(([key,label],i)=>{
    let row=$('attributes').children[i];
    if(!row){

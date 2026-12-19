@@ -9,7 +9,7 @@ function gear(i,rarity=0){
  const values=[(i+.1)/catalog.length,rarity];
  return {id:'gear'+i,...rollGear(()=>values.shift())};
 }
-test('all ten slots and five tiers, including all three weapon types',()=>{
+test('all ten slots and five tiers, including all four weapon types',()=>{
  assert.equal(new Set(catalog.map(x=>x[0])).size,10);
  assert.equal(gear(5).slot,'pants');
  assert.deepEqual([0,.55,.82,.95,.99].map(n=>gear(0,n).tier),[1,2,3,4,5]);
@@ -22,7 +22,8 @@ test('all ten slots and five tiers, including all three weapon types',()=>{
  assert.equal(Object.keys(p.bag.equipped).length,10);
  assert.equal(p.bag.slots[1].weapon,'sword');
  assert.equal(p.bag.slots[11].weapon,'staff');
- assert.equal(p.bag.equipped.weapon.weapon,'dagger');
+ assert.equal(p.bag.slots[12].weapon,'dagger');
+ assert.equal(p.bag.equipped.weapon.weapon,'dual');
 });
 test('full bag permits swaps, guards removal, stale requests and failed saves',()=>{
  const bag=emptyBag();
@@ -93,4 +94,38 @@ test('shop dagger equips in one slot, shares type and has server-timed reduced h
   w.input(a.token,{seq,attack:true,weapon:'sword'},now+t);
   assert.equal(w.state(a.token).monster.hp,hp);
  }
+});
+test('dual blade pair buys, swaps, upgrades stats once and occupies just one slot',()=>{
+ const p={map:'town',bag:emptyBag(),info:fresh(),bagVersion:0};
+ const loot=createLoot(()=>{});p.info.gold=50;p.bag.equipped.weapon=gear(0);
+ loot.action(p,{type:'buy',sku:'dual',price:50,version:0},0);
+ const it=p.bag.slots[0];assert.equal(it.weapon,'dual');assert.equal(p.info.gold,0);
+ loot.action(p,{type:'equip',id:it.id,from:0,version:1},0);
+ assert.equal(p.bag.slots[0].weapon,'sword');
+ assert.deepEqual(Object.keys(p.bag.equipped),['weapon']);
+ const w=createWorld(),a=w.join('A',{id:'a',bag:p.bag,info:p.info});
+ const {progress}=w.state(a.token);assert.equal(progress.power,13);assert.equal(progress.cooldown,540);
+ loot.action(p,{type:'unequip',slot:'weapon',id:it.id,version:2},0);
+ assert.equal(p.bag.slots.filter(x=>x?.weapon==='dual').length,1);
+ assert.deepEqual(p.bag.equipped,{});
+});
+test('dual hits alternate on the server across missed frames, ignored input and failed saves',async()=>{
+ const {receiver}=await import('./public/wire.js');
+ let fail=false;
+ const w=createWorld(()=>{if(fail)throw Error('disk')});
+ const bag=emptyBag();bag.equipped.weapon=gear(12);
+ const a=w.join('A',{id:'a',bag,info:fresh()}),b=w.join('B'),now=Date.now(),c=receiver();
+ const read=t=>c.read(JSON.parse(JSON.stringify(w.state(b.token,now+t,null,null,new URLSearchParams('frame='+c.ack))))).players.find(q=>q.id===a.id);
+ const hit=(seq,t)=>w.input(a.token,{seq,attack:true,strike:9876},now+t);
+ hit(0,0);assert.equal(read(0).strike,0);
+ w.input(a.token,{seq:1,x:1},now);
+ for(let i=1;i<=8;i++)w.tick(now+50*i);
+ for(const [seq,t,hp,strike] of [[2,450,48,1],[3,989,48,1],[4,990,36,2],[5,1530,36,2],[6,1531,24,3]]){
+  fail=seq===5;hit(seq,t);
+  const s=w.state(a.token,now+t);assert.equal(s.monster.hp,hp);
+  assert.equal(s.players.find(q=>q.id===a.id).strike,strike);
+  if(seq!==3&&seq!==5){const actor=read(t);assert.equal(actor.strike,strike);assert.ok(actor.attacking)}
+ }
+ w.input(a.token,{seq:7,inventory:{type:'unequip',slot:'weapon',id:'gear12',version:0}},now+1800);
+ assert.equal(read(1800).strike,undefined);
 });

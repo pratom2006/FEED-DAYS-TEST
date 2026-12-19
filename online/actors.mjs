@@ -12,9 +12,10 @@ export function actorViews(players){
       if(q.map!==map)continue;
       const moving=!!(q.vx||q.vy),attacking=now<q.swingUntil;
       const pet=q.active?.name??null,weapon=q.bag.equipped?.weapon?.weapon??'none';
+      const strike=weapon==='dual'?(q.strike??0):undefined;
       const look=appearance(q.gender,q.bag.equipped);
       if(!delta){
-        list.push({id:q.id,name:q.name,level:q.info.level,pet,weapon,look,
+        list.push({id:q.id,name:q.name,level:q.info.level,pet,weapon,look,strike,
           x:q.x,y:q.y,dx:q.dx,dy:q.dy,moving,attacking});
         continue;
       }
@@ -24,7 +25,7 @@ export function actorViews(players){
            x:NaN,y:0,dx:0,dy:0,moving:false,attacking:false,packed:0};
         cache.set(q,a);
       }
-      a.level=q.info.level;a.pet=pet;a.weapon=weapon;a.look=look;
+      a.level=q.info.level;a.pet=pet;a.weapon=weapon;a.look=look;a.strike=strike;
       if(a.x!==q.x||a.y!==q.y||a.dx!==q.dx||a.dy!==q.dy||
          a.moving!==moving||a.attacking!==attacking){
         a.x=q.x;a.y=q.y;a.dx=q.dx;a.dy=q.dy;

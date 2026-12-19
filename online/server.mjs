@@ -49,8 +49,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
-   const {map,x,y,vx,vy,nextHit,attackAt,swingUntil}=p;
-   const hero={route:p.route,target:p.target,map,x,y,vx,vy,nextHit,attackAt,swingUntil,
+   const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike}=p;
+   const hero={route:p.route,target:p.target,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
  }
@@ -219,7 +219,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     p.attackAt=now+stats.cooldown;
     p.swingUntil=now+240;
     const critical=stats.crit>0&&random()<stats.crit;
-    const normal=p.bag.equipped?.weapon?.weapon==='dagger'?Math.round(stats.power*.8):stats.power;
+    if(p.bag.equipped?.weapon?.weapon==='dual')p.strike=(p.strike??0)+1;
+    const normal=Math.round(stats.power*stats.normalScale);
     const damage=Math.min(monster.hp,normal*(critical?2:1));
     monster.hp-=damage;
     if(!monster.hp){

@@ -12,7 +12,8 @@ export const catalog=[
   ['ring','แหวนทองแดง','💍'],
   ['cape','ผ้าคลุมหมอก','🧣'],
   ['wings','ปีกใบไม้','🪽'],
-  ['weapon','มีดสั้นเหล็ก','🔪','dagger']
+  ['weapon','มีดสั้นเหล็ก','🔪','dagger'],
+  ['weapon','ดาบคู่สายลม','⚔️','dual']
 ];
 export function rollGear(random){
   const index=Math.floor(random()*catalog.length);

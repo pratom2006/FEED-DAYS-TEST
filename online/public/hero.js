@@ -30,7 +30,8 @@ export function thrustPose(dir,frame){
  return {x:x*reach-y*side,y:y*reach*(high?1:.78)+x*side*.28-5,tilt};
 }
 // Anchor at hips. +Y is south. Both feet and hands follow the same stride.
-export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
+export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false){
+ const dual=weapon==='dual';
  const a=dir*Math.PI/4,dx=Math.round(Math.cos(a)*100)/100,dy=Math.round(Math.sin(a)*100)/100;
  const back=dy<0,profile=dy===0,girl=look&1,cap=look&2,armor=look&4;
  const step=mounted?0:[0,1,0,-1,0][walk],lift=mounted?0:[0,0,1,0,-1][walk];
@@ -83,8 +84,22 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
  // Right hand projects to viewer left when facing south.
  function arm(right){
   const sign=right?1:-1,ox=-dy*sign,oy=dx*sign;
-  const swing=right&&attack,reach=swing?[0,2,4,12,9][attack]:2+step*sign*4;
+  const swing=(dual?right!==left:right)&&attack,reach=swing?[0,2,4,12,9][attack]:2+step*sign*4;
   let x=ox*10+dx*reach+(profile&&right&&!swing?dx*4:0),y=-1+oy*3+dy*reach*.62-(swing?[0,6,11,3,0][attack]:0);
+  let pairTilt;
+  if(dual){
+   const outward=profile?(oy>0?dx:-dx):Math.sign(ox);
+   const ready=outward*(profile?1.15:.97);
+   const extension=swing?[0,3,-1,back?17:12,7][attack]:profile?(attack?-6:outward*dx*6)+step*sign*2:step*sign*3;
+   x=ox*(swing&&attack===3?(back?9:6):11)+dx*extension;
+   y=-2+oy*3.5+dy*extension*.75-(swing?[0,5,10,2,0][attack]:0);
+   pairTilt=swing?[0,ready*.65,ready*.36,a+Math.PI/2+sign*.18,a+Math.PI/2-sign*.94][attack]:ready;
+   if(profile&&!swing&&attack)pairTilt=-dx*1.38;
+   if(back&&swing){
+    y-=attack===3?6:2;
+    if(attack<3)pairTilt=outward*(attack===1?1.22:.85);
+   }
+  }
   if(pose){
    if(right){x=pose.x;y=pose.y}
    else{x=ox*8+dx*(thrust?(attack===3?-5:3):attack===3?10:4);y=-5+oy*3+(attack===3?dy*6:0)}
@@ -94,16 +109,25 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
   oval(shoulder,sy,3.9,3.6,cloth);
   if(look&8)oval(x,y-2,3.2,2,trim);
   oval(x,y,3,2.9,skin);
-  if(!right)return;
-  if(look&128)oval(x-1,y,1.3,1.3,trim,.5);
+  if(!right&&!dual)return;
+  if(right&&look&128)oval(x-1,y,1.3,1.3,trim,.5);
   if(weapon==='none')return;
   g.save();g.translate(x,y);
   const tilt=back?1:profile?dx:dx<0?-1:dx>0?1:-1;
   const angle=swing?[0,-.85,-1.48,.05,.72][attack]:0;
   const turn=back||dx<=0?-1:1;
-  g.rotate(pose?pose.tilt:swing?a+Math.PI/2+angle*turn:tilt*(weapon==='staff'?(back&&dx<0?1.05:profile?.6:.34):.93));
+  g.rotate(dual?pairTilt:pose?pose.tilt:swing?a+Math.PI/2+angle*turn:tilt*(weapon==='staff'?(back&&dx<0?1.05:profile?.6:.34):.93));
   limb(0,4,0,-5,2,'#85472f');
-  if(weapon==='dagger'){
+  if(dual){
+   if(swing&&attack===3){
+    line(sign*4,-13,sign*6,-22,1.6,'#fff5ba');
+    line(sign*7,-14,sign*9,-19,1,'#bafff5');
+   }
+   poly('#94bcd4',-2,-4,-2.8,-17,0,-24,2.8,-17,2,-4);
+   line(-.8,-6,-.8,-18,1.3,'#fff');
+   limb(-4,-4,4,-4,2.2,trim);oval(0,-4,1.6,1.6,right?jade:'#a24a5c',.7);
+   oval(0,4,1.5,1.5,trim,.7);
+  }else if(weapon==='dagger'){
    if(attack===3){
     line(-4,-8,-3,-19,1.4,'#ffefac');line(4,-6,3,-16,1.1,'#fff7c8');
     line(0,-20,0,-24,1.5,'#fff7c8');
@@ -135,7 +159,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
    oval(0,4,1.7,1.7,trim,.8);
   }
   oval(0,0,2.6,2.3,skin,.9);g.restore();
-  if(look&128)oval(x-1,y,1.3,1.3,trim,.5);
+  if(right&&look&128)oval(x-1,y,1.3,1.3,trim,.5);
  }
  const farRight=dx<0||(dx===0&&back);
  if(profile||back)arm(farRight);
@@ -193,7 +217,9 @@ export function heroRenderer(make){
   if(!swings.size&&!players.some(p=>p.attacking))return;
   const live=new Set();
   for(const p of players)if(p.attacking){
-   live.add(p.id);if(!swings.has(p.id))swings.set(p.id,{start:now,ms:p.weapon==='dagger'?40:48});
+   live.add(p.id);
+   const last=swings.get(p.id);
+   if(!last||last.strike!==p.strike)swings.set(p.id,{start:now,strike:p.strike,ms:p.weapon==='dagger'?40:p.weapon==='dual'?44:48});
   }
   for(const id of swings.keys())if(!live.has(id))swings.delete(id);
  }
@@ -202,12 +228,13 @@ export function heroRenderer(make){
   const walk=p.moving&&!mount?1+Math.floor(now/110)%4:0;
   const swing=swings.get(p.id),ms=swing?.ms??48,age=now-(swing?.start??now);
   const attack=p.attacking&&age<4*ms?1+Math.max(0,Math.floor(age/ms)):0;
-  const key=[p.look,p.weapon,dir,walk,attack,mount].join('/');
+  const left=p.weapon==='dual'&&attack>0&&p.strike>0&&p.strike%2===0;
+  const key=[p.look,p.weapon,dir,walk,attack,mount,left].join('/');
   let tile=cache.get(key);
   if(!tile){
    tile=make();tile.width=tile.height=112;
    const ctx=tile.getContext('2d');ctx.translate(56,56);
-   paintHero(ctx,p.look,p.weapon,dir,walk,attack,mount);
+   paintHero(ctx,p.look,p.weapon,dir,walk,attack,mount,left);
    if(cache.size>=128)cache.delete(cache.keys().next().value);
    cache.set(key,tile);
   }

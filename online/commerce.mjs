@@ -7,7 +7,8 @@ const stock=[
   {sku:'sword',price:50,item:makeGear(0,1)},
   {sku:'staff',price:50,item:makeGear(1,1)},
   {sku:'armor',price:35,item:makeGear(3,1)},
-  {sku:'dagger',price:50,item:makeGear(11,1)}
+  {sku:'dagger',price:50,item:makeGear(11,1)},
+  {sku:'dual',price:50,item:makeGear(12,1)}
 ];
 const capacity=80;
 function price(item){

@@ -55,3 +55,14 @@ test('dagger retracts, thrusts straight along each facing, then recovers',async(
  const r=heroRenderer(()=>null);r.sync([{id:'d',weapon:'dagger',attacking:true}],0);
  assert.ok(r.active(159));assert.ok(!r.active(160));
 });
+test('dual attack restarts on new sequence and does not share the wrong hand frame',()=>{
+ let count=0;
+ const r=heroRenderer(()=>({id:++count,getContext:()=>new Proxy({},{get:()=>()=>{}})}));
+ const p={id:'d',weapon:'dual',look:1,dx:0,dy:1,moving:false,attacking:true};
+ const tiles=[];
+ for(const [time,strike] of [[0,1],[10,1],[540,2],[1080,3]]){
+  p.strike=strike;r.sync([p],time);
+  r.draw({drawImage(t){tiles.push(t.id)}},p,0,0,time+1);
+ }
+ assert.deepEqual(tiles,[1,1,2,1]);assert.ok(!r.active(1256));
+});

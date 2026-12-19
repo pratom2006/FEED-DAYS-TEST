@@ -1,9 +1,9 @@
-# FEED DAYS Foundation 3.4
-บน GitHub ใช้สาขา online/foundation-3.4 เข้าโฟลเดอร์ online แล้วใช้ Node.js 24 รัน npm test และ npm start ส่วนชุด ZIP ใช้โฟลเดอร์ feed-days-foundation ทั้งสองแบบต้องเก็บ assets ไว้ข้างโฟลเดอร์โค้ด
+# FEED DAYS Foundation 3.5
+บน GitHub ใช้สาขา online/foundation-3.5 เข้าโฟลเดอร์ online แล้วใช้ Node.js 24 รัน npm test และ npm start ส่วนชุด ZIP ใช้โฟลเดอร์ feed-days-foundation ทั้งสองแบบต้องเก็บ assets ไว้ข้างโฟลเดอร์โค้ด
 
 ทดลองตัวละครโดยไม่ต้องล็อกอินหลังรัน npm start ได้ที่ [ห้องลองชุด](http://127.0.0.1:3000/fitting) การเปลี่ยนชุดที่นี่ไม่มีผลต่อไอเทมในเกมจริง
 
-คู่มือหน้าจอรุ่นปัจจุบันอยู่ใน [UI_3.4.md](UI_3.4.md) แทนส่วนการจัดวางปุ่มใน 2.2
+คู่มือหน้าจอรุ่นปัจจุบันอยู่ใน [UI_3.5.md](UI_3.5.md) แทนส่วนการจัดวางปุ่มใน 2.2
 
 ดู[รายงานรุ่น 3.1 การทดสอบ 100 คนและวิธีตรวจ Gold กับไอเทม](HEALTH_3.1.md)
 
