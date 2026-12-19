@@ -3,7 +3,7 @@ import {derived} from './public/stats.js';
 
 // Party spells never consult or change the current monster target. Resolve all
 // targets, amounts and timers from the same server tick, then commit once.
-export function partySupport(social,notice,effect,save,db){
+export function partySupport(social,notice,effect,save,db,recordAssist){
   return function support(p,cmd,now){
     const g=social.partyOf(p),reject=msg=>notice(p,now,msg);
     if(!g||cmd.group!==g.id)return reject('ตรวจสอบปาร์ตี้อีกครั้ง');
@@ -68,6 +68,7 @@ export function partySupport(social,notice,effect,save,db){
     // The temporary kit never writes a learned skill, binding or mastery.
     if(practice)(p.practiceReady??={})[key]=ready;
     for(const [q,value] of changes)q.info=value;
+    if(p.map==='meadow')recordAssist?.(p,applied,now);
     for(const {q,kind,amount} of applied){
       if(s.duration)(q.buffs??={})[key]={amount,until:now+s.duration};
       if(q!==p){

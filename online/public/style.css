@@ -534,6 +534,9 @@ body:has(#game:not([hidden])){overflow:hidden}
 .partyLine b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .partyLine small{grid-column:1/-1;color:#bfdbdf}
 .partyLine.low{--tone:#ff8f88}
+.partyLine[data-mana]{padding-bottom:12px}
+.partyLine[data-mana]:after{bottom:5px}
+.partyLine[data-mana]:before{content:"";position:absolute;bottom:0;left:0;width:100%;height:3px;border-radius:4px;background:linear-gradient(90deg,#7ccaff var(--energy),#081e29 var(--energy))}
 .partyLine:after{content:"";position:absolute;bottom:0;left:0;width:100%;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--tone) var(--life),#081e29 var(--life))}
 #partyMembers{display:grid;gap:10px}
 #partyMembers .partyLine{font-size:14px}
@@ -719,6 +722,8 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #huntScores li{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(44px,1fr) 36px;align-items:center;gap:8px;font-size:14px}
 #huntScores li span{overflow-wrap:anywhere}
 #huntScores b{text-align:right}
+#huntScores .huntAid{grid-column:1/-1;justify-self:start;font-weight:600;color:#166049;background:#def4e8;border-radius:9px;padding:3px 9px;margin-top:-5px;font-variant-numeric:tabular-nums}
+#huntSupportNote:not([hidden]){display:block;margin:9px 0 0;line-height:1.5}
 #huntReward{color:#226145;background:#e9f4e9;padding:8px 10px;border-radius:10px}
 #huntBox #huntClear{width:100%;color:#8c4c28;background:#fff6e6;border-color:#e8d6b7}
 @media(max-height:520px),(max-width:540px){
@@ -759,11 +764,21 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #supportTitle:before{content:'';width:38px;height:38px;background:var(--mark) center / 82% no-repeat,var(--tone);border-radius:50%;box-shadow:inset 0 -3px 6px #07252120}
 #supportHint{color:#456557;font-size:14px;margin:6px 0 14px}
 #supportList{display:grid;gap:9px}
-#supportList button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 9px;min-width:0;padding:11px 13px;text-align:left;background:#e3f6e9;border-color:#a5d4bf;font-variant-numeric:tabular-nums}
+#supportList button{display:grid;grid-template-columns:minmax(0,1fr) 135px;grid-template-rows:minmax(24px,auto) 21px;align-items:center;gap:3px 9px;min-width:0;padding:10px 13px;text-align:left;background:#e3f6e9;border-color:#a5d4bf;font-variant-numeric:tabular-nums}
 #supportList button:disabled{opacity:1;color:#52685e;background:#eef0eb;border-color:#dce2d8;--tone:#819d91}
 #supportList button:enabled:active{background:#c6ead9}
 #supportList strong{overflow-wrap:anywhere}
-#supportList progress{grid-column:1/-1;appearance:none;width:100%;height:7px;accent-color:var(--tone);border:0;border-radius:10px;overflow:hidden;background:#d3e8db}
+#supportList small{grid-area:2/2;justify-self:end;font-size:13px;white-space:nowrap}
+#supportList em{grid-area:1/2;justify-self:end;font-size:12px;line-height:20px;padding:1px 8px;background:var(--tone);color:#fff;font-style:normal;font-weight:650;border-radius:10px}
+#supportList button[data-recommended=true]{box-shadow:inset 0 0 0 1px var(--tone);border-color:var(--tone)}
+#supportList em[hidden]{display:none}
+#supportList button:has(progress[hidden]) strong{grid-row:1/-1}
+@media(max-width:380px){
+ #supportBox{padding:12px}
+ #supportList button{padding-inline:9px;gap:2px 6px;grid-template-columns:minmax(0,1fr) 119px}
+ #supportList small{font-size:12px}
+}
+#supportList progress{grid-area:2/1;min-width:0;appearance:none;width:100%;height:7px;accent-color:var(--tone);border:0;border-radius:10px;overflow:hidden;background:#d3e8db}
 #supportList progress::-webkit-progress-bar{background:#d3e8db}
 #supportList progress::-webkit-progress-value{background:var(--tone);border-radius:10px}
 #supportList progress::-moz-progress-bar{background:var(--tone)}

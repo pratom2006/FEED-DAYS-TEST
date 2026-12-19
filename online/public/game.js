@@ -55,7 +55,7 @@ function updatePicker(s,party){
     cmd.practice!==!!s.skills.practice||!skill||skill.wait||s.progress.mp<skill.mp||
     party.members.map(m=>m.id).join('/')!==roster)return stopPicking();
  const list=$('supportList'),mana=cmd.key==='flow';
- let count=0;
+ let count=0,best=null,lowest=1;
  party.members.forEach((member,i)=>{
    if(member.id===s.self)return;
    const v=s.partyVitals?.find(q=>q.id===member.id);
@@ -67,7 +67,7 @@ function updatePicker(s,party){
    if(!b){
      b=document.createElement('button');
      b.setAttribute('type','button');
-     for(const tag of ['strong','small','progress'])b.appendChild(document.createElement(tag));
+     for(const tag of ['strong','small','progress','em'])b.appendChild(document.createElement(tag));
      b.onclick=()=>{
        if(b.disabled||pickAlly?.cmd!==cmd||!token||pendingSkill||failures||away)return;
        sendSkill({...cmd,ally:member.id});stopPicking();
@@ -82,7 +82,20 @@ function updatePicker(s,party){
    bar.max=max||1;bar.value=value||0;
    bar.setAttribute('aria-label',stat+' '+member.name);
    b.disabled=!!reason;
+   if(!reason&&value/max<lowest){best=b;lowest=value/max}
  });
+ // Keep the roster stable under a finger even as health and range change.
+ for(const b of list.children){
+   const selected=b===best;
+   const badge=b.children[3];
+   if(selected){
+     const label='แนะนำ · '+(mana?'MP ':'HP ')+Math.min(99,Math.max(Number(lowest>0),Math.round(lowest*100)))+'%';
+     if(badge.textContent!==label)badge.textContent=label;
+   }
+   if(badge.hidden===!selected&&b.getAttribute?.('data-recommended')===String(selected))continue;
+   b.setAttribute('data-recommended',String(selected));
+   badge.hidden=!selected;
+ }
 }
 function renderSupport(s,d){
  const party=d.party,active=!!s.skills.practice;
@@ -1236,6 +1249,10 @@ function drawParty(s,d){
    detail.textContent='Lv. '+v.level+' · '+placeName(v.map)+(direction?' · '+direction:'')+
      (v.mp!=null?' · MP '+v.mp+'/'+v.maxMP:'')+(buffLine(v)?' · '+buffLine(v):'');
    row.style.setProperty('--life',Math.max(0,Math.min(100,100*v.hp/v.maxHP))+'%');
+   if(v.maxMP>0){
+     row.setAttribute('data-mana','true');
+     row.style.setProperty('--energy',Math.max(0,Math.min(100,100*v.mp/v.maxMP))+'%');
+   }
    if(v.hp*3<v.maxHP)row.classList.add('low');
    row.append(name,hp,detail);
    members.append(row);
@@ -2038,14 +2055,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.6.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.6.1').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.6.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.6.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.6.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.6.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.6.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.6.1').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

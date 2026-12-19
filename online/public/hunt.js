@@ -40,10 +40,11 @@ export function installHunt({state,team,onOpen,send,walk,stop,walking,awardLabel
  function scores(h,party,s){
    const members=h.roster??party.members,leader=h.leader??party.leader;
    const values=h.damage,total=values.reduce((n,v)=>n+v,0);
-   const key=JSON.stringify([h.serial,values,leader,members.map(m=>m.id)]);
+   const key=JSON.stringify([h.serial,values,h.support,leader,members.map(m=>m.id)]);
    if(key===lastScore)return;
    lastScore=key;
    set('huntTotal',String(total));
+   hide('huntSupportNote',!h.support);
    el('huntScores').replaceChildren(...members.map((member,i)=>{
      const li=document.createElement('li'),label=document.createElement('span');
      const amount=document.createElement('b'),bar=document.createElement('progress');
@@ -52,6 +53,13 @@ export function installHunt({state,team,onOpen,send,walk,stop,walking,awardLabel
      bar.max=Math.max(1,total);bar.value=values[i]??0;
      bar.setAttribute('aria-hidden','true');
      li.append(label,bar,amount);
+     const [hp,mp,buffs]=h.support?.[i]??[];
+     if(hp||mp||buffs){
+       const line=document.createElement('small');
+       line.className='huntAid';
+       line.textContent=[hp&&'ฟื้น '+hp+' HP',mp&&'ส่ง '+mp+' MP',buffs&&'บัฟ '+buffs+' ครั้ง'].filter(Boolean).join(' · ');
+       li.append(line);
+     }
      return li;
    }));
  }

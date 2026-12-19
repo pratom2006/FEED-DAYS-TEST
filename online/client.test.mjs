@@ -624,7 +624,13 @@ test('two touch clients invite and accept in นัดพบ, see the countdown 
 });
 
 test('two touch clients hunt the real boss, see equal shares and clear personal reward history on leaving', {timeout:20000},async t=>{
- const {a,b}=await partyInMeadow(t,hero=>{hero.info.stats.STR=320});
+ const {a,b}=await partyInMeadow(t,(hero,name)=>{
+   hero.info.stats.STR=320;
+   hero.info=study(hero.info,name==='Lead'?'flow':'ward').info;
+ });
+ a.supportBox.showModal=a.meetBox.showModal;
+ a.supportBox.close=a.meetBox.close;
+ a.supportList.replaceChildren=a.meetList.replaceChildren;
  for(const c of [a,b]){
    assert.equal(c.rewardList.children.length,0);
    assert.equal(c.huntDock.hidden,false);
@@ -649,6 +655,18 @@ test('two touch clients hunt the real boss, see equal shares and clear personal 
    assert.match(c.focusName.textContent,/ราชันกวาง/);
    assert.equal(c.bossHealth.value,600);
  }
+ // A committed support cast updates the live table without a damage change.
+ a.huntKey.onclick();
+ assert.equal(a.huntSupportNote.hidden,true);
+ b.hotbar.children[0].onclick();
+ await waitFor(()=>a.huntScores.children[1].children[3]?.textContent==='บัฟ 1 ครั้ง');
+ assert.equal(a.huntSupportNote.hidden,false);
+ assert.equal(a.huntTotal.textContent,'0');
+ a.huntClose.onclick();
+ a.hotbar.children[0].onclick();
+ await waitFor(()=>a.supportList.children[0]?.['data-recommended']==='true');
+ a.supportList.children[0].onclick();
+ await waitFor(()=>a.mana.textContent==='MP 30/40'&&b.mana.textContent==='MP 40/40');
  a.attack.onclick();
  await waitFor(()=>b.bossHealth.value===270);
  b.attack.onclick();
@@ -656,6 +674,7 @@ test('two touch clients hunt the real boss, see equal shares and clear personal 
  for(const c of [a,b]){
    c.huntKey.onclick();
    assert.equal(c.huntTotal.textContent,'600');
+   assert.deepEqual(c.huntScores.children.map(r=>r.children[3].textContent),['ส่ง 8 MP','บัฟ 1 ครั้ง']);
    assert.deepEqual(c.huntScores.children.map(r=>r.children[2].textContent),['330','270']);
    assert.equal(c.huntMove.hidden,true);
    assert.match(c.huntReward.textContent,/120 EXP · 25 Gold/);
@@ -680,6 +699,7 @@ test('two touch clients hunt the real boss, see equal shares and clear personal 
  a.huntKey.onclick();
  assert.match(a.huntTeam.textContent,/ทีมเมื่อจบศึก 2 คน/);
  assert.equal(a.huntTotal.textContent,'600');
+ assert.deepEqual(a.huntScores.children.map(r=>r.children[3].textContent),['ส่ง 8 MP','บัฟ 1 ครั้ง']);
  assert.deepEqual(a.huntScores.children.map(r=>r.children[0].textContent),['★ Lead (คุณ)','Guest']);
  assert.deepEqual(a.huntScores.children.map(r=>r.children[2].textContent),['330','270']);
 });
@@ -725,6 +745,7 @@ test('two touch clients try party skills, select a mana recipient and restore th
  assert.equal(b.supportList.children[0].children[0].textContent,'Lead');
  await waitFor(()=>b.supportList.children[0]?.children[1].textContent==='MP เต็ม');
  assert.equal(b.supportList.children[0].disabled,true);
+ assert.notEqual(b.supportList.children[0]['data-recommended'],'true');
  b.supportClose.onclick();
  assert.equal(b.supportBox.open,false);
  a.hotbar.children[2].onclick();
@@ -736,6 +757,9 @@ test('two touch clients try party skills, select a mana recipient and restore th
  b.hotbar.children[4].onclick();
  await waitFor(()=>b.supportList.children.length===1&&!b.supportList.children[0].disabled);
  assert.equal(b.supportList.children[0].children[1].textContent,'MP 32/40 · +8');
+ assert.equal(b.supportList.children[0]['data-recommended'],'true');
+ assert.match(b.supportHint.textContent,/10 MP/);
+ assert.match(b.supportHint.textContent,/250/);
  b.supportList.children[0].onclick();
  await waitFor(()=>a.mana.textContent==='MP 40/40'&&b.mana.textContent==='MP 30/40');
  assert.equal(b.supportBox.open,false);
@@ -747,4 +771,49 @@ test('two touch clients try party skills, select a mana recipient and restore th
  b.trySupportBook.onclick();
  await waitFor(()=>pair.every(c=>c.trySupport.textContent==='ทดลอง 5 สกิลทีม'));
  assert.deepEqual(pair.map(bar),saved);
+});
+
+test('support hints track eligible HP percentages without moving rows, casting or trusting a departed ally',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const run=code=>vm.runInContext(code,ctx);
+ ui.supportBox.showModal=function(){this.open=true};
+ ui.supportBox.close=function(){this.open=false};
+ const members=['Lead','Caster','Archer','Guest'].map(id=>({id,name:id}));
+ const vitals=members.map(({id})=>({id,map:'meadow',hp:100,maxHP:100}));
+ vitals[0].hp=35;
+ Object.assign(vitals[2],{hp:40,maxHP:200});
+ vitals[3].hp=1;
+ ctx.teamData={party:{id:'p',members}};
+ ctx.state={self:'Caster',world:{map:'meadow'},progress:{mp:40},partyVitals:vitals,compass:[0,-1,3,9],
+   skills:{bar:['mend'],known:[{key:'mend',name:'แสงเยียวยา',target:'ally',amount:26,range:250,mp:6,cooldown:4000}]}};
+ run("token='local';socialData=teamData;snapshot=state;useSlot(0)");
+ const rows=ui.supportList.children;
+ function recommended(name){
+   assert.equal(ui.supportBox.open,true);
+   assert.deepEqual(rows.map(b=>b.children[0].textContent),['Lead','Archer','Guest']);
+   const picks=rows.filter(b=>b['data-recommended']==='true');
+   assert.deepEqual(picks.map(b=>b.children[0].textContent),[name]);
+   assert.equal(picks[0].children[3].hidden,false);
+   assert.match(picks[0].children[3].textContent,/แนะนำ/);
+   assert.equal(run('pendingSkill'),null);
+ }
+ // Archer has more HP than Lead but a lower percentage. Guest is out of range.
+ recommended('Archer');
+ assert.equal(rows[2].disabled,true);
+ const firstRow=rows[0];
+ vitals[2].hp=160;
+ run('renderSupport(snapshot,socialData)');
+ recommended('Lead');
+ assert.equal(rows[0],firstRow);
+ // Manual selection must still target the tapped ally, even if not recommended.
+ rows[1].onclick();
+ assert.equal(run('pendingSkill.ally'),'Archer');
+ run('pendingSkill=null;useSlot(0)');
+ const stale=ui.supportList.children[0];
+ members.shift();
+ run('renderSupport(snapshot,socialData)');
+ assert.equal(ui.supportBox.open,false);
+ stale.onclick();
+ assert.equal(run('pendingSkill'),null);
 });

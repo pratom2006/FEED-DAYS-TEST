@@ -39,9 +39,9 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  const social=community(notice,db?.contacts);
  const market=stalls(notice,savePair);
  const loot=createLoot(save,random,market,!solo);
- const support=partySupport(social,notice,effect,save,db);
  const meadow=createMeadow();
  const hunts=partyHunts(social,meadow);
+ const support=partySupport(social,notice,effect,save,db,hunts.assist);
  const players=new Map(); const training={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
@@ -458,7 +458,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.6.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.6.1',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

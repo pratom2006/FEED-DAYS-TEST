@@ -769,6 +769,26 @@ function partyHunts(social,meadow){
     h.damage.set(p.id,(h.damage.get(p.id)??0)+amount);
     if(manual&&m.boss&&m.hp>0)h.direct.set(p.id,now);
   }
+  // Only committed assistance to other members fighting near the mark counts.
+  // Use the current membership object so rejoining cannot reclaim an old seat.
+  function assist(p,applied,now){
+    const g=social.partyOf(p),h=live(g,now);
+    if(!h||!h.mob.hp||h.roster)return;
+    const {members}=social.huntRange(g,h.mob,now);
+    if(!members.includes(p.id))return;
+    let hp=0,mp=0,buff=0;
+    for(const {q,amount,kind} of applied){
+      if(q===p||!members.includes(q.id))continue;
+      if(kind==='heal')hp+=amount;
+      else if(kind==='mana')mp+=amount;
+      else if(kind==='rally'||kind==='ward')buff=1;
+    }
+    if(!(hp||mp||buff))return;
+    const key=g.seats.get(p.id);
+    const totals=h.support??=new WeakMap();
+    const prev=totals.get(key)??[0,0,0];
+    totals.set(key,[prev[0]+hp,prev[1]+mp,prev[2]+buff]);
+  }
   // The same authoritative predicate drives the HUD and the attack.
   function guard(p,m,now,h=match(p,m,now),ready){
     if(!h||!m.boss||!m.hp||h.direct.size<2)return false;
@@ -798,6 +818,11 @@ function partyHunts(social,meadow){
       hp:m.hp,maxHP:m.maxHP,guard:guard(p,m,now,h,ready),near:win?win.shares.size:ready.near,
       inRange:win?win.shares.has(p.id):ready.members.includes(p.id),
       damage:(h.roster?h.roster.map(member=>member.id):g.ids).map(id=>h.damage.get(id)??0),status:m.hp?'active':win?'won':'ended'};
+    if(h.support){
+      const roster=h.roster??[...g.seats.values()];
+      if(roster.some(seat=>h.support.has(seat)))
+        row.support=roster.map(seat=>[...(h.support.get(seat)??[0,0,0])]);
+    }
     if(!m.hp){
       row.roster=h.roster.map(member=>({...member}));
       row.leader=h.leader;
@@ -808,7 +833,7 @@ function partyHunts(social,meadow){
     }
     return row;
   }
-  return {action,view,hit,match,approach,guard,conclude};
+  return {action,view,hit,match,approach,guard,conclude,assist};
 }
 return {partyHunts};
 })();
@@ -1405,7 +1430,7 @@ const {derived}=$public_stats;
 
 // Party spells never consult or change the current monster target. Resolve all
 // targets, amounts and timers from the same server tick, then commit once.
-function partySupport(social,notice,effect,save,db){
+function partySupport(social,notice,effect,save,db,recordAssist){
   return function support(p,cmd,now){
     const g=social.partyOf(p),reject=msg=>notice(p,now,msg);
     if(!g||cmd.group!==g.id)return reject('ตรวจสอบปาร์ตี้อีกครั้ง');
@@ -1470,6 +1495,7 @@ function partySupport(social,notice,effect,save,db){
     // The temporary kit never writes a learned skill, binding or mastery.
     if(practice)(p.practiceReady??={})[key]=ready;
     for(const [q,value] of changes)q.info=value;
+    if(p.map==='meadow')recordAssist?.(p,applied,now);
     for(const {q,kind,amount} of applied){
       if(s.duration)(q.buffs??={})[key]={amount,until:now+s.duration};
       if(q!==p){
@@ -1831,9 +1857,9 @@ function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=f
  const social=community(notice,db?.contacts);
  const market=stalls(notice,savePair);
  const loot=createLoot(save,random,market,!solo);
- const support=partySupport(social,notice,effect,save,db);
  const meadow=createMeadow();
  const hunts=partyHunts(social,meadow);
+ const support=partySupport(social,notice,effect,save,db,hunts.assist);
  const players=new Map(); const training={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
