@@ -1,0 +1,55 @@
+import {motion} from './public/wire.js';
+const margin=128;
+const fields=['self','world','bagVersion','progress','notice','walking','fx','bossState','herd','target','monster','team','hatch','trade','skills','drops'];
+const once=['bag','shop','market','exchange'];
+function overlap(previous,next){
+  const last=previous.at(-1);
+  if(!last)return 0;
+  const index=next.findIndex(x=>x.at===last.at&&x.from.id===last.from.id);
+  return index+1;
+}
+// One acknowledged baseline per session. A lost reply forces a fresh frame.
+export function sender(){
+  let frame=0,next=0,map,actors,encoded,chat;
+  return (s,ack)=>{
+    const base=ack===String(frame)&&map===s.world.map?frame:0;
+    if(!base){actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
+    const out={frame:++frame,base,set:{},once:{}};
+    for(const key of fields){
+      const value=JSON.stringify(s[key]);
+      if(!base||encoded[key]!==value){out.set[key]=s[key];encoded[key]=value}
+    }
+    for(const key of once)if(s[key]!==undefined)out.once[key]=s[key];
+    if(s.social){
+      const keep=overlap(chat,s.social.chat);
+      chat=s.social.chat;
+      out.once.social={...s.social,keep,chat:chat.slice(keep)};
+    }
+    const me=s.players.find(p=>p.id===s.self);
+    const left=Math.max(0,Math.min(s.world.width-960,me.x-480));
+    const top=Math.max(0,Math.min(s.world.height-640,me.y-320));
+    for(const p of s.players){
+      let a=actors.get(p.id);
+      if(!a){
+        a={i:next++,seen:0,live:false,level:0,pet:null,weapon:'none',motion:0};actors.set(p.id,a);
+        (out.add??=[]).push([a.i,p.id,p.name]);
+      }
+      a.seen=frame;
+      if(p.x<left-margin||p.x>left+960+margin||p.y<top-margin||p.y>top+640+margin){
+        if(a.live){(out.hide??=[]).push(a.i);a.live=false}
+        continue;
+      }
+      if(!a.live||a.level!==p.level||a.pet!==p.pet||a.weapon!==p.weapon){
+        (out.meta??=[]).push([a.i,p.level,p.pet,p.weapon]);
+        a.level=p.level;a.pet=p.pet;a.weapon=p.weapon;
+      }
+      const packed=p.packed??motion(p);
+      if(!a.live||a.motion!==packed)(out.move??=[]).push(a.i,packed);
+      a.motion=packed;a.live=true;
+    }
+    if(actors.size>s.players.length)for(const [id,a] of actors)if(a.seen!==frame){
+      (out.remove??=[]).push(a.i);actors.delete(id);
+    }
+    return out;
+  };
+}

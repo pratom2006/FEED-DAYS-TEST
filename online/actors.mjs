@@ -1,0 +1,36 @@
+import {motion} from './public/wire.js';
+
+// Private to one world. Only the synchronous encoder borrows this array.
+// Legacy responses receive independent copies without internal fields.
+export function actorViews(players){
+  const cache=new WeakMap(), visible=[];
+  return function views(map,now,delta){
+    const list=delta?visible:[];
+    let count=0;
+    for(const q of players.values()){
+      if(q.map!==map)continue;
+      const moving=!!(q.vx||q.vy),attacking=now<q.swingUntil;
+      const pet=q.active?.name??null,weapon=q.bag.equipped?.weapon?.weapon??'none';
+      if(!delta){
+        list.push({id:q.id,name:q.name,level:q.info.level,pet,weapon,
+          x:q.x,y:q.y,dx:q.dx,dy:q.dy,moving,attacking});
+        continue;
+      }
+      let a=cache.get(q);
+      if(!a){
+        a={id:q.id,name:q.name,level:0,pet:null,weapon:'none',
+           x:NaN,y:0,dx:0,dy:0,moving:false,attacking:false,packed:0};
+        cache.set(q,a);
+      }
+      a.level=q.info.level;a.pet=pet;a.weapon=weapon;
+      if(a.x!==q.x||a.y!==q.y||a.dx!==q.dx||a.dy!==q.dy||
+         a.moving!==moving||a.attacking!==attacking){
+        a.x=q.x;a.y=q.y;a.dx=q.dx;a.dy=q.dy;
+        a.moving=moving;a.attacking=attacking;a.packed=motion(a);
+      }
+      list[count++]=a;
+    }
+    if(delta)list.length=count;
+    return list;
+  };
+}

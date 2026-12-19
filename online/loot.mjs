@@ -1,0 +1,138 @@
+import {potion,shopView,transact} from './commerce.mjs';
+import {egg,petGear,petAction} from './pets.mjs';
+import {scroll,study} from './skills.mjs';
+import {forge,offers} from './forge.mjs';
+import {rollGear,gearStats} from './gear.mjs';
+import {randomUUID} from 'node:crypto';
+import {derived} from './progress.mjs';
+
+export const limits = Object.freeze({slots:80, range:75, ownerMs:60000, lifeMs:180000, chance:0.4});
+const items = [
+  {name:'วุ้นสไลม์',icon:'🟢',tier:1},
+  potion,
+  {name:'ผลึกน้ำค้าง',icon:'💎',tier:2}
+];
+export const emptyBag=()=>({slots:Array(limits.slots).fill(null),auto:false,equipped:{}});
+const valid=i=>Number.isInteger(i)&&i>=0&&i<limits.slots;
+const allowed=(p,d,now)=>p.map===d.map && now<d.expire &&
+  (d.owner===p.id||now>=d.unlock) && Math.hypot(p.x-d.x,p.y-d.y)<=limits.range;
+
+export function createLoot(save,random=Math.random,market){
+  const ground=new Map();
+  function drop(p,m,now){
+    if(random()>=limits.chance)return;
+    const roll=random(),id=randomUUID(),index=ground.size%8;
+    const angle=index*Math.PI/4;
+    const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
+    const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
+    const item={...template,id};
+    ground.set(id,{map:p.map,item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
+      owner:p.id,unlock:now+limits.ownerMs,expire:now+limits.lifeMs});
+    return item.name;
+  }
+  function expire(now){
+    for(const [id,d] of ground)if(now>=d.expire)ground.delete(id);
+  }
+  function view(p,now,version){
+    const drops=[];
+    if(p.map!=='town')for(const d of ground.values()){
+      if(d.map!==p.map||now>=d.expire)continue;
+      drops.push({id:d.item.id,name:d.item.name,icon:d.item.icon,x:d.x,y:d.y,
+        locked:p.id!==d.owner&&now<d.unlock,near:allowed(p,d,now)});
+    }
+    const result={drops,bagVersion:p.bagVersion};
+    if(version!==String(p.bagVersion)){
+      result.bag=structuredClone(p.bag);
+      result.shop=shopView(p.bag.slots);
+      for(const it of result.bag.slots)if(it?.slot)it.offers=offers(it);
+      for(const it of [...result.bag.slots,...(result.bag.vault??[]),...Object.values(result.bag.equipped??{})])
+        if(it?.slot)it.total=gearStats(it);
+    }
+    return result;
+  }
+  function action(p,cmd,now){
+    if(!cmd||typeof cmd!=='object')return;
+    if(['incubate','claim','filter','petStat','petEquip','petRemove'].includes(cmd.type))
+      return petAction(p,cmd,now,save,random);
+    if(cmd.type==='take'&&!ground.size)return 'ไม่มีของที่เก็บได้ในระยะ';
+    const taken=[];
+    let message,vault=p.bag.vault,info=p.info,auto=p.bag.auto;
+    const slots=p.bag.slots.slice();
+    const equipped={...p.bag.equipped};
+    if(cmd.type==='take'){
+      if(p.map==='town')return;
+      let full=false;
+      for(const [id,d] of ground){
+        if(cmd.id!==undefined&&id!==cmd.id)continue;
+        if(!allowed(p,d,now))continue;
+        if(cmd.byPet&&(!p.active||!p.bag.petMin||d.item.tier<p.bag.petMin))continue;
+        const i=slots.indexOf(null);
+        if(i<0){full=true;break}
+        slots[i]=d.item;
+        taken.push(id);
+      }
+      if(!taken.length)return full?'กระเป๋าเต็ม':'ไม่มีของที่เก็บได้ในระยะ';
+      message='เก็บแล้ว '+taken.length+' ชิ้น'+(full?' · กระเป๋าเต็ม':'');
+    }else{
+      if(cmd.version!==p.bagVersion)return 'กระเป๋าเปลี่ยนแล้ว ลองอีกครั้ง';
+      if(['deposit','withdraw','buy','sell'].includes(cmd.type)){
+        if(p.map!=='town')return 'กลับเมืองเพื่อใช้คลังและร้านค้า';
+        const result=transact(slots,vault,info,cmd);
+        if(result.error)return result.error;
+        ({message,info,vault}=result);
+      }else if(cmd.type==='unequip'){
+        const key=cmd.slot;
+        if(typeof key!=='string'||!Object.hasOwn(equipped,key)||equipped[key].id!==cmd.id)return;
+        const free=slots.indexOf(null);
+        if(free<0)return 'กระเป๋าเต็ม ถอดไม่ได้';
+        slots[free]=equipped[key];
+        delete equipped[key];
+        message='ถอด '+slots[free].name;
+      }else if(cmd.type==='auto'&&typeof cmd.enabled==='boolean'){
+        auto=cmd.enabled;
+      }else if(cmd.type==='sort'){
+        slots.sort((a,b)=>!a?Number(!!b):!b?-1:b.tier-a.tier||a.name.localeCompare(b.name,'th'));
+        message='จัดเรียงกระเป๋าแล้ว';
+      }else{
+        const {from,to}=cmd;
+        if(!valid(from)||!slots[from]||slots[from].id!==cmd.id)return;
+        if(cmd.type==='forge'){
+          if(p.map!=='town')return 'กลับเมืองเพื่อใช้ร้านช่าง';
+          const reserved=id=>market?.reserved(p,id);
+          if(reserved(cmd.id)||reserved(cmd.material))return 'ถอนสินค้าจากร้านก่อนใช้ของชิ้นนี้';
+          const result=forge(slots,info,cmd,random,reserved);
+          if(!result||result.error)return result?.error;
+          ({info,message}=result);
+        }else if(cmd.type==='equip'&&slots[from].slot){
+          const next=slots[from];
+          slots[from]=equipped[next.slot]??null;
+          equipped[next.slot]=next;
+          message='สวม '+next.name;
+        }else if(cmd.type==='move'&&valid(to)&&from!==to){
+          [slots[from],slots[to]]=[slots[to],slots[from]];
+        }else if(cmd.type==='use'&&slots[from].skill){
+          const result=study(info,slots[from].skill);
+          if(!result)return;
+          info=result.info;
+          message=result.message;
+          slots[from]=null;
+        }else if(cmd.type==='use'&&slots[from].heal){
+          const hp=Math.min(derived(info).maxHP,info.hp+slots[from].heal);
+          if(hp<=info.hp)return 'HP เต็มแล้ว';
+          message='ฟื้นฟู '+(hp-info.hp)+' HP';
+          info={...info,hp};
+          slots[from]=null;
+        }else return;
+      }
+    }
+    // Synchronous SQLite commit precedes removal from shared ground.
+    const bag={...p.bag,slots,auto,equipped};
+    if(vault)bag.vault=vault;
+    if(market&&!market.unchanged(p,bag))return 'ถอนสินค้าจากร้านก่อนใช้ของชิ้นนี้';
+    try{save({...p,info,bag,operation:cmd.type==='forge'?'forge.'+cmd.mode:cmd.type})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
+    p.info=info;p.bag=bag;p.bagVersion++;
+    for(const id of taken)ground.delete(id);
+    return message;
+  }
+  return {drop,expire,view,action};
+}

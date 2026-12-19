@@ -1,3 +1,5 @@
+import {derived} from './public/stats.js';
+import {receiver} from './public/wire.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -6,7 +8,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {createServer} from './server.mjs';
 
 // Minimal DOM harness, using the unmodified client and real HTTP handlers.
-function client(base){
+function client(base,inspect){
   function element(){
     return {style:{},children:[],append(b){this.children.push(b)},
       appendChild(b){this.append(b);return b},replaceChildren(){this.children=[]},
@@ -18,8 +20,11 @@ function client(base){
   const document={getElementById:id=>els[id],createElement:element,
     querySelector:element,addEventListener(){}};
   const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,
-    requestAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
-  vm.runInNewContext(readFileSync('public/game.js','utf8'),context);
+    requestAnimationFrame(){return 1},cancelAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
+  context.receiver=receiver;context.derived=derived;
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats)[.]js';/gm,''),
+    context);
+  inspect?.(context);
   return els;
 }
 async function waitFor(fn){
@@ -49,9 +54,419 @@ test('two simulated touch clients: register, create, enter, swap, exit and sign 
     }
   }
   await waitFor(()=>a.count.textContent==='ผู้เล่น 2');
+  assert.equal(a.area.textContent,'เมือง');
+  const map=await fetch(base+'/town.webp');
+  assert.equal(map.headers.get('content-type'),'image/webp');
+  assert.deepEqual(Buffer.from(await map.arrayBuffer()),readFileSync('../assets/maps/town-v200.webp'));
+  b.travel.onclick();
+  await waitFor(()=>b.area.textContent==='ลานฝึก'&&a.count.textContent==='ผู้เล่น 1');
+  b.travel.onclick();
+  await waitFor(()=>b.area.textContent==='เมือง'&&a.count.textContent==='ผู้เล่น 2');
+  assert.equal(b.bagSlots.children.length,80);
+  b.auto.checked=true;
+  b.auto.onchange();
+  await sleep(350);
+  assert.equal(a.auto.checked,false);
   b.exit.onclick();
   b.pass.value='demo-only';
   await b.join.onsubmit(event('login'));
   assert.match(b.grid.children[0].textContent,/ผู้เล่น1/);
   await waitFor(()=>a.count.textContent==='ผู้เล่น 1');
+  await b.grid.children[0].onclick();
+  await waitFor(()=>b.bagSlots.children.length===80 && b.auto.checked);
+  assert.equal(b.bagTitle.textContent,'กระเป๋า 0/80');
+});
+
+import {storage} from './stable.mjs';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+test('persist item in last slot across two client logins, move and consume',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'fd-client-'));
+  const path=join(dir,'test.sqlite');
+  const db=storage(path);
+  await db.auth({login:'inventory',password:'demo-only'},true);
+  db.create('inventory',{name:'Hero',gender:'ชาย',slot:0});
+  const p=db.load('inventory',0);
+  p.info.hp=60;
+  p.bag.slots[0]={id:'heal',tier:1,name:'ยาฟื้น HP',icon:'🧪',heal:25};
+  db.save(p);db.close();
+  const server=createServer(path);
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const c=client('http://127.0.0.1:'+server.address().port);
+  t.after(async()=>{
+    c.exit.onclick();
+    await new Promise(r=>server.close(r));
+    rmSync(dir,{recursive:true});
+  });
+  async function login(){
+    c.login.value='inventory';c.pass.value='demo-only';
+    await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+    await c.grid.children[0].onclick();
+    await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+  }
+  await login();
+  c.bagSlots.children[0].onclick();c.move.onclick();c.bagSlots.children[79].onclick();
+  await waitFor(()=>c.bagSlots.children[79].textContent==='🧪');
+  c.exit.onclick();
+  await login();
+  assert.equal(c.bagSlots.children[79].textContent,'🧪');
+  c.bagSlots.children[79].onclick();c.use.onclick();
+  await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 0/80');
+  assert.equal(c.health.textContent,'HP 85/100');
+});
+
+test('equipment controls save pants across server restart and remove them to bag',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'fd-gear-')),path=join(dir,'test.sqlite');
+  const db=storage(path);
+  await db.auth({login:'wearer',password:'test-only'},true);
+  db.create('wearer',{name:'Hero',gender:'หญิง',slot:0});
+  const p=db.load('wearer',0);
+  p.bag.slots[0]={id:'pants',icon:'👖',slot:'pants',name:'กางเกงเดินป่า',tier:1,atk:0,def:1};
+  db.save(p);db.close();
+  t.after(()=>rmSync(dir,{recursive:true}));
+  for(const first of [true,false]){
+    const server=createServer(path);
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));
+    const c=client('http://127.0.0.1:'+server.address().port);
+    try{
+      c.login.value='wearer';c.pass.value='test-only';
+      await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+      await c.grid.children[0].onclick();
+      await waitFor(()=>c.gear.children.length===10);
+      if(first){
+        c.bagSlots.children[0].onclick();c.equip.onclick();
+        await waitFor(()=>!c.gear.children[4].disabled);
+        assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
+      }else{
+        assert.match(c.gear.children[4].textContent,/👖/);
+        c.gear.children[4].onclick();c.equip.onclick();
+        await waitFor(()=>c.bagSlots.children[0].textContent==='👖');
+        assert.ok(c.gear.children[4].disabled);
+      }
+    }finally{c.exit.onclick();await new Promise(r=>server.close(r))}
+  }
+});
+
+test('client learns a scroll, assigns slot eight, casts and reopens saved skills',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fd-skills-')),path=join(dir,'world.sqlite');
+ const db=storage(path);
+ await db.auth({login:'caster',password:'demo-only'},true);
+ db.create('caster',{slot:0,name:'Mage',gender:'หญิง'});
+ const hero=db.load('caster',0);
+ hero.bag.slots[0]={name:'ตำราประกายไฟ',category:'เวท',skill:'spark',icon:'📜',id:'s',tier:1};
+ db.save(hero);db.close();
+ const server=createServer(path);
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const c=client('http://127.0.0.1:'+server.address().port);
+ t.after(async()=>{c.exit.onclick();await new Promise(r=>server.close(r));rmSync(dir,{recursive:true})});
+ async function login(){
+   c.login.value='caster';c.pass.value='demo-only';
+   await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+   await c.grid.children[0].onclick();
+   await waitFor(()=>c.bagSlots.children.length===80);
+ }
+ await login();
+ assert.equal(c.library.children.length,0);
+ c.bagSlots.children[0].onclick();
+ assert.equal(c.use.textContent,'เรียน');
+ c.use.onclick();
+ await waitFor(()=>c.library.children.length===1);
+ c.dest.children[7].onclick();
+ c.library.children[0].onclick();
+ await waitFor(()=>c.hotbar.children[7].textContent.includes('ประกายไฟ'));
+ c.travel.onclick();
+ await waitFor(()=>c.area.textContent==='ลานฝึก');
+ c.hotbar.children[7].onclick();
+ await waitFor(()=>c.mana.textContent==='MP 34/40');
+ assert.equal(c.hotbar.children[7].disabled,true);
+ c.exit.onclick();
+ await login();
+ assert.match(c.hotbar.children[7].textContent,/ประกายไฟ/);
+ assert.match(c.library.children[0].textContent,/EXP 1\/10/);
+ assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
+});
+
+test('claim a ready egg, summon dragon and equip pet weapon through client controls',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fd-hatch-')),path=join(dir,'world.sqlite');
+ const db=storage(path);
+ await db.auth({login:'hatcher',password:'demo-only'},true);
+ db.create('hatcher',{slot:0,gender:'ชาย',name:'Tamer'});
+ const hero=db.load('hatcher',0);
+ hero.bag.job={id:'egg',name:'มังกร',ready:Date.now()-1};
+ hero.bag.slots[0]={id:'fang',petSlot:'weapon',name:'เขี้ยวสัตว์',tier:2,icon:'🦷'};
+ db.save(hero);db.close();
+ const server=createServer(path);
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const c=client('http://127.0.0.1:'+server.address().port);
+ t.after(async()=>{c.exit.onclick();await new Promise(r=>server.close(r));rmSync(dir,{recursive:true})});
+ c.login.value='hatcher';c.pass.value='demo-only';
+ await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+ await c.grid.children[0].onclick();
+ await waitFor(()=>c.claim.hidden===false);
+ c.claim.onclick();
+ await waitFor(()=>c.team.children.length===4);
+ assert.ok(c.claim.hidden);
+ c.team.children[3].onclick();
+ await waitFor(()=>c.petInfo.textContent.includes('มังกร'));
+ c.bagSlots.children[0].onclick();c.use.onclick();
+ await waitFor(()=>c['pet-weapon'].textContent.includes('เขี้ยวสัตว์'));
+ assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
+ c['pet-weapon'].onclick();
+ await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+});
+
+test('smith shows cost and risk, cancellation sends nothing, confirmation targets chosen duplicate',()=>{
+  let context;
+  const els=client('',ctx=>context=ctx);
+  const gear={name:'ดาบไม้',tier:1,slot:'weapon',plus:5,total:{atk:8,def:0},
+    offers:{upgrade:{gold:60,chance:80},star:{gold:15,chance:100}}};
+  context.state={world:{map:'town'},progress:{gold:200},bagVersion:3,drops:[],
+    bag:{slots:[{...gear,id:'main'},{...gear,id:'copy'},{name:'ผลึกน้ำค้าง'}]}};
+  const run=src=>vm.runInNewContext(src,context);
+  run('snapshot=state;inventory(state)');
+  els.bagSlots.children[0].onclick();
+  assert.equal(els.smith.hidden,false);
+  const buttons=els.forgeTools.children.filter(b=>b.onclick);
+  let prompt;
+  context.window.confirm=text=>{prompt=text;return false};
+  buttons[0].onclick();
+  assert.match(prompt,/60 Gold.*80%/);
+  assert.match(prompt,/เสียของหลัก/);
+  assert.equal(run('order'),null);
+  context.window.confirm=()=>true;
+  buttons[1].onclick();
+  assert.deepEqual(JSON.parse(run('JSON.stringify(order)')),
+    {type:'forge',mode:'star',from:0,id:'main',material:'copy',version:3});
+  run("state.world.map='field';area(state)");
+  assert.equal(els.smith.hidden,true);
+});
+
+test('town merchant confirms rare sales, buys and selects the right vault item after travel',()=>{
+  let context,prompt;
+  const els=client('',ctx=>context=ctx);
+  const gear={id:'a',slot:'weapon',name:'ดาบไม้',tier:4,plus:8,total:{atk:14,def:0}};
+  context.state={world:{map:'field'},progress:{gold:100},bagVersion:4,drops:[],
+    bag:{slots:[gear,null],vault:[{...gear,id:'stored'}]},
+    shop:{capacity:80,prices:[36,null],stock:[{sku:'potion',price:10,item:{name:'ยา',heal:25,tier:1}}]}};
+  const run=src=>vm.runInNewContext(src,context);
+  run('snapshot=state;inventory(state);area(state)');
+  assert.equal(els.commerce.hidden,true);
+  run("state.world.map='town';area(state)");
+  assert.equal(els.commerce.hidden,false);
+  els.bagSlots.children[0].onclick();
+  context.window.confirm=text=>{prompt=text;return false};
+  els.sell.onclick();
+  assert.match(prompt,/⚠.*\n.*ดาบไม้.*\n.*36 Gold/);
+  assert.equal(run('order'),null);
+  context.window.confirm=()=>true;
+  els.sell.onclick();
+  assert.equal(run('order.confirm && order.price'),36);
+  run('order=null');
+  els.deposit.onclick();
+  assert.equal(run('order.type'), 'deposit');
+  run('order=null');
+  els.vaultList.children[0].onclick();
+  assert.equal(run('order.id'),'stored');
+  run('order=null');
+  els.stock.children[0].onclick();
+  assert.equal(run('order.sku'),'potion');
+  run("order=null;state.world.map='field';area(state)");
+  assert.equal(els.commerce.hidden,true);
+});
+
+test('two HTTP clients move a crystal through direct trade, a stall and the offline marketplace',async t=>{
+  const {storage}=await import('./stable.mjs');
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const dir=mkdtempSync(join(tmpdir(),'fd-trade-')),path=join(dir,'db');
+  const db=storage(path);
+  for(const login of ['alice','bob']){
+    await db.auth({login,password:'demo-only'},true);
+    db.create(login,{slot:0,name:login,gender:'หญิง'});
+    const h=db.load(login,0);
+    if(login==='alice')h.bag.slots[0]={id:'crystal',name:'ผลึกน้ำค้าง',tier:2,icon:'💎'};
+    else h.info.gold=60;
+    db.save(h);
+  }
+  db.close();
+  const server=createServer(path);
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const base='http://127.0.0.1:'+server.address().port;
+  const prompts=[];
+  const inspect=ctx=>{ctx.window.confirm=text=>{prompts.push(text);return true}};
+  const a=client(base,inspect),b=client(base,inspect);
+  t.after(async()=>{
+    a.exit.onclick();b.exit.onclick();
+    await new Promise(r=>server.close(r));
+    rmSync(dir,{recursive:true});
+  });
+  for(const [c,login] of [[a,'alice'],[b,'bob']]){
+    c.login.value=login;c.pass.value='demo-only';
+    await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+    await c.grid.children[0].onclick();
+  }
+  await waitFor(()=>a.tradeActions.children.length===1);
+  a.tradeActions.children[0].onclick();
+  await waitFor(()=>b.tradeActions.children.length===2);
+  b.tradeActions.children[0].onclick();
+  await waitFor(()=>a.tradeItems.children.length===1);
+  a.tradeItems.children[0].onclick();
+  await waitFor(()=>b.receive.textContent?.includes('ผลึกน้ำค้าง'));
+  b.tradeGold.value='35';b.offerGold.onclick();
+  await waitFor(()=>a.receive.textContent.includes('35 Gold'));
+  a.approveTrade.onclick();
+  await waitFor(()=>b.receive.textContent.includes('ยืนยันแล้ว'));
+  b.approveTrade.onclick();
+  await waitFor(()=>a.gold.textContent==='35 Gold'&&b.gold.textContent==='25 Gold');
+  assert.equal(prompts.length,2);
+  assert.match(prompts[0],/ผลึกน้ำค้าง.*\n.*\n.*\n35 Gold/);
+  assert.equal(b.bagSlots.children[0].textContent,'💎');
+  assert.equal(a.bagSlots.children[0].textContent,'1');
+  const saved=storage(path);
+  try{
+    assert.equal(saved.load('bob',0).bag.slots[0].id,'crystal');
+    assert.equal(saved.load('alice',0).info.gold,35);
+    b.bagSlots.children[0].onclick();
+    assert.equal(b.openShop.hidden,false);
+    b.openShop.onclick();
+    assert.equal(b.myShop.open,true);
+    b.askPrice.value='20';
+    b.listItem.onclick();
+    await waitFor(()=>a.browse.children.length===1);
+    assert.match(a.browse.children[0].children[0].textContent,/bob/);
+    a.browse.children[0].children[1].onclick();
+    await waitFor(()=>a.gold.textContent==='15 Gold'&&b.gold.textContent==='45 Gold');
+    assert.equal(a.browse.children.length,0);
+    assert.match(a.receipts.children[0].textContent,/ซื้อจาก bob.*-20 Gold/);
+    assert.match(b.receipts.children[0].textContent,/ขายให้ alice.*\+20 Gold/);
+    assert.equal(saved.load('alice',0).bag.slots[0].id,'crystal');
+    assert.equal(saved.load('bob',0).bag.slots[0],null);
+    assert.equal(saved.load('alice',0).bag.receipts[0].key,saved.load('bob',0).bag.receipts[0].key);
+    a.bagSlots.children[0].onclick();
+    assert.equal(a.exOpen.hidden,false);
+    a.exOpen.onclick();
+    a.exPrice.value='25';a.exList.onclick();
+    b.exchange.open=true;
+    b.exQuery.value='ผลึก';b.exQuery.oninput();
+    b.exTier.value='2';b.exTier.onchange();
+    await waitFor(()=>b.exOffers.children.length===1);
+    assert.match(b.exOffers.children[0].textContent,/ผลึกน้ำค้าง.*25 Gold/);
+    b.exOffers.children[0].onclick();
+    await waitFor(()=>a.exMine.children[0]?.textContent.startsWith('รับเงิน'));
+    assert.equal(saved.load('alice',0).info.gold,15);
+    a.exMine.children[0].onclick();
+    await waitFor(()=>a.gold.textContent==='40 Gold'&&b.gold.textContent==='20 Gold');
+    assert.equal(saved.load('alice',0).bag.slots[0],null);
+    assert.equal(saved.load('bob',0).bag.slots[0].id,'crystal');
+    assert.equal(saved.load('alice',0).info.gold,40);
+  }finally{saved.close()}
+});
+
+test('two HTTP clients whisper, accept friendship, form a party and see a friend go offline',async t=>{
+ const server=createServer();
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+server.address().port;
+ const a=client(base),b=client(base);
+ t.after(async()=>{
+   a.exit.onclick();b.exit.onclick();
+   await new Promise(r=>server.close(r));
+ });
+ const event=value=>({preventDefault(){},submitter:{value}});
+ for(const [c,name] of [[a,'P1hero'],[b,'P2hero']]){
+   c.login.value=name;c.pass.value='demo-only';
+   await c.join.onsubmit(event('register'));
+   await c.grid.children[0].onclick();
+   c.hero.value=name;c.gender.value='หญิง';
+   await c.make.onsubmit(event());
+   await c.grid.children[0].onclick();
+   c.socialPanel.open=true;
+ }
+ const click=(el,title)=>el.children.find(x=>x.textContent===title).onclick();
+ await waitFor(()=>a.localList.children.length===1&&b.localList.children.length===1);
+ click(a.localList.children[0],'กระซิบ');
+ a.chatText.value='สวัสดี <b>เพื่อน</b>';a.chatSend.onclick();
+ await waitFor(()=>b.chatLog.children.length===1);
+ assert.match(b.chatLog.children[0].textContent,/กระซิบจาก P1hero.*<b>เพื่อน<\/b>/);
+ click(a.localList.children[0],'เพิ่มเพื่อน');
+ await waitFor(()=>b.socialRequests.children.length===3);
+ click(b.socialRequests,'รับเพื่อน');
+ await waitFor(()=>a.friendsTitle.textContent==='เพื่อนออนไลน์ 1/1');
+ click(a.partyTools,'สร้างปาร์ตี้');
+ await waitFor(()=>a.partyTools.children.length===2);
+ await sleep(850);
+ click(a.friendsList.children[0],'เชิญเข้าปาร์ตี้');
+ await waitFor(()=>b.socialRequests.children.some(x=>x.textContent==='เข้าร่วม'));
+ click(b.socialRequests,'เข้าร่วม');
+ await waitFor(()=>a.partyTools.children[0].textContent.includes('2/5'));
+ b.exit.onclick();
+ await waitFor(()=>a.friendsTitle.textContent==='เพื่อนออนไลน์ 0/1');
+ assert.match(a.partyTools.children[0].textContent,/1\/5/);
+});
+
+test('gear comparison uses upgraded totals and handles an empty slot',()=>{
+  client('',ctx=>{
+    const item={atk:2,def:0,total:{atk:7,def:2}};
+    assert.deepEqual([...ctx.gearDifference(item,null)],[7,2]);
+    assert.deepEqual([...ctx.gearDifference(item,{total:{atk:8,def:1}})],[-1,1]);
+    assert.deepEqual([...ctx.gearDifference(item,item)],[0,0]);
+  });
+});
+test('portrait covers every equipment slot and both weapon types',()=>{
+  const html=readFileSync('public/index.html','utf8');
+  const slots=[...html.matchAll(/data-part="([^"]+)"/g)].map(m=>m[1]);
+  client('',ctx=>assert.deepEqual(slots.sort(),vm.runInNewContext('Object.keys(parts).sort().join(",")',ctx).split(',')));
+  assert.match(html,/id="wand"/);
+  assert.match(html,/id="blade"/);
+});
+
+test('pet window switches tabs and incubates the selected bag egg directly',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fd-pet-ui-')),path=join(dir,'ui.sqlite');
+ const db=storage(path);
+ await db.auth({login:'nesttest',password:'demo-only'},true);
+ db.create('nesttest',{slot:0,gender:'หญิง',name:'Nest'});
+ const hero=db.load('nesttest',0);
+ hero.bag.slots[79]={id:'wolf',name:'ไข่หมาป่า',egg:'หมาป่า',minutes:10,icon:'🥚',tier:1};
+ db.save(hero);db.close();
+ const server=createServer(path);
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let context;
+ const c=client('http://127.0.0.1:'+server.address().port,ctx=>context=ctx);
+ t.after(async()=>{c.exit.onclick();await new Promise(r=>server.close(r));rmSync(dir,{recursive:true})});
+ c.login.value='nesttest';c.pass.value='demo-only';
+ await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+ await c.grid.children[0].onclick();
+ await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+ c.nursery.onclick();assert.ok(c.rosterPane.hidden);assert.equal(c.eggPane.hidden,false);
+ context.petItems(null,null);
+ assert.match(c.eggItems.children[0].textContent,/ไข่หมาป่า/);
+ c.eggItems.children[0].onclick();
+ await waitFor(()=>c.hatch.textContent.includes('หมาป่า'));
+ assert.equal(c.claim.hidden,true);assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
+ c.companions.onclick();assert.ok(c.eggPane.hidden);
+});
+
+test('workshop tabs filter quotes and reject obsolete selections after travel',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c);
+ const run=s=>vm.runInNewContext(s,ctx);
+ const item={id:'s',name:'ดาบไม้',slot:'weapon',tier:1,plus:7,total:{atk:11,def:2},
+   affixes:[{stat:'atk',value:1},{stat:'def',value:2}],
+   offers:{upgrade:{gold:80,chance:50},reroll:{gold:30,lockCost:30,chance:100},star:{gold:15,chance:100}}};
+ ctx.data={world:{map:'town'},progress:{gold:40},bagVersion:1,drops:[],bag:{slots:[item,{...item,id:'other'}]}};
+ run('snapshot=data;inventory(data)');
+ ui.bagSlots.children[0].onclick();
+ const visible=()=>ui.forgeTools.children.filter(b=>b.onclick&&!b.hidden);
+ assert.ok(visible()[0].disabled);
+ ui.reroll.onclick();
+ assert.deepEqual(visible().map(b=>b.disabled),[false,true,true]);
+ ui.star.onclick();
+ const btn=visible()[0];
+ assert.match(btn.textContent,/ช่อง 2/);
+ ctx.window.confirm=()=>true;
+ run("data.world.map='field'");
+ btn.onclick();
+ assert.equal(run('order'),null);
 });

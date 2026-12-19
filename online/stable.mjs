@@ -1,3 +1,9 @@
+import {ledger} from './ledger.mjs';
+import {contacts} from './social.mjs';
+import {exchange} from './exchange.mjs';
+import {attributes} from './pets.mjs';
+import {emptyBag} from './loot.mjs';
+import {fresh} from './progress.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID, randomBytes, scrypt, timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
@@ -12,17 +18,21 @@ export function selectPet(p,id,now){
   if(id===null){p.active=null;return true}
   const pet=p.team.find(c=>c.id===id);
   if(!pet || pet.readyAt>now)return false;
-  if(!pet.hp){pet.hp=30;pet.readyAt=0}
+  if(!pet.hp){pet.hp=attributes(pet).maxHP;pet.readyAt=0}
   p.active=pet;
   return true;
 }
+export function canFight(p,m,now){
+  return !!p.active && m.hp>0 && now-p.inputAt<=450 && !(now<p.nextHit) &&
+     Math.hypot(m.x-p.x,m.y-p.y)<=95;
+}
 export function fight(p,m,now){
-  if(!p.active || !m.hp || now-p.inputAt>450 || now<p.nextHit ||
-     Math.hypot(m.x-p.x,m.y-p.y)>95)return false;
-  p.nextHit=now+1200;
-  m.hp=Math.max(0,m.hp-6);
+  if(!canFight(p,m,now))return false;
+  const a=attributes(p.active);
+  p.nextHit=now+a.interval;
+  m.hp=Math.max(0,m.hp-a.attack);
   if(m.hp){
-    p.active.hp=Math.max(0,p.active.hp-5);
+    p.active.hp=Math.max(0,p.active.hp-Math.max(1,5-a.defense));
     if(!p.active.hp){
       p.active.readyAt=now+RECOVERY;
       p.active=null;
@@ -37,8 +47,43 @@ export function storage(path){
     slot INTEGER CHECK(slot BETWEEN 0 AND 5),name TEXT,gender TEXT,team TEXT,
     UNIQUE(login,slot));`);
   const sql=q=>db.prepare(q);
-  const save=sql('UPDATE heroes SET team=? WHERE id=?');
+  if(!sql('PRAGMA table_info(heroes)').all().some(c=>c.name==='progress')){
+    db.exec('ALTER TABLE heroes ADD COLUMN progress TEXT');
+  }
+  if(!sql('PRAGMA table_info(heroes)').all().some(c=>c.name==='bag')){
+    db.exec('ALTER TABLE heroes ADD COLUMN bag TEXT');
+  }
+  const save=sql('UPDATE heroes SET team=?,progress=?,bag=? WHERE id=?');
+  const log=ledger(db);
+  function write(p,tx=randomUUID()){
+    const own=!db.isTransaction;
+    if(own)db.exec('BEGIN IMMEDIATE');
+    try{
+      const bag=JSON.stringify(p.bag);
+      log.record(p,tx,bag);
+      const result=save.run(JSON.stringify(p.team),JSON.stringify(p.info),bag,p.id);
+      if(result.changes!==1)throw Error('Missing hero');
+      if(own)db.exec('COMMIT');
+      return result;
+    }catch(error){
+      if(own&&db.isTransaction)db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  function saveGroup(...members){
+    if(new Set(members.map(p=>p.id)).size!==members.length)throw Error('Duplicate hero');
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const tx=randomUUID();
+      for(const hero of members)write(hero,tx);
+      db.exec('COMMIT');
+    }catch(error){
+      if(db.isTransaction)db.exec('ROLLBACK');
+      throw error;
+    }
+  }
   return {
+    contacts:contacts(db),saveGroup,flag:log.flag,
     async auth({login,password},register){
       if(typeof login!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(login)||
         typeof password!=='string'||password.length<8||password.length>128)return null;
@@ -53,15 +98,17 @@ export function storage(path){
     create(login,{slot,name,gender}){
       if(!Number.isInteger(slot)||slot<0||slot>5||typeof name!=='string'||
         !/^[\p{L}\p{M}\p{N}_]{1,18}$/u.test(name)||!['หญิง','ชาย'].includes(gender))return false;
-      return sql('INSERT OR IGNORE INTO heroes VALUES(?,?,?,?,?,?)')
+      return sql('INSERT OR IGNORE INTO heroes(id,login,slot,name,gender,team) VALUES(?,?,?,?,?,?)')
         .run(randomUUID(),login,slot,name,gender,JSON.stringify(demoTeam())).changes===1;
     },
     load(login,slot){
       if(!Number.isInteger(slot))return;
       const row=sql('SELECT * FROM heroes WHERE login=? AND slot=?').get(login,slot);
-      if(row)return {...row,team:JSON.parse(row.team)};
+      if(row)return {...row,team:JSON.parse(row.team),bag:row.bag?JSON.parse(row.bag):emptyBag(),info:row.progress?JSON.parse(row.progress):fresh()};
     },
-    save:p=>save.run(JSON.stringify(p.team),p.id),
+    exchange:exchange(db,write),
+    save:write,
+    savePair:saveGroup,
     close:()=>db.close()
   };
 }
