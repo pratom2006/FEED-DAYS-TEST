@@ -219,7 +219,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     p.attackAt=now+stats.cooldown;
     p.swingUntil=now+240;
     const critical=stats.crit>0&&random()<stats.crit;
-    const damage=Math.min(monster.hp,stats.power*(critical?2:1));
+    const normal=p.bag.equipped?.weapon?.weapon==='dagger'?Math.round(stats.power*.8):stats.power;
+    const damage=Math.min(monster.hp,normal*(critical?2:1));
     monster.hp-=damage;
     if(!monster.hp){
       if(finish(p,now,before))effect(p,monster,now,damage,critical?'crit':'hit');

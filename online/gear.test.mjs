@@ -9,7 +9,7 @@ function gear(i,rarity=0){
  const values=[(i+.1)/catalog.length,rarity];
  return {id:'gear'+i,...rollGear(()=>values.shift())};
 }
-test('all ten slots and five tiers, including paired weapon types',()=>{
+test('all ten slots and five tiers, including all three weapon types',()=>{
  assert.equal(new Set(catalog.map(x=>x[0])).size,10);
  assert.equal(gear(5).slot,'pants');
  assert.deepEqual([0,.55,.82,.95,.99].map(n=>gear(0,n).tier),[1,2,3,4,5]);
@@ -21,7 +21,8 @@ test('all ten slots and five tiers, including paired weapon types',()=>{
  }
  assert.equal(Object.keys(p.bag.equipped).length,10);
  assert.equal(p.bag.slots[1].weapon,'sword');
- assert.equal(p.bag.equipped.weapon.weapon,'staff');
+ assert.equal(p.bag.slots[11].weapon,'staff');
+ assert.equal(p.bag.equipped.weapon.weapon,'dagger');
 });
 test('full bag permits swaps, guards removal, stale requests and failed saves',()=>{
  const bag=emptyBag();
@@ -74,4 +75,22 @@ test('gear drops are part of one existing roll and can be collected and worn',()
  l.action(p,{type:'equip',id:item.id,from:0,version:1},2);
  assert.equal(p.bag.equipped.weapon.tier,5);
  assert.equal(p.bag.slots[0],null);
+});
+test('shop dagger equips in one slot, shares type and has server-timed reduced hits',()=>{
+ const bag=emptyBag(),info=fresh();info.gold=50;
+ const p={map:'town',bag,info,bagVersion:0};
+ const loot=createLoot(()=>{});
+ loot.action(p,{type:'buy',sku:'dagger',price:50,version:0},0);
+ assert.equal(p.info.gold,0);
+ const it=p.bag.slots[0];assert.equal(it.weapon,'dagger');
+ const w=createWorld(),a=w.join('A',{id:'a',bag:p.bag,info:p.info}),b=w.join('B'),now=Date.now();
+ w.input(a.token,{seq:0,inventory:{type:'equip',id:it.id,from:0,version:0}},now);
+ assert.equal(w.state(b.token).players.find(q=>q.id===a.id).weapon,'dagger');
+ assert.equal(w.state(a.token).progress.cooldown,480);
+ w.input(a.token,{seq:1,x:1},now);
+ for(let j=1;j<=8;j++)w.tick(now+50*j);
+ for(const [seq,t,hp] of [[2,450,50],[3,929,50],[4,930,40]]){
+  w.input(a.token,{seq,attack:true,weapon:'sword'},now+t);
+  assert.equal(w.state(a.token).monster.hp,hp);
+ }
 });

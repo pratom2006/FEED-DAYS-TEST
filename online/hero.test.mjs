@@ -42,3 +42,16 @@ test('staff charge raises the crystal and releases toward all eight targets',asy
   assert.ok(x*Math.cos(d*Math.PI/4)+y*Math.sin(d*Math.PI/4)>12);
  }
 });
+test('dagger retracts, thrusts straight along each facing, then recovers',async()=>{
+ const {thrustPose}=await import('./public/hero.js');
+ for(let d=0;d<8;d++){
+  const a=d*Math.PI/4;
+  const reach=[1,2,3,4].map(i=>{
+   const p=thrustPose(d,i);if(i===3)assert.equal(p.tilt,a+Math.PI/2);
+   return p.x*Math.cos(a)+(p.y+5)*Math.sin(a);
+  });
+  assert.ok(reach[1]<reach[0]&&reach[2]>reach[3]&&reach[2]>reach[0]);
+ }
+ const r=heroRenderer(()=>null);r.sync([{id:'d',weapon:'dagger',attacking:true}],0);
+ assert.ok(r.active(159));assert.ok(!r.active(160));
+});

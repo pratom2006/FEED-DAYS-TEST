@@ -20,14 +20,24 @@ export function castPose(dir,frame){
     :side*[0,.52,.35,0,.62][frame];
  return {x,y,tilt};
 }
+// Pull back along the facing axis before extending the right hand.
+export function thrustPose(dir,frame){
+ const a=dir*Math.PI/4,x=Math.cos(a),y=Math.sin(a);
+ const high=y<-.1;
+ const reach=[0,4,-3,high?18:15,6][frame],side=[0,9,11,high?(x<-.1?1:9):6,8][frame];
+ // Lift the point clear of the head on north-facing windups.
+ const tilt=high&&frame!==3?[0,1.15,1.47,0,1.02][frame]:a+Math.PI/2+[0,-.5,-.2,0,.12][frame];
+ return {x:x*reach-y*side,y:y*reach*(high?1:.78)+x*side*.28-5,tilt};
+}
 // Anchor at hips. +Y is south. Both feet and hands follow the same stride.
 export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
  const a=dir*Math.PI/4,dx=Math.round(Math.cos(a)*100)/100,dy=Math.round(Math.sin(a)*100)/100;
  const back=dy<0,profile=dy===0,girl=look&1,cap=look&2,armor=look&4;
  const step=mounted?0:[0,1,0,-1,0][walk],lift=mounted?0:[0,0,1,0,-1][walk];
  const casting=weapon==='staff'&&attack;
- const bob=lift?-1.7:0,lean=casting?[0,-1,-1.5,2.5,.5][attack]:attack>=3?2:0;
- const pose=casting?castPose(dir,attack):null;
+ const thrust=weapon==='dagger'&&attack;
+ const bob=lift?-1.7:0,lean=thrust?[0,0,-2,4,1][attack]:casting?[0,-1,-1.5,2.5,.5][attack]:attack>=3?2:0;
+ const pose=thrust?thrustPose(dir,attack):casting?castPose(dir,attack):null;
  const ink='#302634',skin='#ffd3aa',hair=girl?'#693d40':'#413145',shine=girl?'#ab6050':'#715164';
  const leather='#955139',trim='#ffc86a',cloth=armor?'#884b37':'#fff9df',jade='#218580';
  function fill(color,w=1.25,edge=ink){
@@ -77,7 +87,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
   let x=ox*10+dx*reach+(profile&&right&&!swing?dx*4:0),y=-1+oy*3+dy*reach*.62-(swing?[0,6,11,3,0][attack]:0);
   if(pose){
    if(right){x=pose.x;y=pose.y}
-   else{x=ox*8+dx*(attack===3?10:4);y=-5+oy*3+(attack===3?dy*6:0)}
+   else{x=ox*8+dx*(thrust?(attack===3?-5:3):attack===3?10:4);y=-5+oy*3+(attack===3?dy*6:0)}
   }
   const shoulder=ox*7,sy=-9+oy*2;
   limb(shoulder,sy,x,y,4.8,look&8?leather:skin);
@@ -93,7 +103,16 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false){
   const turn=back||dx<=0?-1:1;
   g.rotate(pose?pose.tilt:swing?a+Math.PI/2+angle*turn:tilt*(weapon==='staff'?(back&&dx<0?1.05:profile?.6:.34):.93));
   limb(0,4,0,-5,2,'#85472f');
-  if(weapon==='staff'){
+  if(weapon==='dagger'){
+   if(attack===3){
+    line(-4,-8,-3,-19,1.4,'#ffefac');line(4,-6,3,-16,1.1,'#fff7c8');
+    line(0,-20,0,-24,1.5,'#fff7c8');
+   }
+   poly('#9bc9d8',-2.5,-4,-2.5,-13,0,-19,2.5,-12,2,-4);
+   line(-.6,-6,-.6,-14,1.1,'#f6ffff');
+   limb(-4,-4,4,-4,1.8,trim);oval(0,-4,1.4,1.4,'#2c6873',.55);
+   oval(0,4,1.4,1.4,trim,.7);
+  }else if(weapon==='staff'){
    if(pose){
     const r=[0,7,10,13,8][attack];
     oval(0,-23,r,r,'#56ffdf55',0);
@@ -174,15 +193,15 @@ export function heroRenderer(make){
   if(!swings.size&&!players.some(p=>p.attacking))return;
   const live=new Set();
   for(const p of players)if(p.attacking){
-   live.add(p.id);if(!swings.has(p.id))swings.set(p.id,now);
+   live.add(p.id);if(!swings.has(p.id))swings.set(p.id,{start:now,ms:p.weapon==='dagger'?40:48});
   }
   for(const id of swings.keys())if(!live.has(id))swings.delete(id);
  }
  function draw(g,p,x,y,now){
   const dir=direction(p.dx,p.dy),mount=p.pet==='ม้า';
   const walk=p.moving&&!mount?1+Math.floor(now/110)%4:0;
-  const age=now-(swings.get(p.id)??now);
-  const attack=p.attacking&&age<192?1+Math.max(0,Math.floor(age/48)):0;
+  const swing=swings.get(p.id),ms=swing?.ms??48,age=now-(swing?.start??now);
+  const attack=p.attacking&&age<4*ms?1+Math.max(0,Math.floor(age/ms)):0;
   const key=[p.look,p.weapon,dir,walk,attack,mount].join('/');
   let tile=cache.get(key);
   if(!tile){
@@ -194,6 +213,6 @@ export function heroRenderer(make){
   }
   g.drawImage(tile,Math.round(x)-56,Math.round(y)-56);
  }
- function active(now){for(const start of swings.values())if(now-start<192)return true;return false}
+ function active(now){for(const {start,ms} of swings.values())if(now-start<4*ms)return true;return false}
  return {draw,sync,active,clear};
 }

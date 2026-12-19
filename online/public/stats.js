@@ -6,7 +6,7 @@ export function derived(info,weapon){
   return {
     maxHP:100+5*VIT,maxMP:40+3*INT,goal:threshold(info.level),
     power:rules.hit+(weapon==='staff'?INT:STR)+Math.floor(DEX/2),
-    cooldown:Math.round(350+250/(1+AGI/25)),
+    cooldown:Math.round((350+250/(1+AGI/25))*(weapon==='dagger'?.8:1)),
     crit:0.4*LUX/(LUX+30)
   };
 }
