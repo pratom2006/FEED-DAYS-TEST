@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 2.8</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 2.9</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
 <input id="login" placeholder="ID ผู้เล่น" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="username">
 <input type="password" id="pass" required minlength="8" maxlength="128" placeholder="รหัสทดสอบ" autocomplete="off">
 <button value="login">เข้าสู่ระบบ</button><button value="register" class="quiet">สมัครบัญชี</button></form>
@@ -6,7 +6,7 @@
 <div id="heroes" hidden><div id="grid"></div>
 <form id="make" hidden><input id="hero" required maxlength="18" placeholder="ชื่อตัวละคร"><select id="gender"><option>หญิง</option><option>ชาย</option></select><button>สร้างตัวละคร</button></form>
 <button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></section><section id="game" hidden><div id="play"><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span><label class="rate">FPS <select id="fps" aria-label="อัตราเฟรมเป้าหมาย"><option value="30">30 · ประหยัด</option><option value="45">45 · สมดุล</option><option value="60">60 · ลื่นไหล</option></select></label></div>
-<div id="bossPanel" hidden><strong id="bossName"></strong><progress id="bossHealth" aria-label="พลังชีวิตบอส"></progress><span id="bossInfo"></span></div><div class="arena"><div class="movePad"><div id="stick" aria-label="จอยเดิน"><i></i></div><span>เดิน</span></div><div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div class="fightPad"><div id="hotbar" aria-label="สกิลใช้งาน"></div><button id="attack" aria-label="โจมตี กดค้างเพื่อโจมตีต่อเนื่อง">โจมตี</button></div></div><div class="feedback"><div id="tracking" hidden><span id="focusName"></span><button id="nearest">ปลดล็อก</button></div><div id="notice" role="status"></div></div><div class="controls"><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="meadow">ทุ่งแสงจันทร์</button><button id="weapon">อุปกรณ์</button><button id="menuJump">เมนู</button><button id="exit" class="quiet">ออก</button></div></div></div><div id="menus"><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
+<div id="bossPanel" hidden><strong id="bossName"></strong><progress id="bossHealth" aria-label="พลังชีวิตบอส"></progress><span id="bossInfo"></span></div><div class="arena"><div class="movePad"><div id="stick" aria-label="จอยเดิน"><i></i></div><span>เดิน</span></div><div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div class="fightPad"><div id="hotbar" aria-label="สกิลใช้งาน"></div><button id="attack" aria-label="โจมตี กดค้างเพื่อโจมตีต่อเนื่อง">โจมตี</button></div></div><div class="feedback"><div id="tracking" hidden><span id="focusName"></span><button id="nearest">ปลดล็อก</button></div><div id="notice" role="status"></div></div><div class="controls"><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="meadow">ทุ่งแสงจันทร์</button><button id="weapon">อุปกรณ์</button><button id="menuJump">เมนู</button><button id="exit" class="quiet">ออก</button></div></div></div><div id="menus"><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
 <details hidden id="socialPanel"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
 <div id="socialNote" role="status"></div>
 <div id="socialRequests" class="bagTools"></div>
@@ -29,9 +29,9 @@
 <div class="bagTools"><button id="exPrev">ก่อนหน้า</button><span id="exPage"></span><button id="exNext">ถัดไป</button></div></details>
 <details id="stalls" hidden><summary id="stallTitle">ร้านผู้เล่น</summary>
 <div id="stallNotice" role="status"></div><p id="stallBalance"></p>
-<details id="myShop"><summary id="myTitle">ร้านของฉัน</summary><div id="myStock" class="bagTools"></div><p>เลือกของในกระเป๋าด้านล่าง แล้วตั้งราคา ร้านจะปิดเมื่อออกจากเมืองหรือขาดการติดต่อเกิน 15 วินาที</p><div class="bagTools"><label>ราคา Gold <input id="askPrice" type="number" inputmode="numeric" min="1" step="1"></label><button id="listItem">ตั้งขาย</button></div><p id="listingName"></p></details>
+<details id="myShop"><summary id="myTitle">ร้านของฉัน</summary><div id="myStock" class="bagTools"></div><p>เลือกของในกระเป๋า แล้วตั้งราคา ร้านจะปิดเมื่อออกจากเมืองหรือขาดการติดต่อเกิน 15 วินาที</p><div class="bagTools"><label>ราคา Gold <input id="askPrice" type="number" inputmode="numeric" min="1" step="1"></label><button id="listItem">ตั้งขาย</button></div><p id="listingName"></p></details>
 <div id="browse"></div><details><summary>ประวัติซื้อขาย 30 รายการล่าสุด</summary><div id="receipts"></div></details></details>
-<details id="tradePanel" hidden><summary id="tradeTitle">แลกเปลี่ยน</summary><div id="tradeActions" class="bagTools"></div><div id="tradeBody" hidden><div class="deals"><div id="give"></div><div id="receive"></div></div><div class="bagTools"><label>เสนอ Gold <input id="tradeGold" type="number" inputmode="numeric" min="0" step="1"></label><button id="offerGold">ตั้งยอด</button></div><p id="tradeHelp"></p><div id="tradeItems" class="bagTools"></div><button id="approveTrade">ตรวจสอบและยืนยัน</button></div><div id="tradeNotice" role="status"></div></details>
+<details id="tradePanel" hidden><summary id="tradeTitle">แลกเปลี่ยน</summary><div id="tradeActions" class="bagTools"></div><div id="tradeBody" hidden><div class="deals"><div id="give"></div><div id="receive"></div></div><div class="bagTools"><label>เสนอ Gold <input id="tradeGold" type="number" inputmode="numeric" min="0" step="1"></label><button id="offerGold">ตั้งยอด</button></div><p id="tradeHelp"></p><div id="tradeItems" class="bagTools"></div><p id="tradeBalance"></p><button id="approveTrade">ตรวจสอบและยืนยัน</button></div><div id="tradeNotice" role="status"></div></details>
 
 <details id="spellbook"><summary id="skillTitle">คลังสกิล</summary>
 <p id="skillHelp"></p><div id="dest"></div><div class="skillActions"><span id="slotInfo"></span><button id="clearSkill" disabled>ล้างช่อง</button></div>
@@ -77,10 +77,25 @@
 </svg>
 <span id="outfitCount"></span>
 </div></div>
-<div id="bagSlots"></div><div class="bagTools"><button hidden id="exOpen">ฝากตลาดกลาง</button><button hidden id="openShop">ตั้งขาย</button><button hidden id="smith">ร้านช่าง</button><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
+<button id="townButton" hidden>ตลาดและคลัง</button><div id="bagSlots"></div><div class="bagTools"><button hidden id="exOpen">ฝากตลาดกลาง</button><button hidden id="openShop">ตั้งขาย</button><button hidden id="smith">ร้านช่าง</button><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
 <p id="item"></p><div id="compare" hidden></div><section id="commerce" hidden><div class="bagTools"><button id="deposit">ฝาก</button><button id="sell">ขาย</button></div><details id="vaultPanel"><summary id="vaultTitle">คลังส่วนตัว</summary><div id="vaultList" class="bagTools"></div></details><details id="shopPanel"><summary id="shopTitle">ร้านค้า NPC</summary><div id="stock" class="bagTools"></div></details><div id="receipt" role="status"></div></section></details>
 
 <div id="characterTabs"><button id="gearTab" aria-pressed="true">อุปกรณ์</button><button id="statsTab" aria-pressed="false">สถานะ</button></div>
+<section id="townHub" data-view="shopPanel">
+<div class="townBalance"><strong id="townGold"></strong><span id="townSpace"></span><button id="townBag">เลือกของ</button></div>
+<nav id="townNav" aria-label="บริการในเมือง">
+<button data-page="shopPanel"><svg viewBox="0 0 24 24"><path d="M3 10l3-7h12l3 7q-2 4-6 1-3 3-6 0-4 3-6-1M5 13v8h14v-8M10 21v-6h4v6"/></svg>ร้าน NPC</button>
+<button data-page="vaultPanel"><svg viewBox="0 0 24 24"><path d="M3 10V7q0-3 4-3h10q4 0 4 3v13H3V10h18M10 10v4h4v-4M7 4v6m10-6v6"/></svg>คลัง</button>
+<button data-page="exchange"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5H3zm3 3v6m6-6v6m6-6v6M3 20h18"/></svg>ตลาด</button>
+<button data-page="stalls"><svg viewBox="0 0 24 24"><path d="M3 4h10l8 8-9 9-9-9z"/><circle cx="8" cy="9" r="1.5"/></svg>ร้านผู้เล่น</button>
+<button data-page="tradePanel"><svg viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>แลกของ</button>
+</nav>
+<div id="townNote" role="status"></div>
+<div id="counterCard"><span id="counterItem"></span><div id="counterButtons"></div></div>
+<label id="townFilter"><input id="townSearch" type="search" placeholder="ค้นหาชื่อไอเทม" aria-label="ค้นหาในร้านหรือคลัง" maxlength="60"></label>
+<p id="noResults" hidden>ไม่พบไอเทมที่ค้นหา</p>
+<p id="moveHint" hidden>ย้ายของให้เสร็จก่อนใช้ร้านค้าหรือคลัง</p>
+</section>
 <section id="workshop">
 <div class="forgeHead"><span id="forgeIcon"></span><div><strong id="forgeName"></strong><div id="forgeLevel"></div></div><b id="forgeGold"></b></div>
 <div id="forgeTabs"><button id="upgrade">ตีบวก</button><button id="star">เพิ่มดาว</button><button id="reroll">สุ่มใหม่</button></div>

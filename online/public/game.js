@@ -353,16 +353,78 @@ function renderGear(){
  });
 }
 
+const services=['shopPanel','vaultPanel','exchange','stalls','tradePanel'];
+let townView='shopPanel',townSelection;
+function filterGoods(){
+ const q=$('townSearch').value.trim().normalize().toLowerCase();
+ const host=townView==='shopPanel'?$('stock'):$('vaultList');
+ let matches=0;
+ for(const b of host.children){
+   b.hidden=!!q&&!b.textContent.normalize().toLowerCase().includes(q);
+   if(!b.hidden)matches++;
+ }
+ $('noResults').hidden=!q||!!matches||!services.slice(0,2).includes(townView);
+}
+function townPage(id,open=true){
+ if(!services.includes(id))return;
+ townView=id;
+ $('townHub').dataset.view=id;
+ for(const b of $('townNav').children)b.setAttribute('aria-pressed',String(b.dataset.page===id));
+ for(const page of services)$(page).open=page===id;
+ $('townSearch').value='';
+ filterGoods();
+ if(open){
+   desktop.show('townHub');
+   $('townHub').parentElement.scrollTop=0;
+   if(id==='exchange'&&snapshot)renderExchange(snapshot);
+ }
+}
+function townUpdate(s){
+ const town=s.world.map==='town';
+ $('townMenu').hidden=$('townButton').hidden=!town;
+ if(!town){
+   if(desktop.isOpen('townHub'))desktop.hide('townHub');
+   return;
+ }
+ if(!bag)return;
+ updateText('townGold',s.progress.gold+' Gold');
+ updateText('townSpace','กระเป๋า '+bag.slots.filter(Boolean).length+'/'+bag.slots.length);
+ updateText('townNote',s.notice||'');
+ $('moveHint').hidden=!moving;
+ const busy=moving||!!s.trade;
+ if($('townHub').classList.contains('busy')!==busy)$('townHub').classList.toggle('busy',busy);
+ if(s.trade&&townView!=='tradePanel')updateText('townNote','จบการแลกเปลี่ยนก่อนใช้ร้านค้าและคลัง');
+}
+function selectedGoods(item,price,gold){
+ if(townSelection!==item?.id){
+   $('askPrice').value=$('exPrice').value='';
+   townSelection=item?.id;
+ }
+ const preview=item?'ช่อง '+(selected+1)+' · '+describe(item):'เลือกไอเทมจากกระเป๋าเพื่อขายหรือฝาก';
+ updateText('counterItem',preview);
+ $('sell').title=price==null?'ร้านไม่รับซื้อ':'ขายแล้วมี '+(gold+price)+' Gold';
+}
+function townMount(){
+ $('townHub').append($('commerce'),$('exchange'),$('stalls'),$('tradePanel'));
+ $('counterButtons').append($('sell'),$('deposit'));
+ $('townSearch').oninput=filterGoods;
+ for(const b of $('townNav').children)b.onclick=()=>townPage(b.dataset.page);
+ $('townMenu').onclick=()=>{desktop.hide('menus');townPage(townView)};
+ $('townBag').onclick=()=>desktop.show('bagPanel');
+ townPage('shopPanel',false);
+}
 let shop=null,marketKey='';
 function renderCommerce(){
  const gold=snapshot?.progress.gold;
  $('commerce').hidden=!shop||snapshot.world.map!=='town'||moving;
  if($('commerce').hidden)return;
  const vault=bag.vault??[],item=bag.slots[selected],price=shop.prices[selected];
+ if(desktop)selectedGoods(item,price,gold);
  const full=!bag.slots.includes(null);
  const version=revision,from=selected;
  function submit(cmd,prompt){
-   if(order||version!==revision||snapshot.world.map!=='town'||moving)return;
+   if(order||version!==revision||snapshot.world.map!=='town'||moving||travel||snapshot.trade)return;
+   if((cmd.type==='sell'||cmd.type==='deposit')&&(from!==selected||item?.id!==bag.slots[from]?.id))return;
    if(!prompt||window.confirm(prompt))enqueue(cmd);
  }
  $('deposit').hidden=$('sell').hidden=!item;
@@ -370,7 +432,7 @@ function renderCommerce(){
  $('deposit').textContent=$('deposit').disabled?'คลังเต็ม':'ฝากเข้าคลัง';
  $('deposit').onclick=()=>submit({type:'deposit',from,id:item.id});
  $('sell').disabled=price==null;
- $('sell').textContent=price==null?'ร้านไม่รับซื้อ':'ขาย · '+price+' Gold';
+ $('sell').textContent=price==null?'ร้านไม่รับซื้อ':'ขาย · +'+price+' Gold  →  มี '+(gold+price)+' Gold';
  $('sell').onclick=()=>{
    const warning=item.tier>=3||item.plus||item.stars?'⚠ อุปกรณ์หายากหรือผ่านการอัปเกรด\n':'';
    submit({type:'sell',from,id:item.id,price,confirm:true},
@@ -386,6 +448,7 @@ function renderCommerce(){
    b.textContent=text;b.disabled=disabled;b.onclick=onclick;
    $(parent).appendChild(b);
  }
+ const scroll=[$('vaultList').scrollTop,$('stock').scrollTop];
  $('vaultList').replaceChildren();
  if(!vault.length){
    const hint=document.createElement('p');hint.textContent='เลือกของในกระเป๋าแล้วแตะฝากเข้าคลัง';
@@ -397,6 +460,10 @@ function renderCommerce(){
  for(const {sku,item,price} of shop.stock){
    const title='ซื้อ '+item.icon+' '+describe(item)+' · '+price+' Gold';
    button('stock',title,full||gold<price,()=>submit({type:'buy',sku,price},title+'\nคงเหลือ '+(gold-price)+' Gold ยืนยันซื้อ?'));
+ }
+ if(desktop){
+   filterGoods();
+   $('vaultList').scrollTop=scroll[0];$('stock').scrollTop=scroll[1];
  }
 }
 function paintBag(){
@@ -614,7 +681,7 @@ $('exQuery').oninput=$('exTier').onchange=()=>{exPage=0};
 $('exPrev').onclick=()=>{exPage=Math.max(0,exPage-1)};
 $('exNext').onclick=()=>{if(exchangeData?.more)exPage=exchangeData.page+1};
 $('exOpen').onclick=()=>{
- desktop?.show('menus');
+ if(desktop)townPage('exchange');
  $('exchange').open=$('exOwn').open=true;
  $('exOwn').scrollIntoView?.({block:'nearest'});
  $('exPrice').focus();
@@ -625,7 +692,7 @@ function exchangeSelection(it,blocked){
  $('exSelected').textContent=blocked?'เลือกของที่ยังไม่ได้ตั้งขายในกระเป๋า':'ช่อง '+(selected+1)+' · '+describe(it);
  const version=revision,from=selected;
  $('exList').onclick=()=>{
-   if(blocked||version!==revision||from!==selected)return;
+   if(blocked||version!==revision||from!==selected||snapshot.world.map!=='town'||snapshot.trade||moving)return;
    const price=Number($('exPrice').value);
    if(!Number.isSafeInteger(price)||price<1){$('exPrice').focus();return}
    const warning=it.tier>=3||it.plus||it.stars?'⚠ ตรวจราคาของหายากหรือของอัปเกรด\n':'';
@@ -653,7 +720,7 @@ function renderExchange(s){
  $('exPage').textContent='หน้า '+(data.page+1);
  $('exPrev').disabled=!data.page;$('exNext').disabled=!data.more;
  function rows(id,entries,own){
-   const host=$(id);host.replaceChildren();
+   const host=$(id),savedTop=host.scrollTop;host.replaceChildren();
    if(!entries.length)host.textContent=own?'ยังไม่มีรายการ':'ไม่พบสินค้า';
    for(const entry of entries){
      const {price,item,sold}=entry;
@@ -664,19 +731,20 @@ function renderExchange(s){
      if(sold)b.className='paid';
      b.disabled=!!s.trade||(!sold&&full)||(!own&&gold<price);
      b.onclick=()=>{
-       if(version!==revision)return;
+       if(version!==revision||snapshot.trade||snapshot.world.map!=='town')return;
        const detail=own?(sold?'รับเงินเข้าตัวละคร':'นำของกลับเข้ากระเป๋า'):'คงเหลือ '+(gold-price)+' Gold';
        if(window.confirm(b.textContent+'\n'+detail+' ยืนยัน?'))
          queueStall({channel:'exchange',type,id:entry.id,price,version});
      };
      host.appendChild(b);
    }
+   host.scrollTop=savedTop;
  }
  rows('exMine',data.mine,true);rows('exOffers',data.offers,false);
 }
 let stallOrder=null,market=null,stallKey='';
 $('openShop').onclick=()=>{
- desktop?.show('menus');
+ if(desktop)townPage('stalls');
  $('stalls').open=$('myShop').open=true;
  $('myShop').scrollIntoView?.({block:'nearest'});
  $('askPrice').focus();
@@ -692,7 +760,7 @@ function renderListing(){
  $('listingName').textContent=listed?'ชิ้นนี้ตั้งขายแล้ว':blocked?'เลือกอุปกรณ์ผู้เล่น ยา วุ้น หรือผลึกในกระเป๋า':'ช่อง '+(selected+1)+' · '+describe(it);
  const version=revision,from=selected;
  $('listItem').onclick=()=>{
-   if(blocked||version!==revision||from!==selected)return;
+   if(blocked||version!==revision||from!==selected||snapshot.world.map!=='town'||snapshot.trade||moving)return;
    const price=Number($('askPrice').value);
    if(!Number.isSafeInteger(price)||price<1){$('askPrice').focus();return}
    const warning=it.tier>=3||it.plus||it.stars?'⚠ ของหายากหรือผ่านการอัปเกรด ตรวจราคาอีกครั้ง\n':'';
@@ -753,6 +821,7 @@ function renderStalls(s){
    $('receipts').appendChild(line);
  }
  if(!bag.receipts?.length)$('receipts').textContent='ยังไม่มีรายการ';
+ if(!market.stores.some(store=>store!==mine))$('browse').textContent='ยังไม่มีร้านอื่นเปิดในเมือง';
 }
 let tradeOrder=null,tradeKey='',tradeId='';
 function sendTrade(cmd){
@@ -767,7 +836,7 @@ function renderTrade(s){
  if($('tradeNotice').textContent!==s.notice)$('tradeNotice').textContent=s.notice;
  if(key===tradeKey)return;
  tradeKey=key;
- if(t&&tradeId!==t.id){desktop?.show('menus');panel.open=true}
+ if(t&&tradeId!==t.id){if(desktop)townPage('tradePanel');panel.open=true}
  tradeId=t?.id??'';
  $('tradeActions').replaceChildren();
  $('tradeItems').replaceChildren();
@@ -795,6 +864,8 @@ function renderTrade(s){
  }
  const give=summary('คุณให้',t.mine),receive=summary('คุณรับ',t.theirs);
  $('give').textContent=give;$('receive').textContent=receive;
+ const balance=s.progress.gold-t.mine.gold+t.theirs.gold;
+ updateText('tradeBalance','หลังแลกจะมี '+balance+' Gold');
  const input=$('tradeGold'),gold=s.progress.gold;
  input.value=String(t.mine.gold);input.max=String(gold);
  $('offerGold').onclick=()=>{
@@ -820,7 +891,7 @@ function renderTrade(s){
  approve.onclick=()=>{
    if(input.value!==String(t.mine.gold)){input.focus();approve.textContent='กดตั้งยอด Gold ก่อนยืนยัน';return}
    const warning=nothing(t.theirs)?'⚠ คุณจะไม่ได้รับสิ่งใดกลับมา\n':'';
-   if(window.confirm(warning+'แลกเปลี่ยนกับ '+who+'\n'+give+'\n\n'+receive+'\nยืนยันรายการนี้?'))act('confirm');
+   if(window.confirm(warning+'แลกเปลี่ยนกับ '+who+'\n'+give+'\n\n'+receive+'\nหลังแลกจะมี '+balance+' Gold\nยืนยันรายการนี้?'))act('confirm');
  };
 }
 function updateText(id,value){
@@ -830,6 +901,7 @@ function area(s){
  const inTown=s.world.map==='town';
  $('smith').hidden=!inTown||!bag?.slots[selected]?.offers||moving;
  if(desktop){
+   townUpdate(s);
    if(!inTown&&desktop.isOpen('workshop'))desktop.hide('workshop');
    if(inTown&&bag?.slots[selected]?.offers&&smithGold!==s.progress.gold)renderSmith(bag.slots[selected]);
    updateText('forgeStatus',s.notice||'');
@@ -1196,6 +1268,7 @@ function exit(send=true){
  $('socialPanel').open=false;$('socialPanel').hidden=true;$('chatText').value='';
  for(const id of ['chatLog','friendsList','localList','partyTools','socialRequests','audience','socialNote'])$(id).replaceChildren();
  exchangeData=null;exKey='';exPage=0;$('exchange').open=$('exOwn').open=false;
+ if(desktop){townSelection=undefined;townPage('shopPanel',false)}
  $('exPrice').value=$('exQuery').value='';$('exTier').value='0';
  for(const id of ['exOffers','exMine','exSelected','exCount','exGold'])$(id).replaceChildren();
  stallOrder=market=null;stallKey='';$('stalls').open=false;$('askPrice').value='';
@@ -1504,6 +1577,7 @@ function mountWindows(){
  gearBox.prepend($('characterTabs'));
  gearBox.append($('panel'));
  gearBox.querySelector('#removeGear').onclick=()=>{if(worn)$('equip').click()};
+ townMount();
  $('menus').prepend(document.querySelector('.rate'),$('exit'));
  $('bagPanel').append(document.querySelector('.lootbar'));
  $('vitals').prepend($('who'));
@@ -1515,7 +1589,8 @@ function mountWindows(){
   ['pets','สัตว์','M6 17q6-12 12 0q2 6-6 3-8 3-6-3z M5 9v2 M10 5v2 M15 5v2 M20 9v2'],
   ['spellbook','สกิล','M12 7Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 2v13'],
   ['menus','เมนู','M4 6h16M4 12h16M4 18h16'],
-  ['workshop','ร้านช่าง','']
+  ['workshop','ร้านช่าง',''],
+  ['townHub','ตลาดและคลัง','']
  ];
  function front(w){for(const {box} of windows.values())box.style.zIndex=box===w?9:Math.max(3,+box.style.zIndex-1)}
  function place(w,x,y){
@@ -1539,9 +1614,9 @@ function mountWindows(){
  function toggle(id){reset();windows.get(id).box.hidden?show(id):hide(id)}
  function closeAll(){for(const id of windows.keys())hide(id)}
  entries.forEach(([id,title,path],i)=>{
-   const node=id==='outfit'?gearBox:$(id),box=document.createElement('aside'),key=id==='menus'?$('menuJump'):id==='workshop'?$('smith'):document.createElement('button');
-   if(id!=='workshop')key.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+title;
-   key.setAttribute('aria-controls',id);key.onclick=()=>toggle(id);if(id!=='workshop')dock.append(key);
+   const node=id==='outfit'?gearBox:$(id),box=document.createElement('aside'),key=id==='menus'?$('menuJump'):id==='workshop'?$('smith'):id==='townHub'?$('townButton'):document.createElement('button');
+   if(id!=='workshop'&&id!=='townHub')key.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+title;
+   key.setAttribute('aria-controls',id);key.onclick=()=>toggle(id);if(id!=='workshop'&&id!=='townHub')dock.append(key);
    box.dataset.window=id;box.className='float';box.setAttribute('aria-label',title);
    box.innerHTML='<div class="handle"><strong>'+title+'</strong><button aria-label="ปิด'+title+'">×</button></div><div class="sheet"></div>';
    box.lastChild.append(node);$('game').append(box);
@@ -1550,6 +1625,7 @@ function mountWindows(){
      if(!box.hidden&&box.offsetTop+box.offsetHeight>innerHeight)place(box,box.offsetLeft,box.offsetTop);
    }).observe(box);
    box.style.left=(i===1?'min(51vw, calc(100vw - 438px))':(i%2?51:6+i*3)+'vw');box.style.top=(i<2?14:14+i*3)+'dvh';
+   if(id==='townHub'){box.style.top='10dvh';box.style.left='min(49vw, calc(100vw - 474px))';key.onclick=()=>townPage(townView)}
    if(id==='workshop'){box.style.top='14dvh';box.style.left='min(51vw, calc(100vw - 440px))'}
    if(id==='spellbook'){box.style.left='max(6px, min(24vw, calc(100vw - 700px)))';box.style.top='12dvh'}
    const bar=box.firstChild;

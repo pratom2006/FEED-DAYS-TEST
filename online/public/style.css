@@ -471,3 +471,53 @@ body:has(#game:not([hidden])){overflow:hidden}
 #workshop #forgeTools button{font-size:13px;min-height:46px;color:#d6fff2;border:1px solid #83cfb6;background:#235951}
 #workshop #forgeTools button:disabled{opacity:.55}
 #forgeStatus{color:#ffdb9e;font-size:13px}
+
+/* 2.9 · Town services */
+.float[data-window=townHub]{width:min(406px,calc(100vw - 14px));background:linear-gradient(155deg,#1b4748fa,#0d2631fc);border-color:#c9fff080}
+#bagPanel #townButton{width:100%;margin-bottom:9px;color:#c0f8df;border:1px solid #92ebd284;background:#20514e}
+#townHub .townBalance,#townNav,#counterButtons{display:flex;align-items:center;gap:6px}
+.townBalance{justify-content:space-between;color:#b7d5d9;font-size:13px}
+#townGold{color:#ffdd98;font-size:16px}
+#townHub button,#townHub input,#townHub select{border:1px solid #8cd6c34d;background:#1c444c;border-radius:12px;font-size:13px;min-height:42px;color:#e2fff5;padding:8px 11px;white-space:normal;overflow-wrap:anywhere}
+#townNav{margin:10px 0;gap:4px}
+#townNav button{flex:1;padding:6px 0;min-width:0;background:#12343c;color:#c5e0dd;font-size:12px;white-space:nowrap}
+#townNav svg{display:block;margin:0 auto 4px;width:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#townNav button[aria-pressed=true],#townHub :is(#approveTrade,#listItem,#exList):enabled{background:#adecd6;color:#123733;font-weight:bold}
+#townHub:not([data-view=shopPanel]) #shopPanel,#townHub:not([data-view=vaultPanel]) #vaultPanel,
+#townHub:not([data-view=exchange]) #exchange,#townHub:not([data-view=stalls]) #stalls,#townHub:not([data-view=tradePanel]) #tradePanel,
+#townHub:not([data-view=shopPanel],[data-view=vaultPanel]) :is(#commerce,#counterCard,#townFilter,#noResults,#moveHint),
+#townHub:not([data-view=shopPanel]) #sell,#townHub:not([data-view=vaultPanel]) #deposit,
+#townHub.busy :is(#commerce,#counterCard,#townFilter,#noResults),#townHub :is(#receipt,#stallBalance,#exGold,#tradeNotice,#stallNotice,#exNotice){display:none}
+#townHub :is(#commerce,#exchange,#stalls,#tradePanel){border:0;padding:0;margin:0;background:none}
+#townHub :is(#shopPanel,#vaultPanel,#exchange,#stalls,#tradePanel)>summary{pointer-events:none;list-style:none;color:#b7f5dd;font-weight:600;padding:10px 0;font-size:14px}
+#townHub :is(#shopPanel,#vaultPanel,#exchange,#stalls,#tradePanel)>summary::-webkit-details-marker{display:none}
+#townHub #counterCard{background:#0b2831;padding:10px 12px;border-radius:12px;margin:8px 0;font-size:13px}
+#counterButtons:has(button:not([hidden])){margin-top:6px}
+#townHub #sell{color:#ffdeab;background:#583f32;border-color:#d7a96f}
+#townHub #townSearch{width:100%;background:#102f38}
+#townHub :is(#stock,#vaultList,#exOffers,#exMine,#myStock,#tradeItems){display:grid;grid-template-columns:1fr;gap:6px;padding:0;max-height:clamp(160px,37dvh,360px);overflow:auto;overscroll-behavior:contain}
+#townHub :is(#stock,#vaultList,#exOffers,#exMine,#myStock,#tradeItems,#browse) button{width:100%;margin:0;text-align:left;min-height:49px;line-height:1.6}
+#townHub button:disabled{opacity:.55}
+#townHub :is(#exMine .paid,#tradeItems button[aria-pressed=true]){background:#255c50;border-color:#8ce1c2}
+#townHub .deals{grid-template-columns:repeat(2,minmax(0,1fr))}
+#give,#receive{font-size:13px;padding:10px;line-height:1.7;border-top:2px solid #f0b588}
+#receive{border-color:#91edd0}
+#townNote:empty{display:none}
+#townNote,#tradeBalance,#moveHint,#noResults{color:#ffdc99;font-size:13px;margin:7px 0;overflow-wrap:anywhere}
+#townHub #approveTrade{width:100%}
+#townHub .bagTools label{max-width:100%}
+#townHub input[type=number]{max-width:128px}
+#townHub p{font-size:13px;line-height:1.55}
+#townHub :is(#exOwn,#myShop){background:#0c283299;border-radius:12px;padding:8px 10px}
+#townHub summary{min-height:40px}
+#townHub summary:focus{outline:1px solid #90cfbe}
+#townHub #tradeItems button[aria-pressed=true],#townHub #exMine .paid{color:#eefff6}
+#townHub #tradeItems button[aria-pressed=true]{box-shadow:inset 3px 0 #abf3d6}
+#townHub #townBag{white-space:nowrap}
+#townHub #townNote{max-height:60px;overflow:auto}
+#townHub #tradeBalance{font-weight:600}
+#townHub #counterButtons button{width:100%}
+#townHub #stock button:disabled{opacity:.67}
+#townHub #sell:disabled{color:#fff0d7}
+#townHub :is(#exQuery,#exTier){flex:1;min-width:110px}
+#townHub #townNav button:focus-visible{outline:2px solid #ffdfa9}

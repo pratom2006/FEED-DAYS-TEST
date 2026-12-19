@@ -317,6 +317,8 @@ test('two HTTP clients move a crystal through direct trade, a stall and the offl
   await waitFor(()=>b.receive.textContent?.includes('ผลึกน้ำค้าง'));
   b.tradeGold.value='35';b.offerGold.onclick();
   await waitFor(()=>a.receive.textContent.includes('35 Gold'));
+  assert.equal(a.tradeBalance.textContent,'หลังแลกจะมี 35 Gold');
+  assert.equal(b.tradeBalance.textContent,'หลังแลกจะมี 25 Gold');
   a.approveTrade.onclick();
   await waitFor(()=>b.receive.textContent.includes('ยืนยันแล้ว'));
   b.approveTrade.onclick();
@@ -468,5 +470,44 @@ test('workshop tabs filter quotes and reject obsolete selections after travel',(
  ctx.window.confirm=()=>true;
  run("data.world.map='field'");
  btn.onclick();
+ assert.equal(run('order'),null);
+});
+
+test('town filter finds matching stock and clears on tab switch',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c);
+ const run=s=>vm.runInNewContext(s,ctx);
+ ui.stock.children=[{textContent:'ดาบไม้'},{textContent:'ยาฟื้น HP'}];
+ ui.townSearch.value=' hp ';
+ run('filterGoods()');
+ assert.ok(ui.stock.children[0].hidden);
+ assert.equal(ui.stock.children[1].hidden,false);
+ ui.townSearch.value='xxx';run('filterGoods()');
+ assert.equal(ui.noResults.hidden,false);
+ ui.townHub.dataset={};
+ run("townPage('vaultPanel',false)");
+ assert.equal(ui.townSearch.value,'');
+ assert.equal(ui.shopPanel.open,false);
+ assert.equal(ui.vaultPanel.open,true);
+ assert.equal(ui.noResults.hidden,true);
+});
+
+test('town selection cannot reuse a previous item price or sell after leaving town',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c);
+ const run=s=>vm.runInNewContext(s,ctx);
+ const item={id:'a',name:'ยา',heal:25,tier:1};
+ ctx.state={world:{map:'town'},progress:{gold:20},bagVersion:0,drops:[],
+   bag:{slots:[item,null]},shop:{stock:[],prices:[3,null],capacity:80}};
+ run('snapshot=state;inventory(state)');
+ ui.bagSlots.children[0].onclick();
+ run('selectedGoods(bag.slots[0],3,20)');
+ ui.exPrice.value=ui.askPrice.value='99';
+ run("selectedGoods({id:'b',name:'ยา',heal:25,tier:1},3,20)");
+ assert.equal(ui.exPrice.value,'');
+ assert.equal(ui.askPrice.value,'');
+ run("snapshot.world.map='field'");
+ ctx.window.confirm=()=>assert.fail('unexpected confirmation');
+ ui.sell.onclick();
  assert.equal(run('order'),null);
 });
