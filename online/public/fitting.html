@@ -17,7 +17,7 @@ footer{margin-top:15px;flex-wrap:wrap}
 @media(max-width:720px){section{grid-template-columns:1fr}main{padding:12px 8px}article{padding:15px}canvas{height:215px}header{margin:0 4px 10px}aside{padding:9px}h1{font-size:20px}button{min-height:40px}#dirs button{min-width:0}}
 #weapon{display:grid;grid-template-columns:repeat(3,1fr)}@media(max-width:420px){#weapon{grid-template-columns:1fr 1fr}}
 </style>
-<main><header><b>FEED DAYS</b><small>FOUNDATION　/　3.5</small></header>
+<main><header><b>FEED DAYS</b><small>FOUNDATION　/　3.6</small></header>
 <section><aside>
 <canvas width="800" height="640" aria-label="ภาพตัวละคร"></canvas>
 <nav id="dirs" aria-label="ทิศที่หัน"></nav>
@@ -28,7 +28,7 @@ footer{margin-top:15px;flex-wrap:wrap}
 <script type="module">
 import {paintHero} from './hero.js';
 const el=id=>document.getElementById(id),g=document.querySelector('canvas').getContext('2d');
-let look=1,dir=2,mode=2,weapon=4,frame=0,play=true,timer;
+let look=1,dir=2,mode=2,weapon=5,frame=0,play=true,timer;
 function group(id,labels,get,set){
  labels.forEach((s,i)=>{
   const b=document.createElement('button');b.textContent=s;b.onclick=()=>{set(i);render()};el(id).append(b);
@@ -38,7 +38,7 @@ function group(id,labels,get,set){
 const updates=[];
 group('body',['หญิง','ชาย'],i=>(look&1)===1-i,i=>look=(look&~1)|(1-i));
 group('act',['ยืน','เดิน','โจมตี'],i=>mode===i,i=>{mode=i;play=i!==0;frame=0});
-group('weapon',['มือเปล่า','ดาบไม้','ไม้เท้า','มีดสั้น','ดาบคู่'],i=>weapon===i,i=>weapon=i);
+group('weapon',['มือเปล่า','ดาบไม้','ไม้เท้า','มีดสั้น','ดาบคู่','ดาบใหญ่'],i=>weapon===i,i=>weapon=i);
 group('gear',['หมวก','เกราะ','ปลอกแขน','กางเกง','รองเท้า','สร้อย','แหวน','ผ้าคลุม','ปีก'],i=>look&(2<<i),i=>look^=2<<i);
 group('dirs',['↑','↗︎','→','↘︎','↓','↙︎','←','↖︎'],i=>dir===(i+6)%8,i=>dir=(i+6)%8);
 el('off').onclick=()=>{look&=1;weapon=0;render()};
@@ -52,15 +52,15 @@ function render(){
  clearTimeout(timer);updates.forEach(f=>f());
  el('stop').disabled=el('step').disabled=!mode;
  el('stop').textContent=play?'หยุด':'เล่น';
- const names=[['ตั้งท่า','ง้าง','ชก','คืนท่า'],['ยกดาบ','ง้างดาบ','ฟัน','ตามแรง'],['ตั้งท่า','รวมพลัง','ร่ายเวท','คืนท่า'],['ตั้งมีด','ดึงแขน','แทง','ถอนมีด'],['ยก','ง้าง','ฟัน','คืนท่า']];
+ const names=[['ตั้งท่า','ง้าง','ชก','คืนท่า'],['ยกดาบ','ง้างดาบ','ฟัน','ตามแรง'],['ตั้งท่า','รวมพลัง','ร่ายเวท','คืนท่า'],['ตั้งมีด','ดึงแขน','แทง','ถอนมีด'],['ยก','ง้าง','ฟัน','คืนท่า'],['ตั้งดาบ','ง้างสูง','ฟันหนัก','ตามแรง']];
  el('phase').textContent=mode?(mode===2?hand+names[weapon][frame%4]:'เดิน')+' '+(frame%4+1)+'/4':'ยืน';
- g.clearRect(0,0,800,640);g.save();g.translate(400,343);g.scale(6.1,6.1);
+ g.clearRect(0,0,800,640);g.save();g.translate(400,320);g.scale(5.7,5.7);
  for(const [r,c] of [[39,'#ffffff59'],[36,'#84b699'],[35,'#dcf1c9'],[32,'#b5dda7'],[15,'#26534742']]){
   g.beginPath();g.ellipse(0,14,r,r*.35,0,0,Math.PI*2);g.fillStyle=c;g.fill();
  }
- paintHero(g,look,['none','sword','staff','dagger','dual'][weapon],dir,mode===1?frame+1:0,mode===2?frame%4+1:0,false,frame>=4);
+ paintHero(g,look,['none','sword','staff','dagger','dual','greatsword'][weapon],dir,mode===1?frame+1:0,mode===2?frame%4+1:0,false,frame>=4);
  g.restore();
- if(play&&mode&&!document.hidden)timer=setTimeout(()=>{frame=(frame+1)%total();render()},mode===1?180:weapon===3?196:weapon===4?215:235);
+ if(play&&mode&&!document.hidden)timer=setTimeout(()=>{frame=(frame+1)%total();render()},mode===1?180:weapon===3?196:weapon===4?215:weapon===5?310:235);
 }
 document.addEventListener('visibilitychange',render);render();
 </script></html>

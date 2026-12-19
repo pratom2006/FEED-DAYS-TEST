@@ -9,7 +9,7 @@ function gear(i,rarity=0){
  const values=[(i+.1)/catalog.length,rarity];
  return {id:'gear'+i,...rollGear(()=>values.shift())};
 }
-test('all ten slots and five tiers, including all four weapon types',()=>{
+test('all ten slots and five tiers, including all five weapon types',()=>{
  assert.equal(new Set(catalog.map(x=>x[0])).size,10);
  assert.equal(gear(5).slot,'pants');
  assert.deepEqual([0,.55,.82,.95,.99].map(n=>gear(0,n).tier),[1,2,3,4,5]);
@@ -23,7 +23,8 @@ test('all ten slots and five tiers, including all four weapon types',()=>{
  assert.equal(p.bag.slots[1].weapon,'sword');
  assert.equal(p.bag.slots[11].weapon,'staff');
  assert.equal(p.bag.slots[12].weapon,'dagger');
- assert.equal(p.bag.equipped.weapon.weapon,'dual');
+ assert.equal(p.bag.slots[13].weapon,'dual');
+ assert.equal(p.bag.equipped.weapon.weapon,'greatsword');
 });
 test('full bag permits swaps, guards removal, stale requests and failed saves',()=>{
  const bag=emptyBag();
@@ -128,4 +129,23 @@ test('dual hits alternate on the server across missed frames, ignored input and 
  }
  w.input(a.token,{seq:7,inventory:{type:'unequip',slot:'weapon',id:'gear12',version:0}},now+1800);
  assert.equal(read(1800).strike,undefined);
+});
+test('greatsword: one purchase, one slot, one heavy hit and full cooldown on server',()=>{
+ const p={bag:emptyBag(),bagVersion:0,map:'town',info:fresh()};p.info.gold=50;
+ const loot=createLoot(()=>{});
+ loot.action(p,{type:'buy',sku:'greatsword',price:50,version:0},0);
+ const it=p.bag.slots[0];assert.equal(it.weapon,'greatsword');assert.equal(p.info.gold,0);
+ const w=createWorld(),a=w.join('A',{id:'a',bag:p.bag,info:p.info}),b=w.join('B'),now=Date.now();
+ w.input(a.token,{seq:0,inventory:{type:'equip',id:it.id,from:0,version:0}},now);
+ const state=w.state(a.token,now);
+ assert.deepEqual(Object.keys(state.bag.equipped),['weapon']);
+ assert.equal(state.progress.power,13);assert.equal(state.progress.cooldown,840);
+ assert.equal(w.state(b.token,now).players.find(q=>q.id===a.id).weapon,'greatsword');
+ w.input(a.token,{seq:1,x:1},now);
+ for(let j=1;j<=8;j++)w.tick(now+50*j);
+ for(const [seq,t,hp] of [[2,450,42],[3,769,42],[4,1289,42],[5,1290,24]]){
+  w.input(a.token,{seq,attack:true,weapon:'dagger'},now+t);
+  const s=w.state(a.token,now+t);assert.equal(s.monster.hp,hp);
+  if(seq===3)assert.ok(s.players.find(q=>q.id===a.id).attacking);
+ }
 });

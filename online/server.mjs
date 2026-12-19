@@ -217,7 +217,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     const before=checkpoint(p,monster);
     const stats=combat(p);
     p.attackAt=now+stats.cooldown;
-    p.swingUntil=now+240;
+    p.swingUntil=now+(p.bag.equipped?.weapon?.weapon==='greatsword'?360:240);
     const critical=stats.crit>0&&random()<stats.crit;
     if(p.bag.equipped?.weapon?.weapon==='dual')p.strike=(p.strike??0)+1;
     const normal=Math.round(stats.power*stats.normalScale);

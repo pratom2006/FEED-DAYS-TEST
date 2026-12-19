@@ -66,3 +66,25 @@ test('dual attack restarts on new sequence and does not share the wrong hand fra
  }
  assert.deepEqual(tiles,[1,1,2,1]);assert.ok(!r.active(1256));
 });
+test('greatsword grip stays aligned with the blade through all directions and strides',async()=>{
+ const {greatPose}=await import('./public/hero.js');
+ for(let d=0;d<8;d++)for(const step of [-1,0,1]){
+  const poses=[0,1,2,3,4].map(f=>greatPose(d,f,step));
+  for(const {x,y,tilt,right:[rx,ry],left:[lx,ly]} of poses){
+   assert.ok(Math.abs(rx-lx-6*Math.sin(tilt))<1e-8);
+   assert.ok(Math.abs(ry-ly+6*Math.cos(tilt))<1e-8);
+   assert.ok(Math.abs((rx+lx)/2-x)+Math.abs((ry+ly)/2-y)<1e-8);
+  }
+  assert.ok(poses[2].y<poses[1].y);
+  assert.equal(poses[3].tilt,d*Math.PI/4+Math.PI/2);
+ }
+});
+test('greatsword wind-up plays four 80 ms frames and then stops',()=>{
+ let count=0;
+ const r=heroRenderer(()=>({id:++count,getContext:()=>new Proxy({},{get:()=>()=>{}})}));
+ const p={id:'a',weapon:'greatsword',dx:0,dy:1,attacking:true},frames=[];
+ r.sync([p],0);
+ for(const t of [0,79,80,160,240,319,320])r.draw({drawImage(tile){frames.push(tile.id)}},p,0,0,t);
+ assert.deepEqual(frames,[1,1,2,3,4,4,5]);
+ assert.ok(r.active(319));assert.ok(!r.active(320));
+});

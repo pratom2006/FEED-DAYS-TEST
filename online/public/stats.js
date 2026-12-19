@@ -3,7 +3,7 @@ export const rules = Object.freeze({xp:25,gold:5,points:10,hit:10,counter:4});
 export const threshold=level=>100+25*(level-1);
 export function derived(info,weapon){
   const {STR,VIT,AGI,DEX,INT,LUX}=info.stats;
-  const normalScale=weapon==='dagger'?.8:weapon==='dual'?.9:1;
+  const normalScale=weapon==='dagger'?.8:weapon==='dual'?.9:weapon==='greatsword'?1.4:1;
   return {
     normalScale,
     maxHP:100+5*VIT,maxMP:40+3*INT,goal:threshold(info.level),
