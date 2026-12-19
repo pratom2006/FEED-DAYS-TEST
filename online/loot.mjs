@@ -4,6 +4,7 @@ import {scroll,study} from './skills.mjs';
 import {forge,offers} from './forge.mjs';
 import {rollGear,gearStats} from './gear.mjs';
 import {randomUUID} from 'node:crypto';
+import {meadowMap} from './meadow.mjs';
 import {derived} from './progress.mjs';
 
 export const limits = Object.freeze({slots:80, range:75, ownerMs:60000, lifeMs:180000, chance:0.4});
@@ -35,8 +36,14 @@ export function createLoot(save,random=Math.random,market){
   }
   function view(p,now,version){
     const drops=[];
+    // Keep a margin wider than pickup range, including at clamped camera edges.
+    const wild=p.map==='meadow';
+    const left=wild?Math.max(0,Math.min(meadowMap.width-960,p.x-480)):0;
+    const top=wild?Math.max(0,Math.min(meadowMap.height-640,p.y-320)):0;
+    const pad=Math.max(128,limits.range);
     if(p.map!=='town')for(const d of ground.values()){
       if(d.map!==p.map||now>=d.expire)continue;
+      if(wild&&(d.x<left-pad||d.x>left+960+pad||d.y<top-pad||d.y>top+640+pad))continue;
       drops.push({id:d.item.id,name:d.item.name,icon:d.item.icon,x:d.x,y:d.y,
         locked:p.id!==d.owner&&now<d.unlock,near:allowed(p,d,now)});
     }

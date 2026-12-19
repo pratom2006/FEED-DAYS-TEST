@@ -91,3 +91,29 @@ test('0.4 migration, automatic loot after combat, slot 80 and restart',t=>{
  assert.equal(hero.bag.auto,true);assert.deepEqual(hero.bag.slots[79],item);
  assert.equal(hero.bag.slots.filter(Boolean).length,1);
 });
+
+test('meadow culls only distant drops and preserves lock, ownership and pickup as the camera moves',()=>{
+ const l=createLoot(()=>{},()=>0),owner=player('owner'),other=player('other');
+ for(const p of [owner,other])Object.assign(p,{map:'meadow',x:30,y:30});
+ l.drop(owner,{x:1830,y:1190},0);
+ assert.equal(l.view(other,5000).drops.length,0);
+ Object.assign(other,{x:1850,y:1190});
+ const d=l.view(other,5000).drops[0];
+ assert.equal(d.locked,true);
+ l.action(other,{type:'take',id:d.id},5000);
+ assert.equal(other.bagVersion,0);
+ assert.equal(l.view(other,60000).drops[0].near,true);
+ l.action(other,{type:'take',id:d.id},60000);
+ assert.equal(other.bag.slots[0].id,d.id);
+ assert.equal(l.view(other,60001).drops.length,0);
+});
+test('meadow includes camera margins and all legal pickups at the clamped edges',()=>{
+ const l=createLoot(()=>{},()=>0),p=player('edge');
+ Object.assign(p,{map:'meadow',x:22,y:22});
+ l.drop(p,{x:1020,y:705},0);
+ assert.equal(l.view(p,1).drops.length,1);
+ l.drop(p,{x:22,y:22},0);
+ assert.equal(l.view(p,1).drops.filter(x=>x.near).length,1);
+ l.action(p,{type:'take'},1);
+ assert.equal(l.view(p,2).drops.length,1);
+});

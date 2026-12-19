@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 
-function possessions(bag,team){
+export function possessions(bag,team){
  const items=new Map();
  function add(item,where){
    if(!item)return;

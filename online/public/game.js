@@ -381,7 +381,7 @@ function townPage(id,open=true){
 }
 function townUpdate(s){
  const town=s.world.map==='town';
- $('townMenu').hidden=$('townButton').hidden=!town;
+ setHidden('townMenu',!town);setHidden('townButton',!town);
  if(!town){
    if(desktop.isOpen('townHub'))desktop.hide('townHub');
    return;
@@ -390,7 +390,7 @@ function townUpdate(s){
  updateText('townGold',s.progress.gold+' Gold');
  updateText('townSpace','กระเป๋า '+bag.slots.filter(Boolean).length+'/'+bag.slots.length);
  updateText('townNote',s.notice||'');
- $('moveHint').hidden=!moving;
+ setHidden('moveHint',!moving);
  const busy=moving||!!s.trade;
  if($('townHub').classList.contains('busy')!==busy)$('townHub').classList.toggle('busy',busy);
  if(s.trade&&townView!=='tradePanel')updateText('townNote','จบการแลกเปลี่ยนก่อนใช้ร้านค้าและคลัง');
@@ -703,7 +703,7 @@ function exchangeSelection(it,blocked){
 function renderExchange(s){
  const panel=$('exchange');
  if(panel.hidden!==(s.world.map!=='town'))panel.hidden=s.world.map!=='town';
- if(panel.hidden){panel.open=false;$('exOpen').hidden=true;return}
+ if(panel.hidden){if(panel.open)panel.open=false;setHidden('exOpen',true);return}
  if(s.exchange)exchangeData=s.exchange;
  if(!panel.open)return;
  const note=s.trade?'จบการแลกเปลี่ยนก่อนใช้ตลาดกลาง':s.notice;
@@ -774,7 +774,7 @@ function queueStall(cmd){
 function renderStalls(s){
  const panel=$('stalls');
  if(panel.hidden!==(s.world.map!=='town'))panel.hidden=s.world.map!=='town';
- if(panel.hidden){$('openShop').hidden=true;market=null;stallKey='';panel.open=false;return}
+ if(panel.hidden){setHidden('openShop',true);market=null;stallKey='';if(panel.open)panel.open=false;return}
  if(s.market)market=s.market;
  if(!market)return;
  const gold=s.progress.gold;
@@ -830,7 +830,7 @@ function sendTrade(cmd){
 function renderTrade(s){
  const panel=$('tradePanel'),t=s.trade;
  if(panel.hidden!==(s.world.map!=='town'))panel.hidden=s.world.map!=='town';
- if(panel.hidden){tradeKey=tradeId='';panel.open=false;return}
+ if(panel.hidden){tradeKey=tradeId='';if(panel.open)panel.open=false;return}
  const peers=t?[]:(s.roster??s.players).filter(p=>p.id!==s.self);
  const key=t?[t.id,t.phase,t.revision,t.mine.ready,t.theirs.ready].join('/'):'list/'+peers.map(p=>p.id).join(',');
  if($('tradeNotice').textContent!==s.notice)$('tradeNotice').textContent=s.notice;
@@ -894,25 +894,29 @@ function renderTrade(s){
    if(window.confirm(warning+'แลกเปลี่ยนกับ '+who+'\n'+give+'\n\n'+receive+'\nหลังแลกจะมี '+balance+' Gold\nยืนยันรายการนี้?'))act('confirm');
  };
 }
+function setHidden(id,value){
+ const el=$(id);
+ if(el.hidden!==value)el.hidden=value;
+}
 function updateText(id,value){
  if($(id).textContent!==value)$(id).textContent=value;
 }
 function area(s){
  const inTown=s.world.map==='town';
- $('smith').hidden=!inTown||!bag?.slots[selected]?.offers||moving;
+ setHidden('smith',!inTown||!bag?.slots[selected]?.offers||moving);
  if(desktop){
    townUpdate(s);
    if(!inTown&&desktop.isOpen('workshop'))desktop.hide('workshop');
    if(inTown&&bag?.slots[selected]?.offers&&smithGold!==s.progress.gold)renderSmith(bag.slots[selected]);
    updateText('forgeStatus',s.notice||'');
  }
- if(!inTown)$('commerce').hidden=true;
+ if(!inTown)setHidden('commerce',true);
  else if(shop&&!moving&&($('commerce').hidden||marketKey!==revision+'/'+s.progress.gold))renderCommerce();
  if($('receipt').textContent!==s.notice)$('receipt').textContent=s.notice;
  const wild=s.world.map==='meadow';
- $('meadow').hidden=wild;
- $('tracking').hidden=!wild;
- $('bossPanel').hidden=!wild;
+ setHidden('meadow',wild);
+ setHidden('tracking',!wild);
+ setHidden('bossPanel',!wild);
  if(wild){
    const row=s.herd.find(m=>m[0]===s.target);
    const spec=row&&s.world.species[row[1]];
@@ -923,11 +927,13 @@ function area(s){
    const arrow=compass[(Math.round(Math.atan2(by-me.y,bx-me.x)*4/Math.PI)+8)%8];
    updateText('bossName','♛ '+boss.name);
    updateText('bossInfo',hp?arrow+' '+Math.round(Math.hypot(bx-me.x,by-me.y))+' หน่วย · HP '+hp+'/'+boss.hp:'เกิดใหม่ใน '+wait+' วินาที');
-   $('bossHealth').max=boss.hp;$('bossHealth').value=hp;
+   const meter=$('bossHealth');
+   if(meter.max!==boss.hp)meter.max=boss.hp;
+   if(meter.value!==hp)meter.value=hp;
    const far=row&&Math.hypot(row[2]-me.x,row[3]-me.y)>95;
    updateText('focusName',row?spec.name+' · '+spec.mood+' · HP '+row[4]+'/'+spec.hp+
      (far?' · เดินเข้าใกล้เพื่อโจมตีปกติ':''):'เป้าหมายใกล้สุด · แตะมอนสเตอร์เพื่อล็อก');
-   $('nearest').disabled=!row;
+   if($('nearest').disabled!==!row)$('nearest').disabled=!row;
  }
  updateText('area',inTown?'เมือง':wild?'ทุ่งแสงจันทร์':'ลานฝึก');
  if($('attack').disabled!==inTown)$('attack').disabled=inTown;
@@ -1019,7 +1025,8 @@ function mountSocial(){
  $('partyHud').onclick=()=>{reset();desktop.show('socialPanel');socialTab('group')};
 }
 function drawParty(s,d){
- const key=JSON.stringify([s.partyVitals,d.party?.leader,d.party?.id]);
+ if(!d.party&&!partyKey)return;
+ const key=d.party?JSON.stringify([s.partyVitals,d.party.leader,d.party.id]):'';
  if(key===partyKey)return;
  partyKey=key;
  const hud=$('partyHud'),members=$('partyMembers');
@@ -1090,7 +1097,7 @@ function renderSocial(s){
  const d=socialData;
  if(!d)return;
  if(panel.hidden)panel.hidden=false;
- if(desktop)drawParty(s,d);
+ if(desktop&&(s.social||s.partyVitals||partyKey))drawParty(s,d);
  if($('socialNote').textContent!==s.notice)$('socialNote').textContent=s.notice;
  const peers=panel.open?(s.roster??s.players).filter(q=>q.id!==s.self):[];
  const key=[d.rev,panel.open,s.world.map,...peers.map(q=>q.id)].join('/');

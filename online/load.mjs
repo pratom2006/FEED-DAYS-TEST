@@ -1,3 +1,4 @@
+import {verifyEconomy} from './verify-economy.mjs';
 import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
 const meadow=process.argv.includes('--meadow');
@@ -137,9 +138,10 @@ async function stage(n,seconds){
     const healthy=check.prepare('PRAGMA integrity_check').get().integrity_check==='ok';
     const kills=check.prepare("SELECT count(*) AS n FROM economy_log WHERE action='reward' AND balance>prior").get().n;
     check.close();
+    const economy=verifyEconomy(path);
     const minHz=round(Math.min(...counts)/duration);
     const pass=(!meadow||(visited.size===n&&seen.size===37&&kills>0))&&healthy&&!failed&&minHz>=8&&pct(.95)<=100&&server.corePct<90&&server.loopP99ms<50;
-    return {bossDefeated,areas,rewardBatchesIncludingWarmup:kills,map:meadow?'meadow':'field',playersEntered:visited.size,monstersSeen:seen.size,mode:legacy?'legacy':split?'delta':'sync',n,seconds:round(duration),cycles:times.length,failed,errors,attacks,minHz,p50:pct(.5),p95:pct(.95),p99:pct(.99),
+    return {economy,bossDefeated,areas,rewardBatchesIncludingWarmup:kills,map:meadow?'meadow':'field',playersEntered:visited.size,monstersSeen:seen.size,mode:legacy?'legacy':split?'delta':'sync',n,seconds:round(duration),cycles:times.length,failed,errors,attacks,minHz,p50:pct(.5),p95:pct(.95),p99:pct(.99),
       bytesPerCycle:round(bytes/times.length),outboundMbps:round(bytes*8/1e6/duration),server,clients,healthy,pass};
   }finally{
     child.kill();await done;rmSync(dir,{recursive:true,force:true});
@@ -150,10 +152,11 @@ else{
   console.log(JSON.stringify({cpu:cpus()[0].model,logical:availableParallelism(),ramMiB:round(totalmem()/mib),node:process.version}));
   const full=process.argv.includes('--full');
   const focus=process.argv.includes('--focus');
-  const stages=focus?[[100,30]]:[[10,300],[30,600],[50,900],[100,1800],[150,300]];
+  const soak=process.argv.includes('--soak');
+  const stages=soak?[[100,120]]:focus?[[100,30]]:[[10,300],[30,600],[50,900],[100,1800],[150,300]];
   for(const [n,seconds] of stages){
-    const result=await stage(n,(full||focus)?seconds:15);
+    const result=await stage(n,(full||focus||soak)?seconds:15);
     console.log(JSON.stringify(result));
-    if(!result.pass)break;
+    if(!result.pass){process.exitCode=1;break}
   }
 }

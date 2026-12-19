@@ -1,8 +1,9 @@
-# FEED DAYS Foundation 3.0
-บน GitHub ใช้สาขา online/foundation-3.0 เข้าโฟลเดอร์ online แล้วใช้ Node.js 24 รัน npm test และ npm start ส่วนชุด ZIP ใช้โฟลเดอร์ feed-days-foundation ทั้งสองแบบต้องเก็บ assets ไว้ข้างโฟลเดอร์โค้ด
+# FEED DAYS Foundation 3.1
+บน GitHub ใช้สาขา online/foundation-3.1 เข้าโฟลเดอร์ online แล้วใช้ Node.js 24 รัน npm test และ npm start ส่วนชุด ZIP ใช้โฟลเดอร์ feed-days-foundation ทั้งสองแบบต้องเก็บ assets ไว้ข้างโฟลเดอร์โค้ด
 
-คู่มือหน้าจอรุ่นปัจจุบันอยู่ใน [UI_3.0.md](UI_3.0.md) แทนส่วนการจัดวางปุ่มใน 2.2
+คู่มือหน้าจอรุ่นปัจจุบันอยู่ใน [UI_3.1.md](UI_3.1.md) แทนส่วนการจัดวางปุ่มใน 2.2
 
+ดู[รายงานการทดสอบ 100 คนและวิธีตรวจ Gold กับไอเทม](HEALTH_3.1.md)
 
 ต้นแบบแยกจากเกมออฟไลน์ ทดสอบด้วย Node.js 24 ในโฟลเดอร์ feed-days-foundation ใช้ npm test แล้ว npm start เปิด http://127.0.0.1:3000 ในสองแท็บ ใช้บัญชีทดสอบคนละบัญชี ไม่ใช้รหัสจริง ไม่มีแพ็กเกจเพิ่มเติม
 

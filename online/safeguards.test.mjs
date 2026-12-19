@@ -114,3 +114,42 @@ test('failed backup verification leaves the previous verified snapshot intact',t
  assert.deepEqual(readFileSync(first.target),bytes);
  assert.equal(readdirSync(dirname(first.target)).length,1);
 });
+
+import {verifyEconomy} from './verify-economy.mjs';
+test('read-only snapshot audit detects duplicate items across heroes, and Gold discrepancies',t=>{
+ const {db,a,b,path,sql}=setup(t);
+ const item={name:'test',id:'same-id',tier:1};
+ a.bag.slots[0]=item;db.save(a);
+ assert.equal(verifyEconomy(path).items,1);
+ b.bag.vault=[item];db.save(b);
+ assert.throws(()=>verifyEconomy(path),/Duplicate/);
+ b.bag.vault=[];db.save(b);
+ const before=readFileSync(path);
+ assert.equal(verifyEconomy(path).heroes,2);
+ assert.deepEqual(readFileSync(path),before);
+ sql.prepare('UPDATE heroes SET progress=? WHERE id=?').run(JSON.stringify({...a.info,gold:1}),a.id);
+ assert.throws(()=>verifyEconomy(path),/match ledger/);
+});
+test('economy verifier counts unsold listings, excludes sold receipts, and checks paid transfers',t=>{
+ const {db,a,b,path,world:w}=setup(t);
+ const item={name:'วุ้นสไลม์',id:'s1',tier:1};
+ a.bag.slots[0]=item;db.save(a);
+ const seller=w.join(a.name,a,'town').token,buyer=w.join(b.name,b,'town').token;
+ w.input(seller,{seq:1,stall:{channel:'exchange',type:'list',price:8,version:0,from:0,itemId:item.id}});
+ const audit=verifyEconomy(path);
+ assert.equal(audit.items,1);assert.equal(audit.listings,1);
+ const id=w.state(buyer,Date.now(),null,null,new URLSearchParams('exchange=')).exchange.offers[0].id;
+ w.input(buyer,{seq:1,stall:{channel:'exchange',type:'buy',id,price:8,version:0}});
+ const sold=verifyEconomy(path);
+ assert.equal(sold.items,1);assert.equal(sold.unclaimed,1);
+ w.input(seller,{seq:2,stall:{channel:'exchange',type:'claim',id,price:8,version:1}});
+ assert.equal(verifyEconomy(path).unclaimed,0);
+ assert.equal(db.load('tester',0).info.gold+db.load('tester',1).info.gold,200);
+});
+test('read-only audit flags inconsistent paired transfers and broken balance history',t=>{
+ const {sql,path}=setup(t);
+ sql.exec("UPDATE economy_log SET action='trade'");
+ assert.throws(()=>verifyEconomy(path),/Unbalanced/);
+ sql.exec("UPDATE economy_log SET action='save'; INSERT INTO economy_log(tx,at,hero,action,prior,balance,changes) SELECT 'new',0,hero,'save',1,100,'[]' FROM economy_log LIMIT 1");
+ assert.throws(()=>verifyEconomy(path),/discontinuity/);
+});
