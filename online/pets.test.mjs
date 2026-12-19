@@ -45,6 +45,7 @@ test('timed egg survives inventory changes and SQLite restart; claim exactly onc
  send(0,{type:'incubate',version:0,from:0,id:'egg',minutes:0},now);
  send(1,{type:'incubate',version:1,from:1,id:'egg2'},now);
  assert.equal(w.state(a.token,now).hatch.wait,1800);
+ assert.equal(w.state(a.token,now).hatch.duration,1800);
  send(2,{type:'sort',version:1},now);
  db.close();db=storage(path);w=createWorld(db.save,()=>.5);a=w.join('A',db.load('owner',0));
  const claim={type:'claim',version:0,id:'egg'};

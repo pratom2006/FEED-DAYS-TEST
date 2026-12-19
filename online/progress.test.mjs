@@ -92,3 +92,37 @@ test('solo player reaches level 2 in four full fights without dying',()=>{
  const v=w.state(a.token).progress;
  assert.deepEqual([v.level,v.points,v.hp,v.gold],[2,10,100,20]);
 });
+
+import {spendPlan} from './progress.mjs';
+test('multi-stat plan has the same effect as individual spends and cannot be repeated',()=>{
+ const info={...fresh(),points:10,hp:60,mp:12};
+ const expected=structuredClone(info);
+ const plan={base:{...info.stats},add:{STR:1,AGI:1,VIT:2,DEX:2,INT:3,LUX:1}};
+ for(const [key,n] of Object.entries(plan.add))for(let i=0;i<n;i++)spend(expected,key);
+ assert.ok(spendPlan(info,plan));
+ assert.deepEqual(info,expected);
+ info.points=10;
+ assert.equal(spendPlan(info,plan),false);
+ assert.equal(info.points,10);
+});
+test('invalid allocations are rejected in full without charging any points',()=>{
+ const info={...fresh(),points:6};
+ const copy=structuredClone(info);
+ for(const add of [{VIT:3,STR:4},{INT:1,AGI:-1},{DEX:1.5},{STR:'2'},{VIT:1,gold:1},{constructor:1},[],{},null]){
+   assert.equal(spendPlan(info,{base:{...info.stats},add}),false);
+   assert.deepEqual(info,copy);
+ }
+});
+test('stat batch rolls back on failed save and ignores duplicate input',()=>{
+ let fail=true;
+ const world=createWorld(()=>{if(fail)throw Error('disk')});
+ const info={...fresh(),points:5};
+ const a=world.join('Test',{info,id:'test'});
+ const spend={base:{...info.stats},add:{INT:1,VIT:2}};
+ world.input(a.token,{seq:1,spend});
+ assert.equal(world.state(a.token).progress.points,5);
+ fail=false;
+ for(const seq of [2,2,3])world.input(a.token,{seq,spend});
+ const v=world.state(a.token).progress;
+ assert.deepEqual([v.points,v.hp,v.mp],[2,110,43]);
+});

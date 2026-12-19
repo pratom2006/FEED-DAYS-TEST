@@ -46,7 +46,7 @@ export function trading(players,notice,savePair,selling=()=>false){
         if(free<0||original?.id!==item.id)return null;
         slots[free]=original;
       }
-      return {...p,info:{...p.info,gold},bag:{...p.bag,slots}};
+      return {...p,operation:'trade',info:{...p.info,gold},bag:{...p.bag,slots}};
     });
     const first=t.members[0];
     if(drafts.some(x=>!x))return close(first,now,'กระเป๋าเต็มหรือข้อเสนอเปลี่ยน ยกเลิกแล้ว');

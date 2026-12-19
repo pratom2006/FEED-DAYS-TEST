@@ -74,7 +74,7 @@ export function stalls(notice,savePair){
       slots[index]=value;
       const entry={key:listing.key,at:now,delta,peer:other.name,peerId:other.id,item};
       const receipts=[entry,...(owner.bag.receipts??[])].slice(0,30);
-      return {...owner,info:{...owner.info,gold:owner.info.gold+delta},bag:{...owner.bag,slots,receipts}};
+      return {...owner,operation:'stall',listingId:listing.key,info:{...owner.info,gold:owner.info.gold+delta},bag:{...owner.bag,slots,receipts}};
     }
     const buyerNext=draft(p,to,seller.bag.slots[from],-price,seller);
     const sellerNext=draft(seller,from,null,price,p);

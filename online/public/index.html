@@ -1,22 +1,26 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>FOUNDATION / 1.5</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS | Foundation</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css"></head><body><main><header><div><small>FOUNDATION / 4.0</small><h1>FEED DAYS</h1></div><span id="status">ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby"><h2>ประตูสู่โลกใหม่</h2><form id="join">
 <input id="login" placeholder="ID ผู้เล่น" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="username">
 <input type="password" id="pass" required minlength="8" maxlength="128" placeholder="รหัสทดสอบ" autocomplete="off">
 <button value="login">เข้าสู่ระบบ</button><button value="register" class="quiet">สมัครบัญชี</button></form>
 <p class="muted" id="hint">ID อังกฤษ ตัวเลข หรือ _ 3–24 ตัว · รหัส 8–128 ตัว ใช้รหัสสำหรับทดสอบเท่านั้น</p>
 <div id="heroes" hidden><div id="grid"></div>
 <form id="make" hidden><input id="hero" required maxlength="18" placeholder="ชื่อตัวละคร"><select id="gender"><option>หญิง</option><option>ชาย</option></select><button>สร้างตัวละคร</button></form>
-<button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></section><section id="game" hidden><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span></div>
-<div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div id="notice" role="status"></div>
-<details hidden id="socialPanel"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
-<div id="socialNote" role="status"></div>
+<button id="back" class="quiet">ออกจากบัญชี</button></div><p role="alert" id="error"></p></section><section id="game" hidden><div id="play">
+<div id="socialHud"><button id="socialKey" aria-label="แชตและเพื่อน"><svg viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10H11l-6 5v-5H3V6q0-2 2-2ZM8 9h8m-8 3h5"/></svg>แชต<span id="chatBadge" hidden></span></button>
+<button id="inviteAlert" hidden></button><button id="partyHud" hidden aria-label="ดูปาร์ตี้"></button></div><div id="vitals"><strong id="level"></strong><span id="health"></span><span id="mana"></span><span id="xp"></span><span id="gold"></span><label class="rate">FPS <select id="fps" aria-label="อัตราเฟรมเป้าหมาย"><option value="30">30 · ประหยัด</option><option value="45">45 · สมดุล</option><option value="60">60 · ลื่นไหล</option></select></label></div>
+<div id="bossPanel" hidden><strong id="bossName"></strong><progress id="bossHealth" aria-label="พลังชีวิตบอส"></progress><span id="bossInfo"></span></div><div class="arena"><div class="movePad"><div id="stick" aria-label="จอยเดิน"><i></i></div><span>เดิน</span></div><div class="world"><canvas id="map" width="960" height="640" aria-label="แผนที่ทดสอบ"></canvas><div class="hud"><span id="who"></span><span id="area"></span><span id="count"></span></div></div><div class="fightPad"><div id="hotbar" aria-label="สกิลใช้งาน"></div><button id="attack" aria-label="โจมตี กดค้างเพื่อโจมตีต่อเนื่อง">โจมตี</button></div></div><div class="feedback"><div id="tracking" hidden><span id="focusName"></span><button id="nearest">ปลดล็อก</button></div><div id="notice" role="status"></div></div><div class="controls"><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="meadow">ทุ่งแสงจันทร์</button><button id="weapon">อุปกรณ์</button><button id="menuJump">เมนู</button><button id="exit" class="quiet">ออก</button></div></div></div><div id="menus"><label class="effect-choice">เอฟเฟกต์อาวุธ <select id="effectsMode" aria-label="เอฟเฟกต์อาวุธ"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
+<details hidden id="socialPanel" data-page="messages"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
+<nav id="socialTabs"><button data-to="messages">แชต</button><button data-to="nearby">ในแผนที่</button><button data-to="friends">เพื่อน</button><button data-to="group">ปาร์ตี้</button></nav>
 <div id="socialRequests" class="bagTools"></div>
-<div id="chatLog" role="log"></div>
-<div class="bagTools"><strong id="audience"></strong><button id="mapChat">กลับแชตแผนที่</button></div>
+<section id="messages">
+<div id="chatLog" role="log" aria-label="ข้อความล่าสุด"></div>
+<div class="bagTools"><button id="mapChat">แผนที่</button><button id="partyChat">ปาร์ตี้</button><strong id="audience"></strong></div>
 <div class="bagTools"><input id="chatText" maxlength="160" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" autocomplete="off"><button id="chatSend">ส่ง</button></div>
-<div id="partyTools" class="bagTools"></div>
-<details><summary id="friendsTitle">เพื่อน</summary><div id="friendsList"></div></details>
-<details><summary>ผู้เล่นในแผนที่ · เลือกคนเพื่อกระซิบหรือเชิญ</summary><div id="localList"></div></details>
-</details>
+</section>
+<section id="group"><div id="partyTools" class="bagTools"></div><div id="partyMembers"></div><p class="muted">หัวหน้าชวนได้จากแท็บเพื่อนหรือในแผนที่ สมาชิกที่อยู่ใกล้มอนสเตอร์จะแชร์ EXP กัน</p></section>
+<section id="friends"><strong id="friendsTitle">เพื่อน</strong><div id="friendsList"></div></section>
+<section id="nearby"><p class="muted">แตะกระซิบเพื่อส่งข้อความส่วนตัว</p><div id="localList"></div></section>
+<div id="socialNote" role="status"></div></details>
 <details hidden id="exchange"><summary>ตลาดกลาง · ฝากขายออฟไลน์</summary>
 <div id="exNotice" role="status"></div><p id="exGold"></p>
 <details id="exOwn"><summary id="exCount">สินค้าของฉันและเงินรอรับ</summary>
@@ -29,22 +33,131 @@
 <div class="bagTools"><button id="exPrev">ก่อนหน้า</button><span id="exPage"></span><button id="exNext">ถัดไป</button></div></details>
 <details id="stalls" hidden><summary id="stallTitle">ร้านผู้เล่น</summary>
 <div id="stallNotice" role="status"></div><p id="stallBalance"></p>
-<details id="myShop"><summary id="myTitle">ร้านของฉัน</summary><div id="myStock" class="bagTools"></div><p>เลือกของในกระเป๋าด้านล่าง แล้วตั้งราคา ร้านจะปิดเมื่อออกจากเมืองหรือขาดการติดต่อเกิน 15 วินาที</p><div class="bagTools"><label>ราคา Gold <input id="askPrice" type="number" inputmode="numeric" min="1" step="1"></label><button id="listItem">ตั้งขาย</button></div><p id="listingName"></p></details>
+<details id="myShop"><summary id="myTitle">ร้านของฉัน</summary><div id="myStock" class="bagTools"></div><p>เลือกของในกระเป๋า แล้วตั้งราคา ร้านจะปิดเมื่อออกจากเมืองหรือขาดการติดต่อเกิน 15 วินาที</p><div class="bagTools"><label>ราคา Gold <input id="askPrice" type="number" inputmode="numeric" min="1" step="1"></label><button id="listItem">ตั้งขาย</button></div><p id="listingName"></p></details>
 <div id="browse"></div><details><summary>ประวัติซื้อขาย 30 รายการล่าสุด</summary><div id="receipts"></div></details></details>
-<details id="tradePanel" hidden><summary id="tradeTitle">แลกเปลี่ยน</summary><div id="tradeActions" class="bagTools"></div><div id="tradeBody" hidden><div class="deals"><div id="give"></div><div id="receive"></div></div><div class="bagTools"><label>เสนอ Gold <input id="tradeGold" type="number" inputmode="numeric" min="0" step="1"></label><button id="offerGold">ตั้งยอด</button></div><p id="tradeHelp"></p><div id="tradeItems" class="bagTools"></div><button id="approveTrade">ตรวจสอบและยืนยัน</button></div><div id="tradeNotice" role="status"></div></details>
-<div id="hotbar" aria-label="สกิลใช้งาน"></div>
+<details id="tradePanel" hidden><summary id="tradeTitle">แลกเปลี่ยน</summary><div id="tradeActions" class="bagTools"></div><div id="tradeBody" hidden><div class="deals"><div id="give"></div><div id="receive"></div></div><div class="bagTools"><label>เสนอ Gold <input id="tradeGold" type="number" inputmode="numeric" min="0" step="1"></label><button id="offerGold">ตั้งยอด</button></div><p id="tradeHelp"></p><div id="tradeItems" class="bagTools"></div><p id="tradeBalance"></p><button id="approveTrade">ตรวจสอบและยืนยัน</button></div><div id="tradeNotice" role="status"></div></details>
+
 <details id="spellbook"><summary id="skillTitle">คลังสกิล</summary>
-<p id="skillHelp"></p><div id="dest"></div><button id="clearSkill" disabled>เอาออกจากช่อง</button>
+<p id="skillHelp"></p><div id="dest"></div><div class="skillActions"><span id="slotInfo"></span><button id="clearSkill" disabled>ล้างช่อง</button></div>
 <div id="library"></div></details>
 <div class="lootbar"><button id="rest" hidden>ฟื้น MP</button><button id="collect" disabled>เก็บทั้งหมด</button><label><input type="checkbox" id="auto"> เก็บอัตโนมัติ</label></div>
 <details id="bagPanel"><summary id="bagTitle">กระเป๋า 0/80</summary>
-<div id="gear" aria-label="ชุดที่สวมอยู่"></div><div class="bagTools"><button hidden id="exOpen">ฝากตลาดกลาง</button><button hidden id="openShop">ตั้งขาย</button><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
-<p id="item"></p><details hidden id="smith"><summary>ร้านช่าง · ตีบวก / เพิ่มดาว / สุ่มใหม่</summary><div id="forgeTools" class="bagTools"></div></details><section id="commerce" hidden><div class="bagTools"><button id="deposit">ฝาก</button><button id="sell">ขาย</button></div><details id="vaultPanel"><summary id="vaultTitle">คลังส่วนตัว</summary><div id="vaultList" class="bagTools"></div></details><details id="shopPanel"><summary id="shopTitle">ร้านค้า NPC</summary><div id="stock" class="bagTools"></div></details><div id="receipt" role="status"></div></section><div id="bagSlots"></div></details>
-<details id="panel"><summary id="points">สเตตัส</summary><div id="attributes"></div><p id="power"></p></details>
-<div class="controls"><div id="stick" aria-label="จอยเดิน"><i></i></div><div class="actions"><button id="travel" disabled>ไปลานฝึก</button><button id="weapon">อุปกรณ์</button><button id="attack">โจมตี</button><button id="exit" class="quiet">ออก</button></div></div><p class="muted">จอย / WASD / ลูกศร • Space โจมตี • E เปิดอุปกรณ์ • ไปลานฝึกแล้วเข้าใกล้สไลม์เพื่อโจมตี</p><section class="stable"><strong>สัตว์ร่วมทาง</strong>
-<div id="team"></div><p id="petInfo"></p>
-<div id="petTools" hidden><button id="str">+ โจมตี</button><button id="vit">+ HP</button>
-<button id="pet-weapon"></button><button id="pet-armor"></button><button id="pet-charm"></button></div>
+<div id="dressing">
+<div id="gear" aria-label="ชุดที่สวมอยู่"></div>
+<div id="portrait">
+<strong id="modelName"></strong>
+<svg id="doll" role="img" aria-label="ตัวอย่างชุดที่สวมอยู่" viewBox="0 0 180 230" stroke="#28243f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" fill="#ffdbb7">
+<defs>
+<linearGradient id="hair" x2="0" y2="1"><stop stop-color="#b695ff"/><stop offset=".6" stop-color="#7952bc"/><stop offset="1" stop-color="#493875"/></linearGradient>
+<linearGradient id="leather" x2="0" y2="1"><stop stop-color="#c68657"/><stop offset="1" stop-color="#714039"/></linearGradient>
+<path id="leafWing" d="M60 151Q3 145 4 79Q20 103 55 103L43 117L56 115L46 131L62 132Z"/>
+</defs>
+<ellipse cx="90" cy="211" rx="63" ry="10" fill="#071f2b" opacity=".45" stroke="none"/>
+<g data-part="wings" fill="#7be8b8"><use href="#leafWing"/><use href="#leafWing" transform="translate(180) scale(-1 1)"/><path d="M14 99L51 139M166 99L129 139" stroke="#daffda"/></g>
+<path data-part="cape" fill="#607dba" stroke="#bceaff" d="M68 111L33 190Q92 216 147 190L112 111Z"/>
+<path class="longHair" fill="url(#hair)" d="M39 76L29 145Q44 155 56 143L54 151L138 147L146 153L139 70Z"/>
+<path d="M66 160L67 204H83L90 170L97 204H113L114 160Z"/>
+<path fill="#273445" d="M61 146H119V178H94L90 171L86 178H61Z"/>
+<path data-part="pants" fill="#537c73" d="M60 151H120L118 196H95L90 173L85 196H62Z"/>
+<path fill="#394056" d="M65 199L83 201V210H56Q54 203 65 199M115 199L97 201V210H124Q126 203 115 199"/>
+<path data-part="feet" fill="url(#leather)" d="M60 185H86L84 212H53Q50 201 62 198ZM120 185H94L96 212H127Q130 201 118 198Z"/>
+<path d="M60 119L39 155Q33 170 47 170L70 142M120 119L141 155Q147 170 133 170L110 142"/>
+<path fill="#f4f8ff" d="M68 105L45 131L60 142L64 138L61 155H119L116 138L120 142L135 131L112 105Z"/>
+<g data-part="armor" fill="url(#leather)"><path d="M60 111L90 123L120 111L117 159H63Z"/><path d="M65 129L90 143L115 129M65 150H115" stroke="#ffcd79"/><path fill="#ffd47e" d="M82 146H98V156H82Z"/></g>
+<path data-part="arms" fill="url(#leather)" d="M47 137L61 147L51 162L36 153ZM133 137L119 147L129 162L144 153Z"/>
+<circle data-part="ring" cx="138" cy="164" r="5" fill="#fff6be" stroke="#fbaf53"/>
+<g data-part="neck" stroke="#ffdc88"><path fill="none" d="M70 112Q90 150 110 112"/><path fill="#62edee" d="M90 125L96 132L90 141L84 132Z"/></g>
+<ellipse cx="90" cy="70" rx="51" ry="46"/>
+<path fill="url(#hair)" d="M41 98Q15 44 56 23Q100-3 133 32Q157 54 137 97L128 67Q106 63 96 45L100 66Q86 64 78 51Q71 69 49 74Z"/>
+<path d="M54 41Q74 23 102 29" fill="none" stroke="#d9c5ff" stroke-width="6"/>
+<g fill="#433061"><ellipse cx="67" cy="83" rx="7" ry="10"/><ellipse cx="113" cy="83" rx="7" ry="10"/></g>
+<g stroke="none" fill="white"><circle cx="65" cy="79" r="3"/><circle cx="111" cy="79" r="3"/><path stroke="#f39990" stroke-width="4" d="M54 95h9M117 95h9"/></g>
+<path d="M84 99Q90 105 96 99" fill="none"/>
+<g data-part="head"><path fill="#307f79" d="M35 53Q41 7 86 8Q134 5 145 53Q94 36 35 53Z"/><path fill="#52af99" d="M32 52Q94 26 150 52L142 62Q93 48 32 60Z"/><path fill="#ffdc80" d="M91 29L101 43L91 54L81 43Z"/></g>
+<g data-part="weapon" transform="rotate(-17 43 162)">
+<g id="blade"><path fill="#da9d5c" d="M37 151V100L43 86L49 100V151Z"/><path stroke="#ffdc96" d="M42 102V145"/><path fill="#ffc879" d="M27 145H59V153H27Z"/></g>
+<g id="twins">
+<g id="twinSteel"><path fill="#98c9dc" d="M38 149V110L43 97L48 110V149Z"/><path stroke="white" d="M42 110V144"/><path fill="#ffcd72" d="M29 145H57V153H29Z"/></g>
+<g transform="rotate(17 43 162) translate(180 0) scale(-1 1) rotate(-17 43 162)"><use href="#twinSteel"/><path stroke="#784330" stroke-width="7" d="M43 155V177"/><circle cx="43" cy="163" r="6"/></g></g>
+<g id="greatBlade"><path fill="#657c94" d="M32 145L31 90L43 66L55 90L54 145Z"/><path fill="#c9e8ef" d="M43 66L55 90L54 145H47L48 93Z"/><path stroke="#ffdb89" d="M41 98V136"/><path fill="#ffcd72" d="M23 140L43 145L63 140V151L43 155L23 151Z"/><circle fill="#237a70" cx="43" cy="149" r="5"/></g>
+<g id="willowBow" fill="none" stroke-linecap="round"><path stroke="#3c3944" stroke-width="2" d="M65 104V216"/><path stroke="#342934" stroke-width="10" d="M65 104Q68 117 55 126Q39 137 43 160Q39 185 55 194Q68 203 65 216"/><path stroke="#af653d" stroke-width="6" d="M65 104Q68 117 55 126Q39 137 43 160Q39 185 55 194Q68 203 65 216"/><path stroke="#ffcf70" stroke-width="4" d="M62 116L56 123M56 197L62 204M39 146L47 146M39 179L47 179"/><path fill="#4ab3ac" d="M43 145Q31 139 37 123Q47 130 43 145M43 179Q31 185 37 201Q47 194 43 179"/></g>
+<g id="spearBlade"><path stroke="#784330" stroke-width="6" d="M43 201V87"/><path fill="#8dd9cc" d="M43 55L51 80L43 94L35 80Z"/><path stroke="#fff" d="M43 65V84"/><path fill="#d15547" d="M43 94L23 115L38 110Z"/><path stroke="#f9c15b" stroke-width="5" d="M38 94H48"/></g>
+<g id="knife"><path fill="#a5d6e2" d="M36 149L38 128L47 113L50 148Z"/><path stroke="#fff" d="M43 129L43 145"/><path fill="#ffcd72" d="M30 145H56V153H30Z"/></g>
+<g id="wand"><path stroke="#e7b374" stroke-width="7" d="M43 166V101"/><path fill="#a1ef92" d="M43 111Q17 102 29 85L43 99Q47 79 61 81Q65 105 43 111Z"/></g>
+<path stroke="#784330" stroke-width="7" d="M43 155V177"/><circle cx="43" cy="163" r="6"/></g>
+</svg>
+<span id="outfitCount"></span>
+</div></div>
+<button id="townButton" hidden>ตลาดและคลัง</button><div id="bagSlots"></div><div class="bagTools"><button hidden id="exOpen">ฝากตลาดกลาง</button><button hidden id="openShop">ตั้งขาย</button><button hidden id="smith">ร้านช่าง</button><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
+<p id="item"></p><div id="compare" hidden></div><section id="commerce" hidden><div class="bagTools"><button id="deposit">ฝาก</button><button id="sell">ขาย</button></div><details id="vaultPanel"><summary id="vaultTitle">คลังส่วนตัว</summary><div id="vaultList" class="bagTools"></div></details><details id="shopPanel"><summary id="shopTitle">ร้านค้า NPC</summary><div id="stock" class="bagTools"></div></details><div id="receipt" role="status"></div></section></details>
+
+<div id="characterTabs"><button id="gearTab" aria-pressed="true">อุปกรณ์</button><button id="statsTab" aria-pressed="false">สถานะ</button></div>
+<section id="townHub" data-view="shopPanel">
+<div class="townBalance"><strong id="townGold"></strong><span id="townSpace"></span><button id="townBag">เลือกของ</button></div>
+<nav id="townNav" aria-label="บริการในเมือง">
+<button data-page="shopPanel"><svg viewBox="0 0 24 24"><path d="M3 10l3-7h12l3 7q-2 4-6 1-3 3-6 0-4 3-6-1M5 13v8h14v-8M10 21v-6h4v6"/></svg>ร้าน NPC</button>
+<button data-page="vaultPanel"><svg viewBox="0 0 24 24"><path d="M3 10V7q0-3 4-3h10q4 0 4 3v13H3V10h18M10 10v4h4v-4M7 4v6m10-6v6"/></svg>คลัง</button>
+<button data-page="exchange"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5H3zm3 3v6m6-6v6m6-6v6M3 20h18"/></svg>ตลาด</button>
+<button data-page="stalls"><svg viewBox="0 0 24 24"><path d="M3 4h10l8 8-9 9-9-9z"/><circle cx="8" cy="9" r="1.5"/></svg>ร้านผู้เล่น</button>
+<button data-page="tradePanel"><svg viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>แลกของ</button>
+</nav>
+<div id="townNote" role="status"></div>
+<div id="counterCard"><span id="counterItem"></span><div id="counterButtons"></div></div>
+<label id="townFilter"><input id="townSearch" type="search" placeholder="ค้นหาชื่อไอเทม" aria-label="ค้นหาในร้านหรือคลัง" maxlength="60"></label>
+<p id="noResults" hidden>ไม่พบไอเทมที่ค้นหา</p>
+<p id="moveHint" hidden>ย้ายของให้เสร็จก่อนใช้ร้านค้าหรือคลัง</p>
+</section>
+<section id="workshop">
+<div class="forgeHead"><span id="forgeIcon"></span><div><strong id="forgeName"></strong><div id="forgeLevel"></div></div><b id="forgeGold"></b></div>
+<div id="forgeTabs"><button id="upgrade">ตีบวก</button><button id="star">เพิ่มดาว</button><button id="reroll">สุ่มใหม่</button></div>
+<div id="forgePreview"></div>
+<div id="forgeTools"></div><div id="forgeStatus" role="status"></div>
+</section>
+<section id="panel" hidden>
+<div id="attrBar"><strong id="points"></strong><button id="undoStats">ล้างที่เลือก</button></div>
+<div id="attributes"></div>
+<div id="compareStats"><div class="statLine"><span>ค่าต่อสู้</span><span>พื้นฐาน</span><span>อุปกรณ์</span><span>รวม</span><span>หลังเพิ่ม</span></div><div id="totals"></div></div>
+<p id="power"></p><div id="confirmRow"><span id="statNote" role="status"></span><button id="applyStats" disabled>ยืนยัน</button></div>
+</section>
+<section class="stable" id="pets">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="petEyes" stroke="none">
+<ellipse cx="35" cy="55" rx="5" ry="7" fill="#15243b"/><ellipse cx="65" cy="55" rx="5" ry="7" fill="#15243b"/>
+<g fill="white"><circle cx="36" cy="52" r="2"/><circle cx="66" cy="52" r="2"/></g>
+<path d="M24 64h8m36 0h8" stroke="#f69c91" stroke-width="4"/>
+</g>
+<g id="snout"><use href="#petEyes"/><path fill="#293148" d="M45 63Q50 60 55 63L50 67Z"/><path fill="none" d="M43 69Q47 73 50 67Q53 73 57 69"/></g>
+<g id="wolf"><path fill="#95b6d9" d="M17 42L16 10L39 26L53 17L51 26L63 25L84 10L83 42L94 62L84 63L89 71L50 90L11 71L16 63L6 62Z"/>
+<path fill="#43597c" d="M22 23L34 32L23 37ZM78 23L66 32L77 37Z"/>
+<path fill="#eff9ff" stroke="none" d="M11 67L25 61Q28 29 50 54Q72 29 75 61L89 67L50 87Z"/><use href="#snout"/></g>
+<g id="fox"><path fill="#f59c49" d="M18 45Q8 21 13 6L40 28L58 28L87 6Q92 21 82 45L94 66L50 88L6 66Z"/>
+<path fill="#79383b" d="M19 18L23 38L34 32ZM81 18L77 38L66 32Z"/>
+<path fill="#fff3d6" stroke="none" d="M10 65Q36 54 50 65Q64 54 90 65L50 85Z"/><use href="#snout"/></g>
+<g id="horse"><path fill="#643d44" d="M22 50Q9 75 17 85L35 76L68 79L85 88L79 39Z"/>
+<path fill="#cc8356" d="M25 32Q10 14 21 6L38 24H62L79 6Q90 14 75 32Q91 49 72 79Q50 99 28 79Q9 49 25 32Z"/>
+<path fill="#623b42" d="M24 36Q46 0 76 31L65 30Q62 42 42 46L48 35L27 45Z"/>
+<ellipse cx="50" cy="75" rx="23" ry="14" fill="#ffdbb6"/><path d="M41 72v2M59 72v2M47 81h6"/><use href="#petEyes"/></g>
+<g id="dragon"><path fill="#ffda76" d="M29 35L19 6L45 26L55 26L81 6L71 35Z"/>
+<path fill="#65d4b1" d="M22 40L5 32L15 55L6 63L22 70Q50 99 78 70L94 63L85 55L95 32L78 40Q51 3 22 40Z"/>
+<path fill="#ffffb4" d="M42 32L50 19L58 32L50 42Z"/><ellipse cx="50" cy="70" rx="23" ry="13" fill="#dbffd3"/><path d="M44 67h1M55 67h1M45 75Q50 79 55 75"/><use href="#petEyes"/></g>
+<g id="shell"><path fill="#f8edcf" d="M18 61C18 38 35 9 50 9S82 38 82 61C82 99 18 99 18 61Z"/><path fill="#6acaaa" d="M19 59L32 66L45 52L60 66L78 53Q91 87 50 90Q18 89 19 59Z"/><path stroke="white" stroke-width="6" d="M34 40L40 29"/><circle fill="#efaf57" cx="57" cy="37" r="6"/></g>
+</defs></svg>
+<div class="petTabs"><button id="companions" aria-pressed="true">ทีมสัตว์</button><button id="nursery" aria-pressed="false">ห้องฟักไข่</button></div>
+<div id="rosterPane">
+<div id="team"></div>
+<p id="petInfo"></p>
+<div id="petTools" hidden>
+<div class="petProfile"><svg class="animal" viewBox="0 0 100 100" aria-hidden="true"><use id="face"/></svg>
+<div><strong id="animalName"></strong><div id="gift"></div>
+<div class="petBar" id="petHP"></div><div class="petBar" id="petXP"></div></div></div>
+<div class="petStats"><span id="petAtk"></span><span id="petDef"></span><span id="petSpeed"></span></div>
+<div class="train"><b id="petPoints"></b><button id="str">โจมตี +1</button><button id="vit">HP +5</button></div>
+<div id="petGear"><button id="pet-weapon"></button><button id="pet-armor"></button><button id="pet-charm"></button></div>
+<div id="petItems"></div></div>
 <label>ให้สัตว์เก็บของ <select id="petFilter"><option value="0">ปิด</option><option value="1">ทุกระดับ</option><option value="2">พิเศษขึ้นไป</option><option value="3">หายากขึ้นไป</option><option value="4">มหากาพย์ขึ้นไป</option><option value="5">ตำนาน</option></select></label>
-<p class="muted">หากเปิดเก็บอัตโนมัติของผู้เล่น ระบบจะเก็บทุกระดับ</p>
-<strong>ห้องฟักไข่</strong><p id="hunt"></p><span id="hatch"></span> <button hidden id="claim">รับสัตว์</button></section></section><footer>FEED DAYS · Engineering prototype · ค่าทดสอบยังไม่ใช่กฎสมดุลจริง</footer></main><script type="module" src="/game.js"></script></body></html>
+<p class="muted">หากเปิดเก็บอัตโนมัติของผู้เล่น ระบบจะเก็บทุกระดับ</p></div>
+<div id="eggPane" hidden>
+<div class="nest"><svg class="animal" viewBox="0 0 100 100" aria-hidden="true"><use id="eggArt" href="#shell"/></svg>
+<strong id="hatch"></strong><progress id="eggTime" aria-label="เวลาฟักที่ผ่านไป" hidden></progress><button hidden id="claim">รับสัตว์</button></div>
+<div id="eggItems"></div><p id="hunt"></p></div></section>
+</div></section><footer>FEED DAYS · Engineering prototype · ค่าทดสอบยังไม่ใช่กฎสมดุลจริง</footer></main><script type="module" src="./game.js"></script></body></html>

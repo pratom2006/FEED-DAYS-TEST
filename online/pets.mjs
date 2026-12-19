@@ -55,7 +55,7 @@ export function petAction(p,cmd,now,save,random){
    case 'incubate':
      if(bag.job)return 'มีไข่กำลังฟักอยู่';
      if(!item?.egg||item.id!==cmd.id)return;
-     bag.job={id:item.id,name:item.egg,ready:now+item.minutes*60000};
+     bag.job={id:item.id,name:item.egg,duration:item.minutes*60,ready:now+item.minutes*60000};
      bag.slots[cmd.from]=null;
      message='เริ่มฟัก '+item.name;
      break;
@@ -91,7 +91,7 @@ export function petAction(p,cmd,now,save,random){
    }
    default:return;
  }
- try{save({...p,bag,team})}catch{return 'บันทึกไม่ได้ ลองอีกครั้ง'}
+ try{save({...p,bag,team,operation:cmd.type})}catch{return 'บันทึกไม่ได้ ลองอีกครั้ง'}
  p.bag=bag;p.team=team;p.bagVersion++;
  p.active=team.find(c=>c.id===p.active?.id)??null;
  return message;

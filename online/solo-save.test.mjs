@@ -1,0 +1,165 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSolo,slotKey} from '../play/solo.js';
+import {receiver} from './public/wire.js';
+
+const legacy='feed_days_realm_v01';
+const archived='{"accounts":{"classic":{"heroes":[{"level":25}]}}}';
+function memory(raw=null){
+ const data=new Map([[legacy,archived]]);
+ if(raw!==null)data.set(slotKey,raw);
+ return {
+  data,read:[],written:[],
+  getItem(k){this.read.push(k);return data.get(k)??null},
+  setItem(k,v){this.written.push(k);data.set(k,String(v))}
+ };
+}
+function untouched(store){
+ assert.equal(store.data.get(legacy),archived);
+ assert.ok(store.read.every(k=>k===slotKey));
+ assert.ok(store.written.every(k=>k===slotKey));
+}
+function play(store){
+ const warnings=[],solo=createSolo(store,s=>warnings.push(s)),start=Date.now();
+ const wire=receiver();
+ let seq=0;
+ function sync(cmd={},ms=0){
+  const packet=solo.sync('?frame='+wire.ack,{token:solo.token,seq:++seq,...cmd},start+ms);
+  return wire.read(packet);
+ }
+ function equip(item,ms=0){
+  const state=sync({},ms);
+  const from=state.bag.slots.findIndex(x=>x?.weapon===item);
+  assert.ok(from>=0);
+  return sync({inventory:{type:'equip',from,id:state.bag.slots[from].id,version:state.bagVersion}},ms);
+ }
+ return {solo,sync,equip,warnings,tick:ms=>solo.tick(start+ms)};
+}
+
+test('solo creates an isolated hero and resumes the same gear, pets and combat progress',()=>{
+ const store=memory(),a=play(store);
+ assert.notEqual(slotKey,legacy);
+ assert.equal(store.written.length,1);
+ const first=a.sync(),initial=JSON.parse(store.data.get(slotKey)).hero;
+ assert.equal(first.self,initial.id);
+ assert.equal(first.bag.equipped.weapon.weapon,'sword');
+ assert.equal(first.world.map,'meadow');
+ assert.equal(initial.bag.slots.length,80);
+ assert.equal(initial.team.length,3);
+ assert.equal(first.skills.bar.length,8);
+ const bow=a.equip('bow').bag.equipped.weapon;
+ assert.equal(bow.weapon,'bow');
+ let after;
+ for(let i=0;i<4;i++){
+  const ms=100+i*850;
+  const firing=a.sync({target:1,attack:true,pet:undefined},ms);
+  assert.ok(firing.players[0].shot);
+  a.tick(ms+350);
+  after=a.sync({},ms+350);
+ }
+ assert.ok(after.progress.xp>first.progress.xp);
+ assert.ok(after.progress.gold>first.progress.gold);
+ assert.ok(after.progress.hp<first.progress.hp);
+ const persisted=store.data.get(slotKey);
+ assert.ok(!persisted.includes(a.solo.token));
+ assert.deepEqual(a.warnings,[]);
+ a.solo.close();
+ assert.throws(()=>a.sync(),/401/);
+ const b=play(store),resumed=b.sync();
+ assert.notEqual(b.solo.token,a.solo.token);
+ assert.equal(resumed.self,first.self);
+ assert.equal(resumed.bag.equipped.weapon.id,bow.id);
+ assert.deepEqual(resumed.progress,after.progress);
+ assert.deepEqual(resumed.team,after.team);
+ assert.deepEqual(resumed.skills,after.skills);
+ assert.equal(store.data.get(slotKey),persisted);
+ assert.deepEqual(b.warnings,[]);
+ untouched(store);b.solo.close();
+});
+
+test('storage read and quota failures leave a playable temporary character without overwriting the last save',()=>{
+ for(const blocked of [null,{getItem(){throw Error('Storage denied')}}]){
+  const a=play(blocked);
+  assert.equal(a.warnings.length,1);
+  assert.equal(a.equip('bow').players[0].weapon,'bow');
+  assert.equal(a.solo.label,'เซฟชั่วคราว');
+  a.solo.close();
+ }
+ const store=memory(),a=play(store),before=store.data.get(slotKey);
+ const write=store.setItem;
+ store.setItem=()=>{throw Error('Quota exceeded')};
+ assert.equal(a.equip('bow').players[0].weapon,'bow');
+ assert.equal(a.warnings.length,1);
+ store.setItem=write;
+ a.equip('staff');
+ assert.equal(store.data.get(slotKey),before);
+ const b=play(store);
+ assert.equal(b.sync().players[0].weapon,'sword');
+ untouched(store);a.solo.close();b.solo.close();
+});
+
+test('malformed, incomplete and unsupported solo saves are preserved byte for byte',()=>{
+ const seed=memory();
+ play(seed).solo.close();
+ const saved=JSON.parse(seed.data.get(slotKey));
+ const future=JSON.stringify({...saved,schema:2});
+ const brokenBook=structuredClone(saved),brokenTeam=structuredClone(saved);
+ brokenBook.hero.info.book.known=null;
+ brokenTeam.hero.team[0]=null;
+ saved.hero.bag.slots.pop();
+ for(const raw of ['{','null','{}',future,JSON.stringify(saved),JSON.stringify(brokenBook),JSON.stringify(brokenTeam)]){
+  const store=memory(raw),a=play(store);
+  assert.equal(a.warnings.length,1);
+  assert.equal(a.equip('bow').players[0].weapon,'bow');
+  a.solo.close();
+  assert.equal(store.data.get(slotKey),raw);
+  assert.deepEqual(store.written,[]);
+  untouched(store);
+ }
+});
+
+test('a stale tab switches to temporary play when a different tab has saved',()=>{
+ const store=memory(),a=play(store),b=play(store);
+ assert.equal(a.sync().self,b.sync().self);
+ const first=a.equip('bow');
+ const raw=store.data.get(slotKey);
+ assert.equal(b.equip('staff').players[0].weapon,'staff');
+ assert.equal(b.solo.label,'เซฟชั่วคราว');
+ assert.equal(b.warnings.length,1);
+ b.equip('spear');
+ assert.equal(store.data.get(slotKey),raw);
+ assert.deepEqual(a.warnings,[]);
+ const c=play(store);
+ assert.equal(c.sync().bag.equipped.weapon.id,first.bag.equipped.weapon.id);
+ untouched(store);a.solo.close();b.solo.close();c.solo.close();
+});
+
+test('valid shop inventory, vault, skill cooldown and pet changes survive validation on resume',()=>{
+ const store=memory(),a=play(store);
+ const first=a.sync({travel:'town'});
+ const bought=a.sync({inventory:{type:'buy',sku:'potion',price:10,version:first.bagVersion}},50);
+ assert.equal(bought.progress.gold,first.progress.gold-10);
+ const from=bought.bag.slots.findIndex(x=>x?.heal);
+ assert.ok(from>=0);
+ const id=bought.bag.slots[from].id;
+ const deposited=a.sync({inventory:{type:'deposit',from,id,version:bought.bagVersion}},100);
+ assert.equal(deposited.bag.vault[0].id,id);
+ a.sync({travel:'meadow'},150);
+ const pet=first.team[0].id;
+ a.sync({pet,skill:{type:'cast',key:'spark',slot:0},target:1},200);
+ a.tick(250);
+ const after=a.sync({},300);
+ assert.ok(after.team[0].hp<first.team[0].hp);
+ assert.equal(after.progress.mp,first.progress.mp-6);
+ assert.ok(after.skills.known.find(s=>s.key==='spark').wait>0);
+ const saved=store.data.get(slotKey);
+ a.solo.close();
+ const b=play(store),loaded=b.sync();
+ assert.deepEqual(b.warnings,[]);
+ assert.equal(loaded.progress.mp,after.progress.mp);
+ assert.equal(loaded.progress.gold,bought.progress.gold);
+ assert.equal(loaded.team[0].hp,after.team[0].hp);
+ assert.equal(loaded.bag.vault[0].id,id);
+ assert.equal(store.data.get(slotKey),saved);
+ untouched(store);b.solo.close();
+});

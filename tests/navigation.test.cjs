@@ -13,7 +13,7 @@ const q = context.window.FEED_DAYS_QA;
 const spawn = {x:1024,y:1800};
 test('legacy scripts parse; active game has no retired sprite loader', () => {
   for (const p of files) new vm.Script(read(p), {filename:p});
-  const html = read('index.html');
+  const html = read('classic.html');
   assert.ok(!html.includes('starter-art.js'));
   assert.ok(html.includes('function drawPlayer()'));
 });
@@ -35,3 +35,25 @@ for (const [name,goal] of [['north',{x:1024,y:165}],['south',{x:1024,y:1880}],['
     route.forEach((p,i)=>assert.ok(q.visible(i?route[i-1]:spawn,p)));
   });
 }
+
+test('launcher keeps the three routes under the Pages project path', () => {
+  const home = read('index.html');
+  const base = new URL('https://example.test/FEED-DAYS-TEST/');
+  for (const [name,marker] of [['play/', './start.js'], ['classic.html','id="login"'], ['online/public/fitting.html','id="stage"']]) {
+    assert.ok(home.includes('href="./' + name + '"'), name);
+    assert.equal(new URL('./' + name, base).pathname, base.pathname + name);
+    assert.ok(read(name.endsWith('/') ? name + 'index.html' : name).includes(marker), marker);
+  }
+  assert.equal(JSON.parse(read('manifest.webmanifest')).start_url, './');
+});
+test('Classic retains its save key and its combined scripts still parse in document order', () => {
+  const page = read('classic.html');
+  assert.ok(page.includes('feed_days_realm_v01'));
+  const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  const source = scripts.map(([,attrs,inline]) => {
+    const url = attrs.match(/\bsrc=["']([^"']+)/i)?.[1];
+    return url ? read(url.split('?')[0]) : inline;
+  });
+  assert.ok(source.length >= 42);
+  new vm.Script(source.join('\n;\n'));
+});

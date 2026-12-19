@@ -1,0 +1,312 @@
+{
+  "host": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "logical": 9,
+    "ramMiB": 9967.23,
+    "node": "v24.24.0"
+  },
+  "baseline": [
+    {
+      "bossDefeated": true,
+      "areas": 32,
+      "rewardBatchesIncludingWarmup": 146,
+      "map": "meadow",
+      "playersEntered": 100,
+      "monstersSeen": 37,
+      "mode": "sync",
+      "n": 100,
+      "seconds": 30.08,
+      "cycles": 36146,
+      "failed": 0,
+      "errors": {},
+      "attacks": 24766,
+      "minHz": 11.97,
+      "p50": 1.2,
+      "p95": 9.8,
+      "p99": 28.44,
+      "bytesPerCycle": 1349.75,
+      "outboundMbps": 12.98,
+      "server": {
+        "corePct": 56.54,
+        "peakMiB": 176.67,
+        "loopP99ms": 19.56
+      },
+      "clients": {
+        "corePct": 44.73,
+        "peakMiB": 209.58
+      },
+      "healthy": true,
+      "pass": true
+    },
+    {
+      "bossDefeated": true,
+      "areas": 31,
+      "rewardBatchesIncludingWarmup": 146,
+      "map": "meadow",
+      "playersEntered": 100,
+      "monstersSeen": 37,
+      "mode": "sync",
+      "n": 100,
+      "seconds": 30.08,
+      "cycles": 36575,
+      "failed": 0,
+      "errors": {},
+      "attacks": 24676,
+      "minHz": 12.13,
+      "p50": 0.83,
+      "p95": 4.51,
+      "p99": 12.44,
+      "bytesPerCycle": 1327.66,
+      "outboundMbps": 12.91,
+      "server": {
+        "corePct": 31.02,
+        "peakMiB": 152.14,
+        "loopP99ms": 13.62
+      },
+      "clients": {
+        "corePct": 30.6,
+        "peakMiB": 214.05
+      },
+      "healthy": true,
+      "pass": true
+    }
+  ],
+  "current": [
+    {
+      "economy": {
+        "heroes": 100,
+        "records": 187,
+        "items": 41,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 28
+      },
+      "bossDefeated": true,
+      "areas": 36,
+      "rewardBatchesIncludingWarmup": 146,
+      "map": "meadow",
+      "playersEntered": 100,
+      "monstersSeen": 37,
+      "mode": "sync",
+      "n": 100,
+      "seconds": 30.08,
+      "cycles": 36227,
+      "failed": 0,
+      "errors": {},
+      "attacks": 24497,
+      "minHz": 12,
+      "p50": 0.83,
+      "p95": 6.02,
+      "p99": 17.74,
+      "bytesPerCycle": 1089.7,
+      "outboundMbps": 10.5,
+      "server": {
+        "corePct": 29.46,
+        "peakMiB": 130.52,
+        "loopP99ms": 14.79
+      },
+      "clients": {
+        "corePct": 33.9,
+        "peakMiB": 216.04
+      },
+      "healthy": true,
+      "pass": true
+    },
+    {
+      "economy": {
+        "heroes": 100,
+        "records": 181,
+        "items": 37,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 22
+      },
+      "bossDefeated": true,
+      "areas": 34,
+      "rewardBatchesIncludingWarmup": 145,
+      "map": "meadow",
+      "playersEntered": 100,
+      "monstersSeen": 37,
+      "mode": "sync",
+      "n": 100,
+      "seconds": 30.07,
+      "cycles": 36348,
+      "failed": 0,
+      "errors": {},
+      "attacks": 24730,
+      "minHz": 12.04,
+      "p50": 1.01,
+      "p95": 6.38,
+      "p99": 16.17,
+      "bytesPerCycle": 1096.13,
+      "outboundMbps": 10.6,
+      "server": {
+        "corePct": 39.19,
+        "peakMiB": 126.3,
+        "loopP99ms": 14.96
+      },
+      "clients": {
+        "corePct": 35.16,
+        "peakMiB": 213.48
+      },
+      "healthy": true,
+      "pass": true
+    }
+  ],
+  "extended": [
+    {
+      "economy": {
+        "heroes": 100,
+        "records": 816,
+        "items": 233,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 4
+      },
+      "bossDefeated": true,
+      "areas": 211,
+      "rewardBatchesIncludingWarmup": 587,
+      "map": "meadow",
+      "playersEntered": 100,
+      "monstersSeen": 37,
+      "mode": "sync",
+      "n": 100,
+      "seconds": 120.08,
+      "cycles": 145598,
+      "failed": 0,
+      "errors": {},
+      "attacks": 110993,
+      "minHz": 12.1,
+      "p50": 0.78,
+      "p95": 5.66,
+      "p99": 19.67,
+      "bytesPerCycle": 1113.21,
+      "outboundMbps": 10.8,
+      "server": {
+        "corePct": 28.72,
+        "peakMiB": 181.79,
+        "loopP99ms": 15.38
+      },
+      "clients": {
+        "corePct": 25.06,
+        "peakMiB": 219.57
+      },
+      "healthy": true,
+      "pass": true
+    }
+  ],
+  "screen_before": {
+    "1024-town": {
+      "frames": 0,
+      "sync": 23,
+      "writes": 92,
+      "ids": {
+        "smith.hidden": 23,
+        "moveHint.hidden": 23,
+        "tracking.hidden": 23,
+        "bossPanel.hidden": 23
+      }
+    },
+    "1024-meadow": {
+      "frames": 24,
+      "sync": 24,
+      "writes": 256,
+      "ids": {
+        "smith.hidden": 24,
+        "townButton.hidden": 24,
+        "townMenu.hidden": 24,
+        "commerce.hidden": 24,
+        "meadow.hidden": 24,
+        "bossInfo.null": 16,
+        "bossHealth.max": 24,
+        "bossHealth.value": 24,
+        "nearest.disabled": 24,
+        "openShop.hidden": 24,
+        "exOpen.hidden": 24
+      }
+    },
+    "1024-hidden": {
+      "frames": 0,
+      "sync": 0,
+      "writes": 0,
+      "ids": {}
+    },
+    "844-town": {
+      "frames": 0,
+      "sync": 24,
+      "writes": 96,
+      "ids": {
+        "smith.hidden": 24,
+        "moveHint.hidden": 24,
+        "tracking.hidden": 24,
+        "bossPanel.hidden": 24
+      }
+    },
+    "844-meadow": {
+      "frames": 24,
+      "sync": 24,
+      "writes": 264,
+      "ids": {
+        "smith.hidden": 24,
+        "townButton.hidden": 24,
+        "townMenu.hidden": 24,
+        "commerce.hidden": 24,
+        "meadow.hidden": 24,
+        "bossInfo.null": 24,
+        "bossHealth.max": 24,
+        "bossHealth.value": 24,
+        "nearest.disabled": 24,
+        "openShop.hidden": 24,
+        "exOpen.hidden": 24
+      }
+    },
+    "844-hidden": {
+      "frames": 0,
+      "sync": 0,
+      "writes": 0,
+      "ids": {}
+    }
+  },
+  "screen_after": {
+    "1024-town": {
+      "frames": 0,
+      "sync": 23,
+      "writes": 0,
+      "ids": {}
+    },
+    "1024-meadow": {
+      "frames": 24,
+      "sync": 24,
+      "writes": 16,
+      "ids": {
+        "bossInfo.null": 16
+      }
+    },
+    "1024-hidden": {
+      "frames": 0,
+      "sync": 0,
+      "writes": 0,
+      "ids": {}
+    },
+    "844-town": {
+      "frames": 0,
+      "sync": 23,
+      "writes": 0,
+      "ids": {}
+    },
+    "844-meadow": {
+      "frames": 24,
+      "sync": 24,
+      "writes": 23,
+      "ids": {
+        "bossInfo.null": 23
+      }
+    },
+    "844-hidden": {
+      "frames": 0,
+      "sync": 0,
+      "writes": 0,
+      "ids": {}
+    }
+  }
+}

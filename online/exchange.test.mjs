@@ -1,3 +1,4 @@
+import {recent} from './ledger.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -35,7 +36,7 @@ async function setup(t){
  return {enter,restart,path};
 }
 test('offline seller across restarts, competing buyers, resale and exactly one payout',async t=>{
- const {enter,restart}=await setup(t);
+ const {enter,restart,path}=await setup(t);
  const a=enter(0);a.list();
  assert.equal(a.read().bag.slots[0],null);
  restart();
@@ -63,6 +64,11 @@ test('offline seller across restarts, competing buyers, resale and exactly one p
  const {offers,total,...rest}=next.read().bag.slots[14];
  assert.deepEqual(rest,gear);
  assert.equal(next.read().exchange.mine.length,0);
+ const records=recent(path).economy.filter(x=>x.listing===id).reverse();
+ assert.deepEqual(records.map(x=>x.action),['exchange.list','exchange.buy','exchange.claim']);
+ assert.deepEqual(records.map(x=>x.balance-x.prior),[0,-40,40]);
+ assert.equal(records[0].hero,records[2].hero);
+ assert.notEqual(records[0].hero,records[1].hero);
 });
 test('filter by name and tier, sort ascending, paginate, limit and skip unchanged queries',async t=>{
  const {enter}=await setup(t);

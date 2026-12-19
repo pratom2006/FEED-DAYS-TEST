@@ -39,7 +39,7 @@ export function exchange(db,write){
     if(p.map!=='town')return 'กลับเมืองเพื่อใช้ตลาดกลาง';
     if(cmd.version!==p.bagVersion)return 'กระเป๋าเปลี่ยนแล้ว กรุณาตรวจอีกครั้ง';
     const slots=p.bag.slots.slice();
-    let gold=p.info.gold,message;
+    let gold=p.info.gold,message,listingId=cmd.type==='list'?randomUUID():cmd.id;
     function change(){
       if(cmd.type==='list'){
         const item=Number.isInteger(cmd.from)&&cmd.from>=0?slots[cmd.from]:null;
@@ -47,7 +47,7 @@ export function exchange(db,write){
           return 'ฝากขายชิ้นนี้ไม่ได้';
         if(!Number.isSafeInteger(cmd.price)||cmd.price<1)return 'ราคาต้องเป็นจำนวนเต็มบวก';
         if(mine.all(p.id).length>=capacity)return 'ช่องฝากขายเต็ม ลองรับเงินหรือถอนสินค้า';
-        insert.run(randomUUID(),p.id,item.id,JSON.stringify(item),item.name,item.tier,cmd.price);
+        insert.run(listingId,p.id,item.id,JSON.stringify(item),item.name,item.tier,cmd.price);
         slots[cmd.from]=null;
         message='ฝากขาย '+item.name+' แล้ว';
         return;
@@ -81,7 +81,7 @@ export function exchange(db,write){
       const error=change();
       if(error){db.exec('ROLLBACK');return error}
       const info={...p.info,gold},bag={...p.bag,slots};
-      write({...p,info,bag});
+      write({...p,info,bag,operation:'exchange.'+cmd.type,listingId});
       db.exec('COMMIT');
       p.bag=bag;p.info=info;p.bagVersion++;
       revision=randomUUID();

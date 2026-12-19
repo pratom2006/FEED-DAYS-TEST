@@ -1,3 +1,6 @@
+import {creatureRenderer} from './public/reactions.js';
+import {heroRenderer} from './public/hero.js';
+import {derived} from './public/stats.js';
 import {receiver} from './public/wire.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,9 +22,9 @@ function client(base,inspect){
   const document={getElementById:id=>els[id],createElement:element,
     querySelector:element,addEventListener(){}};
   const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,
-    requestAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
-  context.receiver=receiver;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*wire[.]js';/,''),
+    requestAnimationFrame(){return 1},cancelAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
+  context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions)[.]js';/gm,''),
     context);
   inspect?.(context);
   return els;
@@ -316,6 +319,8 @@ test('two HTTP clients move a crystal through direct trade, a stall and the offl
   await waitFor(()=>b.receive.textContent?.includes('ผลึกน้ำค้าง'));
   b.tradeGold.value='35';b.offerGold.onclick();
   await waitFor(()=>a.receive.textContent.includes('35 Gold'));
+  assert.equal(a.tradeBalance.textContent,'หลังแลกจะมี 35 Gold');
+  assert.equal(b.tradeBalance.textContent,'หลังแลกจะมี 25 Gold');
   a.approveTrade.onclick();
   await waitFor(()=>b.receive.textContent.includes('ยืนยันแล้ว'));
   b.approveTrade.onclick();
@@ -403,4 +408,139 @@ test('two HTTP clients whisper, accept friendship, form a party and see a friend
  b.exit.onclick();
  await waitFor(()=>a.friendsTitle.textContent==='เพื่อนออนไลน์ 0/1');
  assert.match(a.partyTools.children[0].textContent,/1\/5/);
+});
+
+test('gear comparison uses upgraded totals and handles an empty slot',()=>{
+  client('',ctx=>{
+    const item={atk:2,def:0,total:{atk:7,def:2}};
+    assert.deepEqual([...ctx.gearDifference(item,null)],[7,2]);
+    assert.deepEqual([...ctx.gearDifference(item,{total:{atk:8,def:1}})],[-1,1]);
+    assert.deepEqual([...ctx.gearDifference(item,item)],[0,0]);
+  });
+});
+test('portrait covers every equipment slot and seven weapon types',()=>{
+  const html=readFileSync('public/index.html','utf8');
+  const slots=[...html.matchAll(/data-part="([^"]+)"/g)].map(m=>m[1]);
+  client('',ctx=>assert.deepEqual(slots.sort(),vm.runInNewContext('Object.keys(parts).sort().join(",")',ctx).split(',')));
+  assert.match(html,/id="wand"/);
+  assert.match(html,/id="blade"/);
+  assert.match(html,/id="knife"/);
+  assert.match(html,/id="twins"/);
+  assert.match(html,/id="greatBlade"/);
+  assert.match(html,/id="spearBlade"/);
+  assert.match(html,/id="willowBow"/);
+});
+
+test('pet window switches tabs and incubates the selected bag egg directly',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fd-pet-ui-')),path=join(dir,'ui.sqlite');
+ const db=storage(path);
+ await db.auth({login:'nesttest',password:'demo-only'},true);
+ db.create('nesttest',{slot:0,gender:'หญิง',name:'Nest'});
+ const hero=db.load('nesttest',0);
+ hero.bag.slots[79]={id:'wolf',name:'ไข่หมาป่า',egg:'หมาป่า',minutes:10,icon:'🥚',tier:1};
+ db.save(hero);db.close();
+ const server=createServer(path);
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let context;
+ const c=client('http://127.0.0.1:'+server.address().port,ctx=>context=ctx);
+ t.after(async()=>{c.exit.onclick();await new Promise(r=>server.close(r));rmSync(dir,{recursive:true})});
+ c.login.value='nesttest';c.pass.value='demo-only';
+ await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+ await c.grid.children[0].onclick();
+ await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+ c.nursery.onclick();assert.ok(c.rosterPane.hidden);assert.equal(c.eggPane.hidden,false);
+ context.petItems(null,null);
+ assert.match(c.eggItems.children[0].textContent,/ไข่หมาป่า/);
+ c.eggItems.children[0].onclick();
+ await waitFor(()=>c.hatch.textContent.includes('หมาป่า'));
+ assert.equal(c.claim.hidden,true);assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
+ c.companions.onclick();assert.ok(c.eggPane.hidden);
+});
+
+test('workshop tabs filter quotes and reject obsolete selections after travel',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c);
+ const run=s=>vm.runInNewContext(s,ctx);
+ const item={id:'s',name:'ดาบไม้',slot:'weapon',tier:1,plus:7,total:{atk:11,def:2},
+   affixes:[{stat:'atk',value:1},{stat:'def',value:2}],
+   offers:{upgrade:{gold:80,chance:50},reroll:{gold:30,lockCost:30,chance:100},star:{gold:15,chance:100}}};
+ ctx.data={world:{map:'town'},progress:{gold:40},bagVersion:1,drops:[],bag:{slots:[item,{...item,id:'other'}]}};
+ run('snapshot=data;inventory(data)');
+ ui.bagSlots.children[0].onclick();
+ const visible=()=>ui.forgeTools.children.filter(b=>b.onclick&&!b.hidden);
+ assert.ok(visible()[0].disabled);
+ ui.reroll.onclick();
+ assert.deepEqual(visible().map(b=>b.disabled),[false,true,true]);
+ ui.star.onclick();
+ const btn=visible()[0];
+ assert.match(btn.textContent,/ช่อง 2/);
+ ctx.window.confirm=()=>true;
+ run("data.world.map='field'");
+ btn.onclick();
+ assert.equal(run('order'),null);
+});
+
+test('town filter finds matching stock and clears on tab switch',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c);
+ const run=s=>vm.runInNewContext(s,ctx);
+ ui.stock.children=[{textContent:'ดาบไม้'},{textContent:'ยาฟื้น HP'}];
+ ui.townSearch.value=' hp ';
+ run('filterGoods()');
+ assert.ok(ui.stock.children[0].hidden);
+ assert.equal(ui.stock.children[1].hidden,false);
+ ui.townSearch.value='xxx';run('filterGoods()');
+ assert.equal(ui.noResults.hidden,false);
+ ui.townHub.dataset={};
+ run("townPage('vaultPanel',false)");
+ assert.equal(ui.townSearch.value,'');
+ assert.equal(ui.shopPanel.open,false);
+ assert.equal(ui.vaultPanel.open,true);
+ assert.equal(ui.noResults.hidden,true);
+});
+
+test('town selection cannot reuse a previous item price or sell after leaving town',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c);
+ const run=s=>vm.runInNewContext(s,ctx);
+ const item={id:'a',name:'ยา',heal:25,tier:1};
+ ctx.state={world:{map:'town'},progress:{gold:20},bagVersion:0,drops:[],
+   bag:{slots:[item,null]},shop:{stock:[],prices:[3,null],capacity:80}};
+ run('snapshot=state;inventory(state)');
+ ui.bagSlots.children[0].onclick();
+ run('selectedGoods(bag.slots[0],3,20)');
+ ui.exPrice.value=ui.askPrice.value='99';
+ run("selectedGoods({id:'b',name:'ยา',heal:25,tier:1},3,20)");
+ assert.equal(ui.exPrice.value,'');
+ assert.equal(ui.askPrice.value,'');
+ run("snapshot.world.map='field'");
+ ctx.window.confirm=()=>assert.fail('unexpected confirmation');
+ ui.sell.onclick();
+ assert.equal(run('order'),null);
+});
+
+test('drafts stay with their original chat, stale parties never fall back to public chat',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const run=s=>vm.runInNewContext(s,ctx);
+ run("token='local';socialData={friends:[],party:{id:'first'}}");
+ ui.chatText.value='map draft';
+ ui.partyChat.onclick();
+ assert.equal(ui.chatText.value,'');
+ ui.chatText.value='team draft';
+ run("switchChat({id:'friend',name:'Bob'})");
+ assert.equal(ui.chatText.value,'');
+ ui.chatText.value='private draft';
+ ui.mapChat.onclick();
+ assert.equal(ui.chatText.value,'map draft');
+ ui.partyChat.onclick();
+ assert.equal(ui.chatText.value,'team draft');
+ run("socialData.party={id:'second'};targetChat(recipient)");
+ assert.ok(ui.chatSend.disabled);
+ ui.chatSend.onclick();
+ assert.equal(run('socialOrder'),null);
+ ui.partyChat.onclick();
+ assert.equal(ui.chatText.value,'');
+ run("switchChat({id:'friend',name:'Bob'})");
+ assert.equal(ui.chatText.value,'private draft');
 });

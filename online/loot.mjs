@@ -4,6 +4,7 @@ import {scroll,study} from './skills.mjs';
 import {forge,offers} from './forge.mjs';
 import {rollGear,gearStats} from './gear.mjs';
 import {randomUUID} from 'node:crypto';
+import {meadowMap} from './meadow.mjs';
 import {derived} from './progress.mjs';
 
 export const limits = Object.freeze({slots:80, range:75, ownerMs:60000, lifeMs:180000, chance:0.4});
@@ -14,7 +15,7 @@ const items = [
 ];
 export const emptyBag=()=>({slots:Array(limits.slots).fill(null),auto:false,equipped:{}});
 const valid=i=>Number.isInteger(i)&&i>=0&&i<limits.slots;
-const allowed=(p,d,now)=>p.map==='field' && now<d.expire &&
+const allowed=(p,d,now)=>p.map===d.map && now<d.expire &&
   (d.owner===p.id||now>=d.unlock) && Math.hypot(p.x-d.x,p.y-d.y)<=limits.range;
 
 export function createLoot(save,random=Math.random,market){
@@ -26,7 +27,7 @@ export function createLoot(save,random=Math.random,market){
     const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
     const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
     const item={...template,id};
-    ground.set(id,{item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
+    ground.set(id,{map:p.map,item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
       owner:p.id,unlock:now+limits.ownerMs,expire:now+limits.lifeMs});
     return item.name;
   }
@@ -35,8 +36,14 @@ export function createLoot(save,random=Math.random,market){
   }
   function view(p,now,version){
     const drops=[];
-    if(p.map==='field')for(const d of ground.values()){
-      if(now>=d.expire)continue;
+    // Keep a margin wider than pickup range, including at clamped camera edges.
+    const wild=p.map==='meadow';
+    const left=wild?Math.max(0,Math.min(meadowMap.width-960,p.x-480)):0;
+    const top=wild?Math.max(0,Math.min(meadowMap.height-640,p.y-320)):0;
+    const pad=Math.max(128,limits.range);
+    if(p.map!=='town')for(const d of ground.values()){
+      if(d.map!==p.map||now>=d.expire)continue;
+      if(wild&&(d.x<left-pad||d.x>left+960+pad||d.y<top-pad||d.y>top+640+pad))continue;
       drops.push({id:d.item.id,name:d.item.name,icon:d.item.icon,x:d.x,y:d.y,
         locked:p.id!==d.owner&&now<d.unlock,near:allowed(p,d,now)});
     }
@@ -60,7 +67,7 @@ export function createLoot(save,random=Math.random,market){
     const slots=p.bag.slots.slice();
     const equipped={...p.bag.equipped};
     if(cmd.type==='take'){
-      if(p.map!=='field')return;
+      if(p.map==='town')return;
       let full=false;
       for(const [id,d] of ground){
         if(cmd.id!==undefined&&id!==cmd.id)continue;
@@ -129,7 +136,7 @@ export function createLoot(save,random=Math.random,market){
     const bag={...p.bag,slots,auto,equipped};
     if(vault)bag.vault=vault;
     if(market&&!market.unchanged(p,bag))return 'ถอนสินค้าจากร้านก่อนใช้ของชิ้นนี้';
-    try{save({...p,info,bag})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
+    try{save({...p,info,bag,operation:cmd.type==='forge'?'forge.'+cmd.mode:cmd.type})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
     p.info=info;p.bag=bag;p.bagVersion++;
     for(const id of taken)ground.delete(id);
     return message;

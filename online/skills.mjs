@@ -51,16 +51,21 @@ export function bind(info,{slot,key}){
 function spec(key,record){
   const [name,category,mp,ms,range,base,weapon]=catalog[key];
   const n=record.level-1;
-  return {key,name,category,mp,range,weapon,level:record.level,xp:record.xp,goal:goal(record.level),
+  return {key,name,category,mp,range,weapon,radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
     cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+Math.floor(4*Math.log2(1+n))};
 }
-export function skillView(info,now){
+function potency(skill,info,attr){
+  return skill.power+(skill.category==='กายภาพ'?Math.floor(attr.power/2):info.stats.INT);
+}
+export function skillView(info,now,attr=combat({info,bag:{}})){
   if(!info.book)return {bar:Array(8).fill(null),known:[]};
-  return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>
-    ({...spec(key,r),wait:Math.max(0,Math.ceil((r.ready-now)/100)/10)}))};
+  return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>{
+    const skill=spec(key,r);
+    return {...skill,amount:potency(skill,info,attr),wait:Math.max(0,Math.ceil((r.ready-now)/100)/10)};
+  })};
 }
 export function cast(p,monster,cmd,now){
-  const {book,stats}=p.info;
+  const {book}=p.info;
   const key=book?.bar[cmd.slot];
   if(!valid(cmd.slot)||!key||cmd.key!==key)return {error:'ตรวจสอบช่องสกิล'};
   const record=book.known[key],s=spec(key,record);
@@ -68,20 +73,21 @@ export function cast(p,monster,cmd,now){
   if(s.weapon&&s.weapon!==p.bag.equipped?.weapon?.weapon)return {error:s.weapon==='staff'?'ต้องถือไม้เท้า':'ต้องถือดาบ'};
   if(p.info.mp<s.mp)return {error:'MP ไม่พอ · กลับเมืองเพื่อพัก'};
   const attr=combat(p);
-  let amount;
+  let amount,power;
   if(s.category==='รักษา'){
-    amount=Math.min(attr.maxHP-p.info.hp,s.power+stats.INT);
+    amount=Math.min(attr.maxHP-p.info.hp,potency(s,p.info,attr));
     if(amount<=0)return {error:'HP เต็มแล้ว'};
     p.info.hp+=amount;
   }else{
-    if(p.map!=='field'||!monster.hp)return {error:'ไม่มีเป้าหมาย'};
+    if(!['field','meadow'].includes(p.map)||!monster?.hp)return {error:'ไม่มีเป้าหมาย'};
     if(Math.hypot(p.x-monster.x,p.y-monster.y)>s.range)return {error:'เข้าใกล้เป้าหมายอีกนิด'};
-    amount=Math.min(monster.hp,s.power+(s.category==='เวท'?stats.INT:Math.floor(attr.power/2)));
+    power=potency(s,p.info,attr);
+    amount=Math.min(monster.hp,power);
     monster.hp-=amount;
     p.swingUntil=now+300;
   }
   p.info.mp-=s.mp;
   record.ready=now+s.cooldown;
   advance(record,1);
-  return {kill:s.category!=='รักษา'&&!monster.hp,message:s.name+' · '+(s.category==='รักษา'?'+':'−')+amount+' HP'+(record.level>s.level?' · สกิล Lv.'+record.level:'')};
+  return {amount,power,radius:s.radius,kill:s.category!=='รักษา'&&!monster.hp,message:s.name+' · '+(s.category==='รักษา'?'+':'−')+amount+' HP'+(record.level>s.level?' · สกิล Lv.'+record.level:'')};
 }

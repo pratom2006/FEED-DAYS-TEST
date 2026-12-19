@@ -1,3 +1,4 @@
+import {ledger} from './ledger.mjs';
 import {contacts} from './social.mjs';
 import {exchange} from './exchange.mjs';
 import {attributes} from './pets.mjs';
@@ -21,9 +22,12 @@ export function selectPet(p,id,now){
   p.active=pet;
   return true;
 }
+export function canFight(p,m,now){
+  return !!p.active && m.hp>0 && now-p.inputAt<=450 && !(now<p.nextHit) &&
+     Math.hypot(m.x-p.x,m.y-p.y)<=95;
+}
 export function fight(p,m,now){
-  if(!p.active || !m.hp || now-p.inputAt>450 || now<p.nextHit ||
-     Math.hypot(m.x-p.x,m.y-p.y)>95)return false;
+  if(!canFight(p,m,now))return false;
   const a=attributes(p.active);
   p.nextHit=now+a.interval;
   m.hp=Math.max(0,m.hp-a.attack);
@@ -50,24 +54,36 @@ export function storage(path){
     db.exec('ALTER TABLE heroes ADD COLUMN bag TEXT');
   }
   const save=sql('UPDATE heroes SET team=?,progress=?,bag=? WHERE id=?');
-  function write(p){
-    const result=save.run(JSON.stringify(p.team),JSON.stringify(p.info),JSON.stringify(p.bag),p.id);
-    if(result.changes!==1)throw Error('Missing hero');
-    return result;
+  const log=ledger(db);
+  function write(p,tx=randomUUID()){
+    const own=!db.isTransaction;
+    if(own)db.exec('BEGIN IMMEDIATE');
+    try{
+      const bag=JSON.stringify(p.bag);
+      log.record(p,tx,bag);
+      const result=save.run(JSON.stringify(p.team),JSON.stringify(p.info),bag,p.id);
+      if(result.changes!==1)throw Error('Missing hero');
+      if(own)db.exec('COMMIT');
+      return result;
+    }catch(error){
+      if(own&&db.isTransaction)db.exec('ROLLBACK');
+      throw error;
+    }
   }
   function saveGroup(...members){
     if(new Set(members.map(p=>p.id)).size!==members.length)throw Error('Duplicate hero');
     db.exec('BEGIN IMMEDIATE');
     try{
-      for(const hero of members)write(hero);
+      const tx=randomUUID();
+      for(const hero of members)write(hero,tx);
       db.exec('COMMIT');
     }catch(error){
-      db.exec('ROLLBACK');
+      if(db.isTransaction)db.exec('ROLLBACK');
       throw error;
     }
   }
   return {
-    contacts:contacts(db),saveGroup,
+    contacts:contacts(db),saveGroup,flag:log.flag,
     async auth({login,password},register){
       if(typeof login!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(login)||
         typeof password!=='string'||password.length<8||password.length>128)return null;

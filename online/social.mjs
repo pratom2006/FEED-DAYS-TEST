@@ -1,3 +1,4 @@
+import {derived} from './public/stats.js';
 import {randomUUID} from 'node:crypto';
 
 export function contacts(db){
@@ -63,13 +64,20 @@ export function community(notice,store){
     const s=p.s,group=groups.get(p.id),q=online.get(cmd.peer);
     if(q)check(q,now);
     const available=q&&q!==p&&!q.s.away;
-    if(cmd.type==='map'||cmd.type==='whisper'){
+    if(cmd.type==='map'||cmd.type==='whisper'||cmd.type==='party'){
       if(typeof cmd.text!=='string')return;
       const text=cmd.text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,' ').trim();
       if(!text||text.length>160)return 'ส่งได้ 1–160 ตัวอักษร';
       if(now<s.nextChat)return 'กรุณาเว้นระยะส่งข้อความ';
       const message={from:label(p),text,at:now};
-      if(cmd.type==='whisper'){
+      if(cmd.type==='party'){
+        if(!group||cmd.group!==group.id)return 'ปาร์ตี้เปลี่ยนแล้ว · เลือกช่องแชตใหม่';
+        message.party=group.id;
+        for(const id of group.ids){
+          const member=online.get(id);
+          if(member&&!member.s.away&&now-member.lastSeen<=idle)deliver(member,message);
+        }
+      }else if(cmd.type==='whisper'){
         if(!available)return 'ผู้รับออฟไลน์';
         message.to=label(q);deliver(p,message);deliver(q,message);
       }else{
@@ -84,7 +92,7 @@ export function community(notice,store){
       touch(p);touch(q);return 'ลบเพื่อนแล้ว';
     }
     if(cmd.type==='create'&&!group){
-      groups.set(p.id,{leader:p.id,ids:[p.id]});s.invite=null;touch(p);return 'สร้างปาร์ตี้แล้ว';
+      groups.set(p.id,{id:randomUUID(),leader:p.id,ids:[p.id]});s.invite=null;touch(p);return 'สร้างปาร์ตี้แล้ว';
     }
     if(cmd.type==='leave'){leaveGroup(p);return}
     if(cmd.type==='join'||cmd.type==='decline'){
@@ -127,12 +135,20 @@ export function community(notice,store){
     return structuredClone({rev:s.rev,chat:s.chat,requests:[...s.requests.values()],
       friends:[...s.friends.values()].map(x=>({...x,online:online.get(x.id)?.s.away===false})),
       invite:s.invite?{from:s.invite.from,key:s.invite.key}:null,
-      party:g?{leader:g.leader,members:g.ids.map(id=>label(online.get(id))),limit}:null});
+      party:g?{id:g.id,leader:g.leader,members:g.ids.map(id=>label(online.get(id))),limit}:null});
   }
   function recipients(p,monster,now){
     const ids=groups.get(p.id)?.ids??[];
     return [p,...ids.map(id=>online.get(id)).filter(q=>q!==p&&q.map===p.map&&q.info.hp>0&&
       now-q.lastSeen<=idle&&Math.hypot(q.x-monster.x,q.y-monster.y)<=250)];
   }
-  return {join,leave,check,action,view,recipients};
+  function vitals(p){
+    const group=groups.get(p.id);
+    if(!group)return null;
+    return group.ids.map(id=>{
+      const q=online.get(id);
+      return {id,hp:q.info.hp,maxHP:derived(q.info).maxHP,level:q.info.level,map:q.map};
+    });
+  }
+  return {join,leave,check,action,view,recipients,vitals};
 }

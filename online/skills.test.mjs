@@ -1,3 +1,4 @@
+import {combat} from './gear.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh} from './progress.mjs';
@@ -98,4 +99,21 @@ test('moving, resting and restarting server preserve cooldown per character',asy
  w.input(a.token,{seq:5,skill},now+3000);
  assert.equal(w.state(a.token).monster.hp,44);
  assert.equal(w.state(a.token).skills.known[0].xp,2);
+});
+
+test('skill cards match actual casts across all nine skills, including equipment bonuses',()=>{
+ for(let i=0;i<9;i++){
+  const key=scroll(()=>(i+.1)/9).skill;
+  const info=learn(key);
+  info.stats.INT=9;info.hp=1;info.book.known[key].level=3;
+  const p={info,bag:emptyBag(),map:'field',x:0,y:0};
+  p.bag.equipped.weapon={weapon:key==='star'?'staff':'sword',atk:13,def:0};
+  const attr=combat(p);
+  const card=skillView(info,1,attr).known[0];
+  const before=info.mp;
+  const hit=cast(p,{hp:500,x:0,y:0},{slot:0,key},1);
+  assert.equal(hit.amount,card.amount,key);
+  assert.equal(before-info.mp,card.mp);
+  assert.equal(info.book.known[key].ready,card.cooldown+1);
+ }
 });

@@ -1,0 +1,356 @@
+import {creatureRenderer} from './public/reactions.js';
+import {heroRenderer} from './public/hero.js';
+import {derived} from './public/stats.js';
+import {fresh} from './progress.mjs';
+import {receiver} from './public/wire.js';
+import {createWorld} from './server.mjs';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// Exercise the actual game script with deterministic refresh timestamps.
+// Count canvas calls only. This is not a GPU or energy measurement.
+function screen(saved,root='public'){
+ const queue=new Map(),listeners={},timers=new Map(),nodes={},layers=[];
+ let id=0,clock=0;
+ const stats={draw:0,tiles:0,requests:0,monsters:0};
+ function node(){
+   const ctx={globalAlpha:1,save(){},restore(){},fillRect(x,y,w,h){if(w===40&&h===40)stats.tiles++},
+    rotate(){},scale(){},closePath(){},quadraticCurveTo(){},ellipse(){},beginPath(){},fill(){},moveTo(){},lineTo(){},stroke(){},drawImage(){},translate(){},
+    strokeText(){},fillText(t){if(t==='สไลม์ทดสอบ')stats.monsters++}};
+   return {width:960,height:640,children:[],style:{},getContext:()=>ctx,
+     append(el){this.children.push(el)},appendChild(el){this.append(el);return el},
+     replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v}};
+ }
+ for(const [,key] of readFileSync(root+'/index.html','utf8').matchAll(/id="([^"]+)"/g))nodes[key]=node();
+ // Count frames on the world canvas only. Sprite layers have their own transforms.
+ const world=nodes.map.getContext();
+ world.save=()=>{if(!depth++)stats.draw++};
+ world.restore=()=>{assert.ok(depth>0);depth--};
+ let depth=0;
+ nodes.stick.firstElementChild=node();
+ const document={hidden:false,getElementById:id=>nodes[id],querySelector:node,
+   createElement(tag){const el=node();if(tag==='canvas')layers.push(el);return el},
+   addEventListener(k,v){listeners[k]=v}};
+ const localStorage={getItem(){if(saved===false)throw Error();return saved},
+   setItem(k,v){if(saved===false)throw Error();saved=v}};
+ const w=createWorld(),a=w.join('A',{id:'A',info:{...fresh(),gold:40}});
+ const ctx=vm.createContext({creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+   requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
+   setTimeout(fn){timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
+   async fetch(path,options){
+    stats.requests++;
+    const cmd=JSON.parse(options.body);
+    w.input(a.token,cmd);
+    const q=new URL(path,'http://localhost').searchParams;
+    const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
+    return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
+   }});
+ const run=src=>vm.runInContext(src,ctx);
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions)[.]js';/gm,''));
+ function step(n,hz=60){
+   for(let i=0;i<n;i++){
+     assert.ok(queue.size<=1);
+     const work=[...queue.values()];queue.clear();
+     for(const fn of work)fn(clock);
+     clock+=1000/hz;
+   }
+ }
+ function hide(value){document.hidden=value;listeners.visibilitychange()}
+ const start=()=>run("token='test';poll(++epoch)");
+ const poll=async()=>{assert.equal(timers.size,1);const fn=[...timers.values()][0];timers.clear();await fn()};
+ return {listeners,nodes,stats,queue,timers,layers,step,run,start,poll,hide,saved:()=>saved};
+}
+for(const hz of [60,120])for(const fps of [30,45,60]){
+ test('target '+fps+' FPS at '+hz+' Hz, one field cache and no idle loop',async()=>{
+   const h=screen();
+   assert.equal(h.queue.size,0);
+   await h.start();
+   h.step(2*hz,hz);
+   assert.equal(h.stats.draw,1);
+   assert.equal(h.queue.size,0);
+   await h.poll();h.step(hz,hz);
+   assert.equal(h.stats.draw,1);
+   h.nodes.fps.value=String(fps);h.nodes.fps.onchange();
+   assert.equal(h.saved(),String(fps));
+   h.run("keys.add('d')");await h.poll();
+   h.step(10*hz,hz);
+   assert.equal(h.stats.draw,1+10*fps);
+   assert.equal(h.stats.monsters,h.stats.draw);
+   assert.equal(h.stats.tiles,384);
+   h.run('reset()');await h.poll();h.step(hz,hz);
+   assert.equal(h.queue.size,0);
+   h.nodes.travel.onclick();await h.poll();h.step(hz,hz);
+   assert.equal(h.nodes.area.textContent,'เมือง');
+   assert.equal(h.layers[0].width,0);
+   const before=h.stats.draw;
+   h.run('town.onload()');h.step(hz,hz);
+   assert.equal(h.stats.draw,before+1);
+ });
+}
+test('hidden and resumed during sync, no duplicate timer or stuck input',async()=>{
+ const h=screen('45');
+ assert.equal(h.nodes.fps.value,'45');
+ await h.start();h.step(10);
+ h.run("keys.add('w')");const work=h.poll();
+ h.hide(true);h.hide(false);h.hide(false);
+ await work;assert.equal(h.stats.requests,2);
+ assert.equal(h.timers.size,1);
+ h.hide(true);
+ const before=h.stats.draw;
+ h.step(600);
+ assert.equal(h.stats.draw,before);
+ assert.equal(h.timers.size+h.queue.size,0);
+ assert.equal(h.run('keys.size'),0);
+ assert.equal(h.layers[0].width,0);
+ h.hide(false);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.stats.requests,3);h.step(60);
+ assert.equal(h.timers.size,1);
+ assert.equal(h.queue.size,0);
+ h.run('exit(false)');
+ assert.equal(h.timers.size+h.queue.size,0);
+ assert.equal(h.run('snapshot===null && actors.length===0 && field===null'),true);
+});
+test('invalid or blocked storage falls back to 30 and selection still works',()=>{
+ for(const v of [false,'144',null]){
+   const h=screen(v);
+   assert.equal(h.nodes.fps.value,'30');
+   h.nodes.fps.value='60';h.nodes.fps.onchange();
+   assert.equal(h.run('fps'),60);
+ }
+});
+test('30 simulated minutes of animation keep one field layer and one frame callback',async()=>{
+ const h=screen('30');
+ h.run("keys.add('d')");
+ await h.start();
+ h.step(60*60*30);
+ assert.equal(h.stats.draw,54000);
+ assert.equal(h.layers.length,1);
+ assert.equal(h.queue.size,1);
+ assert.equal(h.timers.size,1);
+ h.run('exit(false)');
+ assert.equal(h.layers[0].height,0);
+ assert.equal(h.timers.size+h.queue.size,0);
+});
+test('many background transitions release the old canvas and resume one poll',async()=>{
+ const h=screen();
+ await h.start();
+ for(let i=0;i<50;i++){
+   h.step(10);h.hide(true);
+   assert.equal(h.layers.at(-1).width,0);
+   h.hide(false);await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(h.queue.size,1);assert.equal(h.timers.size,1);
+ }
+ assert.equal(h.stats.requests,51);
+});
+
+for(const after of [false,true])test('reconnect after lost '+(after?'response':'request')+' purchases exactly once',async()=>{
+ const h=screen();
+ await h.start();
+ h.nodes.travel.onclick();await h.poll();
+ h.run(`
+   globalThis.sent=[];
+   globalThis.real=fetch;
+   fetch=async (url,opts)=>{
+     sent.push(JSON.parse(opts.body));
+     if(sent.length===1){
+       if(${after})await real(url,opts);
+       throw Error('lost');
+     }
+     return real(url,opts);
+   };
+   keys.add('d');attack=true;
+   enqueue({type:'buy',sku:'potion',price:10});
+ `);
+ await h.poll();
+ assert.equal(h.nodes.game.inert,true);
+ assert.equal(h.nodes.reconnect.hidden,false);
+ await h.poll();
+ assert.equal(h.nodes.game.inert,false);
+ assert.equal(h.run('sent[0].seq===sent[1].seq'),true);
+ assert.equal(h.run('sent[1].x===undefined && !sent[1].attack'),true);
+ assert.equal(h.run('bag.slots.filter(Boolean).length'),1);
+ assert.equal(h.run('snapshot.progress.gold'),30);
+ assert.equal(h.timers.size,1);
+});
+test('expired retry sends a newer sequence, then expired session clears the game',async()=>{
+ const h=screen();await h.start();
+ h.run("globalThis.real=fetch;fetch=async()=>{throw Error('lost')};allocation='STR'");
+ await h.poll();
+ h.run("retry.until=0;fetch=(url,opts)=>{globalThis.cmd=JSON.parse(opts.body);return real(url,opts)}");
+ await h.poll();
+ assert.equal(h.run("cmd.seq===2&&!cmd.spend"),true);
+ h.run('fetch=async()=>({ok:false,status:401})');
+ await h.poll();
+ assert.equal(h.nodes.game.hidden,true);
+ assert.equal(h.timers.size,0);
+ assert.match(h.nodes.error.textContent,/เข้าสู่ระบบใหม่/);
+});
+
+test('hung sync aborts, backs off, and exiting during recovery clears pending work',async()=>{
+ const h=screen();
+ await h.start();
+ h.run("fetch=(url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('timeout'))))");
+ const hung=h.poll();
+ assert.equal(h.timers.size,1);
+ const timeout=[...h.timers.values()][0];timeout();
+ await hung;
+ assert.equal(h.run('retryDelay()'),250);
+ h.run("fetch=async()=>{throw Error('offline')}");
+ for(const delay of [500,1000,2000,4000,5000,5000]){
+   await h.poll();
+   assert.equal(h.run('retryDelay()'),delay);
+ }
+ h.nodes.leaveOffline.onclick();
+ assert.equal(h.timers.size,0);
+ assert.equal(h.run('retry===null && token===null'),true);
+});
+
+test('meadow cache, scaled tap after camera scroll, release and return to town',async()=>{
+ const h=screen();await h.start();h.step(10);
+ h.nodes.meadow.onclick();await h.poll();h.step(10);
+ assert.equal(h.nodes.area.textContent,'ทุ่งแสงจันทร์');
+ assert.equal(h.layers[0].width,0);
+ h.nodes.map.getBoundingClientRect=()=>({left:10,top:20,width:480,height:320});
+ h.run('snapshot.players[0].x=690;invalidate()');h.step(10);
+ h.nodes.map.onclick({clientX:10+(750-210)/2,clientY:20+235/2});
+ assert.equal(h.run('aim'),4);
+ await h.poll();h.step(10);
+ assert.match(h.nodes.focusName.textContent,/กระต่ายจันทร์/);
+ h.nodes.nearest.onclick();await h.poll();assert.equal(h.run('snapshot.target'),null);
+ h.nodes.travel.onclick();await h.poll();h.step(10);
+ assert.equal(h.nodes.tracking.hidden,true);assert.equal(h.layers.at(-1).width,0);
+});
+
+test('boss HP and combat numbers update once per event and stop redrawing after fading',async()=>{
+ const h=screen('60');
+ await h.start();h.nodes.meadow.onclick();await h.poll();h.step(3);
+ assert.equal(h.nodes.bossPanel.hidden,false);
+ assert.equal(h.nodes.bossHealth.value,600);
+ assert.match(h.nodes.bossName.textContent,/กวางจันทรา/);
+ h.nodes.attack.onclick();await h.poll();h.step(2);
+ assert.equal(h.run('floating.length'),2);
+ await h.poll();assert.equal(h.run('floating.length'),2);
+ h.run("receiveEffects({...snapshot,fx:[[3,0,310,235,8,'crit',0],[4,0,310,235,20,'skill',155]]})");
+ h.step(5);assert.equal(h.run('floating.length'),4);
+ h.step(60);assert.equal(h.run('floating.length'),0);assert.equal(h.queue.size,0);
+ h.run('receiveEffects(snapshot)');
+ assert.equal(h.run('floating.length'),0);
+ h.nodes.travel.onclick();await h.poll();h.step(4);
+ assert.equal(h.nodes.bossPanel.hidden,true);
+});
+
+function controls(){
+ const h=screen(),{map,stick}=h.nodes;
+ map.getBoundingClientRect=()=>({left:10,top:20,width:480,height:320});
+ stick.getBoundingClientRect=()=>({left:0,top:0,width:100,height:100});
+ h.run('globalThis.sent=[];globalThis.real=fetch;fetch=(path,o)=>{sent.push(JSON.parse(o.body));return real(path,o)}');
+ return h;
+}
+const touch=(pointerId,clientX=84,clientY=50,type='pointerdown')=>({pointerId,clientX,clientY,type,button:0});
+test('two fingers hold walk and attack, releasing each independently with no synthetic repeat',async()=>{
+ const h=controls();await h.start();
+ const {stick,attack}=h.nodes;
+ stick.onpointerdown(touch(1));attack.onpointerdown(touch(2));
+ await h.poll();await h.poll();
+ assert.ok(h.run('sent.slice(-2).every(c=>c.attack&&c.x===1)'));
+ stick.onpointerup(touch(2));assert.equal(h.run('pointer'),1);
+ stick.onpointerup(touch(1));await h.poll();
+ assert.ok(h.run('!sent.at(-1).x&&sent.at(-1).attack'));
+ attack.onpointerup(touch(2,0,0,'pointerup'));attack.onclick({detail:1});await h.poll();
+ assert.ok(h.run('!sent.at(-1).attack'));
+});
+test('brief tap before sync sends one attack, cancellation and blur release both controls',async()=>{
+ const h=controls();await h.start();const {stick,attack}=h.nodes;
+ attack.onpointerdown(touch(2));attack.onpointerup(touch(2,0,0,'pointerup'));
+ await h.poll();await h.poll();
+ assert.ok(h.run('sent.at(-2).attack&&!sent.at(-1).attack'));
+ for(const event of ['blur','orientationchange','pagehide']){
+   stick.onpointerdown(touch(5));attack.onpointerdown(touch(6));h.listeners[event]();
+   assert.ok(h.run('held===null&&pointer===null&&!attack&&!stick.x'));
+ }
+ stick.onpointerdown(touch(7));attack.onpointerdown(touch(8));
+ attack.onpointercancel(touch(8));stick.onlostpointercapture(touch(7));
+ await h.poll();assert.ok(h.run('!sent.at(-1).attack&&!sent.at(-1).x'));
+ stick.onpointerdown(touch(7));attack.onpointerdown(touch(8));h.hide(true);
+ assert.ok(h.run('held===null&&pointer===null&&!attack&&!stick.x'));
+});
+test('scaled ground tap, drag threshold, manual cancellation and map-aware target selection',async()=>{
+ const h=controls();await h.start();h.step(3);
+ const {map,stick}=h.nodes;
+ map.onpointerdown(touch(1,310,220));map.onpointerup(touch(1,310,220));
+ await h.poll();assert.ok(h.run("go.x===600&&go.y===388&&snapshot.walking===go.id"));
+ stick.onpointerdown(touch(2));assert.equal(h.run('go'),null);stick.onpointerup(touch(2));
+ map.onpointerdown(touch(3,40,40));map.onpointermove(touch(3,100,50));map.onpointerup(touch(3,40,40));
+ assert.equal(h.run('go'),null);
+ h.nodes.meadow.onclick();await h.poll();h.step(3);
+ map.onclick({clientX:165,clientY:137.5});assert.equal(h.run('aim'),1);assert.equal(h.run('go'),null);
+ await h.poll();map.onclick({clientX:260,clientY:220});await h.poll();
+ assert.equal(h.run('snapshot.target'),1);assert.equal(h.run('go.x'),500);
+ h.listeners.keydown({key:'d',preventDefault(){}});assert.equal(h.run('go'),null);
+});
+test('skill pointer remains independent of joystick and held normal attack',async()=>{
+ const h=controls();await h.start();
+ h.run("snapshot.skills.bar[0]='spark'");
+ const b=h.nodes.hotbar.children[0];
+ b.getBoundingClientRect=()=>({left:0,top:0,right:100,bottom:100});
+ h.nodes.stick.onpointerdown(touch(1));h.nodes.attack.onpointerdown(touch(2));
+ b.onpointerdown(touch(3));b.onpointerup(touch(3));await h.poll();
+ assert.ok(h.run("sent.at(-1).skill.key==='spark'&&sent.at(-1).x===1&&sent.at(-1).attack"));
+ await h.poll();assert.ok(h.run("!sent.at(-1).skill&&sent.at(-1).x===1&&sent.at(-1).attack"));
+});
+
+test('the game canvas shows a released arrow and goes idle after impact',async()=>{
+ const h=screen();
+ await h.start();h.step(1);
+ h.run(`
+   const release={...snapshot.players[0],weapon:'bow',attacking:true,shot:[71,0,425,310,147,1,0]};
+   const tips=[];
+   g.rotate=g.closePath=()=>{};
+   g.translate=(x,y)=>{if(x>425&&x<=570)tips.push([x,y])};
+   snapshot.players=[release];refreshScene(snapshot,{base:0});
+ `);
+ h.step(12);
+ assert.ok(h.run('tips.length>=3 && tips.every(([x,y])=>Number.isFinite(x+y))'));
+ const before=h.run('tips.length');
+ h.run(`snapshot.players=[{...release,attacking:false,shot:undefined}];refreshScene(snapshot,{base:0})`);
+ h.step(20);
+ assert.equal(h.run('tips.length'),before);
+ assert.equal(h.queue.size,0);
+});
+
+test('weapon effect preference updates without changing FPS or starting another sync',async()=>{
+ const h=screen('45');await h.start();h.step(3);
+ assert.equal(h.nodes.effectsMode.value,'auto');
+ const requests=h.stats.requests;
+ for(const value of ['light','off','auto','full']){
+  h.nodes.effectsMode.value=value;h.nodes.effectsMode.onchange();h.step(4);
+  assert.equal(h.run('effectsMode'),value);assert.equal(h.saved(),value);
+  assert.equal(h.run('fps'),45);assert.equal(h.stats.requests,requests);assert.equal(h.queue.size,0);
+ }
+ assert.equal(screen('light').nodes.effectsMode.value,'light');
+ const disabled=screen(false);
+ disabled.nodes.effectsMode.value='off';disabled.nodes.effectsMode.onchange();
+ assert.equal(disabled.run('effectsMode'),'off');
+});
+
+test('confirmed fall animates after herd removal and goes idle without a targeting ghost',async()=>{
+ const h=screen('60');await h.start();h.step(5);
+ h.run(`
+  snapshot={...snapshot,monster:{...snapshot.monster,hp:0},reactions:[[1,0,4,570,330,0,1,1,160]]};
+  refreshScene(snapshot,{base:0});
+ `);
+ const before=h.stats.monsters;
+ h.step(45);
+ assert.ok(h.run('creatures.active()&&!actors.includes(snapshot.monster)'));
+ assert.equal(h.run('creatures.compose(actors).filter(x=>x.fall).length'),1);
+ assert.equal(h.stats.monsters,before);
+ h.step(23);assert.equal(h.queue.size,0);assert.ok(!h.run('creatures.active()'));
+ h.run('refreshScene(snapshot,{base:0})');h.step(3);
+ assert.equal(h.queue.size,0);
+ h.run(`snapshot={...snapshot,monster:{...snapshot.monster,hp:60},reactions:[]};
+  refreshScene(snapshot,{base:0})`);
+ h.step(2);
+ assert.equal(h.stats.monsters,before+1);assert.equal(h.queue.size,0);
+});

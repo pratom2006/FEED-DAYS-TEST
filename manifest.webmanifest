@@ -1,15 +1,12 @@
 {
-  "name": "FEED DAYS — Fantasy Realm",
+  "name": "FEED DAYS",
   "short_name": "FEED DAYS",
-  "description": "2D top-down MMORPG browser prototype",
+  "description": "ทุ่งแสงจันทร์และ Fantasy Realm เวอร์ชันเล่นคนเดียว",
   "lang": "th",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "fullscreen",
-    "standalone"
-  ],
-  "background_color": "#0b1421",
-  "theme_color": "#111c2b"
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#f7f6ed",
+  "theme_color": "#f7f6ed"
 }

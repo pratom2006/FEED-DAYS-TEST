@@ -91,3 +91,18 @@ test('full field crowd stays visible while changed positions occupy under 20% of
   assert.equal(client.read(frame).players.length,100);
   assert.ok(JSON.stringify(frame).length<JSON.stringify(full).length*.2);
 });
+
+test('party HP is independently delta encoded and cleared when party dissolves',()=>{
+ const w=createWorld(),a=w.join('A'),send=sender(),client=receiver();
+ const state=w.state(a.token);
+ state.partyVitals=[{id:a.id,hp:93,maxHP:100,level:1,map:'field'}];
+ const frame=()=>send(state,String(client.ack));
+ assert.equal(client.read(frame()).partyVitals[0].hp,93);
+ const same=frame();
+ assert.equal(Object.hasOwn(same.set,'partyVitals'),false);
+ client.read(same);
+ state.partyVitals=[{...state.partyVitals[0],hp:44}];
+ assert.equal(client.read(frame()).partyVitals[0].hp,44);
+ state.partyVitals=null;
+ assert.equal(client.read(frame()).partyVitals,null);
+});

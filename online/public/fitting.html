@@ -1,0 +1,211 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FEED DAYS • ห้องลองชุด 4.0</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5eb;color:#203d38;margin:0;font:16px system-ui,sans-serif}
+main{max-width:960px;padding:22px 16px;margin:auto}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin-bottom:20px}b{font:900 21px Georgia;letter-spacing:2px}small,footer{color:#57746c;font-size:13px}
+section{display:grid;grid-template-columns:1.3fr 1fr;background:#fffefa;border:1px solid #dedfd0;border-radius:24px;overflow:hidden}
+article{padding:22px 24px}h1{font-size:23px;margin:0 0 12px}h2{font-size:14px;margin:14px 0 6px}
+aside{display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;padding:14px;background:radial-gradient(ellipse at 48% 40%,#f5ffde,#b7dfc9 66%,#93c3b5)}
+#stage{width:100%;max-height:375px;object-fit:contain;display:block}
+button{font:inherit;font-size:15px;cursor:pointer;border:1px solid #d6e1d9;border-radius:12px;background:#f6f8f2;color:inherit;min-height:43px;padding:6px 8px;flex:1;touch-action:manipulation}
+button[aria-pressed=true]{background:#20584b;color:white;border-color:#20584b}
+button:active{transform:scale(.96)}.rack{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.rack button[aria-pressed=true]{background:#dbf1dd;border-color:#75ad91;color:#134e3a}
+#dirs{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;width:100%;max-width:396px}#dirs button{font-size:20px;padding:2px}
+#playback{width:100%;max-width:396px;margin-top:9px}#phase{min-width:80px;text-align:center;font-size:14px}
+footer{margin-top:15px;flex-wrap:wrap}
+@media(max-width:720px){section{grid-template-columns:1fr}main{padding:12px 8px}article{padding:15px}#stage{height:215px}header{margin:0 4px 10px}aside{padding:9px}h1{font-size:20px}button{min-height:40px}#dirs button{min-width:0}}
+#weapon{display:grid;grid-template-columns:repeat(3,1fr)}@media(max-width:420px){#weapon{grid-template-columns:1fr 1fr}}
+@media(min-width:421px){#weapon button:last-child{grid-column:span 2}}
+#phase{min-width:105px}
+@media(max-width:380px){#phase{min-width:95px}#playback button{padding:5px 3px}}
+footer a{color:#20584b;font-size:15px;padding:8px 0}
+@media(min-width:721px) and (max-height:800px){main{padding:12px 16px}header{margin-bottom:10px}article{padding:14px 20px}footer{margin-top:6px}h2{margin-top:9px}button{min-height:42px}}
+#quality[hidden]{display:none}#quality{width:100%;max-width:396px;margin-top:12px;gap:6px}
+#quality span{font-size:14px;margin-right:4px}
+#quality button{font-size:14px}
+#playback button{min-width:0}
+#dirs button,#quality button,#playback button{background:#ffffffb8;border:1px solid #609f8b59}
+#dirs button[aria-pressed=true],#quality button[aria-pressed=true]{background:#20584b;color:white}
+@media(max-width:720px){#quality{margin-top:7px}#playback{margin-top:6px}#playback button{font-size:14px}}
+#stage{max-height:330px}
+#prey{width:100%;max-width:396px}
+#foes{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:2px 0 6px}
+#foes button{padding:1px;min-width:0;background:#ffffffa8;border:1px solid #44947460}
+#foes button[aria-pressed=true]{background:#fff8d7;border-color:#226752;box-shadow:inset 0 0 0 1px #226752}
+#foes canvas{width:100%;max-width:50px;vertical-align:middle}
+#preyName{font-size:15px;text-align:center;line-height:1.5;font-weight:650}
+#result{gap:6px;margin-bottom:12px}
+#result button{font-size:14px;padding:3px}
+#result button:not([aria-pressed=true]){background:#ffffffae;border:1px solid #609f8b59}
+#result[hidden],#prey[hidden]{display:none}
+#prey button,#dirs button{touch-action:manipulation}
+#prey button:focus-visible,button:focus-visible{outline:3px solid #ce801b;outline-offset:2px}
+aside{min-width:0}
+#playback{gap:6px}
+@media(min-width:721px) and (max-height:820px){
+ #stage{height:clamp(215px,35vh,300px)}
+ article{padding:14px 19px}
+ aside{padding:10px}
+ #quality,#playback{margin-top:6px}
+ #result{margin-bottom:7px}
+}
+@media(max-width:720px){
+ #stage{max-height:240px;height:clamp(165px,31vh,240px)}
+ #preyName{font-size:14px}
+ #foes{gap:3px}
+ #result{margin-bottom:8px}
+ #dirs{gap:3px}
+ article{min-width:0}
+}
+</style>
+<main><header><a href="../../" style="text-decoration:none;color:inherit" aria-label="กลับหน้าเลือกเกม"><b>‹ FEED DAYS</b></a><small>FOUNDATION　/　4.0</small></header>
+<section><aside>
+<canvas id="stage" width="800" height="640" aria-label="ภาพตัวละคร"></canvas>
+<div id="prey"><div id="preyName" aria-live="polite"></div>
+<nav id="foes" aria-label="เลือกเป้าทดลอง"></nav>
+<nav id="result" aria-label="ท่าตอบสนองของมอนสเตอร์"></nav></div>
+<nav id="dirs"  aria-label="ทิศที่หัน"></nav>
+<nav id="playback"><button id="stop">หยุด</button><span id="phase" aria-live="off"></span><button id="step">เฟรมถัดไป</button></nav>
+<nav id="quality" aria-label="เอฟเฟกต์อาวุธ"></nav>
+</aside><article><h1>ห้องลองชุด</h1><nav id="body"></nav><h2>ท่าทาง</h2><nav id="act"></nav><h2>อาวุธ</h2><nav id="weapon"></nav><h2>เครื่องแต่งกาย</h2><div class="rack" id="gear"></div>
+<nav style="margin-top:12px"><button id="off">ถอดทั้งหมด</button><button id="all">ใส่ครบชุด</button></nav>
+</article></section><footer><span>ท่าตอบสนองเป็นภาพทดลอง การลองชุดไม่เปลี่ยนไอเทมในเกม</span><span>8 ทิศทาง　·　4 เฟรม</span></footer></main>
+<script type="module">
+import {paintHero,bowPose,arrowFlight} from './hero.js';
+import {paintWeaponFX,paintImpact} from './combat-fx.js';
+import {paintCreature} from './creatures.js';
+const el=id=>document.getElementById(id),g=document.querySelector('canvas').getContext('2d');
+let prey=0,result=0;
+let look=1,dir=0,mode=2,weapon=1,detail=2,frame=0,play=true,timer;
+function group(id,labels,get,set){
+ const buttons=labels.map((s,i)=>{
+  const b=document.createElement('button');b.textContent=s;b.onclick=()=>{set(i);render()};el(id).append(b);return b;
+ });
+ updates.push(()=>buttons.forEach((b,i)=>b.setAttribute('aria-pressed',!!get(i))));
+}
+const updates=[];
+const weaponNames=['none','sword','staff','dagger','dual','greatsword','spear','bow'];
+const creaturesList=['สไลม์ใบชา','กระต่ายจันทร์','หมาป่าเถ้า','ราชันกวางจันทรา','สไลม์ทดสอบ','ราชาสไลม์','เป้าฝึก'];
+group('foes',creaturesList,i=>prey===i,i=>{prey=i;if(play)frame=0});
+for(const [i,button] of Array.from(el('foes').children).entries()){
+ const icon=document.createElement('canvas');
+ icon.width=icon.height=112;
+ const ctx=icon.getContext('2d');
+ ctx.translate(56,56);
+ const scale=[1.74,1.63,1.37,.88,1.8,1.38,2.7][i];
+ ctx.scale(scale,scale);
+ ctx.translate(0,[8,8,5,26,2,11,-2][i]);
+ if(i===6)target(0,0,ctx);
+ else paintCreature(ctx,i);
+ button.title=creaturesList[i];button.setAttribute('aria-label',creaturesList[i]);
+ button.replaceChildren(icon);
+}
+group('result',['สะดุ้ง','กระเด็น','ล้ม'],i=>result===i,i=>{result=i;if(play)frame=0});
+group('quality',['เต็ม','เบา','ปิด'],i=>detail===2-i,i=>detail=2-i);
+const qualityLabel=document.createElement('span');qualityLabel.textContent='เอฟเฟกต์';
+el('quality').prepend(qualityLabel);
+group('body',['หญิง','ชาย'],i=>(look&1)===1-i,i=>look=(look&~1)|(1-i));
+group('act',['ยืน','เดิน','โจมตี'],i=>mode===i,i=>{mode=i;play=i!==0;frame=0});
+group('weapon',['มือเปล่า','ดาบไม้','ไม้เท้า','มีดสั้น','ดาบคู่','ดาบใหญ่','หอก','ธนูใบหลิว'],i=>weapon===i,i=>{weapon=i;if(result!==2)result=i===5?1:0;if(play)frame=0;else frame%=4});
+group('gear',['หมวก','เกราะ','ปลอกแขน','กางเกง','รองเท้า','สร้อย','แหวน','ผ้าคลุม','ปีก'],i=>look&(2<<i),i=>look^=2<<i);
+group('dirs',['↑','↗︎','→','↘︎','↓','↙︎','←','↖︎'],i=>dir===(i+6)%8,i=>dir=(i+6)%8);
+el('off').onclick=()=>{look&=1;weapon=0;result=0;frame%=4;render()};
+el('all').onclick=()=>{look|=1022;render()};
+el('stop').onclick=()=>{play=!play;render()};
+el('step').onclick=()=>{play=false;frame=(frame+1)%total();render()};
+function total(){return mode===2&&weapon===4?8:4}
+function render(){
+ frame%=total();
+ const hand=total()===8?(frame<4?'ขวา ':'ซ้าย '):'';
+ clearTimeout(timer);updates.forEach(f=>f());
+ el('stop').disabled=el('step').disabled=!mode;
+ el('stop').textContent=play?'หยุด':'เล่น';
+ const names=[['ตั้งท่า','ง้าง','ชก','คืนท่า'],['ยกดาบ','ง้างดาบ','ฟัน','ตามแรง'],['ตั้งท่า','รวมพลัง','ร่ายเวท','คืนท่า'],['ตั้งมีด','ดึงแขน','แทง','ถอนมีด'],['ยก','ง้าง','ฟัน','คืนท่า'],['ตั้งดาบ','ง้างสูง','ฟันหนัก','ตามแรง'],['ตั้งหอก','ดึงหอก','แทง','ถอนหอก'],['ขึ้นลูกธนู','ง้างสาย','ปล่อยลูกธนู','คืนท่า']];
+ el('phase').textContent=mode?(mode===2?hand+names[weapon][frame%4]:'เดิน')+' '+(frame%4+1)+'/4':'ยืน';
+ el('quality').hidden=el('prey').hidden=mode!==2;
+ el('result').hidden=prey===6;
+ if(el('preyName').textContent!==creaturesList[prey])el('preyName').textContent=creaturesList[prey];
+ const ms=mode===1?180:[235,235,235,196,215,310,265,340][weapon];
+ // Keep all four weapon poses, with a longer follow-through for the
+ // creature to land. Arrows reach the target one pose after their release.
+ const attack=mode===2,hasMob=attack&&prey!==6;
+ const contact=weapon===7?3:2,pose=frame%4;
+ const ageAtStart=(pose-contact)*ms;
+ const tail=result===2?1020:result===1?625:460;
+ const length=hasMob&&pose===3?Math.max(ms,tail-ageAtStart):ms;
+ const running=play&&mode&&!document.hidden;
+ if(!running){
+   const age=pose<contact?-1:pose===3&&result===2?367:pose===3&&contact===2?265:94;
+   scene(pose===3?.32:.55,age);
+   return;
+ }
+ const count=attack&&pose>0?Math.ceil(length/32):1;
+ let part=0;
+ const animate=()=>{
+  const elapsed=part/count*length;
+  scene(Math.min(.999,elapsed/ms),(ageAtStart+elapsed)*.85);
+  timer=setTimeout(++part>=count?next:animate,length/count);
+ };
+ animate();
+}
+function next(){frame=(frame+1)%total();render()}
+function scene(progress,age){
+ g.clearRect(0,0,800,640);g.save();
+ const name=weaponNames[weapon],attacking=mode===2,shooting=attacking&&name==='bow';
+ const phase=(frame%4+progress)/4;
+ let tx,ty;
+ if(attacking){
+  const a=dir*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
+  const reach=[39,53,56,45,50,63,62,0][weapon];
+  const big=prey===3,space=prey===6?0:(big?24:prey===5?12:7)+(dy>.1?(big?35:10):0);
+  tx=dx*(reach+space);ty=dy*(reach+space)-5;
+  if(shooting){
+   const pose=bowPose(dir,3);
+   tx=pose.tip[0]+dx*(pose.lean+66+space);ty=pose.tip[1]+pose.bob+dy*(pose.lean*.5+66+space);
+  }
+  // Keep the same camera for all four frames and all levels of detail.
+  const wide=big?79:prey===6?33:prey===2?60:54;
+  const l=Math.min(-50,tx-wide),r=Math.max(50,tx+wide),top=Math.min(-55,ty-(big?91:prey===6?33:69)),bottom=Math.max(33,ty+41);
+  const zoom=Math.min(736/(r-l),595/(bottom-top),5.55);
+  g.translate(400,320);g.scale(zoom,zoom);g.translate(-(l+r)/2,-(top+bottom)/2);
+ }else{g.translate(400,320);g.scale(5.7,5.7)}
+ for(const [r,c] of [[39,'#ffffff59'],[36,'#84b699'],[35,'#dcf1c9'],[32,'#b5dda7'],[15,'#26534742']]){
+  g.beginPath();g.ellipse(0,14,r,r*.35,0,0,Math.PI*2);g.fillStyle=c;g.fill();
+ }
+ const opponent=()=>{
+  if(!attacking)return;
+  if(prey===6){target(tx,ty,g);return}
+  g.save();g.translate(tx,ty+5);
+  paintCreature(g,prey,age,dir,Number(result===1),result===2,detail);
+  g.restore();
+ };
+ const shot=()=>{if(shooting&&frame===2)arrowFlight(g,0,0,tx,ty,dir,progress)};
+ const front=dir>=1&&dir<=3;
+ if(!front)opponent();
+ if(dir>=5)shot();
+ paintHero(g,look,name,dir,mode===1?frame+1:0,attacking?frame%4+1:0,false,frame>=4,detail===2);
+ if(front)opponent();
+ if(dir<5)shot();
+ if(attacking&&detail){
+  paintWeaponFX(g,name,dir,phase,frame>=4,detail);
+  const t=age/200;
+  g.save();g.translate(tx,ty);paintImpact(g,name,dir,t,detail);g.restore();
+ }
+ g.restore();
+}
+function target(x,y,g){
+ g.save();g.translate(x,y);
+ g.fillStyle='#2653473b';g.beginPath();g.ellipse(0,16,14,3,0,0,Math.PI*2);g.fill();
+ g.lineCap='round';
+ for(const d of [-1,1]){
+  g.beginPath();g.moveTo(6*d,8);g.lineTo(9*d,16);
+  g.lineWidth=3;g.strokeStyle='#71492b';g.stroke();
+ }
+ for(const [r,c] of [[13,'#59372e'],[12,'#ffcf73'],[11,'#fff7dc'],[9,'#d3552e'],[6.5,'#fff7dc'],[4,'#d3552e'],[1.5,'#fff7dc']]){
+  g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fillStyle=c;g.fill();
+ }
+ g.restore();
+}
+document.addEventListener('visibilitychange',render);render();
+</script></html>

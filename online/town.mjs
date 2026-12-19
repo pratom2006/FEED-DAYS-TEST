@@ -66,4 +66,4 @@ function fdTownSlide(actor,dx,dy){
  }
 }
 
-export {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide,fdTownBlocked};
+export {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide,fdTownBlocked,fdTownLineClear};

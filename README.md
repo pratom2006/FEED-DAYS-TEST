@@ -1,10 +1,25 @@
-# FEED-DAYS-TEST
+# FEED DAYS
 
-## Current playable build — Fantasy Realm v0.9.6
+[เลือกเกม](https://pratom2006.github.io/FEED-DAYS-TEST/) · [ทุ่งแสงจันทร์](https://pratom2006.github.io/FEED-DAYS-TEST/play/) · [Fantasy Realm](https://pratom2006.github.io/FEED-DAYS-TEST/classic.html) · [ห้องลองชุด](https://pratom2006.github.io/FEED-DAYS-TEST/online/public/fitting.html)
 
-**Live GitHub Pages (when Pages is enabled):** https://pratom2006.github.io/FEED-DAYS-TEST/
+## เล่นบน iPad หรือคอมพิวเตอร์
 
-The current `main/index.html` + `main/systems.js` + `main/v09.js` form a 2D top-down browser RPG prototype with simulated local login, up to six characters, town, three monster areas, quests, equipment, inventory, and other starter systems. **It is not yet multiplayer.** Player data and demo accounts are stored only in the current browser/device; do not use a real password.
+- **Foundation 4.0** กดเล่นคนเดียวเพื่อเริ่มในทุ่งแสงจันทร์ แตะมอนสเตอร์แล้วกดโจมตีค้าง ลองเปลี่ยนอาวุธในกระเป๋าหรือกดสกิลบนหน้าจอ ตัวละครเริ่มต้นมีดาบ เงิน 80 Gold และสกิล 4 ช่องจากทั้งหมด 8 ช่อง
+- **Fantasy Realm 0.9.6** กดเข้าเกมเดิมจากเบราว์เซอร์และอุปกรณ์ที่เคยเล่น ใช้บัญชีทดสอบเดิม หลีกเลี่ยงการใช้รหัสผ่านจริง
+- **ห้องลองชุด** ใช้ดูท่าทาง อาวุธ และเอฟเฟกต์ การเปลี่ยนชุดที่นี่ไม่มีผลต่อเซฟ
+- ทั้งสองเกมเก็บเซฟแยกกันในเบราว์เซอร์ การล้างข้อมูลเว็บไซต์อาจทำให้เซฟหาย เล่นในโหมดปกติและเปิดทีละแท็บ เซฟ Foundation เก็บความคืบหน้าตัวละคร กระเป๋าและสัตว์เลี้ยง การเข้าเกมรอบใหม่เริ่มที่ทุ่งแสงจันทร์เสมอ
+
+## Development
+
+`index.html` is the static launcher. Serve the repository root over HTTPS or run `python3 -m http.server 8080 --bind 127.0.0.1` and visit [localhost](http://127.0.0.1:8080/). The Pages build uses no external service or online accounts.
+
+- The Classic key `feed_days_realm_v01` stays on its original origin. Solo writes only its own character key `feed-days.foundation.solo.v1`. A corrupt save, a storage failure or a changed save detected from another tab switches the current session to temporary mode. Never import these browser saves into a trusted server economy.
+- The [Node multiplayer prototype](online/README.md) uses separate accounts and storage. Use Node.js 24 or newer. From `online/`, run `node build-solo.mjs` after changing shared game rules, then `npm test`. Commit the generated `play/engine.js` with the source. Run `npm start` for separate server tests. The production Pages site only hosts static files.
+- The pre-launch main branch is archived at [backup/pages-before-foundation-4-0](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-0). This is a code snapshot. Browser saves live on player devices.
+
+## Fantasy Realm v0.9.6
+
+`classic.html`, `systems.js` and `v09.js` form a 2D top-down browser RPG prototype with simulated local login, up to six characters, town, three monster areas, quests, equipment, inventory, and other starter systems. **It is not yet multiplayer.** Player data and demo accounts are stored only in the current browser/device; do not use a real password.
 
 ### v0.9.6 — Large new leveling zones, smarter roaming monsters and minimap
 
@@ -95,7 +110,7 @@ The current `main/index.html` + `main/systems.js` + `main/v09.js` form a 2D top-
 
 ### v0.8 — Skill scrolls, 2 pets + mount, genetic breeding
 
-- New `systems.js` contains a playable local prototype for classless skills and companion collection. It loads after the existing `index.html` game and keeps the previous world, HUD, local saves, maps, directional warps, and multi-touch combat.
+- New `systems.js` contains a playable local prototype for classless skills and companion collection. It loads after the existing `classic.html` game and keeps the previous world, HUD, local saves, maps, directional warps, and multi-touch combat.
 - Players begin with no learned skills, and get a starter scroll. **Scrolls display skill name and category but not their effects in the bag**; using one unlocks it. Duplicate scrolls + valid skill usage earn skill XP. Skill ranks are not capped. Six assignable slots appear on the game screen. Existing characters retain already learned slash levels.
 - Ten sample skill definitions, boss and ordinary-monster scroll drops (species-themed + random), and pet egg drops are implemented. An upgrade path for large-scale spell variety is documented in ROADMAP.
 - One-time starter companion pack in the Pet menu: wolf, fox, and horse. Two combat pets and one mount can be active. AI pets attack, support and buff, while the mount can be set to Auto or Manual; manually use the mount action button while fighting.
@@ -157,16 +172,16 @@ The current `main/index.html` + `main/systems.js` + `main/v09.js` form a 2D top-
 Phase 1 — Phaser 08 Ring Town, structure-only refactor. Original visuals, character selection, movement, collision and A* navigation are retained. Single-player browser prototype; no server or account system yet.
 
 ## Run current v0.8
-Serve the repository root with a static HTTP server (or GitHub Pages). Open `index.html`; its classic scripts load `systems.js` then `v09.js` relative to the page. No build step, no browser back-end, no Phaser dependency for the current v0.8 game.
+Serve the repository root with a static HTTP server (or GitHub Pages). Open `classic.html`; its classic scripts load `systems.js` then `v09.js` relative to the page. No build step, no browser back-end, no Phaser dependency for the current v0.8 game.
 
 ## Structure (current v0.8 + historical files)
-- `index.html`: current self-contained main game and HUD code
+- `classic.html`: current self-contained main game and HUD code
 - `systems.js`: classless skill library, pets, mounts, breeding and AI gameplay extension
 - `v09.js`: draggable floating windows, bag slots, equipped item separation, world loot, pickup and pet loot filters
 - `PROJECT_CONTEXT.md`: agreed game-design rules and current implemented vs. planned states
 - `DEVELOPMENT_LOG.md`: version history and release notes
 - `ROADMAP.md`: next milestones and server-dependent features
-- `index.html`: entry page and HUD markup (historical description; see above)
+- `classic.html`: entry page and HUD markup (historical description; see above)
 - `styles/game.css`: original styles
 - `scripts/config.js`: world constants and asset paths
 - `scripts/input.js`: UI and joystick input
@@ -176,7 +191,7 @@ Serve the repository root with a static HTTP server (or GitHub Pages). Open `ind
 - Player art: temporary procedural placeholder; prior player sprite designs retired at owner request.
 - `tests/navigation.test.cjs`: syntax, retired-asset absence, and navigation smoke checks
 
-Scripts are classic browser scripts and must load in the order defined by `index.html`.
+Scripts are classic browser scripts and must load in the order defined by `classic.html`.
 
 ## Test
 JavaScript parsing and isolated simulated skill/pet/cooldown behavior were checked for v0.8; v0.9 equipment, loot and drop logic smoke checks were also passed. Test the updated game on an iPad Home Screen web app before treating the features as reliable. Historical Phaser navigation test: `node --test tests/navigation.test.cjs`; it does not cover the current v0.8 systems.
