@@ -1920,14 +1920,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.5.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.5.1').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.5.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.5.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.5.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.5.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.5.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.5.1').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

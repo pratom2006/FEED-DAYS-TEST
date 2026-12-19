@@ -38,15 +38,16 @@ export function installHunt({state,team,onOpen,send,walk,stop,walking,awardLabel
    set('huntKey','ล่าบอส');
  }
  function scores(h,party,s){
+   const members=h.roster??party.members,leader=h.leader??party.leader;
    const values=h.damage,total=values.reduce((n,v)=>n+v,0);
-   const key=JSON.stringify([h.serial,values,party.members.map(m=>m.id)]);
+   const key=JSON.stringify([h.serial,values,leader,members.map(m=>m.id)]);
    if(key===lastScore)return;
    lastScore=key;
    set('huntTotal',String(total));
-   el('huntScores').replaceChildren(...party.members.map((member,i)=>{
+   el('huntScores').replaceChildren(...members.map((member,i)=>{
      const li=document.createElement('li'),label=document.createElement('span');
      const amount=document.createElement('b'),bar=document.createElement('progress');
-     label.textContent=(member.id===party.leader?'★ ':'')+member.name+(member.id===s.self?' (คุณ)':'');
+     label.textContent=(member.id===leader?'★ ':'')+member.name+(member.id===s.self?' (คุณ)':'');
      amount.textContent=String(values[i]??0);
      bar.max=Math.max(1,total);bar.value=values[i]??0;
      bar.setAttribute('aria-hidden','true');
@@ -71,7 +72,7 @@ export function installHunt({state,team,onOpen,send,walk,stop,walking,awardLabel
    if(!box.open)return;
    rendered={group:party.id,serial:h?.serial,selected:v.selected?.[0]};
    set('huntHeading',done?(won?'ทีมพิชิตเป้าหมายแล้ว':'สิ้นสุดการล่า'):active?'เป้าหมายร่วม':'ล่าบอส');
-   set('huntTeam','ทุ่งแสงจันทร์ · ปาร์ตี้ '+party.members.length+' คน');
+   set('huntTeam','ทุ่งแสงจันทร์ · '+(done?'ทีมเมื่อจบศึก ':'ปาร์ตี้ ')+(h?.roster??party.members).length+' คน');
    set('huntName',v.name);
    set('huntHP',v.hp+' / '+v.maxHP+' HP');
    const meter=el('huntBar');

@@ -26,7 +26,8 @@ export function community(notice,store){
   }
   const activeNow=(p,now)=>!!p&&online.get(p.id)===p&&!p.s.away&&now-p.lastSeen<=idle;
   function createGroup(p){
-    const group={id:randomUUID(),leader:p.id,ids:[p.id],pending:new Set()};
+    // The label object also identifies a single uninterrupted membership.
+    const group={id:randomUUID(),leader:p.id,ids:[p.id],seats:new Map([[p.id,label(p)]]),pending:new Set()};
     groups.set(p.id,group);
     touch(p);
     return group;
@@ -50,6 +51,7 @@ export function community(notice,store){
       group.leader=group.ids.find(id=>id!==p.id);
     }
     group.ids=group.ids.filter(id=>id!==p.id);
+    group.seats.delete(p.id);
     // A returning member joins the back, even with no intervening drops.
     for(const key of Object.keys(group.turns??{})){
       group.turns[key]=group.turns[key].filter(id=>id!==p.id);
@@ -133,7 +135,7 @@ export function community(notice,store){
       const g=inv.group;
       if(group||inv.until<=now||!activeNow(online.get(inv.from.id),now)||
          g.leader!==inv.from.id||groups.get(g.leader)!==g||g.ids.length>=limit)return 'เข้าปาร์ตี้ไม่ได้';
-      g.ids.push(p.id);groups.set(p.id,g);
+      g.ids.push(p.id);g.seats.set(p.id,label(p));groups.set(p.id,g);
       if(g.ids.length>=limit)cancelInvites(g);
       for(const id of g.ids)touch(online.get(id));
       return 'เข้าปาร์ตี้แล้ว';
@@ -182,7 +184,7 @@ export function community(notice,store){
     return structuredClone({rev:s.rev,chat:s.chat,requests:[...s.requests.values()],
       friends:[...s.friends.values()].map(x=>({...x,online:online.get(x.id)?.s.away===false})),
       invite:s.invite?{from:s.invite.from,key:s.invite.key,remainingMs:Math.max(0,s.invite.until-now)}:null,
-      party:g?{id:g.id,leader:g.leader,members:g.ids.map(id=>label(online.get(id))),limit,
+      party:g?{id:g.id,leader:g.leader,members:[...g.seats.values()],limit,
         ...(g.leader===p.id?{pending:[...g.pending]}:{})}:null});
   }
   const partyOf=p=>groups.get(p.id);

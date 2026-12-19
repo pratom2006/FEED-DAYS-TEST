@@ -479,7 +479,8 @@ function community(notice,store){
   }
   const activeNow=(p,now)=>!!p&&online.get(p.id)===p&&!p.s.away&&now-p.lastSeen<=idle;
   function createGroup(p){
-    const group={id:randomUUID(),leader:p.id,ids:[p.id],pending:new Set()};
+    // The label object also identifies a single uninterrupted membership.
+    const group={id:randomUUID(),leader:p.id,ids:[p.id],seats:new Map([[p.id,label(p)]]),pending:new Set()};
     groups.set(p.id,group);
     touch(p);
     return group;
@@ -503,6 +504,7 @@ function community(notice,store){
       group.leader=group.ids.find(id=>id!==p.id);
     }
     group.ids=group.ids.filter(id=>id!==p.id);
+    group.seats.delete(p.id);
     // A returning member joins the back, even with no intervening drops.
     for(const key of Object.keys(group.turns??{})){
       group.turns[key]=group.turns[key].filter(id=>id!==p.id);
@@ -586,7 +588,7 @@ function community(notice,store){
       const g=inv.group;
       if(group||inv.until<=now||!activeNow(online.get(inv.from.id),now)||
          g.leader!==inv.from.id||groups.get(g.leader)!==g||g.ids.length>=limit)return 'เข้าปาร์ตี้ไม่ได้';
-      g.ids.push(p.id);groups.set(p.id,g);
+      g.ids.push(p.id);g.seats.set(p.id,label(p));groups.set(p.id,g);
       if(g.ids.length>=limit)cancelInvites(g);
       for(const id of g.ids)touch(online.get(id));
       return 'เข้าปาร์ตี้แล้ว';
@@ -635,7 +637,7 @@ function community(notice,store){
     return structuredClone({rev:s.rev,chat:s.chat,requests:[...s.requests.values()],
       friends:[...s.friends.values()].map(x=>({...x,online:online.get(x.id)?.s.away===false})),
       invite:s.invite?{from:s.invite.from,key:s.invite.key,remainingMs:Math.max(0,s.invite.until-now)}:null,
-      party:g?{id:g.id,leader:g.leader,members:g.ids.map(id=>label(online.get(id))),limit,
+      party:g?{id:g.id,leader:g.leader,members:[...g.seats.values()],limit,
         ...(g.leader===p.id?{pending:[...g.pending]}:{})}:null});
   }
   const partyOf=p=>groups.get(p.id);
@@ -688,7 +690,7 @@ function partyHunts(social,meadow){
     const h=marks.get(g);
     if(!h)return null;
     const m=h.mob;
-    if(g.leader!==h.leader||h.life!==m.life||
+    if((!h.roster&&g.leader!==h.leader)||h.life!==m.life||
        (!m.hp&&m.reviveAt>0&&now>=m.reviveAt-m.spec.delay+12000)){
       marks.delete(g);
       return null;
@@ -760,17 +762,29 @@ function partyHunts(social,meadow){
     for(const id of members)if(now-h.direct.get(id)<3000&&++n===2)return true;
     return false;
   }
+  // Run on the committed kill, before any viewer can leave or join. The
+  // final capped blow is recorded by hit() in this same synchronous attack.
+  // Capture every party marking this creature, including non-winning teams.
+  function conclude(p,m,now){
+    const g=social.partyOf(p);
+    if(!g||p.id!==g.leader)return;
+    const h=live(g,now);
+    if(h?.mob===m&&!h.roster)h.roster=[...g.seats.values()];
+  }
   function view(p,now){
     if(p.map!=='meadow')return null;
     const g=social.partyOf(p),h=live(g,now);
     if(!h)return null;
+    if(h.roster&&!h.roster.includes(g.seats.get(p.id)))return null;
     const m=h.mob,win=h.win;
-    const ready=social.huntRange(g,m,now);
+    const ready=m.hp?social.huntRange(g,m,now):{near:0,members:[]};
     const row={serial:h.serial,id:m.id,kind:m.kind,x:Math.round(m.x),y:Math.round(m.y),
       hp:m.hp,maxHP:m.maxHP,guard:guard(p,m,now,h,ready),near:win?win.shares.size:ready.near,
       inRange:win?win.shares.has(p.id):ready.members.includes(p.id),
-      damage:g.ids.map(id=>h.damage.get(id)??0),status:m.hp?'active':win?'won':'ended'};
+      damage:(h.roster?h.roster.map(member=>member.id):g.ids).map(id=>h.damage.get(id)??0),status:m.hp?'active':win?'won':'ended'};
     if(!m.hp){
+      row.roster=h.roster.map(member=>({...member}));
+      row.leader=h.leader;
       const share=win?.shares.get(p.id);
       row.xp=share?.xp??0;row.gold=share?.gold??0;
       if(share?.award)row.award={...share.award};
@@ -778,7 +792,7 @@ function partyHunts(social,meadow){
     }
     return row;
   }
-  return {action,view,hit,match,approach,guard};
+  return {action,view,hit,match,approach,guard,conclude};
 }
 return {partyHunts};
 })();
@@ -1792,7 +1806,10 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      if(m===training)m.count=m.boss?0:m.count+1;
      else{
        meadow.hit(m,p);
-       for(const q of players.values())if(q.target===m.id)q.target=null;
+       for(const q of players.values()){
+         if(q.target===m.id)q.target=null;
+         hunts.conclude(q,m,now);
+       }
      }
      // A later respawn reuses the monster object. No arrow may hit a new life.
      for(const q of players.values())if(q.pendingShot?.target===m)q.pendingShot=null;

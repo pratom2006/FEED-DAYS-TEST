@@ -139,7 +139,10 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      if(m===training)m.count=m.boss?0:m.count+1;
      else{
        meadow.hit(m,p);
-       for(const q of players.values())if(q.target===m.id)q.target=null;
+       for(const q of players.values()){
+         if(q.target===m.id)q.target=null;
+         hunts.conclude(q,m,now);
+       }
      }
      // A later respawn reuses the monster object. No arrow may hit a new life.
      for(const q of players.values())if(q.pendingShot?.target===m)q.pendingShot=null;
@@ -445,7 +448,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.5.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.5.1',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

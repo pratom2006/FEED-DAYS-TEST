@@ -675,4 +675,10 @@ test('two touch clients hunt the real boss, see equal shares and clear personal 
  assert.equal(b.partyRewards.hidden,true);
  assert.equal(b.rewardList.children.length,0);
  assert.equal(b.gold.textContent,'25 Gold');
+ await waitFor(()=>a.partyTools.children.some(x=>x.textContent.includes('1/5')));
+ a.huntKey.onclick();
+ assert.match(a.huntTeam.textContent,/ทีมเมื่อจบศึก 2 คน/);
+ assert.equal(a.huntTotal.textContent,'600');
+ assert.deepEqual(a.huntScores.children.map(r=>r.children[0].textContent),['★ Lead (คุณ)','Guest']);
+ assert.deepEqual(a.huntScores.children.map(r=>r.children[2].textContent),['330','270']);
 });

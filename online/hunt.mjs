@@ -7,7 +7,7 @@ export function partyHunts(social,meadow){
     const h=marks.get(g);
     if(!h)return null;
     const m=h.mob;
-    if(g.leader!==h.leader||h.life!==m.life||
+    if((!h.roster&&g.leader!==h.leader)||h.life!==m.life||
        (!m.hp&&m.reviveAt>0&&now>=m.reviveAt-m.spec.delay+12000)){
       marks.delete(g);
       return null;
@@ -79,17 +79,29 @@ export function partyHunts(social,meadow){
     for(const id of members)if(now-h.direct.get(id)<3000&&++n===2)return true;
     return false;
   }
+  // Run on the committed kill, before any viewer can leave or join. The
+  // final capped blow is recorded by hit() in this same synchronous attack.
+  // Capture every party marking this creature, including non-winning teams.
+  function conclude(p,m,now){
+    const g=social.partyOf(p);
+    if(!g||p.id!==g.leader)return;
+    const h=live(g,now);
+    if(h?.mob===m&&!h.roster)h.roster=[...g.seats.values()];
+  }
   function view(p,now){
     if(p.map!=='meadow')return null;
     const g=social.partyOf(p),h=live(g,now);
     if(!h)return null;
+    if(h.roster&&!h.roster.includes(g.seats.get(p.id)))return null;
     const m=h.mob,win=h.win;
-    const ready=social.huntRange(g,m,now);
+    const ready=m.hp?social.huntRange(g,m,now):{near:0,members:[]};
     const row={serial:h.serial,id:m.id,kind:m.kind,x:Math.round(m.x),y:Math.round(m.y),
       hp:m.hp,maxHP:m.maxHP,guard:guard(p,m,now,h,ready),near:win?win.shares.size:ready.near,
       inRange:win?win.shares.has(p.id):ready.members.includes(p.id),
-      damage:g.ids.map(id=>h.damage.get(id)??0),status:m.hp?'active':win?'won':'ended'};
+      damage:(h.roster?h.roster.map(member=>member.id):g.ids).map(id=>h.damage.get(id)??0),status:m.hp?'active':win?'won':'ended'};
     if(!m.hp){
+      row.roster=h.roster.map(member=>({...member}));
+      row.leader=h.leader;
       const share=win?.shares.get(p.id);
       row.xp=share?.xp??0;row.gold=share?.gold??0;
       if(share?.award)row.award={...share.award};
@@ -97,5 +109,5 @@ export function partyHunts(social,meadow){
     }
     return row;
   }
-  return {action,view,hit,match,approach,guard};
+  return {action,view,hit,match,approach,guard,conclude};
 }
