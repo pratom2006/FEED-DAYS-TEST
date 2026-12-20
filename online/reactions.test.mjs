@@ -369,14 +369,14 @@ test('a stream of heavy attacks faster than the windup still shows recoil, then 
  r.frame(1760);assert.equal(r.active(),false);
 });
 
-test('the browser can load both creature modules and the 4.29.0 fitting room',async t=>{
+test('the browser can load both creature modules and the 4.30.0 fitting room',async t=>{
  const {once}=await import('node:events');
  const {createServer}=await import('./server.mjs');
  const server=createServer();
  server.listen(0,'127.0.0.1');await once(server,'listening');
  t.after(()=>server.close());
  const base='http://127.0.0.1:'+server.address().port;
- for(const [path,expected] of [['/',/FOUNDATION \/ 4\.29\.0/],['/fitting',/paintCreature/],
+ for(const [path,expected] of [['/',/FOUNDATION \/ 4\.30\.0/],['/fitting',/paintCreature/],
    ['/creatures.js',/export function paintCreature/],['/reactions.js',/export function creatureRenderer/]]){
   const res=await fetch(base+path);
   assert.equal(res.status,200);
@@ -416,4 +416,34 @@ test('standing creatures share their sprite across different positions, releasin
  r.sync({world:{map:'town'}});
  r.sync({world:{map:'meadow'}});
  r.draw(fake,10,0,0,0,5010,'auto');assert.equal(made,5);
+});
+
+test('offensive skills face the primary target for both viewers without steering movement or sharing private damage',()=>{
+ for(const skill of ['spark','quake']){
+  const {send,read,tick,b}=battle({skill,weapon:0});
+  send(1,0,{...cast(skill),x:-1});
+  const me=read(0).players[0];
+  assert.equal(me.dx,1);assert.ok(me.attacking&&me.moving);
+  assert.deepEqual(read(0,b).players.find(p=>p.id==='A'),me);
+  assert.deepEqual(read(0,b).fx,[]);
+  assert.equal(read(0).fx.length,skill==='quake'?3:1);
+  tick(50);
+  assert.ok(read(50).players[0].x<me.x);
+  assert.equal(read(50).players[0].dx,1);
+  const recovered=read(300).players[0];
+  assert.equal(recovered.dx,-1);assert.equal(recovered.attacking,false);
+  send(2,301,{...cast(skill),x:-1});
+  assert.equal(read(301).players[0].dx,-1);
+  assert.equal(read(301).players[0].attacking,false);
+ }
+});
+
+test('healing and a rolled-back cast do not turn the actor toward a monster',()=>{
+ for(const skill of ['leaf','spark']){
+  const {send,read,b}=battle({skill,hp:60,save(){if(skill==='spark')throw Error('storage')}});
+  send(1,0,{...cast(skill),x:-1});
+  const p=read(1,b).players.find(p=>p.id==='A');
+  assert.equal(p.dx,-1);assert.equal(p.attacking,false);
+  assert.equal(read(1).fx.length,skill==='leaf'?1:0);
+ }
 });

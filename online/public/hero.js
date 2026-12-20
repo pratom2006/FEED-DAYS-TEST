@@ -1,4 +1,5 @@
 import {paintWeaponFX,paintImpact} from './combat-fx.js';
+import {heroGait} from './hero-gait.js?v=4.30.0';
 // Shared appearance bits. No item IDs or inventory data leave the server.
 export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
 export function appearance(gender,equipment){
@@ -394,6 +395,7 @@ function poseMs(weapon){
 }
 // Shared with the server so the creature and impact use the same contact frame.
 export function weaponContactDelay(code){
+ if(!Number.isInteger(code)||code<0||code>=hitWeapons.length*8)return 0;
  const weapon=hitWeapons[code>>3];
  return weapon==='bow'?0:2*poseMs(weapon);
 }
@@ -411,8 +413,15 @@ export function weaponDetail(mode,rank){
 // Bounded cache shared across players with the same appearance and pose.
 export function heroRenderer(make){
  const cache=new Map(),parts=new Map(),swings=new Map(),flights=new Map();
+ const gait=heroGait();
  let layered=false,viewer;
- function clear(){cache.clear();parts.clear();swings.clear();flights.clear();layered=false}
+ function pause(){
+  gait.clear();
+  // Keep the identities until sync so a fast resume cannot replay the same strike.
+  for(const s of swings.values()){s.start=-Infinity;s.pending=false}
+  for(const f of flights.values())f.start=-Infinity;
+ }
+ function clear(){cache.clear();parts.clear();swings.clear();flights.clear();gait.clear();layered=false}
  // Reuse the oldest canvas on eviction. The two pools together hold at
  // most 128 × 112² + 192 × 48² RGBA pixels, regardless of session duration.
  function blit(g,key,large,paint,x=0,y=0){
@@ -434,8 +443,9 @@ export function heroRenderer(make){
   pool.set(key,tile);
   g.drawImage(tile,x-half,y-half);
  }
- function sync(players,now,self){
+ function sync(players,now,self,freshScene=false,action){
   viewer=self;
+  gait.sync(players,freshScene);
   layered=false;
   if(players.length>24){
    const looks=new Set();
@@ -466,8 +476,15 @@ export function heroRenderer(make){
    if(!p.attacking)continue;
    live.add(p.id);
    const last=swings.get(p.id);
-   if(fresh||!last||last.strike!==p.strike||last.weapon!==p.weapon)
-    swings.set(p.id,{start,strike:p.strike,weapon:p.weapon,ms:poseMs(p.weapon),rank:0});
+   const confirmed=p===me&&action;
+   if(confirmed||fresh||!last||last.strike!==p.strike||last.weapon!==p.weapon){
+    const ms=poseMs(p.weapon);
+    // Spells resolve immediately, so show their release pose on frame one.
+    // An arrow in flight keeps its own release clock through any later cast.
+    const offset=confirmed==='skill'?2*ms:p.shot?.[5]?160:0;
+    swings.set(p.id,{start:now-offset,strike:p.strike,weapon:p.weapon,ms,rank:0,
+      pending:!p.shot||confirmed==='skill',offset});
+   }
    const swing=swings.get(p.id);
    if(me&&p!==me){
     swing.distance=(p.x-me.x)**2+(p.y-me.y)**2;
@@ -479,6 +496,13 @@ export function heroRenderer(make){
   for(let i=0;i<others.length;i++)others[i].rank=i+1;
   for(const id of swings.keys())if(!live.has(id))swings.delete(id);
   for(const id of flights.keys())if(!shooting.has(id))flights.delete(id);
+ }
+ // A packet can arrive just after drawing or during a slow frame. Start
+ // melee and recoil on the same displayed frame, not at network receipt.
+ function frame(now){
+  for(const s of swings.values())if(s.pending){
+   s.start=now-s.offset;s.pending=false;
+  }
  }
  function arrows(g,now,herd,monster,point){
   for(const {shot,start,dir,x,y} of flights.values()){
@@ -494,7 +518,7 @@ export function heroRenderer(make){
  }
  function draw(g,p,x,y,now,mode='auto'){
   const dir=direction(p.dx,p.dy),mount=p.pet==='ม้า';
-  const walk=p.moving&&!mount?1+Math.floor(now/110)%4:0;
+  const walk=gait.pose(p,now);
   const swing=swings.get(p.id),ms=swing?.ms??48,age=now-(swing?.start??now);
   const attack=p.attacking&&age<4*ms?1+Math.max(0,Math.floor(age/ms)):0;
   const left=p.weapon==='dual'&&attack>0&&p.strike>0&&p.strike%2===0;
@@ -532,5 +556,5 @@ export function heroRenderer(make){
   for(const {start,shot} of flights.values())if(now-start<160+shot[4])return true;
   return false;
  }
- return {draw,arrows,impact,sync,active,clear};
+ return {draw,arrows,impact,sync,frame,active,pause,clear,contactDelay:weaponContactDelay};
 }

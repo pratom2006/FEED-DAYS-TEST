@@ -160,3 +160,30 @@ test('bow motion uses four 80ms frames and shots can finish before recovery',()=
  assert.deepEqual(ids,[1,1,2,3,4,4,5]);
  assert.ok(!r.active(320));
 });
+
+test('first paint anchors melee contact, a resume or repeated baseline cannot replay it',()=>{
+ const r=heroRenderer(()=>({getContext:()=>surface()}));
+ const p={id:'a',x:25,y:35,weapon:'greatsword',dx:1,dy:0,attacking:true};
+ const s=surface(),tiles=[];
+ s.drawImage=tile=>tiles.push(tile);
+ function paint(t){
+  r.frame(t);r.draw(s,p,p.x,p.y,t,'off');return tiles.at(-1);
+ }
+ r.sync([p],10,p.id,false,'crit');
+ const first=paint(100);
+ assert.equal(paint(179),first);
+ const second=paint(180);
+ assert.notEqual(first,second);
+ r.sync([p],205,p.id,true);
+ assert.equal(paint(259),second);
+ const third=paint(260);
+ assert.notEqual(second,third);
+ assert.equal(r.active(419),true);assert.equal(r.active(420),false);
+ r.pause();r.sync([p],421,p.id,true);paint(422);
+ assert.equal(r.active(422),false);
+ r.sync([p],430,p.id,false,'skill');
+ assert.equal(paint(440),third);
+ r.sync([p],450,p.id,false,'hit');
+ assert.equal(paint(460),first);
+ r.clear();assert.equal(r.active(461),false);
+});

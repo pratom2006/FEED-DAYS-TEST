@@ -864,7 +864,9 @@ test('a counter shows HP immediately but the hurt label waits for the matching c
  h.nodes.attack.onclick();await h.poll();
  assert.equal(h.run('snapshot.progress.hp'),96);
  assert.match(h.nodes.health.textContent,/96/);
- h.step(12,60);
+ h.step(5,60);
+ assert.ok(h.run("!labels.includes('−10')&&!labels.includes('−4')"));
+ h.step(7,60);
  assert.ok(h.run("labels.includes('−10')&&!labels.includes('−4')"));
  h.step(3,60);
  assert.ok(h.run("labels.includes('−4')"));
@@ -887,4 +889,57 @@ test('an actual wolf attack wakes a resting scene, shows confirmed damage on con
  assert.ok(h.run("labels.includes('−'+snapshot.fx[0][4])"));
  h.step(60,60);
  assert.equal(h.queue.size,0);assert.ok(!h.run('buddies.active()'));
+});
+
+test('weapon numbers, critical rays and sparks use the first rendered contact even after a slow frame',async()=>{
+ const h=screen('60');await h.start();
+ h.run(`
+   const labels=[],sparks=[],rays=[];
+   g.fillText=t=>labels.push(t);
+   const effectImpact=heroes.impact;
+   heroes.impact=(g,...args)=>{sparks.push(args);effectImpact(g,...args)};
+   const oldLine=line;
+   line=(...args)=>{rays.push(args);oldLine(...args)};
+   const incoming=(id,code,kind)=>receiveEffects({...snapshot,fx:[[id,0,570,330,18,kind,0,code]]});
+ `);
+ let id=0;
+ for(const [index,delay] of [96,96,96,80,88,160,120,0].entries()){
+  const kind=index%2?'crit':'hit',code=index*8+3;
+  const event='incoming('+(++id)+','+code+',"'+kind+'")';
+  const action=h.run('labels.length=sparks.length=rays.length=0;floating=[];'+event);
+  assert.equal(action,delay?kind:undefined);
+  assert.equal(h.run(event),undefined);
+  assert.equal(h.run('floating.length'),1);
+  h.run('drawEffects(400)');
+  if(delay){
+   h.run('drawEffects('+(399+delay)+')');
+   assert.equal(h.run('labels.length+sparks.length+rays.length'),0);
+   h.run('drawEffects('+(400+delay)+')');
+  }
+  assert.equal(h.run('labels[0]'),kind==='crit'?'คริติคอล! 18':'−18');
+  assert.equal(h.run('rays.length'),kind==='crit'?8:0);
+  assert.equal(h.run('sparks[0][3]'),delay);
+  h.run('drawEffects('+(1160+delay)+')');
+  assert.equal(h.run('floating.length'),0);
+ }
+ assert.equal(h.run("incoming(9,undefined,'hit');drawEffects(2000);labels.at(-1)"),'−18');
+ assert.equal(h.run("effectsMode='off';incoming(10,40,'hit');drawEffects(3000);floating[0].start"),3160);
+ h.run('suspend()');
+ assert.equal(h.run('floating.length'),0);
+});
+
+test('a new confirmed spell re-arms a continuous local attack once, even with no player delta',async()=>{
+ const h=screen();await h.start();
+ h.run(`
+  snapshot={...snapshot,players:snapshot.players.map(p=>({...p,attacking:true,weapon:'sword'}))};
+  refreshScene(snapshot,{base:0});heroes.frame(0);
+  const spell={...snapshot,fx:[[1,20,570,330,18,'skill',155],[2,20,600,300,18,'skill',0]]};
+  const next=()=>refreshScene(spell,{base:1,set:{fx:spell.fx}},0,receiveEffects(spell));
+  next();heroes.frame(240);
+ `);
+ assert.equal(h.run('floating.length'),2);
+ assert.ok(h.run('heroes.active(335)'));
+ h.run('next();heroes.frame(300)');
+ assert.equal(h.run('floating.length'),2);
+ assert.ok(!h.run('heroes.active(336)'));
 });

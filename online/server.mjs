@@ -46,6 +46,13 @@ function steerPlayer(p,cmd){
  p.vx=x/n;p.vy=y/n;
  face(p,p.vx,p.vy);
 }
+// Aim only the rendered pose. Steering still determines the next step.
+function aimAttack(p,monster,weapon){
+ const aim={weapon,dx:p.dx,dy:p.dy,until:p.swingUntil};
+ face(aim,monster.x-p.x,monster.y-p.y);
+ p.attackAim=aim;
+ return aim;
+}
 export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=false}={}){
  const social=community(notice,db?.contacts);
  const lineage=solo?null:db?.lineage?.(social,notice);
@@ -424,6 +431,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
       else if(!result.power){
         if(persist(p,now,before)){notice(p,now,result.message);effect(p,p,now,result.amount,'heal')}
       }else{
+        aimAttack(p,monster,p.bag.equipped?.weapon?.weapon??'none');
         const hits=[[monster,result.amount]];
         before.extra=[];
         if(result.radius&&monster.spec)for(const m of meadow.nearby(monster,result.radius)){
@@ -454,10 +462,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const stats=combat(p,now);
     p.attackAt=now+stats.cooldown;
     p.swingUntil=now+(weapon==='bow'?320:weapon==='greatsword'?360:weapon==='spear'?300:240);
-    // Preserve movement while all weapon animations face their attack target.
-    const aim={weapon,dx:p.dx,dy:p.dy,until:p.swingUntil};
-    face(aim,monster.x-p.x,monster.y-p.y);
-    p.attackAim=aim;
+    const aim=aimAttack(p,monster,weapon);
     const hitCode=weaponHitCode(weapon,aim.dx,aim.dy);
     const critical=stats.crit>0&&random()<stats.crit;
     if(weapon==='dual')p.strike=(p.strike??0)+1;
@@ -702,7 +707,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.29.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.30.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -793,7 +798,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

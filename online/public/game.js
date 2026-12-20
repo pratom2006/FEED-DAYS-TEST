@@ -1,13 +1,13 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.29.0';
-import {walkRelay} from './walk.js?v=4.29.0';
-import {installPing} from './ping.js?v=4.29.0';
-import {motionView} from './motion.js?v=4.29.0';
-import {heroRenderer} from './hero.js?v=4.29.0';
-import {creatureRenderer} from './reactions.js?v=4.29.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.29.0';
+import {receiver} from './wire.js?v=4.30.0';
+import {walkRelay} from './walk.js?v=4.30.0';
+import {installPing} from './ping.js?v=4.30.0';
+import {motionView} from './motion.js?v=4.30.0';
+import {heroRenderer} from './hero.js?v=4.30.0';
+import {creatureRenderer} from './reactions.js?v=4.30.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.30.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -2246,14 +2246,14 @@ function releaseField(){
 }
 function suspend(){
  poses.reset();
- creatures.pause();buddies.pause();
+ heroes.pause();creatures.pause();buddies.pause();
  floating=[];
  if(frameId!==null)cancelAnimationFrame(frameId);
  frameId=due=null;
  releaseField();
 }
 let mapPetName='';
-function refreshScene(s,packet,roundTrip=0){
+function refreshScene(s,packet,roundTrip=0,action){
  const now=renderTime();
  if(!solo){
    const drawing=poses.active();
@@ -2274,14 +2274,14 @@ function refreshScene(s,packet,roundTrip=0){
    if(name!==mapPetName){mapPetName=name;invalidate()}
  }
  if(movingHerd||creatures.active()||buddies.active()||packet.set&&'hunt' in packet.set||s.social)invalidate();
- if(packet.base&&!packet.move&&!packet.meta&&!packet.hide&&!packet.remove&&
+ if(!action&&packet.base&&!packet.move&&!packet.meta&&!packet.hide&&!packet.remove&&
     !('herd' in packet.set)&&!('lives' in packet.set)&&!('target' in packet.set)&&!('monster' in packet.set)&&!('world' in packet.set)&&!('drops' in packet.set))return;
  actors=s.players.slice();
  if(s.herd)for(const [id,kind,x,y,hp,alert] of s.herd)
    actors.push({id,kind,x,y,hp,alert,spec:s.world.species[kind]});
  if(s.monster?.hp>0)actors.push(s.monster);
  actors.sort((a,b)=>a.y-b.y);
- heroes.sync(s.players,now,s.self);
+ heroes.sync(s.players,now,s.self,!packet.base,action);
  animated=s.players.some(p=>p.moving);
  if(field&&field.zone!==s.world.map)releaseField();
  invalidate();
@@ -2528,8 +2528,8 @@ async function poll(run,refresh=false){
    else checkLock(command,s);
    if(go&&command.destination===go&&s.walking!==go.id)cancelWalk();
    snapshot=s;
-   refreshScene(s,packet,elapsed);
-   receiveEffects(s);
+   const action=receiveEffects(s);
+   refreshScene(s,packet,elapsed,action);
    const changed=packet.set??s;
    if(changed.skills||changed.progress||changed.world)renderSkills(s);
    if(s.bag||changed.drops)inventory(s);
@@ -2779,7 +2779,7 @@ if(go&&go.map===snapshot.world.map){
  ellipse(x,foot,11,5,'#a5ffdb');
  ellipse(x,foot,7,3,'#216358');
 }
-creatures.frame(now);buddies.frame(now);
+heroes.frame(now);creatures.frame(now);buddies.frame(now);
 // Depth, labels, mounts and the camera use the same visual coordinates.
 // Keep the authoritative actor array and monster references untouched.
 for(const actor of creatures.compose(actors,poses.active()?poses.actor:null)){
@@ -2847,18 +2847,25 @@ function paintMeadow(ctx){
 // IDs increase per session. Repeated network baselines must not replay effects.
 let floating=[],lastEffect=0,fxMap=null;
 function receiveEffects(s){
- if(fxMap!==s.world.map){floating=[];fxMap=s.world.map}
- let breathAt=null;
+ if(fxMap!==s.world.map){heroes.clear();floating=[];fxMap=s.world.map}
+ let breathAt=null,action;
  for(const [id,at,x,y,amount,kind,radius,hitCode] of s.fx??[]){
    // Name a dragon cast once. Nearby targets still show their individual damage.
    if(kind==='breath'&&radius)breathAt=at;
    if(id<=lastEffect)continue;
    lastEffect=id;
    const secondary=kind==='breath'&&!radius&&at===breathAt;
-   if(!document.hidden)floating.push({id,x,y,amount,kind,radius,hitCode,secondary,start:null});
+   if(document.hidden)continue;
+   const delay=kind==='hit'||kind==='crit'?heroes.contactDelay(hitCode):0;
+   // A cast can follow another strike without an idle packet in between.
+   // One batch restarts the owner's pose once, even for area damage.
+   // Arrow impact (delay zero) must never draw the bow again.
+   if(delay||kind==='skill')action=kind;
+   floating.push({id,x,y,amount,kind,radius,hitCode,secondary,delay,start:null});
  }
  if(floating.length>12)floating.splice(0,floating.length-12);
  if(floating.length)invalidate();
+ return action;
 }
 const companionFX={
  fang:['เขี้ยวคู่ −','#a9ebff'],breath:['ลมหายใจเพลิง −','#ffb37f'],
@@ -2887,15 +2894,22 @@ function drawEffects(now){
  for(const f of floating){
    // The health bar is authoritative immediately. Only matching
    // combat numbers wait for this animation's contact frame.
-   f.start??=buddies.contactFor(f.id,f.kind)??creatures.contactFor(f.id)??now;
+   f.start??=buddies.contactFor(f.id,f.kind)??creatures.contactFor(f.id)??now+(f.delay??0);
    if(now<f.start)continue;
    const age=(now-f.start)/760,crit=f.kind==='crit',lift=1-(1-age)**2;
    const companion=companionFX[f.kind],fire=f.kind==='breath';
    const enemyHit=fire||f.kind==='fang'||['skill','pet','hit','crit'].includes(f.kind);
-   const side=f.x-camX>c.width-120?-1:1;
-   const x=f.x+(enemyHit?side*60:0)+(f.id%3-1)*10,y=f.y-(enemyHit?25:55)-lift*45;
+   // Keep weapon numbers beyond the target's bar, on the far side of
+   // the hit when there is room. Critical labels need the wider lane.
+   const direct=f.kind==='hit'||crit,offset=crit?134:direct?84:60;
+   const margin=companion?105:crit?86:65;
+   const west=direct&&Number.isInteger(f.hitCode)&&(f.hitCode&7)>=3&&(f.hitCode&7)<=5;
+   const room=offset+margin+10;
+   const side=f.x-camX>c.width-room||west&&f.x-camX>=room?-1:1;
+   const x=f.x+(enemyHit?side*offset:0)+(f.id%3-1)*10;
+   const y=f.y-(enemyHit?25:f.kind==='hurt'?68:55)-lift*45;
    const color=companion?.[1]??({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',mana:'#8ceaff',rally:'#ffdd89',ward:'#a9ceff',shield:'#ffe391',absorb:'#ffe391',cleanse:'#aafbf3',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
-   if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start,effectsMode);
+   if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start+(f.delay??0),effectsMode);
    g.globalAlpha=Math.min(1,3*(1-age));
    if(companion&&detailed&&age<.4&&!f.secondary)companionFlash(f,age/.4,color);
    if(f.radius&&age<.5&&(!fire||detailed)){
@@ -2914,7 +2928,6 @@ function drawEffects(now){
      (crit?'คริติคอล! ':unit||f.kind==='heal'?'+':'−')+f.amount+(unit||'');
    g.font='bold '+(crit?23:18)+'px system-ui';g.textAlign='center';
    g.lineWidth=4;g.strokeStyle='#182738';g.fillStyle=color;
-   const margin=companion?105:65;
    const tx=Math.max(camX+margin,Math.min(camX+c.width-margin,x));
    // Mount guard, party shield and lost HP may all resolve on one hit.
    const lane=f.kind==='horseBlock'?48:absorbed?24:f.kind==='petHeal'?-50:companion&&!f.secondary?-26:0;
@@ -3059,14 +3072,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.29.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.30.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.29.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.29.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.29.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.30.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.30.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.30.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

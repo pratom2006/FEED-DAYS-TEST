@@ -166,12 +166,12 @@ test('varied crowds recycle both tile sizes and keep the local avatar intact',()
  for(let n=0;n<7;n++){
   for(const p of crowd){
    const a=(n+p.id%5)*Math.PI/4;p.dx=Math.cos(a);p.dy=Math.sin(a);
-   p.look=(n*139+p.id*277)%1024;p.strike=n+1;
+   p.look=(n*139+p.id*277)%1024;p.strike=n+1;p.x+=15;
   }
-  r.sync(crowd,500*n,0);
+  r.sync(crowd,300*n,0);
   for(const p of crowd){
    const {g,ops,stack}=canvas();
-   r.draw(g,p,p.x,p.y,500*n+120,'off');
+   r.draw(g,p,p.x,p.y,300*n+120,'off');
    const draws=ops.filter(op=>op[0]==='drawImage');
    if(p.id===0)assert.equal(draws.length,1);
    else assert.ok(draws.length>=4);
@@ -192,17 +192,21 @@ test('off hand in a dual attack follows stride, and swapping the active hand swa
  const crowd=Array.from({length:25},(_,id)=>({id,x:id,y:0,look:id,weapon:'dual',moving:true,attacking:true,dx:0,dy:1}));
  function hands(start){
   const p=crowd[1];r.sync(crowd,start,0);
+  r.draw(canvas().g,p,0,0,start,'off');
+  p.y+=6;
   const {g,ops}=canvas();r.draw(g,p,0,0,start+100,'off');
   return ops.filter(([op,tile])=>op==='drawImage'&&tile.width===112).map(op=>op[1]);
  }
  crowd[1].strike=1;
  const right=hands(0);
- r.sync([],200,0);
+ crowd[1].y+=24;
+ crowd[1].strike=3;
  const next=hands(220);
  assert.equal(right.length,2);assert.notEqual(right[0],next[0]);assert.equal(right[1],next[1]);
  crowd[1].strike=2;
  const left=hands(440);
- r.sync([],640,0);
+ crowd[1].y+=24;
+ crowd[1].strike=4;
  const after=hands(660);
  assert.equal(left[0],after[0]);assert.notEqual(left[1],after[1]);
 });
