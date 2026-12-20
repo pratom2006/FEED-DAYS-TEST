@@ -14,8 +14,9 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {setTimeout as sleep} from 'node:timers/promises';
-import {createServer} from './server.mjs';
-import {retreat} from './boss-fixture.mjs';
+import {createServer,createWorld,CONFIG} from './server.mjs';
+import {fresh} from './progress.mjs';
+import {feed,retreat} from './boss-fixture.mjs';
 import {study} from './skills.mjs';
 import {petPotion} from './commerce.mjs';
 import {petView} from './pets.mjs';
@@ -2106,6 +2107,121 @@ test('the pinned party alarm lists only exposed friends, preserving HP, shield a
  assert.equal(alarm(),undefined);
  assert.equal(hud.children.length,4);
  assert.ok(panel.children.every(row=>!row['data-danger']));
+});
+
+function checkImmobile({hud,panel,alarm,run},...expected){
+ const pinned=alarm();
+ if(pinned){
+   assert.equal(pinned.children[0].children[1].textContent,expected.length?'เดินไม่ได้ '+expected.length:'ฮีล/โล่ 250');
+ }else assert.equal(expected.length,0);
+ for(const box of [hud,panel,pinned]){
+   if(!box)continue;
+   const marked=box.children.filter(row=>row['data-immobile']==='on');
+   assert.deepEqual(marked.map(row=>row.children[0].textContent.replace(/^★ /,'')),expected);
+   for(const row of marked){
+     assert.equal(row.className,box===pinned?'partyAtRisk':'partyLine');
+     if(box===pinned){
+       assert.equal(row.children[0]['aria-label'],row.children[0].textContent+' เดินไม่ได้');
+     }else{
+       assert.equal(row['data-danger'],'on');
+       assert.equal(row['data-control'],'on');
+       assert.match(row.children.find(el=>el.className==='partyDanger').textContent,/เดินไม่ได้ · ฮีล\/โล่ 250/);
+     }
+   }
+ }
+ assert.equal(run('pendingSkill'),null);
+ assert.equal(run('pickAlly'),null);
+}
+
+test('the boss alarm counts immobilized allies once each and retains reach, other CC and shield cues',()=>{
+ const view=dangerHud(),{s,sync,labels,ranges,vitals,panel}=view;
+ const check=(...names)=>{sync();checkImmobile(view,...names)};
+ s.skills={bar:['cleanse'],known:[{key:'cleanse',mp:8,wait:3}]};
+ s.compass=[-1,0,16,-1,9];
+ vitals[0].ailments={stun:1};
+ vitals[1].ailments={root:1,stun:99};
+ s.partyDanger=3;check('ปุย');
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ปุย']);
+ vitals[2].ailments={stun:1};
+ vitals[3].ailments={root:4};
+ vitals[4].ailments={silence:2,slow:3,poison:5};
+ check('ปุย');
+ assert.equal(panel.children[2]['data-control'],'on');
+ s.partyDanger=31;check('ปุย','ดาว','เมฆ');
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ปุย','ดาว','เมฆ','ฝน']);
+ assert.deepEqual(ranges(),['ในระยะ','↗ ไกลเกิน','ไม่ทราบระยะ','→ ไกลเกิน']);
+ assert.equal(panel.children[4]['data-control'],'on');
+ assert.match(panel.children[1].children.find(el=>el.className==='partyShield').textContent,/18/);
+ delete vitals[1].ailments.root;check('ปุย','ดาว','เมฆ');
+ delete vitals[1].ailments;check('ดาว','เมฆ');
+ assert.doesNotMatch(panel.children[1].children.find(el=>el.className==='partyDanger').textContent,/เดินไม่ได้/);
+ vitals[2].hp=0;vitals[3].map='town';check();
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ปุย','ฝน']);
+ for(const seconds of [0,-1,1.1,100,'2',true,NaN,Infinity,null]){
+   vitals[1].ailments={root:seconds,stun:seconds};check();
+   assert.deepEqual(labels(),['⚠ วงกระทืบ','ปุย','ฝน']);
+ }
+});
+
+test('immobilization follows the exposed vitals ID through ring and charge warnings, expiry and disconnect',()=>{
+ const view=dangerHud(),{s,sync,run,warning,vitals,labels,alarm}=view;
+ [vitals[1],vitals[4]]=[vitals[4],vitals[1]];
+ vitals[1].ailments={root:2};
+ vitals[4].ailments={stun:3};
+ s.social.party.members[3]={...s.social.party.members[4]};
+ s.bossWarning={...warning,kind:'moon',inner:76,radius:168};
+ sync();checkImmobile(view,'ฝน');
+ assert.deepEqual(labels(),['⚠ วงแหวน','ฝน']);
+ s.bossWarning={...warning,id:8,kind:'charge',tx:1080,ty:438,radius:32};
+ s.partyDanger=16;sync(400);checkImmobile(view,'ปุย');
+ assert.deepEqual(labels(),['⚠ แนวพุ่ง','ปุย']);
+ run('bossStatus(snapshot,1750)');checkImmobile(view);
+ assert.equal(alarm(),undefined);
+ s.bossWarning={...warning,id:9};sync(2000);checkImmobile(view,'ปุย');
+ run('disconnected()');checkImmobile(view);
+ assert.equal(alarm(),undefined);
+});
+
+test('a live Cleanse removes the lock, then walking out removes the stomp warning',()=>{
+ const world=createWorld(()=>{},()=>.9);
+ const [front,aid]=['Front','Aid'].map(id=>{
+   const info=study(fresh(),'cleanse').info;
+   info.stats.VIT=240;info.hp=1300;
+   return world.join(id,{id,info},'meadow');
+ });
+ const start=Date.now();
+ let now=start,seq=0;
+ const read=p=>world.state(p.token,now);
+ const send=(p,cmd)=>world.input(p.token,{seq:++seq,...cmd},now);
+ const tick=()=>world.tick(now+=CONFIG.tickMs);
+ send(front,{social:{type:'meetInvite',peer:aid.id,group:null}});
+ send(aid,{social:{type:'join',key:read(aid).social.invite.key}});
+ const move=(p,x,y)=>{
+   const me=read(p).players.find(q=>q.id===p.id);
+   const d=Math.hypot(x-me.x,y-me.y);
+   send(p,d>5?{x:(x-me.x)/d,y:(y-me.y)/d}:{});
+ };
+ // Keep the support outside the first stomps but within spell range.
+ while(now-start<25000&&!(read(aid).partyDanger&&read(front).progress.ailments?.root)){
+   move(front,872,365);move(aid,735,337);tick();
+ }
+ const view=dangerHud(),viewer=feed(world,aid.token,()=>now);
+ const paint=()=>{
+   Object.assign(view.s,viewer.next());
+   view.run('socialData=state.social');
+   view.sync(now-start);
+ };
+ paint();checkImmobile(view,'Front');
+ assert.deepEqual(view.ranges(),['ในระยะ']);
+ const hp=read(front).progress.hp,impact=now+view.s.bossWarning.left;
+ send(aid,{skill:{type:'cast',key:'cleanse',slot:0,group:view.s.social.party.id}});
+ paint();checkImmobile(view);
+ assert.deepEqual(view.labels(),['⚠ วงกระทืบ','Front']);
+ while(now<impact&&read(aid).partyDanger){send(front,{x:-1});tick()}
+ assert.ok(now<impact);
+ paint();assert.equal(view.alarm(),undefined);
+ while(now<impact){send(front,{});tick()}
+ assert.equal(read(front).progress.hp,hp);
 });
 
 test('party danger uses the vitals order, follows the attack type and expires without a final packet',()=>{

@@ -691,6 +691,15 @@ body:has(#game:not([hidden])){overflow:hidden}
 .partyAlarmHeading{font-size:11px;font-weight:600;color:#ffdfda;font-variant-numeric:tabular-nums}
 .partyAlarmHeading strong{color:#ffe3a3}
 .partyAtRisk b{overflow:hidden;text-overflow:ellipsis}
+/* The lock marks a movement restriction, independently of the range chip. */
+.partyAlarm:has(.partyAtRisk[data-immobile]) .partyAlarmHeading span{
+ color:#ffe399;font-weight:750;
+}
+.partyAtRisk[data-immobile] b,.partyLine[data-immobile] .partyDanger{color:#ffe399}
+.partyAtRisk[data-immobile] b:before,.partyLine[data-immobile] .partyDanger:before{
+ content:'';display:inline-block;width:1em;height:1em;vertical-align:-.1em;margin-right:2px;
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Cpath fill='none' stroke='%23ffe399' stroke-width='2.3' d='M4 9V6a4 4 0 0 1 8 0v3'/%3E%3Crect fill='%23ffe399' x='1' y='7' width='14' height='10' rx='2'/%3E%3Cpath stroke='%23721d34' stroke-linecap='round' stroke-width='2.1' d='M8 11v2'/%3E%3C/svg%3E");
+}
 .supportReach{display:inline-block;flex:none;color:#e1e8ed;background:#423e50;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:700;line-height:1.45;font-style:normal;white-space:nowrap}
 .supportReach[data-reach=near]{color:#b6ffe2;background:#114839}
 .supportReach[data-reach=far]{color:#ffecb5;background:#643d12}
@@ -706,6 +715,10 @@ body:has(#game:not([hidden])){overflow:hidden}
  #partyHud .partyAlarm:has(.partyAtRisk:nth-child(4)) .partyAtRisk{font-size:11px;gap:2px}
  #partyHud .partyAlarm:has(.partyAtRisk:nth-child(4)) .supportReach{font-size:0;padding:0 3px}
  #partyHud .partyAlarm:has(.partyAtRisk:nth-child(4)) .supportReach:before{content:attr(data-short);font-size:11px}
+}
+@media (max-height:340px) and (orientation:landscape){
+ #partyHud .partyAlarm{padding-block:1px}
+ #partyHud .partyAlarm .supportReach{padding-block:0}
 }
 .partyLine[data-danger]{background:linear-gradient(90deg,#91213b9c,#61283d66);box-shadow:inset 3px 0 #ff976f;border-radius:5px;padding-inline:6px;color:#fff0de}
 .partyLine .partyDanger{grid-column:1/-1;justify-self:start;color:#ffe3a3;background:#802039;border:1px solid #ff9e78;border-radius:8px;padding:1px 6px;font-weight:700}
@@ -843,7 +856,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #socialPanel #partyRally{margin-top:9px;width:100%;background:#b8f3dc;color:#173f3b;min-height:44px}
 .partyPointer{display:inline-block;min-width:1.15em;margin-right:3px;font:700 1.12em/1 system-ui;color:#9cffe3}
 .partyPointer.far{color:#ffdc9b}
-.partyPointer,.partyLine small,.supportReach{
+#bossInfo,.partyPointer,.partyLine small,.supportReach{
  font-family:system-ui,"Apple Symbols","Segoe UI Symbol","DejaVu Sans",sans-serif;
 }
 #socialHud #inviteAlert{font-variant-numeric:tabular-nums;line-height:1.2}

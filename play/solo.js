@@ -1,6 +1,6 @@
 // Local-only, single-player Foundation. No account credentials and no requests
 // to the multiplayer API. Fantasy Realm's database is never read or changed.
-import {createWorld,fresh,emptyBag,makeGear,study,demoTeam,validPetMode,validPetThreshold,validBond} from './engine.js?v=4.53.0';
+import {createWorld,fresh,emptyBag,makeGear,study,demoTeam,validPetMode,validPetThreshold,validBond} from './engine.js?v=4.54.0';
 import {normalizePetName} from '../online/public/petnames.js';
 export const slotKey='feed-days.foundation.solo.v1';
 const copy=value=>JSON.parse(JSON.stringify(value));

@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.53.0';
-import {derived,supportRange} from './stats.js?v=4.53.0';
+import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.54.0';
+import {derived,supportRange} from './stats.js?v=4.54.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.53.0';
-import {walkRelay} from './walk.js?v=4.53.0';
-import {installPing} from './ping.js?v=4.53.0';
-import {motionView} from './motion.js?v=4.53.0';
-import {heroRenderer} from './hero.js?v=4.53.0';
-import {creatureRenderer} from './reactions.js?v=4.53.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.53.0';
+import {receiver} from './wire.js?v=4.54.0';
+import {walkRelay} from './walk.js?v=4.54.0';
+import {installPing} from './ping.js?v=4.54.0';
+import {motionView} from './motion.js?v=4.54.0';
+import {heroRenderer} from './hero.js?v=4.54.0';
+import {creatureRenderer} from './reactions.js?v=4.54.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.54.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -245,15 +245,16 @@ function updatePicker(s,party){
 }
 // Only effects that stop movement or casting trigger the group warning.
 // Poison and slow still appear in the regular readout and Cleanse count.
-const controlKeys=['stun','root','silence'];
+function activeControl(seconds){
+ return Number.isInteger(seconds)&&seconds>0&&seconds<100;
+}
+function cannotMove(v){
+ return activeControl(v.ailments?.stun)||activeControl(v.ailments?.root);
+}
 function controlledAlly(s,v){
  if(!v||!v.id||v.id===s.self||v.map!==s.world.map||!(v.hp>0)||!v.ailments)return false;
  if(v.map!=='field'&&v.map!=='meadow')return false;
- for(const key of controlKeys){
-   const seconds=v.ailments[key];
-   if(Number.isInteger(seconds)&&seconds>0&&seconds<100)return true;
- }
- return false;
+ return cannotMove(v)||activeControl(v.ailments.silence);
 }
 function hideControlAlert(){
  setHidden('controlAlert',true);
@@ -2207,7 +2208,7 @@ function drawParty(s,d,now=renderTime()){
  // Invalidate the rows on a kit swap, not on every tenth of a second.
  const cleanse=!!(d.party&&!solo&&(s.world.map==='field'||s.world.map==='meadow')&&
    s.skills?.bar?.includes('cleanse')&&s.skills.known?.some(k=>k.key==='cleanse'));
- const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id,risk,danger,cleanse,s.world.map]):'';
+ const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id,d.party.members,risk,danger,cleanse,s.world.map]):'';
  if(key===partyKey)return;
  partyKey=key;partyRisk=risk;
  jump.onclick=goal?()=>rally(goal):null;
@@ -2215,11 +2216,12 @@ function drawParty(s,d,now=renderTime()){
  hud.replaceChildren();members.replaceChildren();
  hud.hidden=true;
  if(!d.party)return;
- let alarm;
+ let alarm,summary,stuck=0,seen=0;
  for(const p of d.party.members){
    const slot=s.partyVitals?.findIndex(x=>x.id===p.id);
    const v=s.partyVitals?.[slot];
-   if(!v)continue;
+   if(!v||!v.id||(seen&(1<<slot)))continue;
+   seen|=1<<slot;
    const row=document.createElement('span');
    row.className='partyLine';
    if(controlledAlly(s,v))row.setAttribute('data-control','on');
@@ -2246,10 +2248,17 @@ function drawParty(s,d,now=renderTime()){
    row.append(name,hp);
    if(exposedAlly(s,risk,slot)){
      row.setAttribute('data-danger','on');
+     // A single trapped friend matters even when the team CC banner is off.
+     // Clearing the effect does not mean the player has left the attack area.
+     const immobile=cannotMove(v);
+     if(immobile){
+       row.setAttribute('data-immobile','on');
+       stuck++;
+     }
      const badge=document.createElement('span'),range=reachBadge(code);
      const caption='ฮีล/โล่ '+supportRange;
      badge.className='partyDanger';
-     badge.textContent=danger+' · '+caption+' ';
+     badge.textContent=danger+(immobile?' · เดินไม่ได้':'')+' · '+caption+' ';
      badge.append(range);
      row.append(badge);
      // Keep endangered names visible even when the party list is scrolled.
@@ -2258,16 +2267,21 @@ function drawParty(s,d,now=renderTime()){
        alarm.className='partyAlarm';
        const heading=document.createElement('span');
        heading.className='partyAlarmHeading';
-       const title=document.createElement('strong'),limit=document.createElement('span');
+       const title=document.createElement('strong');
+       summary=document.createElement('span');
        title.textContent=danger;
-       limit.textContent=caption;
-       heading.append(title,limit);
+       summary.textContent=caption;
+       heading.append(title,summary);
        alarm.append(heading);
        hud.prepend(alarm);
      }
      const line=document.createElement('span'),who=document.createElement('b');
      line.className='partyAtRisk';
      who.textContent=p.name;
+     if(immobile){
+       line.setAttribute('data-immobile','on');
+       who.setAttribute('aria-label',p.name+' เดินไม่ได้');
+     }
      line.append(who,range.cloneNode(true));
      alarm.append(line);
    }
@@ -2293,6 +2307,7 @@ function drawParty(s,d,now=renderTime()){
    members.append(row);
    if(p.id!==s.self){hud.hidden=false;hud.append(row.cloneNode(true))}
  }
+ if(stuck)summary.textContent='เดินไม่ได้ '+stuck;
 }
 function channelKey(){
  return recipient?'to/'+recipient.id:partyChannel?'party/'+partyChannel:'map';
@@ -3396,14 +3411,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.53.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.54.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.53.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.53.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.53.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.54.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.54.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.54.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
