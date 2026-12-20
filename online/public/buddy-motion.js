@@ -1,5 +1,5 @@
-import {direction,buddyDelay} from './hero.js?v=4.30.0';
-import {paintBuddy} from './buddy-art.js?v=4.30.0';
+import {direction,buddyDelay} from './hero.js?v=4.31.0';
+import {paintBuddy} from './buddy-art.js?v=4.31.0';
 
 // Only render coordinates live here. The actor, its owner and its target
 // remain on the server's grid, even when the mount springs forward.

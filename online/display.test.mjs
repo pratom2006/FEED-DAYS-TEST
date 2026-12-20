@@ -868,7 +868,9 @@ test('a counter shows HP immediately but the hurt label waits for the matching c
  assert.ok(h.run("!labels.includes('−10')&&!labels.includes('−4')"));
  h.step(7,60);
  assert.ok(h.run("labels.includes('−10')&&!labels.includes('−4')"));
+ assert.ok(h.run("!creatures.guardFor(snapshot.players[0],effectsMode)"));
  h.step(3,60);
+ assert.ok(h.run("creatures.guardFor(snapshot.players[0],effectsMode)?.wince"));
  assert.ok(h.run("labels.includes('−4')"));
  h.step(55,60);assert.equal(h.queue.size,0);
 });
@@ -942,4 +944,22 @@ test('a new confirmed spell re-arms a continuous local attack once, even with no
  h.run('next();heroes.frame(300)');
  assert.equal(h.run('floating.length'),2);
  assert.ok(!h.run('heroes.active(336)'));
+});
+
+test('concurrent blows have separate labels anchored on the original side while the camera scrolls',async()=>{
+ const h=screen('60');await h.start();
+ h.run(`
+   const numbers=[],victim={x:255,y:200};
+   g.fillText=(label,x,y)=>numbers.push({label,x,y});
+   floating=['horseBlock','absorb','hurt','hurt','hurt'].map((kind,i)=>({
+     kind,id:i+1,amount:i+1,incoming:4,start:100,x:255,y:200
+   }));
+   drawEffects(100,victim);
+ `);
+ assert.equal(h.run('numbers.length'),5);
+ assert.ok(h.run('numbers.every((a,i)=>numbers.slice(i+1).every(b=>Math.abs(a.y-b.y)>=23))'));
+ h.run('camX=65;victim.x=400;drawEffects(120,victim)');
+ assert.ok(h.run('numbers.slice(0,5).every((a,i)=>Math.max(a.x,camX+(i===0?105:65))===numbers[i+5].x&&a.x<255)'));
+ h.run('numbers.length=0;camY=157;drawEffects(180,victim)');
+ assert.ok(h.run('numbers.every((a,i)=>a.y>=179&&numbers.slice(i+1).every(b=>Math.abs(a.y-b.y)>=23))'));
 });

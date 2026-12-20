@@ -1,5 +1,6 @@
+import {paintGuard} from './guard-art.js?v=4.31.0';
 import {paintWeaponFX,paintImpact} from './combat-fx.js';
-import {heroGait} from './hero-gait.js?v=4.30.0';
+import {heroGait} from './hero-gait.js?v=4.31.0';
 // Shared appearance bits. No item IDs or inventory data leave the server.
 export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
 export function appearance(gender,equipment){
@@ -92,8 +93,13 @@ export function paintArrow(g,x,y,angle){
  g.beginPath();g.moveTo(-4,-1.4);g.lineTo(-1.7,-.3);g.strokeStyle='#edfffd';g.stroke();
  g.restore();
 }
+function brace(g,guard,aiming){
+ if(aiming)return;
+ g.translate(guard.x,guard.y);
+ g.rotate(guard.tilt);
+}
 // Anchor at hips. +Y is south. Both feet and hands follow the same stride.
-export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false,accents=true,layers=null){
+export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false,accents=true,layers=null,guard=null){
  const dual=weapon==='dual';
  const a=dir*Math.PI/4,dx=Math.round(Math.cos(a)*100)/100,dy=Math.round(Math.sin(a)*100)/100;
  const back=dy<0,profile=dy===0,girl=look&1,cap=look&2,armor=look&4;
@@ -139,6 +145,9 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
  function legs(){leg(dx>=0?-1:1);leg(dx>=0?1:-1)}
  if(layers)part('legs/'+[look&48,dir,walk,mounted].join('/'),false,legs);
  else legs();
+ // Hips and feet stay planted. Apply the same shoulder movement to the
+ // hands, torso and weapon, leaving a drawn arrow at its release point.
+ if(guard)brace(g,guard,bow&&attack);
  const tx=dx*lean,ty=bob+dy*lean*.5;
  // Integer blits prevent interpolating tiny pixel details twice.
  g.translate(layers?Math.round(tx):tx,layers?Math.round(ty):ty);
@@ -335,11 +344,17 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   for(const s of [-1,1]){
    if(profile&&s*dx<0)continue;
    const ex=cx+s*5.3+dx*2;
-   oval(ex,3,2,3.2,ink,0);oval(ex,4.2,1.25,1.3,'#995344',0);oval(ex-.5,1.6,.86,.95,'white',0);
+   if(guard?.wince){
+    line(ex-s*2,3.5,ex+s*1.7,1.7,1.55,ink);
+    line(ex-s*2,3.5,ex+s*1.7,4.5,1.35,ink);
+   }else{
+    oval(ex,3,2,3.2,ink,0);oval(ex,4.2,1.25,1.3,'#995344',0);oval(ex-.5,1.6,.86,.95,'white',0);
+   }
    oval(ex+s*1.4,6.4,2,1,'#f49a83',0);
   }
   const mx=cx+dx*4;
-  line(mx-1,7.4,mx,8,.9,ink);line(mx,8,mx+1,7.4,.9,ink);
+  if(guard?.wince)oval(mx,7.4,1.25,1.35,'#954343',.85);
+  else{line(mx-1,7.4,mx,8,.9,ink);line(mx,8,mx+1,7.4,.9,ink)}
   g.save();if(dx<0)g.scale(-1,1);
   shape(()=>{g.moveTo(-14,5);g.quadraticCurveTo(-18,-15,0,-15);g.quadraticCurveTo(13,-15,15,-2);g.lineTo(7,-6);g.lineTo(9,-2);g.quadraticCurveTo(3,-3,1,-7);g.quadraticCurveTo(-2,-2,-8,0);g.lineTo(-7,-4);g.lineTo(-12,6)},hair);
   if(profile)oval(-6,-2,8,10,hair,0);
@@ -364,8 +379,8 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
  else torso();
  if(back)wearCloak();
  if(!heavy&&!profile&&!back)hands(false);
- g.save();g.translate(0,-21);
- if(layers)part('head/'+[look&3,dir,girl?step:0].join('/'),false,head);
+ g.save();g.translate(0,-21+(guard?.nod??0));
+ if(layers)part('head/'+[look&3,dir,girl?step:0,!!guard?.wince].join('/'),false,head);
  else head();
  g.restore();
  if(!back)hands(heavy?undefined:profile?!farRight:true);
@@ -516,7 +531,7 @@ export function heroRenderer(make){
    arrowFlight(g,x,y,tx,ty,dir,t);
   }
  }
- function draw(g,p,x,y,now,mode='auto'){
+ function draw(g,p,x,y,now,mode='auto',guard){
   const dir=direction(p.dx,p.dy),mount=p.pet==='ม้า';
   const walk=gait.pose(p,now);
   const swing=swings.get(p.id),ms=swing?.ms??48,age=now-(swing?.start??now);
@@ -525,9 +540,11 @@ export function heroRenderer(make){
   const detail=attack&&swing?weaponDetail(mode,swing.rank):0;
   const accents=attack>0&&detail===2;
   const px=Math.round(x),py=Math.round(y);
-  if(layered&&p.id!==viewer){
+  // Blend existing part layers around the hip. Sub-frame recoil values
+  // never enter a cache key or allocate a new full-body frame.
+  if(guard||layered&&p.id!==viewer){
    g.save();g.translate(px,py);
-   paintHero(g,p.look,p.weapon,dir,walk,attack,mount,left,accents,blit);
+   paintHero(g,p.look,p.weapon,dir,walk,attack,mount,left,accents,blit,guard);
    g.restore();
   }else{
    const key=[p.look,p.weapon,dir,walk,attack,mount,left,accents].join('/');
@@ -537,9 +554,15 @@ export function heroRenderer(make){
    const phase=age/(4*ms);
    if(phase>.36){
     g.save();g.translate(px,py);
+    if(guard)brace(g,guard,p.weapon==='bow');
     paintWeaponFX(g,p.weapon,dir,phase,left,detail);
     g.restore();
    }
+  }
+  if(guard){
+   g.save();g.translate(px,py);
+   paintGuard(g,guard.dir,guard.age,guard.hurt,guard.shield,guard.horse,mount,guard.detail);
+   g.restore();
   }
  }
  function impact(g,code,x,y,elapsed,mode='auto'){

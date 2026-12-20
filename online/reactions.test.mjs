@@ -302,17 +302,21 @@ test('a repeated baseline cannot replay an expired flinch while the server retai
  accept(first,0);
  r.frame(399);assert.ok(r.active());
  // The recoil finishes at 400 ms. The counter lands at 80+110 ms and
- // takes a further 220 ms to settle. Neither may replay on a new base.
+ // settles after 220 ms. Only the victim pose remains for another 100 ms.
  assert.equal(first.once.strikes[0][4],190);
  r.frame(409);assert.ok(r.active());
- r.frame(410);assert.ok(!r.active());
- packet(420);
- const newBase=packet(500);
+ r.frame(410);assert.ok(r.active());
+ assert.equal(r.guardFor({id:'A'},'full').age,220);
+ r.frame(509);assert.equal(r.guardFor({id:'A'},'full').age,319);
+ r.frame(510);assert.ok(!r.active());
+ packet(520);
+ const newBase=packet(600);
  assert.equal(newBase.base,0);
  assert.deepEqual(newBase.once.reactions,first.once.reactions);
  assert.deepEqual(newBase.once.strikes,first.once.strikes);
- accept(newBase,500);
+ accept(newBase,600);
  assert.ok(!r.active());
+ assert.equal(r.guardFor({id:'A'},'full'),undefined);
 });
 
 test('hidden or paused reactions stay consumed, fresh heavy hits can still animate',()=>{
@@ -369,14 +373,14 @@ test('a stream of heavy attacks faster than the windup still shows recoil, then 
  r.frame(1760);assert.equal(r.active(),false);
 });
 
-test('the browser can load both creature modules and the 4.30.0 fitting room',async t=>{
+test('the browser can load both creature modules and the 4.31.0 fitting room',async t=>{
  const {once}=await import('node:events');
  const {createServer}=await import('./server.mjs');
  const server=createServer();
  server.listen(0,'127.0.0.1');await once(server,'listening');
  t.after(()=>server.close());
  const base='http://127.0.0.1:'+server.address().port;
- for(const [path,expected] of [['/',/FOUNDATION \/ 4\.30\.0/],['/fitting',/paintCreature/],
+ for(const [path,expected] of [['/',/FOUNDATION \/ 4\.31\.0/],['/fitting',/paintCreature/],
    ['/creatures.js',/export function paintCreature/],['/reactions.js',/export function creatureRenderer/]]){
   const res=await fetch(base+path);
   assert.equal(res.status,200);

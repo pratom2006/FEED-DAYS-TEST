@@ -1,17 +1,19 @@
-import {paintCreature} from './creatures.js?v=4.30.0';
-import {herdMotion} from './herd-motion.js?v=4.30.0';
+import {paintCreature} from './creatures.js?v=4.31.0';
+import {guardMotion} from './hero-guard.js?v=4.31.0';
+import {herdMotion} from './herd-motion.js?v=4.31.0';
 
 // Recoil and outgoing strikes have independent lifetimes. Death poses are
 // short-lived drawings, never targets. Only the display uses eased positions.
 export function creatureRenderer(make){
  const seen=new Map(),playing=new Map(),idle=new Map();
- const motion=herdMotion(),struck=new Map(),attacks=new Map();
+ const guards=guardMotion(),motion=herdMotion(),struck=new Map(),attacks=new Map();
  let zone=null,owner;
- function pause(){playing.clear();attacks.clear();motion.reset()}
+ function pause(){guards.clear();playing.clear();attacks.clear();motion.reset()}
  function clear(){pause();seen.clear();struck.clear();idle.clear();zone=null;owner=undefined}
  function sync(s,hidden=false,now=0,fresh=false){
   if(zone!==s.world.map||owner!==s.self){clear();zone=s.world.map;owner=s.self}
   if(hidden)pause();
+  guards.sync(s);
   for(const [id,event] of playing){
    const life=id===0?s.monster?.life:s.lives?.[id];
    if(!event.dead&&(life??1)!==event.life)playing.delete(id);
@@ -52,21 +54,25 @@ export function creatureRenderer(make){
    // events restart this creature's windup before any contact is drawn.
    if(prior&&first===undefined&&(prior.contact===null||now<prior.contact+80))continue;
    const windup=id===0||motion.point(id)?.kind===0?110:delay;
-   attacks.set(id,{dir,delay,windup,life,first,last,contact:null});
+   const attack={dir,delay,windup,life,first,last,contact:null};
+   attacks.set(id,attack);
+   guards.queue(s,seq,attack);
    motion.arriveBy(id,now,delay);
   }
  }
- function contactFor(effectId){
+ function strikeFor(effectId){
   for(const a of attacks.values()){
-   if(effectId>=a.first&&effectId<=a.last)return a.contact;
+   if(effectId>=a.first&&effectId<=a.last)return a;
   }
  }
+ const contactFor=id=>strikeFor(id)?.contact;
  function frame(now){
   motion.frame(now);
   for(const [id,a] of attacks){
    a.contact??=now+a.delay;
    if(now-a.contact>=220)attacks.delete(id);
   }
+  guards.frame(now);
   for(const [id,e] of playing){
    e.start??=now+e.delay;
    if(e.from){
@@ -145,6 +151,6 @@ export function creatureRenderer(make){
   paintCreature(g,kind,age,e?.dir,e?.power,!!e?.dead,detail,{step,attack});
   g.restore();
  }
- return {sync,frame,compose,draw,clear,pause,point:motion.point,contactFor,
-   active:()=>playing.size>0||attacks.size>0||motion.active()};
+ return {sync,frame,compose,draw,clear,pause,point:motion.point,contactFor,strikeFor,guardFor:guards.pose,
+   active:()=>guards.active()||playing.size>0||attacks.size>0||motion.active()};
 }

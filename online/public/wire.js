@@ -307,6 +307,20 @@ export function receiver(onMoves){
     }
     const result={...state,...packet.once,players:[...actors.values()],roster:[...roster.values()]};
     if(!result.players.some(p=>p.id===result.self))throw Error('Missing local player');
+    if(result.guardTargets!==undefined){
+      const strikes=packet.once?.strikes,seen=new Set();
+      if(Object.hasOwn(state,'guardTargets')||!Array.isArray(strikes)||!Array.isArray(result.guardTargets)||
+         result.guardTargets.length>strikes.length)throw Error('Invalid guard targets');
+      result.guardTargets=result.guardTargets.map(row=>{
+        if(!Array.isArray(row)||row.length!==3)throw Error('Invalid guard target');
+        const [i,j,mask]=row,actor=actors.get(j),strike=strikes[i];
+        if(!Number.isSafeInteger(i)||i<0||!Number.isSafeInteger(j)||j<0||!actor||actor.id===result.self||
+           !Array.isArray(strike)||strike.length!==5||!Number.isSafeInteger(strike[0])||strike[0]<=0||
+           seen.has(strike[0])||!Number.isInteger(mask)||mask<1||mask>7)throw Error('Invalid guard target');
+        seen.add(strike[0]);
+        return [strike[0],actor.id,mask];
+      });
+    }
     if(result.buddyStrikes)result.buddyStrikes=result.buddyStrikes.map(row=>{
       const actor=actors.get(row[0]);
       if(!actor?.pet||!Array.isArray(row)||(row.length!==4&&(row.length!==6||actor.id!==result.self)))

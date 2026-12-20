@@ -65,6 +65,7 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
  function leave(token){
+   for(const event of recentStrikes.values())if(event.target===players.get(token))event.target=undefined;
    recentBuddies.delete(players.get(token));
    lineage?.clear(players.get(token));
    social.leave(players.get(token));
@@ -164,9 +165,12 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    const victims=prior?.row[2]===m.life?prior.victims:new WeakMap();
    const event={now,row,x:m.x,y:m.y};
    if(p.effectId>=first)victims.set(p,{...event,row:[...row,first,p.effectId]});
-   recentStrikes.set(id,{...event,m,victims});
+   // Keep identity server-side. Only the latest public pose may identify a
+   // surviving peer. The effect range and amounts stay with the victim.
+   const mask=(hit.loss?1:0)|(hit.blocked?2:0)|(hit.protectedHP?4:0);
+   recentStrikes.set(id,{...event,m,victims,target:p.effectId>=first?p:undefined,mask});
  }
- function strikes(p,now){
+ function strikes(p,now,state,delta){
    if(p.map==='town'||!recentStrikes.size)return;
    let result;
    for(const [id,event] of recentStrikes){
@@ -178,7 +182,12 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
        (result??=[]).push(own.row);
        if(own.row[0]===row[0])continue;
      }
-     if(!id||meadow.inView(p,event))(result??=[]).push(row);
+     if(id&&!meadow.inView(p,event))continue;
+     (result??=[]).push(row);
+     const target=event.target;
+     if(target&&target!==p&&target.map===p.map&&target.reactionFloor<row[0]&&
+        (!id||meadow.inView(p,target))&&(delta||state.players.some(q=>q.id===target.id)))
+       (state.guardTargets??=[]).push([row[0],target.id,event.mask]);
    }
    return result;
  }
@@ -671,13 +680,13 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),companion:companionView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{life:monster.life,boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
-   const attacks=strikes(p,now);
-   if(attacks)result.strikes=attacks;
    buddyEvents(p,now,result,params?.has('frame'));
    if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
    if(ailments)result.progress.ailments=ailments;
    result.players=views(p.map,now,params?.has('frame'),result.population);
+   const attacks=strikes(p,now,result,params?.has('frame'));
+   if(attacks)result.strikes=attacks;
    if(!params?.has('frame'))return result;
    p.stream??=sender();
    return p.stream(result,params.get('frame'),params.get('dropDelta')==='1',params.get('motionDelta')==='1',params.get('herdDelta')==='1');
@@ -707,7 +716,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.30.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.31.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -798,7 +807,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','hero-gait','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();
