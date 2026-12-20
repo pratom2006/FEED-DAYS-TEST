@@ -7,6 +7,18 @@ import {createLoot,emptyBag} from './loot.mjs';
 import {createWorld} from './server.mjs';
 import {storage,demoTeam,selectPet,fight} from './stable.mjs';
 import {egg,petGear,attributes,train} from './pets.mjs';
+import {normalizePetName} from './public/petnames.js';
+
+test('nicknames count Thai clusters, normalize spaces and accents, and reject invisible or invalid input',()=>{
+ const thai='กุ้ง'.repeat(8);
+ assert.equal(normalizePetName(thai),thai);
+ assert.equal(normalizePetName(thai+'ก'),null);
+ assert.equal(normalizePetName('  ปุกปุย   Cafe\u0301 ๙  '),'ปุกปุย Café ๙');
+ for(const value of [null,7,{},['ABC'],'','  ','\u0e49','ม้า \u0e49','หมา\u200bป่า','ม้า\u202e',
+   'a\u00a0b','a\ufe0f','น้อง\n','\tแมว','<img>','a'.repeat(17),' '.repeat(150)+'a','ก'+'\u0e49'.repeat(5)]){
+   assert.equal(normalizePetName(value),null,JSON.stringify(value));
+ }
+});
 
 test('four shared slime kills spawn the boss and only its drop is an egg',()=>{
  const w=createWorld(()=>{},()=>0),a=w.join('A');

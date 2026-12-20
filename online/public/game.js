@@ -1,5 +1,6 @@
 import {derived} from './stats.js';
-import {receiver} from './wire.js?v=4.12.0';
+import {normalizePetName} from './petnames.js';
+import {receiver} from './wire.js?v=4.13.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -539,7 +540,7 @@ function feedPet(button,event,from){
 function bagPotion(s,pet,item){
  const block=listedPotion(item.id)?'ตั้งขายแล้ว':potionBlock(s,pet);
  $('use').disabled=!!block;
- updateText('use',block||'ป้อนยาให้'+pet.name);
+ updateText('use',block||'ป้อนยาให้'+(pet.nickname||pet.name));
 }
 function renderCare(s,pet){
  const select=$('autoPotion'),dose=$('petPotion');
@@ -579,6 +580,7 @@ function renderCare(s,pet){
  updateText('petStock','ยาฟื้น HP สัตว์ · '+count+' ขวด');
  updateText('petMedicine',count?'ขวดละ '+bag.slots[from].petHeal+' HP · รอ 5 วิ':'ซื้อที่ร้าน NPC ในเมือง');
  updateText('petPotion',block||'ป้อนยา');
+ dose.setAttribute('aria-label','ป้อนยาให้'+(pet.nickname||pet.name)+(block?' · '+block:''));
  dose.disabled=!count||!!block;
  if(careBinding.version!==revision||careBinding.from!==from){
    careBinding.version=revision;
@@ -681,7 +683,7 @@ function petCard(c,h){
  $('petInfo').hidden=!!c;
  if(!c)return;
  $('face').setAttribute('href',faceOf(c.name));
- $('animalName').textContent=c.name+'   ·   Lv. '+c.level;
+ $('animalName').textContent=petTitle(c)+'   ·   Lv. '+c.level;
  $('gift').textContent=rarity[c.tier]+'  ·  '+c.talent;
  for(const [id,label,n,max] of [['petHP','HP',c.hp,c.maxHP],['petXP','EXP',c.xp,c.goal]]){
    $(id).textContent=label+'  '+n+' / '+max;
@@ -699,7 +701,7 @@ function renderPets(s){
  $('hatch').textContent=!h?'ตู้ฟักว่าง':h.name+' · '+(h.wait?Math.floor(h.wait/60)+':'+String(h.wait%60).padStart(2,'0'):'ฟักแล้ว');
  $('claim').hidden=!h||h.wait>0;
  const c=s.team.find(c=>c.active);
- $('petInfo').textContent=c?c.name+' · '+rarity[c.tier]+' · '+c.talent+' · Lv.'+c.level+' · EXP '+c.xp+'/'+c.goal+
+ $('petInfo').textContent=c?petTitle(c)+' · '+rarity[c.tier]+' · '+c.talent+' · Lv.'+c.level+' · EXP '+c.xp+'/'+c.goal+
   ' · โจมตี '+c.attack+' · ป้องกัน '+c.defense+' · แต้ม '+c.points:'เรียกสัตว์เพื่อเลือกพฤติกรรม เปิดสกิล และสวมอุปกรณ์';
  $('petTools').hidden=!c;
  if(desktop)petCard(c,h);
@@ -1559,10 +1561,90 @@ $('make').onsubmit=async e=>{
  }catch(e){report(e)}finally{$('heroes').inert=false}
 };
 $('back').onclick=()=>{api('/api/logout',{session}).catch(()=>{});session=null;lobby()};
+const petTitle=pet=>pet.nickname?pet.nickname+' · '+pet.name:pet.name;
+const nameTarget=$('nameTarget'),nickname=$('petNickname'),saveName=$('saveName'),restoreName=$('restoreName');
+let namesKey='',editingName=null,savingName=null;
+function nameFeedback(text,error=false){
+ updateText('nameResult',text);
+ $('nameResult').setAttribute('data-error',String(error));
+}
+function nameControls(){
+ nameTarget.disabled=nickname.disabled=!!savingName;
+ saveName.disabled=!editingName||!!savingName;
+ restoreName.disabled=!editingName?.previous||!!savingName;
+}
+function editName(pet){
+ editingName=pet?{petId:pet.id,previous:pet.nickname??''}:null;
+ nameTarget.value=pet?.id??'';
+ nickname.value=editingName?.previous??'';
+ nameFeedback('');
+ nameControls();
+}
+function renderNames(team){
+ // An input may be mid-composition during an attack, a cooldown or a hatch.
+ // Never replace it merely because HP, level or the summoned animal changed.
+ const key=JSON.stringify(team.map(c=>[c.id,c.name,c.nickname]));
+ if(key===namesKey)return;
+ namesKey=key;
+ setHidden('petNames',!team.length);
+ nameTarget.replaceChildren();
+ team.forEach((pet,i)=>{
+   const option=document.createElement('option');
+   option.value=pet.id;
+   option.textContent=(i+1)+' · '+petTitle(pet);
+   nameTarget.appendChild(option);
+ });
+ const pet=team.find(c=>c.id===editingName?.petId);
+ if(!pet||(pet.nickname??'')!==editingName.previous)editName(pet??team.find(c=>c.active)??team[0]);
+ else nameTarget.value=pet.id;
+}
+$('petNames').ontoggle=()=>{
+ if($('petNames').open&&!savingName&&snapshot)editName(snapshot.team.find(c=>c.active)??snapshot.team[0]);
+};
+$('petNames').onkeydown=e=>{if(e.key!=='Escape'||e.isComposing)e.stopPropagation()};
+nameTarget.onchange=()=>editName(snapshot?.team.find(c=>c.id===nameTarget.value));
+nickname.oninput=()=>nameFeedback('');
+nickname.onfocus=reset;
+nickname.onkeydown=e=>{
+ if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&!e.repeat){e.preventDefault();submitName(false)}
+};
+function submitName(restore){
+ const pet=snapshot?.team.find(c=>c.id===editingName?.petId);
+ if(!token||!pet||savingName||pet.id!==nameTarget.value)return;
+ if((pet.nickname??'')!==editingName.previous){
+   editName(pet);return nameFeedback('ชื่อเปลี่ยนแล้ว ตรวจสอบอีกครั้ง',true);
+ }
+ const value=restore?null:normalizePetName(nickname.value);
+ if(!restore&&!value)return nameFeedback('กรอกชื่อ 1–16 ตัวอักษร ตามรูปแบบด้านบน',true);
+ if((value??'')===editingName.previous)return nameFeedback('ใช้ชื่อนี้อยู่แล้ว');
+ if(pendingSkill||failures||away)return nameFeedback('รอให้เกมพร้อมแล้วลองอีกครั้ง',true);
+ savingName={type:'petName',...editingName,nickname:value};
+ sendSkill(savingName);
+ nameFeedback('กำลังบันทึกชื่อ…');
+ nameControls();
+}
+for(const b of [saveName,restoreName]){
+ b.onpointerdown=()=>petPress.set(b,editingName);
+ b.onpointercancel=()=>petPress.delete(b);
+ b.onclick=e=>{
+   const stale=e?.detail&&petPress.has(b)&&petPress.get(b)!==editingName;
+   petPress.delete(b);
+   if(!stale&&!b.disabled)submitName(b===restoreName);
+ };
+}
+function finishName(s){
+ if(!savingName||pendingSkill===savingName)return;
+ const pet=s.team.find(c=>c.id===savingName.petId);
+ const accepted=pet&&(pet.nickname??null)===savingName.nickname;
+ savingName=null;
+ nameControls();
+ nameFeedback(accepted?'บันทึกแล้ว · '+petTitle(pet):'ยังไม่ได้เปลี่ยนชื่อ ตรวจสอบแล้วลองอีกครั้ง',!accepted);
+}
 function renderTeam(team){
  const key=JSON.stringify(team);
  if(teamKey===key)return;
  teamKey=key;
+ renderNames(team);
  team.forEach((pet,i)=>{
    const b=$('team').children[i]||$('team').appendChild(document.createElement('button'));
    if(desktop&&!b.firstChild){
@@ -1570,7 +1652,10 @@ function renderTeam(team){
      b.querySelector('use').setAttribute('href',faceOf(pet.name));
    }
    const label=desktop?b.lastChild:b;
-   label.textContent=(pet.wait?'':pet.active?'เก็บ ':'เรียก ')+pet.name+' Lv.'+pet.level+'\n'+(pet.wait?'พัก '+Math.floor(pet.wait/60)+':'+String(pet.wait%60).padStart(2,'0'):pet.hp+'/'+pet.maxHP);
+   const name=pet.nickname?pet.nickname+'\n'+pet.name:pet.name;
+   label.textContent=(pet.wait?'':pet.active?'เก็บ ':'เรียก ')+name+' Lv.'+pet.level+'\n'+(pet.wait?'พัก '+Math.floor(pet.wait/60)+':'+String(pet.wait%60).padStart(2,'0'):pet.hp+'/'+pet.maxHP);
+   b.setAttribute('data-number',String(i+1));
+   b.setAttribute('aria-label',(i+1)+' · '+label.textContent);
    b.disabled=!!pet.wait;
    b.setAttribute('aria-pressed',String(pet.active));
    b.onclick=()=>{
@@ -1893,8 +1978,15 @@ function suspend(){
  frameId=due=null;
  releaseField();
 }
+let mapPetName='';
 function refreshScene(s,packet){
  creatures.sync(s,document.hidden);
+ // The owner's private roster may change while all actors are stationary.
+ // Resolve the label only on team changes, never on every frame or for peers.
+ if(!packet.base||packet.set?.team){
+   const name=s.team?.find(c=>c.active)?.nickname??'';
+   if(name!==mapPetName){mapPetName=name;invalidate()}
+ }
  if(s.reactions?.length||packet.set&&'hunt' in packet.set||s.social)invalidate();
  if(packet.base&&!packet.move&&!packet.meta&&!packet.hide&&!packet.remove&&
     !('herd' in packet.set)&&!('target' in packet.set)&&!('monster' in packet.set)&&!('world' in packet.set)&&!('drops' in packet.set))return;
@@ -1937,7 +2029,7 @@ async function sync(query,command){
 function durable(cmd){
  const {token,seq,inventory,spend,pet,skill,travel,trade,stall}=cmd;
  return {token,seq,inventory,spend,pet,travel,trade,stall,
-   skill:skill?.type==='bind'||petCommand(skill)?skill:undefined};
+   skill:skill?.type==='bind'||skill?.type==='petName'||petCommand(skill)?skill:undefined};
 }
 function disconnected(){
  stopPicking();
@@ -2000,6 +2092,12 @@ async function poll(run,refresh=false){
    if(retry){
      // Never replay old movement, attacks, or chat after an outage.
      command=Date.now()<retry.until?retry.command:{token:t,seq:command.seq};
+   }else if(pendingSkill?.type==='petName'){
+     // Independent of the active animal. A pending trip or trade must not
+     // swallow this command or redirect it to a newly summoned companion.
+     command={token:t,seq:command.seq,skill:pendingSkill};
+     pendingSkill=null;
+     retry={command:durable(command),until:Date.now()+replayWindow};
    }else if(huntOrder){
      // Keep the next move or inventory command queued. Never replay a mark
      // after a disconnect where the target or party may have changed.
@@ -2038,6 +2136,7 @@ async function poll(run,refresh=false){
    if(changed.lineage||s.social||s.lineage?.incoming||s.lineage?.outgoing)renderLineage(s);
    renderTrade(s);renderStalls(s);renderExchange(s);
    if(changed.team)renderTeam(s.team);
+   if(savingName)finishName(s);
    if('companion' in changed||changed.team||s.bag||s.market||'trade' in changed)renderCompanion(s);
    if(s.bag||changed.team||changed.world||'monster' in changed||'hatch' in changed)renderPets(s);
    if(Date.now()>=recoveredUntil)updateText('status',solo?solo.label:'● ออนไลน์ (ทดสอบ)');
@@ -2057,6 +2156,8 @@ async function poll(run,refresh=false){
  if(run===epoch&&!away&&!document.hidden)loopTimer=setTimeout(()=>poll(run),retryDelay());
 }
 function exit(send=true){
+ savingName=null;namesKey='';mapPetName='';editName(null);
+ $('petNames').open=false;nameTarget.replaceChildren();
  huntOrder=null;huntUI?.off();meeting?.close();
  if(solo){++epoch;token=null;clearTimeout(loopTimer);suspend();solo.close();location.replace('../');return}
  petListKey='';petTab(false);renderCompanion(null);
@@ -2193,6 +2294,12 @@ function player(p,now){let {x,y,dx,dy}=p;if(snapshot.world.map==='town')y+=15;if
  ellipse(px,y+17,16,5,'#18342540');
  g.font='28px system-ui';g.textAlign='center';
  g.fillText(mount?'🐎':p.pet==='หมาป่า'?'🐺':p.pet==='มังกร'?'🐉':'🦊',px,y+16);
+ if(p.id===snapshot.self&&mapPetName){
+   const tx=Math.max(camX+62,Math.min(camX+c.width-62,px));
+   const ty=y+38>camY+c.height?y-(mount?78:22):y+33;
+   g.font='600 12px system-ui';g.lineWidth=3;g.strokeStyle='#113032';g.fillStyle='#ffebaf';
+   g.strokeText(mapPetName,tx,ty,120);g.fillText(mapPetName,tx,ty,120);
+ }
  if(mount)y-=14;
 }
  if(p.pet!=='ม้า')ellipse(x,y+14,16,5,'#153c3540');
@@ -2517,14 +2624,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.12.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.13.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.12.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.12.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.12.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.13.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.13.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.13.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

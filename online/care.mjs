@@ -68,7 +68,7 @@ export function givePetPotion(p,cmd,now,save,market){
   Object.assign(p,changes);
   p.bagVersion++;
   if(p.active.hp===attributes(p.active).maxHP)p.restAt=0;
-  return pet.name+' ฟื้น '+amount+' HP';
+  return (pet.nickname??pet.name)+' ฟื้น '+amount+' HP';
 }
 
 // Called only inside the pet's combat transaction, after all level-up heals.

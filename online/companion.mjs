@@ -68,12 +68,12 @@ export function setCompanionOption(p,cmd,save){
     if(!validPetThreshold(cmd.threshold))return 'เลือกเปอร์เซ็นต์ HP อีกครั้ง';
     if((pet.autoPotion??0)===cmd.threshold)return;
     active={...pet,autoPotion:cmd.threshold};
-    message=pet.name+(cmd.threshold?' · ใช้ยาเมื่อ HP เหลือไม่เกิน '+cmd.threshold+'%':' · ปิดการใช้ยาอัตโนมัติ');
+    message=(pet.nickname??pet.name)+(cmd.threshold?' · ใช้ยาเมื่อ HP เหลือไม่เกิน '+cmd.threshold+'%':' · ปิดการใช้ยาอัตโนมัติ');
   }else if(cmd.type==='petMode'){
     if(!validPetMode(cmd.mode))return 'เลือกโหมดสัตว์อีกครั้ง';
     if(modeOf(pet)===cmd.mode)return;
     active={...pet,mode:cmd.mode};
-    message=pet.name+' · โหมด'+modes.get(cmd.mode);
+    message=(pet.nickname??pet.name)+' · โหมด'+modes.get(cmd.mode);
   }else if(cmd.type==='petAuto'&&typeof cmd.enabled==='boolean'){
     if(modeOf(pet)==='gather')return 'เปลี่ยนเป็นโหมดต่อสู้ก่อนตั้งค่าสกิล';
     if((pet.autoSkill===true)===cmd.enabled)return;

@@ -109,6 +109,7 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
  brokenBook.hero.info.book.known=null;
  brokenTeam.hero.team[0]=null;
  const invalidPets=[...[-1,1.5,'3',null,Number.MAX_SAFE_INTEGER+1].map(skillUses=>({skillUses})),
+   ...[null,42,'','   ','บ้าน  ฟ้า','a'.repeat(17),'น้อง🐴','อา\nชา'].map(nickname=>({nickname})),
    ...[-1,1.5,101,'5',null,false,{}].map(bond=>({bond})),
    ...[-1,1.5,15,100,'50',null].map(autoPotion=>({autoPotion})),
    ...[-1,123.5,'0',null].map(potionReady=>({potionReady})),
@@ -121,12 +122,39 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
  for(const raw of ['{','null','{}',future,JSON.stringify(online),JSON.stringify(saved),JSON.stringify(brokenBook),JSON.stringify(brokenTeam),...invalidPets]){
   const store=memory(raw),a=play(store);
   assert.equal(a.warnings.length,1);
+  assert.equal(a.solo.label,'เซฟชั่วคราว');
   assert.equal(a.equip('bow').players[0].weapon,'bow');
   a.solo.close();
   assert.equal(store.data.get(slotKey),raw);
   assert.deepEqual(store.written,[]);
   untouched(store);
  }
+});
+
+test('pre-nickname solo saves keep the mount skill and per-pet progress after rename and reset',()=>{
+ const store=memory();
+ play(store).solo.close();
+ const old=JSON.parse(store.data.get(slotKey)),[wolf,twin,horse]=old.hero.team;
+ twin.name=wolf.name;
+ Object.assign(horse,{bond:24,mode:'guard',skillUses:4,autoSkill:true,autoPotion:50});
+ store.data.set(slotKey,JSON.stringify(old));
+ const a=play(store);
+ assert.equal(a.sync().self,old.hero.id);
+ const nickname='เจ้าข้าวหอมน้อยสีทอง'; // 16 Thai graphemes, 20 code units.
+ a.sync({skill:{type:'petName',petId:twin.id,previous:'',nickname:'  ข้าว   หอม  '}});
+ a.sync({skill:{type:'petName',petId:horse.id,previous:'',nickname}});
+ a.solo.close();
+ const b=play(store),loaded=b.sync({pet:horse.id});
+ assert.deepEqual(loaded.team.map(c=>c.nickname),[undefined,'ข้าว หอม',nickname]);
+ assert.deepEqual([loaded.companion.key,loaded.companion.level,loaded.companion.bond.points],['horse',2,24]);
+ b.sync({skill:{type:'petName',petId:horse.id,previous:nickname,nickname:null}});
+ b.solo.close();
+ twin.nickname='ข้าว หอม';
+ assert.deepEqual(JSON.parse(store.data.get(slotKey)),old);
+ const c=play(store);
+ assert.deepEqual(c.sync().team.map(p=>p.nickname),[undefined,'ข้าว หอม',undefined]);
+ assert.deepEqual([...a.warnings,...b.warnings,...c.warnings],[]);
+ untouched(store);c.solo.close();
 });
 
 test('a pre-bond solo character can earn and resume a mount bond independently of the other pets',()=>{

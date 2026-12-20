@@ -11,7 +11,7 @@ import {rewardBatch} from './rewards.mjs';
 import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
 import {companionView,setCompanionOption,companionAttack,companionTarget,rememberOpponent} from './companion.mjs';
-import {train,petView} from './pets.mjs';
+import {train,petView,renamePet} from './pets.mjs';
 import {startRest,restPet,afterPetHit} from './care.mjs';
 import {bondReward} from './bond.mjs';
 import {bind,cast,skillView,teamKeys} from './skills.mjs';
@@ -271,11 +271,11 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
-  if(cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'||cmd.skill?.type==='petCare'){
+  if(cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'||cmd.skill?.type==='petCare'||cmd.skill?.type==='petName'){
     // A tap on a monster and a pet option can share one sync frame. Keep
     // the owner's lock independent of the pet's confirmed combat targets.
     const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target);
-    const msg=setCompanionOption(p,cmd.skill,save);
+    const msg=cmd.skill.type==='petName'?renamePet(p,cmd.skill,save):setCompanionOption(p,cmd.skill,save);
     if(msg)notice(p,now,msg);
     else if(invalidTarget)notice(p,now,'เลือกเป้าหมายใหม่');
     return true;
@@ -587,7 +587,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.12.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.13.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -674,7 +674,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

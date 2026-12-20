@@ -358,6 +358,23 @@ body:has(#game:not([hidden])){overflow:hidden}
 #pets #team{margin:10px 0;grid-template-columns:repeat(3,minmax(0,1fr));max-height:196px;gap:6px;overscroll-behavior:contain}
 #pets #team button{display:grid;place-items:center;white-space:pre-line;font-size:11px;line-height:1.45;min-height:90px;padding:4px}
 #pets #team button[aria-pressed=true]{background:#245955;border-color:#94f1d4;color:#dafff0}
+#pets #team button span,#animalName,#nameResult{overflow-wrap:anywhere}
+#pets #team button span{min-width:0;max-width:100%}
+#rosterPane:has(#petNames[open]) #team button{position:relative}
+#rosterPane:has(#petNames[open]) #team button::before{content:attr(data-number);position:absolute;left:4px;top:4px;padding:1px 5px;min-width:18px;color:#bcf4e4;background:#0e2a35;border-radius:7px;font-size:11px;line-height:16px}
+#petNames{margin:0 0 9px;border:1px solid #7bcdc359;border-radius:13px;background:#102d38}
+#petNames summary{padding:11px 12px;color:#b5f3de;min-height:44px;font-size:14px;font-weight:600}
+#petNames .nameFields{display:grid;gap:8px;padding:0 11px 11px;font-size:13px}
+#petNames label{display:grid;gap:4px;min-width:0}
+#petNames :is(select,input){background:#102731;color:#f1fffb;padding:8px 10px;width:100%;min-width:0;height:44px;border:1px solid #7ab6b8;font-size:16px}
+#petNames input::placeholder{color:#a5bdc5}
+#petNames .nameActions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pets #petNames button{min-height:44px}
+#pets #saveName:enabled{background:#acebd5;color:#123a3c;font-weight:700}
+#petNames :focus-visible{outline:3px solid #ffcf83;outline-offset:1px}
+#nameResult{color:#b1f5de}
+#nameResult:empty{display:none}
+#nameResult[data-error=true]{color:#ffcc91}
 #petModes{background:#0e2a35;border:1px solid #a4e3db42;border-radius:14px;padding:5px}
 #pets .petModeGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 #pets .petModeGrid button{font-size:12px;line-height:1.5;min-height:44px;padding:4px 1px;border-radius:9px;overflow-wrap:anywhere}

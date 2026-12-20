@@ -35,6 +35,6 @@ export function bondReward(owner,gain){
   const from=ranks[indexOfRank(prior)],to=ranks[indexOfRank(bond)];
   const active={...pet,bond,hp:pet.hp+(to.maxHP-from.maxHP)};
   const team=owner.team.map(c=>c===pet?active:c);
-  const promotion=from!==to?pet.name+' · ความผูกพันระดับ'+to.name:'';
+  const promotion=from!==to?(pet.nickname??pet.name)+' · ความผูกพันระดับ'+to.name:'';
   return {changes:{active,team},promotion};
 }

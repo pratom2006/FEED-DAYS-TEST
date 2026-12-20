@@ -1,6 +1,7 @@
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
+import {normalizePetName} from './public/petnames.js';
 import {receiver} from './public/wire.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +28,8 @@ function client(base,inspect,solo){
     requestAnimationFrame(){return 1},cancelAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  context.normalizePetName=normalizePetName;
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;
@@ -225,6 +227,83 @@ test('claim a ready egg, summon dragon and equip pet weapon through client contr
  assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
  c['pet-weapon'].onclick();
  await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+});
+
+test('HTTP naming an inactive mount and restoring its species preserves the original skill and animal',async t=>{
+ const server=createServer();
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let ctx;
+ const ui=client('http://127.0.0.1:'+server.address().port,c=>ctx=c);
+ const run=src=>vm.runInContext(src,ctx);
+ t.after(async()=>{ui.exit.onclick();await new Promise(r=>server.close(r))});
+ ui.login.value='nameui';ui.pass.value='demo-only';
+ await ui.join.onsubmit({preventDefault(){},submitter:{value:'register'}});
+ await ui.grid.children[0].onclick();
+ ui.hero.value='Keeper';ui.gender.value='หญิง';
+ await ui.make.onsubmit({preventDefault(){}});
+ await ui.grid.children[0].onclick();
+ await waitFor(()=>ui.team.children.length===3);
+ const horse=run('snapshot.team[2].id');
+ ui.petNames.open=true;ui.petNames.ontoggle();
+ ui.nameTarget.value=horse;ui.nameTarget.onchange();
+ ui.petNickname.value='   ม้า   น้ำ  ';
+ ui.saveName.onclick();
+ assert.ok(ui.saveName.disabled);
+ assert.deepEqual(structuredClone(run('pendingSkill')),{type:'petName',nickname:'ม้า น้ำ',petId:horse,previous:''});
+ assert.doesNotMatch(ui.team.children[2].textContent,/ม้า น้ำ/);
+ ui.team.children[0].onclick();
+ await waitFor(()=>ui.companionName.textContent==='เขี้ยวคู่');
+ assert.match(ui.nameTarget.children[2].textContent,/3 · ม้า น้ำ · ม้า/);
+ assert.equal(ui.nameTarget.value,horse);
+ assert.equal(ui.petNickname.value,'ม้า น้ำ');
+ assert.match(ui.team.children[2].textContent,/ม้า น้ำ\nม้า Lv/);
+ assert.equal(ui.restoreName.disabled,false);
+ ui.team.children[2].onclick();
+ await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
+ assert.match(ui.petInfo.textContent,/ม้า น้ำ · ม้า/);
+ assert.match(ui.petPotion['aria-label'],/ม้า น้ำ/);
+ ui.restoreName.onclick();
+ assert.deepEqual(structuredClone(run('pendingSkill')),{type:'petName',nickname:null,petId:horse,previous:'ม้า น้ำ'});
+ await waitFor(()=>ui.petNickname.value==='');
+ assert.equal(ui.companionName.textContent,'เกราะอาชา');
+ assert.doesNotMatch(ui.petInfo.textContent,/ม้า น้ำ/);
+ assert.ok(ui.restoreName.disabled);
+});
+
+test('name editor preserves Thai drafts, distinguishes resting duplicates and pins a retry to the original ID',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c),run=src=>vm.runInContext(src,ctx);
+ ctx.state={team:[{id:'a',name:'หมาป่า',active:true},{id:'b',name:'หมาป่า',wait:180,nickname:'น้อง'}]};
+ run("token='local';snapshot=state;renderTeam(snapshot.team)");
+ assert.match(ui.nameTarget.children[0].textContent,/1 · หมาป่า/);
+ assert.equal(ui.team.children[1]['data-number'],'2');
+ assert.match(ui.team.children[1]['aria-label'],/^2 · น้อง/);
+ ui.petNickname.value='ปุกปุย';
+ ctx.state.team[1].wait--;
+ run('renderTeam(snapshot.team)');
+ assert.equal(ui.petNickname.value,'ปุกปุย');
+ ui.petNickname.onkeydown({key:'Enter',isComposing:true});
+ assert.equal(run('pendingSkill'),null);
+ ui.saveName.onpointerdown();
+ ui.nameTarget.value='b';ui.nameTarget.onchange();
+ assert.equal(ui.petNickname.value,'น้อง');
+ ui.petNickname.value='ปุกปุย';
+ ui.saveName.onclick({detail:1});
+ assert.equal(run('pendingSkill'),null);
+ for(const value of ['  ','<b>','z'.repeat(17)]){
+   ui.petNickname.value=value;ui.saveName.onclick();
+   assert.equal(run('pendingSkill'),null);
+   assert.match(ui.nameResult.textContent,/1–16/);
+ }
+ ui.petNickname.value='ปุกปุย';
+ ui.petNickname.onkeydown({key:'Enter',preventDefault(){}});
+ const command={type:'petName',petId:'b',previous:'น้อง',nickname:'ปุกปุย'};
+ assert.deepEqual(structuredClone(run('durable({skill:pendingSkill}).skill')),command);
+ run('pendingSkill=null;finishName(snapshot)');
+ assert.equal(ui.saveName.disabled,false);
+ assert.match(ui.nameResult.textContent,/ลองอีกครั้ง/);
+ assert.equal(ui.petNickname.value,'ปุกปุย');
+ assert.match(ui.team.children[1].textContent,/น้อง/);
 });
 
 test('pet auto skills use the active pet, wait for HTTP confirmation and preserve eight player slots',async t=>{

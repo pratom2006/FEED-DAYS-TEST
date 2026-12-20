@@ -3,6 +3,7 @@ import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {receiver} from './public/wire.js';
+import {normalizePetName} from './public/petnames.js';
 import {createWorld} from './server.mjs';
 import {createSolo} from '../play/solo.js';
 import {readFileSync} from 'node:fs';
@@ -48,9 +49,10 @@ function screen(saved,root='public',solo){
     const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
+ ctx.normalizePetName=normalizePetName;
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -64,6 +66,30 @@ function screen(saved,root='public',solo){
  const poll=async()=>{assert.equal(timers.size,1);const fn=[...timers.values()][0];timers.clear();await fn()};
  return {listeners,nodes,stats,queue,timers,layers,step,run,start,poll,hide,saved:()=>saved};
 }
+test('owner map label refreshes on rename without movement and clears on reset or recall',async()=>{
+ const h=screen(),labels=[];
+ h.nodes.map.getContext().fillText=(label,x,y,width)=>{if(width===120)labels.push(label)};
+ await h.start();h.step(10);
+ h.nodes.team.children[0].onclick();await h.poll();h.step(10);
+ assert.deepEqual(labels,[]);
+ const rename=async(previous,value)=>{
+   h.run("sendSkill({type:'petName',petId:snapshot.team[0].id,previous:"+JSON.stringify(previous)+",nickname:"+JSON.stringify(value)+"})");
+   await h.poll();h.step(10);
+ };
+ await rename('','ปุยฝ้าย');
+ assert.deepEqual(labels,['ปุยฝ้าย']);
+ h.run("player({...snapshot.players[0],id:'another-owner'},0)");
+ await h.poll();h.step(10);
+ assert.deepEqual(labels,['ปุยฝ้าย']);
+ assert.equal(h.queue.size,0);
+ await rename('ปุยฝ้าย',null);
+ assert.equal(h.run('mapPetName'),'');
+ await rename('','หมอก');
+ h.nodes.team.children[0].onclick();await h.poll();h.step(10);
+ assert.equal(h.run('mapPetName'),'');
+ assert.deepEqual(labels,['ปุยฝ้าย','หมอก']);
+});
+
 for(const hz of [60,120])for(const fps of [30,45,60]){
  test('target '+fps+' FPS at '+hz+' Hz, one field cache and no idle loop',async()=>{
    const h=screen();
