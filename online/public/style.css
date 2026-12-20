@@ -950,6 +950,50 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #supportList progress::-webkit-progress-bar{background:#d3e8db}
 #supportList progress::-webkit-progress-value{background:var(--tone);border-radius:10px}
 #supportList progress::-moz-progress-bar{background:var(--tone)}
+/* Reserve space while Mend is open. A new warning must never shift a tap
+   target, even if a different ally has the lowest percentage of HP. */
+#supportBox .supportTop small{color:#49695d;font-weight:650}
+#supportList button:has(.healDanger){
+ grid-template-columns:minmax(0,1fr) 118px;grid-template-rows:minmax(24px,auto) 22px 6px;
+ gap:3px 6px;padding-block:8px 10px;
+}
+#supportList button:has(.healDanger) strong{grid-area:1/1}
+#supportList button:has(.healDanger) small{
+ grid-area:2/1/3/-1;justify-self:start;color:inherit;font-family:system-ui,"Apple Symbols","Segoe UI Symbol","DejaVu Sans",sans-serif;
+ min-width:0;max-width:calc(100% - 100px);overflow:hidden;text-overflow:ellipsis;
+}
+#supportList button:has(.healDanger) progress{grid-area:3/1/4/-1;height:6px}
+#supportList .healDanger{
+ grid-area:2/2;justify-self:end;border-radius:10px;padding:1px 8px;
+ color:#fff8ef;background:#a12a3e;font-size:12px;font-weight:700;line-height:20px;
+ white-space:nowrap;pointer-events:none;
+}
+#supportList .healDanger[hidden]{display:none}
+#supportList button[data-danger=on]{
+ background:#fff0e7;border-color:#da735b;box-shadow:inset 3px 0 #c64446;
+}
+#supportList button[data-danger=on]:disabled{background:#f6f1ed;color:#62534e;border-color:#dabeb1}
+#supportList button[data-danger=on]:enabled:active{background:#ffdac4}
+@media(max-height:540px) and (orientation:landscape){
+ #supportBox:has(.healDanger){padding:10px 15px;max-height:96dvh}
+ #supportBox:has(.healDanger) .supportTop{float:right;margin-left:8px}
+ #supportBox:has(.healDanger) .supportTop small{display:none}
+ #supportBox:has(.healDanger) #supportTitle{margin:0;font-size:18px}
+ #supportBox:has(.healDanger) #supportTitle:before{width:28px;height:28px}
+ #supportBox:has(.healDanger) #supportHint{font-size:12px;margin:2px 0 8px}
+ #supportList:has(.healDanger){gap:5px;clear:both}
+ #supportList button:has(.healDanger){padding-block:4px 5px;row-gap:1px}
+}
+@media(orientation:landscape) and (max-height:368px){
+ #supportList:has(.healDanger){gap:3px}
+ #supportList button:has(.healDanger){grid-template-rows:minmax(22px,auto) 21px 4px;padding-block:2px;row-gap:0}
+ #supportList button:has(.healDanger) progress{height:4px}
+ #supportList button:has(.healDanger) :is(.healDanger,em){line-height:18px;font-size:11px}
+}
+@media(orientation:portrait) and (max-height:600px){
+ #supportBox:has(.healDanger) #supportHint{font-size:12px;margin:4px 0 8px}
+ #supportBox:has(.healDanger) #supportTitle{margin:4px 0}
+}
 #supportDrill{margin:10px 0;padding:12px;border:1px solid #85eed637;border-radius:14px;background:#0d3138}
 #supportDrill h3{margin:0;font-size:15px;color:#b0f4dc}
 #supportDrill p{margin:4px 0 7px;font-size:13px;color:#ddf4ec;line-height:1.55}

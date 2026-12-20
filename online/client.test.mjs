@@ -2279,3 +2279,108 @@ test('team hints use each living peer on the current map and clear on suspension
  const solo=supportScreen({});
  solo.repaint();assert.equal(solo.box.hidden,true);
 });
+
+function healPicker(slot=0){
+ const {run,s,sync,vitals,warning}=dangerHud();
+ const box=run("$('supportBox')");
+ box.showModal=function(){this.open=true};
+ box.close=function(){this.open=false};
+ run("token='local';performance={now:()=>ms}");
+ const bar=['mend','flow'];
+ s.skills={bar,known:bar.map((key,i)=>({key,name:key,target:'ally',range:250,
+   amount:i?10:26,mp:i?10:6,cooldown:4000,wait:0}))};
+ s.progress={mp:40};
+ s.compass=[-1,0,1,2,3];
+ vitals[2].hp=20;
+ // The warning's first ally slot now belongs to the last name in the party list.
+ [vitals[1],vitals[4]]=[vitals[4],vitals[1]];
+ sync();
+ run('useSlot('+slot+')');
+ const rows=run("$('supportList').children");
+ assert.equal(box.open,true);
+ assert.deepEqual(rows.map(b=>b.children[0].textContent),['ปุย','ดาว','เมฆ','ฝน']);
+ function update(now){
+   sync(now);
+   run('renderSupport(snapshot,socialData)');
+ }
+ return {box,run,rows,s,update,vitals,warning};
+}
+
+function mendWarning(row,label){
+ const badge=row.children[4];
+ assert.equal(badge?.className,'healDanger');
+ assert.equal(badge.hidden,!label);
+ assert.equal(row['data-danger']==='on',!!label);
+ if(label)assert.equal(badge.textContent,label);
+}
+
+test('Mend marks exposed names by vitals ID without moving the recommendation or choosing a target',()=>{
+ const {box,rows,s,run,update}=healPicker();
+ const [first,low,third,last]=rows;
+ mendWarning(first);
+ mendWarning(last,'⚠ วงกระทืบ');
+ s.partyDanger=10;
+ update(100);
+ mendWarning(third,'⚠ วงกระทืบ');
+ mendWarning(last,'⚠ วงกระทืบ');
+ mendWarning(low);
+ assert.equal(rows[3],last);
+ assert.deepEqual(rows.filter(b=>b['data-recommended']==='true'),[low]);
+ assert.match(low.children[3].textContent,/20%/);
+ assert.equal(run('pendingSkill'),null);
+ last.onclick();
+ assert.equal(box.open,false);
+ assert.equal(run('pendingSkill.key'),'mend');
+ assert.equal(run('pendingSkill.ally'),'p4');
+});
+
+test('Mend keeps the warning for a distant or healthy friend, clearing it on death, travel or escape',()=>{
+ const {s,vitals,rows,run,update}=healPicker();
+ const friend=vitals[1],row=rows[3];
+ function check(now,reason,marked){
+   update(now);
+   assert.equal(rows[3],row);
+   mendWarning(row,marked?'⚠ วงกระทืบ':null);
+   assert.equal(row.disabled,!!reason);
+   if(reason){
+     assert.equal(row.children[1].textContent,reason);
+     row.onclick();
+   }
+   assert.equal(run('pendingSkill'),null);
+ }
+ s.compass[1]=9;check(50,'→ อยู่นอกระยะ',true);
+ s.compass[1]=0;friend.hp=100;check(100,'HP เต็ม',true);
+ friend.hp=0;check(150,'หมดสติ',false);
+ friend.hp=10;friend.map='town';check(200,'ต่างแผนที่',false);
+ friend.map='meadow';check(250,null,true);
+ assert.equal(row['data-recommended'],'true');
+ assert.equal(row.children[3].hidden,false);
+ assert.equal(row.children[2].value,10);
+ s.bossTarget=friend.id; // A locked target can still leave the attack.
+ s.partyDanger=null;check(300,null,false);
+ s.partyDanger='2';check(350,null,false);
+});
+
+test('Mend tracks ring and charge warnings through local expiry without a new packet',()=>{
+ const {s,rows,run,warning,update}=healPicker();
+ const row=rows[3];
+ s.bossWarning={...warning,id:8,kind:'moon',inner:76,radius:168};
+ update(200);
+ mendWarning(row,'⚠ วงแหวน');
+ s.bossWarning={...warning,id:9,kind:'charge',radius:32,tx:1080,ty:438};
+ update(400);
+ run('ms=1749;bossStatus(snapshot,ms)');
+ mendWarning(row,'⚠ แนวพุ่ง');
+ run('ms=1750;bossStatus(snapshot,ms)');
+ mendWarning(row);
+ assert.equal(run('pendingSkill'),null);
+});
+
+test('Flow does not inherit Mend warnings even when all four allies are exposed',()=>{
+ const {s,rows,update,run}=healPicker(1);
+ s.partyDanger=30;
+ update(100);
+ assert.ok(rows.every(b=>b['data-danger']!=='on'&&(!b.children[4]||b.children[4].hidden)));
+ assert.equal(rows[0].children[1].textContent,'MP 30/40 · +10');
+ assert.equal(run('pendingSkill'),null);
+});
