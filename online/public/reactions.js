@@ -1,7 +1,7 @@
-import {bossMotion} from './boss-motion.js?v=4.37.0';
-import {paintCreature} from './creatures.js?v=4.37.0';
-import {guardMotion} from './hero-guard.js?v=4.37.0';
-import {herdMotion} from './herd-motion.js?v=4.37.0';
+import {bossMotion} from './boss-motion.js?v=4.38.0';
+import {paintCreature} from './creatures.js?v=4.38.0';
+import {guardMotion} from './hero-guard.js?v=4.38.0';
+import {herdMotion} from './herd-motion.js?v=4.38.0';
 
 // Recoil and outgoing strikes have independent lifetimes. Death poses are
 // short-lived drawings, never targets. Only the display uses eased positions.
@@ -129,10 +129,11 @@ export function creatureRenderer(make){
   const e=playing.get(id),age=e?now-e.start:-1;
   const p=motion.point(id),a=attacks.get(id);
   const charge=kind===3?boss.charge(now):undefined;
+  const stagger=kind===3?boss.stagger(now):undefined;
   const step=!charge&&p?.moving&&mode!=='off'?p.step:undefined;
   const wave=kind===3?boss.stance(now):undefined;
   const attack=a&&a.delay!==0&&now>=a.contact-a.windup?{dir:a.dir,t:now-a.contact,windup:a.windup}:null;
-  if(age<0&&!attack&&!charge&&wave===undefined){
+  if(age<0&&!attack&&!charge&&wave===undefined&&stagger===undefined){
    // Twelve distance-based poses per meadow species, shared by all
    // creatures and directions. Light mode reuses every other pose.
    const skip=mode==='light'?2:1;
@@ -153,7 +154,7 @@ export function creatureRenderer(make){
   }
   const detail=mode==='off'?0:mode==='light'||mode==='auto'&&playing.size+attacks.size>6?1:2;
   g.save();g.translate(x,y);
-  paintCreature(g,kind,age,e?.dir,e?.power,!!e?.dead,detail,{step,attack,charge,stomp:attack?undefined:wave});
+  paintCreature(g,kind,age,e?.dir,e?.power,!!e?.dead,detail,{step,attack,charge,stagger,stomp:attack?undefined:wave});
   g.restore();
  }
  return {sync,frame,compose,draw,clear,pause,boss,point:motion.point,contactFor,strikeFor,guardFor:guards.pose,

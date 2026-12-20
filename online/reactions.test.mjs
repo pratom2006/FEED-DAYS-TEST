@@ -7,6 +7,7 @@ import {makeGear} from './gear.mjs';
 import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
 import {creatureRenderer} from './public/reactions.js';
+import {clientVersion} from './public/updates.js';
 
 function battle({map='meadow',weapon,stats={},hp=100,skill,save}={}){
  const w=createWorld(save,()=>0);
@@ -373,14 +374,14 @@ test('a stream of heavy attacks faster than the windup still shows recoil, then 
  r.frame(1760);assert.equal(r.active(),false);
 });
 
-test('the browser can load both creature modules and the 4.37.0 fitting room',async t=>{
+test('the browser can load both creature modules and the current fitting room',async t=>{
  const {once}=await import('node:events');
  const {createServer}=await import('./server.mjs');
  const server=createServer();
  server.listen(0,'127.0.0.1');await once(server,'listening');
  t.after(()=>server.close());
  const base='http://127.0.0.1:'+server.address().port;
- for(const [path,expected] of [['/',/FOUNDATION \/ 4\.37\.0/],['/fitting',/paintCreature/],
+ for(const [path,expected] of [['/',new RegExp('FOUNDATION / '+RegExp.escape(clientVersion))],['/fitting',/paintCreature/],
    ['/creatures.js',/export function paintCreature/],['/reactions.js',/export function creatureRenderer/]]){
   const res=await fetch(base+path);
   assert.equal(res.status,200);

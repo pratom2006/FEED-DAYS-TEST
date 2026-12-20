@@ -988,4 +988,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 /* Keep the alert inside the existing boss panel, clear of touch controls. */
 #play #bossPanel[data-stomp="inside"]:not([hidden]){background:#651934ed;border-color:#ffac80}
 #play #bossPanel[data-stomp="outside"]:not([hidden]){background:#114442ed;border-color:#84ddc1}
+#play #bossPanel[data-stomp="stagger"]:not([hidden]){background:#103e46f5;border-color:#ffdf86}
+#play #bossPanel[data-stomp="stagger"] #bossInfo{color:#ffea97;font-weight:700;font-size:13px}
+#play #bossPanel[data-stomp="stagger"]::after{content:"";position:absolute;bottom:0;left:6%;width:88%;height:3px;border-radius:3px;background:#ffdf74;transform:scaleX(var(--counter,1));transform-origin:left}
 #play #bossPanel[data-stomp="inside"] #bossInfo,#play #bossPanel[data-stomp="outside"] #bossInfo{font-weight:700;color:#fff8dc;font-size:13px}

@@ -1233,3 +1233,34 @@ test('a warning-only update wakes a still screen, updates personal guidance and 
  assert.equal(ui.bossPanel['data-stomp'],'');
  assert.match(ui.bossInfo.textContent,/500\/600/);
 });
+
+test('a stagger-only frame shows a shrinking counter window and retires on time even without a clear packet',async()=>{
+ const h=screen('60');await h.start();h.step(50);
+ const ui=h.nodes;
+ ui.bossPanel.style.setProperty=(k,v)=>ui.bossPanel.style[k]=v;
+ h.run(`
+   effectsMode='off';
+   let stars=0;
+   g.fill=()=>{if(g.fillStyle==='#ffe269')stars++};
+   snapshot={...snapshot,world:{map:'meadow',width:1920,height:1280,
+     species:[null,null,null,{name:'ราชันกวางจันทรา',hp:600}]},
+     social:undefined,bossState:[425,310,500,0],monster:null,herd:[[37,3,425,310,500,true]],lives:{}};
+   refreshScene(snapshot,{base:0,set:{}});area(snapshot);
+ `);
+ h.step(5);assert.equal(h.queue.size,0);
+ h.run(`
+   const set={bossStagger:{id:3,duration:2000,left:2000}};
+   snapshot={...snapshot,...set};refreshScene(snapshot,{base:1,set});area(snapshot);
+ `);
+ assert.match(ui.bossInfo.textContent,/ชะงัก.*สวนกลับ.*2\.0/);
+ assert.equal(ui.bossPanel['data-stomp'],'stagger');
+ assert.equal(ui.bossPanel.style['--counter'],1);
+ h.step(62);
+ assert.ok(h.run('stars')>0);
+ assert.equal(ui.bossPanel.style['--counter'],.5);
+ assert.match(ui.bossInfo.textContent,/1\.0/);
+ h.step(65);
+ assert.match(ui.bossInfo.textContent,/500\/600/);
+ assert.equal(ui.bossPanel['data-stomp'],'');
+ assert.equal(h.queue.size,0);
+});

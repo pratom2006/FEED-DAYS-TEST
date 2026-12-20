@@ -1,34 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encounter,crowd} from './boss-fixture.mjs';
-
-// Both heroes escape the stomp to the west. The front player runs farther,
-// leaving the friend between the stag and its target on the same narrow path.
-function retreat(options){
- const group=encounter(options),{a,b,read,send,tick,warn}=group;
- const circle=warn();
- for(let i=0;i<28;i++){
-   send(a,i<21?{x:-1}:{});
-   if(b)send(b,i<13?{x:-1}:{});
-   tick();
- }
- assert.equal(read().bossImpact.id,circle.id);
- assert.equal(read().progress.hp,76);
- if(b)assert.equal(read(b).progress.hp,100);
- tick(319);
- assert.deepEqual(read().bossState.slice(0,2),[circle.x,circle.y]);
- assert.ok(!read().bossWarning);
- tick(1);
- const lane=read().bossWarning;
- assert.equal(lane?.kind,'charge');
- assert.notEqual(lane.id,circle.id);
- const {id,tx,ty}=lane;
- assert.deepEqual(lane,{id,kind:'charge',x:circle.x,y:circle.y,tx,ty,radius:32,duration:1400,left:1400,inside:true});
- const length=Math.hypot(tx-lane.x,ty-lane.y);
- assert.ok(length>=180&&length<=240);
- if(b)assert.deepEqual(read(b).bossWarning,lane);
- return {...group,lane};
-}
+import {retreat,crowd} from './boss-fixture.mjs';
 
 test('the charge sweeps the two stationary party members in order and only once each',()=>{
  const {a,b,read,tick,lane}=retreat();

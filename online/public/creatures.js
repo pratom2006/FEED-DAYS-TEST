@@ -23,7 +23,11 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
  const load=motion*creatureEase((1+at/windup)/.55)*(1-creatureEase(1+at/(windup*.45)));
  const thrust=motion*creatureEase(1+at/(windup*.45))*(1-creatureEase(at/220));
  const reach=thrust-load*.36;
- const step=dead?undefined:pose?.step;
+ // A confirmed miss has its own clock. Incoming hits may still recoil
+ // and blink without restarting the recovery or moving the ground marker.
+ const stagger=stag&&!dead&&!attack&&Number.isFinite(pose?.stagger)&&
+    pose.stagger>=0&&pose.stagger<2000?pose.stagger:null;
+ const step=dead||stagger!==null?undefined:pose?.step;
  const stride=step==null?0:(motion-load-thrust)*(1-phase*(1-phase)*3);
  const swing=stride?Math.sin(step)*stride:0,trail=stride?Math.cos(step)*stride:0;
  const bounce=jelly||kind===1?Math.max(0,swing):Math.abs(swing);
@@ -42,7 +46,7 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
     .13*Math.max(0,1-Math.abs(t-(hard?243:151))/49)-hop*.006);
  const tilt=side*motion*(recoil*(boss?.075:.19)+sag*(stag?.28:jelly?.035:.78))+
     ax*reach*(boss?.065:.14)+swing*(stag?.018:jelly?.045:.036);
- const stomp=stag&&!dead&&!attack&&detail>0&&Number.isFinite(pose?.stomp)&&
+ const stomp=stag&&!dead&&!attack&&stagger===null&&detail>0&&Number.isFinite(pose?.stomp)&&
     pose.stomp>=-1400&&pose.stomp<320?pose.stomp:null;
  const wink=t>0&&(dead||phase<.62)||stomp!==null&&stomp>=0&&stomp<95;
  const feet=boss?18:14;
@@ -158,6 +162,31 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
   }
   g.restore();
  }
+ function staggerStars(ms){
+  // Stay in the gap between the antlers, below the boss HP bar. A fixed
+  // emblem and lowered stance still identify the opening with FX disabled.
+  const count=detail===2?3:detail===1?2:1;
+  const a=detail?ms*Math.PI/570:0;
+  g.save();g.translate(0,detail?-72:-60);
+  if(detail===2){
+   g.beginPath();g.ellipse(0,0,17,6.6,0,0,Math.PI*2);
+   g.lineWidth=3;g.strokeStyle=ink;g.stroke();
+   g.lineWidth=1.3;g.strokeStyle=gold;g.stroke();
+  }
+  for(let i=0;i<count;i++){
+   const angle=a+i*2*Math.PI/count,depth=Math.sin(angle);
+   const x=detail?17*Math.cos(angle):0,y=6.6*depth;
+   const size=detail?6+1.3*depth:7;
+   g.beginPath();g.moveTo(x,y-size);
+   for(let k=1;k<10;k++){
+    const theta=k*Math.PI/5,r=k%2?size*.53:size;
+    g.lineTo(x+Math.sin(theta)*r,y-Math.cos(theta)*r);
+   }
+   g.closePath();finish('#ffe269',1.6);
+   oval(x-1,y-1,1.45,1.45,snow);
+  }
+  g.restore();
+ }
  function moonKing(){
   const lilac='#c6beff';
   // Crouch, rise on the hind legs, then drive both forehooves down.
@@ -173,7 +202,7 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
   // Plant the feet during the warning. Alternate the leading hoof as the
   // head dips into two galloping strides along the locked direction.
   const c=pose?.charge;
-  const charge=detail>0&&stomp===null&&!dead&&!attack&&Number.isFinite(c?.angle)&&
+  const charge=detail>0&&stomp===null&&stagger===null&&!dead&&!attack&&Number.isFinite(c?.angle)&&
     Number.isFinite(c.t)&&c.t>=-1400&&c.t<400;
   let lean=0,fore=0,depth=0,run=0,gallop=0;
   if(charge){
@@ -183,11 +212,37 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
    gallop=run*Math.sin(c.t*Math.PI/100);
   }
   const crouch=lean-run;
-  const chest=2*brace-8*raised+2.5*land+2*crouch-4*Math.abs(gallop);
+  let kneel=0,shake=0;
+  if(stagger!==null){
+   if(!detail)kneel=1;
+   else{
+    const collapse=creatureEase(stagger/135);
+    const settle=creatureEase((stagger-135)/235);
+    const recover=creatureEase((stagger-1730)/270);
+    kneel=(.38+collapse*.79-settle*.17)*(1-recover);
+    shake=kneel*Math.sin(stagger*.018)*(.36+.64*(1-settle));
+   }
+  }
+  const chest=2*brace-8*raised+2.5*land+2*crouch-4*Math.abs(gallop)+2.4*kneel;
   for(const s of creatureSides){
    const x=17*s;
    const hoof=x+2*s+s*trail*1.8,lift=Math.max(0,s*swing)*5+load*2;
-   if(lean){
+   if(kneel){
+    // The knees buckle and the hooves skid out along the ground.
+    const toe=hoof+10*s*kneel,knee=x+3*s*kneel;
+    stroke(x,-8,knee,8,11,ink);
+    stroke(knee,8,toe,14,11,ink);
+    stroke(x,-8,knee,8,6.6,'#877acf');
+    stroke(knee,8,toe-s*3,12,6.6,'#877acf');
+    stroke(toe-s*4,13,toe-s*2,10,3.5,gold);
+    if(detail===2&&stagger<280){
+     const p=stagger/280,far=toe+s*(4+12*p);
+     g.save();g.globalAlpha*=1-p;
+     stroke(toe+s*5,16,far+s*7,16,1.6,snow);
+     oval(far,12-40*p*(1-p),3,2.4,'#f4c68d',1);
+     g.restore();
+    }
+   }else if(lean){
     const x1=hoof+3*s*crouch+9*s*fore*gallop;
     const y1=14-(7+3*depth)*Math.max(0,s*gallop);
     stroke(x,-8+chest,x1,y1,11,ink);
@@ -214,12 +269,18 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
   oval(3*fore,-3+chest,17,16,'#a391de');
   g.save();g.translate(-side*3*bend+ax*reach*3,6*bend+9*sag+thrust*(4+3*ay)-2*load+5*brace-10*raised+9*land);
   g.rotate(-side*bend*.16-.035*trail+ax*reach*.065);
+  if(kneel){
+   g.translate(2.2*shake,9*kneel);
+   g.rotate(.125*shake);
+  }
   if(lean){
    g.translate(8*fore,7*crouch+4*run+4*depth-4*Math.abs(gallop));
    g.rotate(.19*fore);
   }
   for(const s of creatureSides){
-   if(lean){
+   if(kneel){
+    g.save();g.translate(s*12,-36);g.rotate(s*.17*kneel);g.translate(-s*12,36);
+   }else if(lean){
     // Pivot each antler at its root, folding the far one as the head turns.
     g.save();g.translate(s*12,-36);g.rotate(.15*fore+s*(.21*lean+.12*depth));g.translate(-s*12,36);
    }
@@ -230,9 +291,9 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
     stroke(s*28,-47,s*22,-65,b,c);
     stroke(s*38,-58,s*49,-66,b,c);
    }
-   if(lean){
+   if(lean||kneel){
     oval(s*36,-72,1.9,1.9,snow);
-    if(detail===2){
+    if(lean&&detail===2){
      const q=lean*(4+Math.sin(c.t*.018));
      stroke(s*49-q,-66,s*49+q,-66,1.8,gold);
      stroke(s*49,-66-q,s*49,-66+q,1.8,snow);
@@ -241,7 +302,7 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
    }
    oval(28*s,-30,13,7,'#8374c0',2.1,-s*(.45-.42*bend));
    oval(29*s,-30,9,3.8,'#f2bdbc',0,-s*(.45-.42*bend));
-   if(!lean)oval(s*36,-72,1.9,1.9,snow);
+   if(!lean&&!kneel)oval(s*36,-72,1.9,1.9,snow);
 
    if(raised&&detail===2){
     const r=raised*(5+Math.sin(stomp*.019));
@@ -254,7 +315,15 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
   oval(0,-26,25.5,20.7,lilac);
   oval(0,-14,15,9,snow);oval(0,-18,5.25,3.7,ink);
   for(const s of creatureSides){
-   eye(s,12,-26,3.65,'#4cbab3');
+   if(stagger!==null&&!wink){
+    const x=s*12;
+    g.beginPath();g.moveTo(x,-26);
+    g.quadraticCurveTo(x+s*3,-29,x+2*s,-25);
+    g.quadraticCurveTo(x-s*2,-21,x-s*4,-26);
+    g.quadraticCurveTo(x-s*4,-31,x+2*s,-30);
+    g.quadraticCurveTo(x+s*6,-29,x+s*4,-24);
+    g.lineWidth=1.9;g.strokeStyle=ink;g.stroke();
+   }else eye(s,12,-26,3.65,'#4cbab3');
    if(lean)stroke(s*7,-32+2*lean,s*15,-33,2*lean,ink);
    oval(s*19,-19,3.5,1.7,'#e89fba');
    for(let i=0;i<2;i++)oval(s*(12+i*5),-39+i*3,1.7,1.7,snow);
@@ -291,6 +360,7 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
   if(jelly)slime();else if(stag)moonKing();else mammal();
   g.restore();
  }
+ if(stagger!==null)staggerStars(stagger);
  // A small leading edge reads even when the attack points into the screen.
  const flash=Math.min(36,windup);
  if(attack&&detail&&at>-flash&&at<120){

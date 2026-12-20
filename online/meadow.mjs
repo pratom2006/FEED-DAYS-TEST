@@ -8,7 +8,7 @@ export const meadowMap={map:'meadow',width:1920,height:1280,species:[
  {name:'ราชันกวางจันทรา',mood:'บอส',hp:600,xp:240,gold:50,speed:72,damage:12,delay:60000}
 ]};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const swingMs=1400,stompRadius=76,impactMs=320;
+const swingMs=1400,stompRadius=76,impactMs=320,staggerMs=2000;
 const inStomp=(p,area)=>distance(p,area)<=area.radius;
 const patrol=[[26,0],[12,23],[-25,10],[-10,-21]];
 function move(m,x,y,step){
@@ -60,18 +60,26 @@ export function createMeadow(){
    }
    if(impact?.kind==='charge'){
      if(advanceCharge(impact,boss,local,now,strike)){
-       impact=null;
-       boss.nextHit=now+swingMs;
+       // Contact at the last step counts, even when a shield absorbs it.
+       // Release all per-player tracking as soon as the run is complete.
+       const missed=impact.hit.size===0;
+       boss.nextHit=now+(missed?staggerMs:swingMs);
+       impact=missed?{kind:'stagger',id:impact.id,at:now}:null;
      }
      return true;
    }
-   if(impact&&now-impact.at<impactMs)return true;
+   if(impact&&now-impact.at<(impact.kind==='stagger'?staggerMs:impactMs))return true;
    impact=null;
    return false;
  }
  function attackView(p,now){
    const area=warning??impact;
    if(!area||!boss.hp)return;
+   if(area.kind==='stagger'){
+     const left=area.at+staggerMs-now;
+     if(left>0&&inView(p,boss))return {bossStagger:{id:area.id,duration:staggerMs,left:Math.min(left,staggerMs)}};
+     return;
+   }
    if(area.kind==='charge'){
      const {id,kind,x,y,tx,ty,radius,at}=area;
      if(!inView(p,area)&&!inView(p,{x:tx,y:ty})&&!inView(p,boss))return;

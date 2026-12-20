@@ -1,9 +1,9 @@
-import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=4.37.0';
-import {paintBossWarning,paintBossImpact} from './boss-art.js?v=4.37.0';
+import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=4.38.0';
+import {paintBossWarning,paintBossImpact} from './boss-art.js?v=4.38.0';
 
 // The server decides whether the hero is in range and when the wave lands.
 // Interpolate the gold clock between packets. Never turn a timer into a hit.
-const impactMs=320,dashMs=400;
+const impactMs=320,dashMs=400,staggerMs=2000;
 function validLine(a,s){
  if(a.kind===undefined)return true;
  return a.kind==='charge'&&Number.isFinite(a.tx)&&Number.isFinite(a.ty)&&
@@ -19,9 +19,17 @@ export function bossMotion(){
  function clear(){cue=null;running=false}
  function sync(s,hidden,now,rtt=0){
    if(hidden||s.world.map!=='meadow'||!s.bossState?.[2])return clear();
-   const w=s.bossWarning,i=s.bossImpact;
+   const w=s.bossWarning,i=s.bossImpact,d=s.bossStagger;
    const duration=i?.kind==='charge'?dashMs:impactMs;
-   if(valid(w,s)&&Number.isFinite(w.duration)&&Number.isFinite(w.left)&&w.duration>0&&w.duration<=10000&&w.left>=0&&w.left<=w.duration&&typeof w.inside==='boolean'){
+   if(!w&&!i&&Number.isSafeInteger(d?.id)&&d.id>0&&d.duration===staggerMs&&
+       Number.isFinite(d.left)&&d.left>0&&d.left<=staggerMs){
+     // Never infer a miss just because the charge ended on this screen.
+     const end=now+Math.max(0,d.left-Math.min(250,Math.max(0,rtt/2)));
+     const until=cue?.kind==='stagger'&&cue.id===d.id?Math.min(cue.until,end):end;
+     cue={kind:'stagger',id:d.id,until,duration:staggerMs};
+     running=now<until;
+     return;
+   }else if(valid(w,s)&&Number.isFinite(w.duration)&&Number.isFinite(w.left)&&w.duration>0&&w.duration<=10000&&w.left>=0&&w.left<=w.duration&&typeof w.inside==='boolean'){
      // A duplicate baseline, or a slower link, must not rewind the ring.
      const end=now+Math.max(0,w.left-Math.min(250,Math.max(0,rtt/2)));
      const until=cue?.warning&&cue.id===w.id?Math.min(cue.until,end):end;
@@ -29,14 +37,17 @@ export function bossMotion(){
    }else if(valid(i,s)&&Number.isFinite(i.age)&&i.age>=0&&i.age<duration&&
       (i.kind!=='charge'||i.duration===dashMs)){
      const start=now-i.age;
-     const at=cue&&!cue.warning&&cue.id===i.id?Math.min(cue.at,start):start;
+     const at=cue?.warning===false&&cue.id===i.id?Math.min(cue.at,start):start;
      cue={...i,warning:false,at,duration};
    }else return clear();
    if(cue.kind==='charge')cue.angle=Math.atan2(cue.ty-cue.y,cue.tx-cue.x);
    running=true;
  }
  function remaining(now){
-   if(cue?.warning)return Math.min(cue.duration,Math.max(0,cue.until-now));
+   if(cue?.until!==undefined)return Math.min(cue.duration,Math.max(0,cue.until-now));
+ }
+ function stagger(now){
+   if(cue?.kind==='stagger'&&now<cue.until)return staggerMs-remaining(now);
  }
  // Only a confirmed dash authorizes movement along the locked line.
  function dash(){return !cue?.warning&&cue?.kind==='charge'?cue:null}
@@ -46,13 +57,14 @@ export function bossMotion(){
    if(t<dashMs)return {t,angle:cue.angle};
  }
  function stance(now){
-   if(!cue||cue.kind==='charge')return;
+   if(!cue||cue.kind!==undefined)return;
    if(cue.warning)return -Math.max(1,remaining(now));
    if(now-cue.at<impactMs)return Math.max(0,now-cue.at);
  }
  function ground(g,now,mode){
    if(!cue)return;
    const {x,y,tx,ty,radius,kind}=cue;
+   if(kind==='stagger'){running=now<cue.until;return}
    // Character ground positions share the same 14-unit foot offset.
    if(cue.warning){
      const left=remaining(now);
@@ -69,10 +81,11 @@ export function bossMotion(){
    }
  }
  function label(now){
+   if(cue?.kind==='stagger'&&now<cue.until)return 'ชะงัก · สวนกลับ '+(Math.ceil(remaining(now)/100)/10).toFixed(1)+' วิ';
    if(!cue?.warning)return '';
    const tenths=Math.ceil(remaining(now)/100);
    if(cue.kind==='charge')return (cue.inside?'⚠ หลบด้านข้าง':'พ้นแนวพุ่ง')+' · '+(tenths?(tenths/10).toFixed(1)+' วิ':'ระวังพุ่งชน');
    return (cue.inside?'⚠ ออกจากวง':'อยู่นอกวง')+' · '+(tenths?(tenths/10).toFixed(1)+' วิ':'ระวังกระทืบ');
  }
- return {sync,clear,ground,stance,charge,dash,label,active:()=>running};
+ return {sync,clear,ground,stance,charge,dash,stagger,label,active:()=>running};
 }

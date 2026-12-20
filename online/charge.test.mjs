@@ -123,3 +123,52 @@ test('the streak, tap target and depth sort follow one timeline even after a del
  assert.equal(r.point(37).x,1160);
  assert.equal(r.boss.charge(2450),undefined);
 });
+
+test('a missed charge stops pursuit through 1999 ms, then the stag can attack the new target',()=>{
+ const {meadow,p,boss,players,tick,hits}=start();
+ const {id,tx,ty}=meadow.view(p,3150).bossWarning;
+ p.y+=66;
+ tick(4550);tick(4950);
+ assert.deepEqual(meadow.view(p,4950).bossStagger,{id,duration:2000,left:2000});
+ const q={...p,id:'b',x:tx+2,y:ty};
+ players.set(q.id,q);meadow.hit(boss,q);
+ tick(6350);tick(6949);
+ assert.equal(meadow.view(q,6949).bossStagger.left,1);
+ assert.equal(meadow.view({...p,x:0,y:1260},6949).bossStagger,undefined);
+ assert.deepEqual(hits,['a','a']);
+ assert.deepEqual([boss.x,boss.y],[tx,ty]);
+ tick(6950);
+ assert.deepEqual(hits,['a','a','b']);
+ assert.ok(!meadow.view(q,6950).bossStagger);
+ tick(8350);
+ const next=meadow.view(q,8350).bossWarning;
+ assert.ok(next.id>id);
+ assert.equal(next.radius,76);
+});
+test('a contact exactly at the tip of the last step prevents stagger even on a single delayed tick',()=>{
+ for(const extra of [0,.001]){
+   const {meadow,p,tick,hits}=start();
+   const {tx,ty}=meadow.view(p,3150).bossWarning;
+   p.x=tx+32+extra;p.y=ty;
+   tick(4950);
+   const s=meadow.view(p,4950);
+   assert.equal(!!s.bossStagger,extra>0);
+   assert.equal(hits.length,extra?2:3);
+   assert.ok(!s.bossWarning&&!s.bossImpact);
+ }
+});
+test('death, respawn or an empty meadow clears the opening before its deadline',()=>{
+ for(const death of [true,false]){
+   const {meadow,p,boss,tick,players}=start();
+   p.y+=70;tick(4950);
+   assert.ok(meadow.view(p,4950).bossStagger);
+   if(death){
+     boss.hp=0;boss.reviveAt=65000;meadow.hit(boss,p);
+     assert.ok(!meadow.view(p,4950).bossStagger);
+   }else players.clear();
+   tick(5000);
+   assert.ok(!meadow.view(p,5000).bossStagger);
+   players.set(p.id,p);tick(death?65000:5050);
+   assert.ok(!meadow.view(p,death?65000:5050).bossStagger);
+ }
+});

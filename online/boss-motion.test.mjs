@@ -55,3 +55,47 @@ test('invalid clocks or geometry cannot create a countdown or a ground effect',(
    assert.deepEqual(draw(b,100),[]);
  }
 });
+
+test('only a confirmed miss can start the counter clock and a late baseline cannot extend it',()=>{
+ const b=bossMotion(),stagger={id:8,duration:2000,left:2000};
+ const opening={...state,bossStagger:stagger};
+ b.sync({...state,bossImpact:{id:8,kind:'charge',x:710,y:438,tx:910,ty:438,
+   radius:32,age:350,duration:400}},false,0);
+ draw(b,50);
+ assert.equal(b.stagger(50),undefined);
+ b.sync(opening,false,100,200);
+ assert.equal(b.stagger(100),100);
+ assert.equal(b.dash(),null);
+ assert.equal(b.charge(100),undefined);
+ assert.equal(b.stance(100),undefined);
+ assert.deepEqual(draw(b,100,'off'),[]);
+ assert.match(b.label(100),/ชะงัก.*สวนกลับ.*1\.9/);
+ b.sync(opening,false,600);
+ assert.equal(b.stagger(600),600);
+ assert.match(b.label(1999),/0\.1/);
+ assert.deepEqual(draw(b,2000),[]);
+ assert.equal(b.stagger(2000),undefined);
+ assert.equal(b.label(2000),'');
+ assert.equal(b.active(),false);
+ b.sync(opening,false,2500);
+ assert.equal(b.active(),false);
+ b.sync({...state,bossStagger:{...stagger,id:9,left:500}},false,2600);
+ assert.equal(b.stagger(2600),1500);
+});
+test('invalid, cancelled and hidden stagger cues cannot keep the boss crouched',()=>{
+ const b=bossMotion(),stagger={id:8,duration:2000,left:1500};
+ const opening={...state,bossStagger:stagger};
+ for(const patch of [{id:0},{left:2001},{left:NaN},{left:0},{duration:1000},{left:'700'}]){
+   b.sync({...state,bossStagger:{...stagger,...patch}},false,0);
+   assert.equal(b.active(),false);
+ }
+ for(const next of [state,{...opening,bossState:[910,438,0,60]},
+   {...opening,world:{map:'town'}},null]){
+   b.sync(opening,false,0);
+   assert.equal(b.stagger(0),500);
+   b.sync(next??opening,!next,100);
+   assert.equal(b.stagger(100),undefined);
+   assert.equal(b.label(100),'');
+   assert.equal(b.active(),false);
+ }
+});
