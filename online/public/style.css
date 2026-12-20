@@ -366,6 +366,24 @@ body:has(#game:not([hidden])){overflow:hidden}
 .petBar{--color:#bc526e;background:linear-gradient(to right,var(--color) var(--value),#081e2a var(--value));font-size:11px;padding:1px 9px;border-radius:12px;margin-top:5px;color:white;text-shadow:0 1px 3px #173442}
 #petXP{--color:#318a78}
 #pets .petStats{justify-content:space-around;padding:9px 0;font-size:13px;color:#cbf7ee}
+#companionCard{--skill:#9fe3ff;background:linear-gradient(135deg,#163942,#0c232e);border:1px solid #69999c;border-left:4px solid var(--skill);border-radius:14px;padding:10px 12px;margin-bottom:12px;line-height:1.5;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#companionCard[data-pet=fox]{--skill:#aeefb1}
+#companionCard[data-pet=horse]{--skill:#ffe099}
+#companionCard[data-pet=dragon]{--skill:#ffb996}
+#companionCard .companionRow{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:space-between}
+#companionName{font-size:16px;color:var(--skill)}
+#companionRole{font-size:12px;border-radius:8px;color:#112831;background:var(--skill);padding:2px 7px;font-weight:650}
+#companionDescription{margin:5px 0 7px}
+#companionCooldown,#companionHint{color:#bad6dc;font-size:12px}
+#companionHint{display:block;text-align:center;margin-top:5px}
+#companionStatus{color:var(--skill)}
+#companionReady{display:block;width:100%;height:8px;accent-color:var(--skill);margin-top:3px}
+#companionGuard{color:#ffebb6;background:#564427aa;border-radius:8px;padding:4px 8px;margin-top:5px;text-align:center}
+#pets #petAuto{display:flex;align-items:center;justify-content:center;gap:10px;background:#244957;color:#eefaff;font-size:14px;font-weight:650;min-height:44px;margin-top:8px;width:100%;border:1px solid #9ac8d7}
+#pets #petAuto:before{content:"";width:32px;height:18px;border-radius:20px;background:radial-gradient(circle at 9px,#e3f3ff 6px,transparent 7px),#0f2530}
+#pets #petAuto[aria-checked=true]{background:#afead3;color:#103c39;border-color:#d0ffe5}
+#pets #petAuto[aria-checked=true]:before{background:radial-gradient(circle at 23px,#edfff7 6px,transparent 7px),#11645b}
+#pets #petAuto:focus-visible{outline:3px solid #ffcf83;outline-offset:2px}
 #pets .train{font-size:13px;margin-bottom:10px}
 #pets .train button:disabled{opacity:.58}
 #pets #petGear button{white-space:pre-line;align-self:stretch;flex:1;min-width:0;min-height:64px;color:#ffdda4;font-size:12px}

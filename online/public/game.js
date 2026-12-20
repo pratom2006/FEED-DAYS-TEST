@@ -1,5 +1,5 @@
 import {derived} from './stats.js';
-import {receiver} from './wire.js';
+import {receiver} from './wire.js?v=4.9.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -436,6 +436,60 @@ function petTab(eggs){
 }
 $('companions').onclick=()=>petTab(false);
 $('nursery').onclick=()=>petTab(true);
+const companionRoles={wolf:'โจมตีเดี่ยว',fox:'รักษาเจ้าของ',horse:'สัตว์ขี่ · ป้องกัน',dragon:'โจมตีหมู่'};
+let companionBinding=null,companionPress=null;
+function renderCompanion(s){
+ const skill=s?.companion,button=$('petAuto');
+ const active=skill&&s.team.some(p=>p.active&&p.id===skill.petId);
+ if(pendingSkill?.type==='petAuto'&&(!active||pendingSkill.petId!==skill.petId))pendingSkill=null;
+ setHidden('companionCard',!active);
+ if(!active){
+   companionBinding=null;
+   $('companionCard').setAttribute('data-pet','');
+   setHidden('companionReady',true);setHidden('companionGuard',true);
+   button.disabled=true;button.onclick=null;
+   button.setAttribute('aria-checked','false');
+   updateText('petAuto','เปิดสกิลอัตโนมัติ');
+   for(const id of ['companionName','companionDescription','companionRole','companionCooldown','companionStatus','companionGuard'])updateText(id,'');
+   return;
+ }
+ const {petId,key,cooldown,wait,guard,guardSeconds}=skill;
+ const enabled=skill.enabled===true;
+ // Keep the same control and focus during cooldown ticks. Bind each choice
+ // to the exact pet and preference that the player was shown.
+ if(companionBinding?.petId!==petId||companionBinding.enabled!==enabled){
+   companionBinding={petId,enabled};
+   $('companionCard').setAttribute('data-pet',key);
+   updateText('companionName',skill.name);
+   updateText('companionRole',companionRoles[key]);
+   updateText('companionDescription',skill.description);
+   updateText('companionCooldown','คูลดาวน์ '+cooldown+' วิ');
+   updateText('petAuto',enabled?'ปิดสกิลอัตโนมัติ':'เปิดสกิลอัตโนมัติ');
+   button.setAttribute('aria-checked',String(enabled));
+   button.disabled=false;
+   button.onclick=function toggle(event){
+     const current=snapshot?.companion;
+     const switched=event?.detail&&companionPress&&companionPress!==companionBinding;
+     companionPress=null;
+     if(switched||button.onclick!==toggle||current?.petId!==petId||current.enabled!==enabled||
+        !snapshot.team.some(p=>p.active&&p.id===petId)||pending!==undefined||
+        pendingSkill||retry?.command.skill?.type==='petAuto'||failures||away||travel)return;
+     sendSkill({type:'petAuto',petId,enabled:!enabled});
+   };
+   $('companionReady').max=cooldown;
+ }
+ const status=wait?'เหลือ '+wait+' วิ':'พร้อมใช้';
+ updateText('companionStatus',enabled?status:wait?'ปิดอยู่ · '+status:'ปิดอยู่');
+ const progress=$('companionReady');
+ setHidden('companionReady',!enabled);
+ const ready=Math.max(0,cooldown-wait);
+ if(progress.value!==ready)progress.value=ready;
+ setHidden('companionGuard',!guard);
+ updateText('companionGuard',guard?'เกราะอาชา '+guard+' หน่วย · '+guardSeconds+' วิ':'');
+}
+$('petAuto').onpointerdown=()=>{companionPress=companionBinding};
+$('petAuto').onpointercancel=()=>{companionPress=null};
+$('petAuto').onkeydown=e=>{if(e.key===' ')e.stopPropagation()};
 let petListKey='';
 function petItems(c,h){
  const key=JSON.stringify([revision,c?.id,h?.id]);
@@ -487,7 +541,7 @@ function renderPets(s){
  $('claim').hidden=!h||h.wait>0;
  const c=s.team.find(c=>c.active);
  $('petInfo').textContent=c?c.name+' · '+rarity[c.tier]+' · '+c.talent+' · Lv.'+c.level+' · EXP '+c.xp+'/'+c.goal+
-  ' · โจมตี '+c.attack+' · ป้องกัน '+c.defense+' · แต้ม '+c.points:'เรียกสัตว์เพื่อจัดการค่าสเตตัสและอุปกรณ์';
+  ' · โจมตี '+c.attack+' · ป้องกัน '+c.defense+' · แต้ม '+c.points:'เรียกสัตว์เพื่อเปิดสกิลอัตโนมัติ จัดค่าสเตตัส และสวมอุปกรณ์';
  $('petTools').hidden=!c;
  if(desktop)petCard(c,h);
  if(!c)return;
@@ -1357,7 +1411,10 @@ function renderTeam(team){
    label.textContent=(pet.wait?'':pet.active?'เก็บ ':'เรียก ')+pet.name+' Lv.'+pet.level+'\n'+(pet.wait?'พัก '+Math.floor(pet.wait/60)+':'+String(pet.wait%60).padStart(2,'0'):pet.hp+'/'+pet.maxHP);
    b.disabled=!!pet.wait;
    b.setAttribute('aria-pressed',String(pet.active));
-   b.onclick=()=>pending=pet.active?null:pet.id;
+   b.onclick=()=>{
+     if(pendingSkill?.type==='petAuto')pendingSkill=null;
+     pending=pet.active?null:pet.id;
+   };
  });
 }
 
@@ -1717,7 +1774,7 @@ async function sync(query,command){
 function durable(cmd){
  const {token,seq,inventory,spend,pet,skill,travel,trade,stall}=cmd;
  return {token,seq,inventory,spend,pet,travel,trade,stall,
-   skill:skill?.type==='bind'?skill:undefined};
+   skill:skill?.type==='bind'||skill?.type==='petAuto'?skill:undefined};
 }
 function disconnected(){
  stopPicking();
@@ -1818,6 +1875,7 @@ async function poll(run,refresh=false){
    if(changed.lineage||s.social||s.lineage?.incoming||s.lineage?.outgoing)renderLineage(s);
    renderTrade(s);renderStalls(s);renderExchange(s);
    if(changed.team)renderTeam(s.team);
+   if('companion' in changed||changed.team)renderCompanion(s);
    if(s.bag||changed.team||changed.world||'monster' in changed||'hatch' in changed)renderPets(s);
    if(Date.now()>=recoveredUntil)updateText('status',solo?solo.label:'● ออนไลน์ (ทดสอบ)');
    updateText('count',solo?solo.label:'ผู้เล่น '+(s.roster??s.players).length);
@@ -1838,7 +1896,7 @@ async function poll(run,refresh=false){
 function exit(send=true){
  huntOrder=null;huntUI?.off();meeting?.close();
  if(solo){++epoch;token=null;clearTimeout(loopTimer);suspend();solo.close();location.replace('../');return}
- petListKey='';petTab(false);
+ petListKey='';petTab(false);renderCompanion(null);
  for(const id of ['eggItems','petItems'])$(id).replaceChildren();
  $('eggTime').hidden=true;$('petInfo').hidden=false;
  $('eggArt').setAttribute('href','#shell');$('nursery').textContent='ห้องฟักไข่';
@@ -2091,44 +2149,74 @@ function paintMeadow(ctx){
 let floating=[],lastEffect=0,fxMap=null;
 function receiveEffects(s){
  if(fxMap!==s.world.map){floating=[];fxMap=s.world.map}
- for(const [id,,x,y,amount,kind,radius,hitCode] of s.fx??[]){
+ let breathAt=null;
+ for(const [id,at,x,y,amount,kind,radius,hitCode] of s.fx??[]){
+   // Name a dragon cast once. Nearby targets still show their individual damage.
+   if(kind==='breath'&&radius)breathAt=at;
    if(id<=lastEffect)continue;
    lastEffect=id;
-   if(!document.hidden)floating.push({id,x,y,amount,kind,radius,hitCode,start:null});
+   const secondary=kind==='breath'&&!radius&&at===breathAt;
+   if(!document.hidden)floating.push({id,x,y,amount,kind,radius,hitCode,secondary,start:null});
  }
  if(floating.length>12)floating.splice(0,floating.length-12);
  if(floating.length)invalidate();
 }
+const companionFX={
+ fang:['เขี้ยวคู่ −','#a9ebff'],breath:['ลมหายใจเพลิง −','#ffb37f'],
+ foxHeal:['แสงหิ่งห้อย +','#b4ff9d',' HP'],horseGuard:['เกราะอาชา +','#ffe7a2'],
+ horseBlock:['เกราะอาชารับ ','#ffda82']
+};
+function companionFlash({kind,x,y},t,color){
+ if(kind==='fang'){
+   for(const offset of [-6,6])line(x-16+offset+18*t,y+6-18*t,x+4+offset+15*t,y-15-15*t,4-3*t,color);
+ }else if(kind==='foxHeal'){
+   const h=y-18-22*t;
+   line(x-6,h,x+6,h,3,color);line(x,h-6,x,h+6,3,color);
+   for(const d of [-1,1])ellipse(x+14*d,h+7*d,2,2,'#fffcc5');
+ }else if(kind==='breath'){
+   for(const d of [-1,0,1])ellipse(x+d*(5+13*t),y-7-(d?12:24)*t,5-3*t,9-6*t,d?color:'#fff2a5');
+ }else{
+   const r=kind==='horseGuard'?15+12*t:25-10*t;
+   g.beginPath();g.ellipse(x,y-2,r,r*1.3,0,0,Math.PI*2);
+   g.lineWidth=3-2*t;g.strokeStyle=color;g.stroke();
+ }
+}
 function drawEffects(now){
  if(!floating.length)return;
  floating=floating.filter(f=>f.start===null||now-f.start<760);
+ const detailed=effectsMode!=='off'&&effectsMode!=='light';
  for(const f of floating){
    f.start??=now;
    const age=(now-f.start)/760,crit=f.kind==='crit',lift=1-(1-age)**2;
-   const enemyHit=['skill','pet','hit','crit'].includes(f.kind);
+   const companion=companionFX[f.kind],fire=f.kind==='breath';
+   const enemyHit=fire||f.kind==='fang'||['skill','pet','hit','crit'].includes(f.kind);
    const side=f.x-camX>c.width-120?-1:1;
    const x=f.x+(enemyHit?side*60:0)+(f.id%3-1)*10,y=f.y-(enemyHit?25:55)-lift*45;
-   const color=({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',mana:'#8ceaff',rally:'#ffdd89',ward:'#a9ceff',shield:'#ffe391',absorb:'#ffe391',cleanse:'#aafbf3',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
+   const color=companion?.[1]??({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',mana:'#8ceaff',rally:'#ffdd89',ward:'#a9ceff',shield:'#ffe391',absorb:'#ffe391',cleanse:'#aafbf3',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
    if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start,effectsMode);
    g.globalAlpha=Math.min(1,3*(1-age));
-   if(f.radius&&age<.5){
+   if(companion&&detailed&&age<.4&&!f.secondary)companionFlash(f,age/.4,color);
+   if(f.radius&&age<.5&&(!fire||detailed)){
      const r=f.radius*Math.min(1,age*3+.16);
      g.beginPath();g.ellipse(f.x,f.y,r,r,0,0,Math.PI*2);
-     g.fillStyle='#e4d6ff19';g.fill();g.strokeStyle='#e8d5ff';g.lineWidth=2;g.stroke();
+     g.fillStyle=fire?'#ff9c471e':'#e4d6ff19';g.fill();g.strokeStyle=fire?color:'#e8d5ff';g.lineWidth=2;g.stroke();
    }
-   if(crit&&age<.45&&effectsMode!=='off'&&effectsMode!=='light')for(let i=0;i<8;i++){
+   if(crit&&age<.45&&detailed)for(let i=0;i<8;i++){
      const a=i*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a),d=14+age*62;
      line(f.x+dx*d,f.y-8+dy*d,f.x+dx*(d+11),f.y-8+dy*(d+11),3,color);
    }
    const unit=({mana:' MP',rally:' โจมตี',ward:' ป้องกัน',shield:' โล่'})[f.kind];
    const absorbed=f.kind==='absorb';
-   const label=absorbed?'โล่รับ '+f.amount:f.kind==='cleanse'?'ล้าง '+f.amount+' สถานะ':
+   const label=companion&&!f.secondary?companion[0]+f.amount+(companion[2]||''):
+     absorbed?'โล่รับ '+f.amount:f.kind==='cleanse'?'ล้าง '+f.amount+' สถานะ':
      (crit?'คริติคอล! ':unit||f.kind==='heal'?'+':'−')+f.amount+(unit||'');
    g.font='bold '+(crit?23:18)+'px system-ui';g.textAlign='center';
    g.lineWidth=4;g.strokeStyle='#182738';g.fillStyle=color;
-   const tx=Math.max(camX+65,Math.min(camX+c.width-65,x));
-   // A partial block can produce both a shield label and a damage number.
-   const ty=Math.max(camY+22,y)+(absorbed?24:0);
+   const margin=companion?105:65;
+   const tx=Math.max(camX+margin,Math.min(camX+c.width-margin,x));
+   // Mount guard, party shield and lost HP may all resolve on one hit.
+   const lane=f.kind==='horseBlock'?48:absorbed?24:companion&&!f.secondary?-26:0;
+   const ty=Math.max(camY+22+Math.max(0,lane),y+lane);
    g.strokeText(label,tx,ty);g.fillText(label,tx,ty);
  }
  g.globalAlpha=1;
@@ -2266,14 +2354,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.8.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.9.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.8.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.8.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.8.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.9.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.9.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.9.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

@@ -10,7 +10,7 @@ function overlap(previous,next){
 }
 // One acknowledged baseline per session. A lost reply forces a fresh frame.
 export function sender(){
-  let frame=0,next=0,map,actors,encoded,chat,reactions;
+  let frame=0,next=0,map,actors,encoded,chat,reactions,companion;
   return (s,ack)=>{
     const base=ack===String(frame)&&map===s.world.map?frame:0;
     if(!base){reactions=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
@@ -27,6 +27,17 @@ export function sender(){
       const value=JSON.stringify(s[key]);
       if(!base||encoded[key]!==value){out.set[key]=s[key];encoded[key]=value}
     }
+    // A skill's name, description and cooldown are fixed for a pet. When
+    // the last frame was acknowledged, send only the values that changed.
+    const skill=s.companion;
+    if(!base||skill?.petId!==companion?.petId){
+      out.set.companion=skill;
+    }else if(skill){
+      for(const k of ['enabled','wait','guard','guardSeconds']){
+        if(skill[k]!==companion[k])(out.set.companion??={})[k]=skill[k];
+      }
+    }
+    companion=skill;
     for(const key of once)if(s[key]!==undefined)out.once[key]=s[key];
     if(s.social){
       const keep=overlap(chat,s.social.chat);

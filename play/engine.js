@@ -405,7 +405,7 @@ function overlap(previous,next){
 }
 // One acknowledged baseline per session. A lost reply forces a fresh frame.
 function sender(){
-  let frame=0,next=0,map,actors,encoded,chat,reactions;
+  let frame=0,next=0,map,actors,encoded,chat,reactions,companion;
   return (s,ack)=>{
     const base=ack===String(frame)&&map===s.world.map?frame:0;
     if(!base){reactions=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
@@ -422,6 +422,17 @@ function sender(){
       const value=JSON.stringify(s[key]);
       if(!base||encoded[key]!==value){out.set[key]=s[key];encoded[key]=value}
     }
+    // A skill's name, description and cooldown are fixed for a pet. When
+    // the last frame was acknowledged, send only the values that changed.
+    const skill=s.companion;
+    if(!base||skill?.petId!==companion?.petId){
+      out.set.companion=skill;
+    }else if(skill){
+      for(const k of ['enabled','wait','guard','guardSeconds']){
+        if(skill[k]!==companion[k])(out.set.companion??={})[k]=skill[k];
+      }
+    }
+    companion=skill;
     for(const key of once)if(s[key]!==undefined)out.once[key]=s[key];
     if(s.social){
       const keep=overlap(chat,s.social.chat);
@@ -1402,6 +1413,125 @@ function petAction(p,cmd,now,save,random){
 }
 return {egg,petGear,attributes,train,petView,petAction};
 })();
+const $stable=(()=>{
+const {attributes}=$pets;
+const RECOVERY = 600000;
+function demoTeam(){
+  return ['หมาป่า','จิ้งจอก','ม้า'].map((name,index)=>({
+    id:randomUUID(),name,mount:index===2,hp:30,readyAt:0
+  }));
+}
+function selectPet(p,id,now){
+  if(id===null){p.active=null;return true}
+  const pet=p.team.find(c=>c.id===id);
+  if(!pet || pet.readyAt>now)return false;
+  if(!pet.hp){pet.hp=attributes(pet).maxHP;pet.readyAt=0}
+  p.active=pet;
+  return true;
+}
+function canFight(p,m,now){
+  return !!p.active && m.hp>0 && now-p.inputAt<=450 && !(now<p.nextHit) &&
+     Math.hypot(m.x-p.x,m.y-p.y)<=95;
+}
+function fight(p,m,now,bonus=0){
+  if(!canFight(p,m,now))return false;
+  const a=attributes(p.active);
+  p.nextHit=now+a.interval;
+  m.hp=Math.max(0,m.hp-a.attack-bonus);
+  if(m.hp){
+    p.active.hp=Math.max(0,p.active.hp-Math.max(1,5-a.defense));
+    if(!p.active.hp){
+      p.active.readyAt=now+RECOVERY;
+      p.active=null;
+    }
+  }
+  return true;
+}
+return {RECOVERY,demoTeam,selectPet,canFight,fight};
+})();
+const $companion=(()=>{
+const {attributes}=$pets;
+const {derived}=$progress;
+const {fight}=$stable;
+
+// This is a separate auto-attack ability, never a player spell or scroll.
+// The preference and absolute ready time live on the individual pet. A
+// temporary guard belongs to the current ride and must not survive a trip.
+const abilities=new Map([
+  ['หมาป่า',{key:'wolf',name:'เขี้ยวคู่',cooldown:8,description:'กัดเป้าหมายเดียวแรง 2 เท่าของพลังโจมตีสัตว์'}],
+  ['จิ้งจอก',{key:'fox',name:'แสงหิ่งห้อย',cooldown:10,description:'เมื่อเจ้าของบาดเจ็บ ฟื้น HP ให้ 10 บวกพลังโจมตีสัตว์'}],
+  ['ม้า',{key:'horse',name:'เกราะอาชา',cooldown:14,description:'สร้างเกราะรับดาเมจให้ผู้ขี่ 12 หน่วย นาน 8 วิ เกราะหายเมื่อลงจากม้าหรือย้ายแผนที่'}],
+  ['มังกร',{key:'dragon',name:'ลมหายใจเพลิง',cooldown:12,description:'โจมตีเป้าหมายหลัก 150% และศัตรูใกล้เคียงอีก 2 ตัวในรัศมี 120 หน่วย ตัวละ 100%'}]
+]);
+const seconds=ms=>Math.max(0,Math.ceil(ms/1000));
+
+function companionView(p,now){
+  const pet=p.active,skill=abilities.get(pet?.name);
+  if(!skill)return null;
+  const guard=p.mountGuard;
+  const remaining=guard?.id===pet.id?seconds(guard.until-now):0;
+  return {...skill,petId:pet.id,enabled:pet.autoSkill===true,
+    wait:seconds((pet.skillReady??0)-now),guard:remaining?guard.amount:0,guardSeconds:remaining};
+}
+
+function setCompanionAuto(p,cmd,save){
+  const pet=p.active;
+  if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name)||typeof cmd.enabled!=='boolean')
+    return 'ตรวจสอบสัตว์ที่เรียกอยู่';
+  if((pet.autoSkill===true)===cmd.enabled)return;
+  const active={...pet,autoSkill:cmd.enabled};
+  const team=p.team.map(c=>c===pet?active:c);
+  try{save({...p,active,team,operation:'petAuto'})}
+  catch{return 'บันทึกการตั้งค่าสัตว์ไม่ได้ ลองอีกครั้ง'}
+  p.team=team;p.active=active;
+  return (cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilities.get(pet.name).name;
+}
+
+// Apply to the same draft as the basic hit. Only the caller can publish the
+// damage, healing, protection and visuals, after all rewards are committed.
+function companionAttack(p,m,now,meadow,before){
+  const pet=p.active;
+  const skill=pet.autoSkill===true&&now>=(pet.skillReady??0)?abilities.get(pet.name):null;
+  const power=skill?attributes(pet).attack:0;
+  const bonus=skill?.key==='wolf'?power:skill?.key==='dragon'?Math.floor(power/2):0;
+  if(!fight(p,m,now,bonus))return;
+  if(!p.active)p.mountGuard=null;
+  const result={hits:[[m,before.enemy.hp-m.hp]],kind:'pet',radius:0};
+  if(!skill)return result;
+  switch(skill.key){
+    case 'wolf':
+      result.kind='fang';
+      break;
+    case 'fox':{
+      const amount=Math.min(10+power,derived(p.info).maxHP-p.info.hp);
+      if(amount<=0)return result;
+      p.info.hp+=amount;
+      result.heal=amount;
+      break;
+    }
+    case 'horse':
+      if(!p.active)return result;
+      p.mountGuard={id:pet.id,amount:12,until:now+8000};
+      result.guard=12;
+      break;
+    case 'dragon':
+      result.kind='breath';
+      if(!m.spec)break;
+      result.radius=120;
+      before.extra=[];
+      for(const other of meadow.nearby(m,result.radius).slice(0,2)){
+        before.extra.push([other,other.hp]);
+        const amount=Math.min(other.hp,power);
+        other.hp-=amount;
+        result.hits.push([other,amount]);
+      }
+      break;
+  }
+  pet.skillReady=now+skill.cooldown*1000;
+  return result;
+}
+return {companionView,setCompanionAuto,companionAttack};
+})();
 const $skills=(()=>{
 const {combat}=$gear;
 
@@ -2035,42 +2165,6 @@ function createLoot(save,random=Math.random,market,withTeam=true){
 }
 return {limits,emptyBag,createLoot};
 })();
-const $stable=(()=>{
-const {attributes}=$pets;
-const RECOVERY = 600000;
-function demoTeam(){
-  return ['หมาป่า','จิ้งจอก','ม้า'].map((name,index)=>({
-    id:randomUUID(),name,mount:index===2,hp:30,readyAt:0
-  }));
-}
-function selectPet(p,id,now){
-  if(id===null){p.active=null;return true}
-  const pet=p.team.find(c=>c.id===id);
-  if(!pet || pet.readyAt>now)return false;
-  if(!pet.hp){pet.hp=attributes(pet).maxHP;pet.readyAt=0}
-  p.active=pet;
-  return true;
-}
-function canFight(p,m,now){
-  return !!p.active && m.hp>0 && now-p.inputAt<=450 && !(now<p.nextHit) &&
-     Math.hypot(m.x-p.x,m.y-p.y)<=95;
-}
-function fight(p,m,now){
-  if(!canFight(p,m,now))return false;
-  const a=attributes(p.active);
-  p.nextHit=now+a.interval;
-  m.hp=Math.max(0,m.hp-a.attack);
-  if(m.hp){
-    p.active.hp=Math.max(0,p.active.hp-Math.max(1,5-a.defense));
-    if(!p.active.hp){
-      p.active.readyAt=now+RECOVERY;
-      p.active=null;
-    }
-  }
-  return true;
-}
-return {RECOVERY,demoTeam,selectPet,canFight,fight};
-})();
 const $server=(()=>{
 const {weaponHitCode,direction,weaponContactDelay}=$public_hero;
 const {face,destination,advance,prepareTown}=$navigation;
@@ -2083,6 +2177,7 @@ const {partyHunts}=$hunt;
 const {rewardBatch}=$rewards;
 const {stalls}=$stalls;
 const {trading}=$trade;
+const {companionView,setCompanionAuto,companionAttack}=$companion;
 const {train,petView}=$pets;
 const {bind,cast,skillView,teamKeys}=$skills;
 const {partySupport}=$support;
@@ -2097,10 +2192,10 @@ function place(p,map,players,reactionFloor){
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
- Object.assign(p,{map,reactionFloor,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
+ Object.assign(p,{map,reactionFloor,mountGuard:null,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
    route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
 }
-const {selectPet,canFight,fight,demoTeam}=$stable;
+const {selectPet,canFight,demoTeam}=$stable;
 
 const townMap=Object.freeze({map:'town',width:FD_TOWN_W,height:FD_TOWN_H});
 const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:attackRange(),monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
@@ -2131,7 +2226,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
+   const hero={mountGuard:p.mountGuard,buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
      route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
@@ -2287,6 +2382,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const spent=batch?spendPlan(p.info,cmd.spend):spend(p.info,cmd.spend);
     if(batch&&!spent)notice(p,now,'แต้มไม่พอหรือข้อมูลเปลี่ยนแล้ว');
     const selected=Object.hasOwn(cmd,'pet')&&selectPet(p,cmd.pet,now);
+    if(selected&&p.mountGuard?.id!==p.active?.id)p.mountGuard=null;
     if((spent||selected)&&!persist(p,now,before))return true;
   }
   // Rally is one deliberate map change. Revalidate the displayed destination
@@ -2329,6 +2425,11 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
+  if(cmd.skill?.type==='petAuto'){
+    const msg=setCompanionAuto(p,cmd.skill,save);
+    if(msg)notice(p,now,msg);
+    return true;
+  }
   if(cmd.skill?.type==='lineage'){
     const msg=lineage?.action(p,cmd.skill,now);
     if(msg)notice(p,now,msg);
@@ -2435,10 +2536,14 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    const {target,power,critical}=shot;
    if(target.hp>0)normalHit(p,target,now,checkpoint(p,target),power,critical,combat(p,now),shot.hitCode);
  }
- // Apply the shield to the damage left after team guard and defense.
+ // After team guard and defense, the shorter rider guard takes the first
+ // points. Only actual absorption by the party shield counts as support.
  // Buff objects are also used by the recovery schedules and the checkpoint.
  // Spend a shield only after a successful save, without replacing p.buffs.
  function receiveHit(p,now,damage,maxHP,label,nonlethal=false){
+    const guard=p.mountGuard;
+    const protectedHP=guard?.until>now&&guard.id===p.active?.id?Math.min(damage,guard.amount):0;
+    damage-=protectedHP;
     const shield=p.buffs?.shield;
     const blocked=shield?.until>now?Math.min(damage,shield.amount):0;
     const credit=blocked?hunts.protection(p,shield.source,blocked,now):null;
@@ -2449,14 +2554,19 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
       p.info.hp=maxHP;
       notice(p,now,'พ่ายแพ้ · กลับเมืองโดยไม่เสีย EXP');
     }else{
-      const absorbed=blocked?' · โล่รับ '+blocked:'';
+      const absorbed=(protectedHP?' · เกราะอาชารับ '+protectedHP:'')+(blocked?' · โล่รับ '+blocked:'');
       notice(p,now,label+absorbed+(loss?' · เสีย '+loss+' HP':''));
     }
-    return {blocked,loss,credit};
+    return {protectedHP,blocked,loss,credit};
  }
- function confirmHit(p,now,{blocked,loss,credit}){
+ function confirmHit(p,now,{protectedHP,blocked,loss,credit}){
     credit?.();
     if(p.map==='town')return;
+    if(protectedHP){
+      p.mountGuard.amount-=protectedHP;
+      if(!p.mountGuard.amount)p.mountGuard=null;
+      effect(p,p,now,protectedHP,'horseBlock');
+    }
     if(blocked){
       p.buffs.shield.amount-=blocked;
       if(!p.buffs.shield.amount)delete p.buffs.shield;
@@ -2527,15 +2637,19 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    const monster=p.map==='meadow'?meadow.pick(p):training;
    if(monster&&canFight(p,monster,now)){
      const before=checkpoint(p,monster);
-     if(fight(p,monster,now)){
-       const ok=monster.hp?persist(p,now,before):finish(p,now,before);
-       if(ok){
-         if(monster.hp&&monster.spec)meadow.hit(monster,p);
-         hunts.hit(p,monster,before.enemy.hp-monster.hp,now,false);
-         react(monster,now,p);
-         effect(p,monster,now,before.enemy.hp-monster.hp,'pet');
-       }
+     const action=companionAttack(p,monster,now,meadow,before);
+     if(!action)continue;
+     const dead=action.hits.filter(([m])=>!m.hp).map(([m])=>m);
+     const ok=dead.length?finish(p,now,before,dead):persist(p,now,before);
+     if(!ok)continue;
+     for(const [m,amount] of action.hits){
+       if(m.hp&&m.spec)meadow.hit(m,p);
+       hunts.hit(p,m,amount,now,false);
+       react(m,now,p);
+       effect(p,m,now,amount,action.kind,m===monster?action.radius:0);
      }
+     if(action.heal)effect(p,p,now,action.heal,'foxHeal');
+     if(action.guard)effect(p,p,now,action.guard,'horseGuard');
    }
   }
   meadow.tick(players,now,CONFIG.tickMs/1000,(p,m)=>{
@@ -2564,7 +2678,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  progress:{...progress,stats:{...p.info.stats},...attr},
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
- team:petView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
+ team:petView(p,now),companion:companionView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
    if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);

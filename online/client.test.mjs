@@ -11,7 +11,7 @@ import {createServer} from './server.mjs';
 import {study} from './skills.mjs';
 
 // Minimal DOM harness, using the unmodified client and real HTTP handlers.
-function client(base,inspect){
+function client(base,inspect,solo){
   function element(){
     return {style:{},children:[],append(b){this.children.push(b)},
       appendChild(b){this.append(b);return b},replaceChildren(){this.children=[]},
@@ -24,8 +24,9 @@ function client(base,inspect){
     querySelector:element,addEventListener(){}};
   const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,
     requestAnimationFrame(){return 1},cancelAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
+  if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions)[.]js';/gm,''),
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;
@@ -213,11 +214,124 @@ test('claim a ready egg, summon dragon and equip pet weapon through client contr
  assert.ok(c.claim.hidden);
  c.team.children[3].onclick();
  await waitFor(()=>c.petInfo.textContent.includes('มังกร'));
+ assert.equal(c.companionName.textContent,'ลมหายใจเพลิง');
+ assert.match(c.companionDescription.textContent,/120/);
+ assert.equal(c.petAuto['aria-checked'],'false');
  c.bagSlots.children[0].onclick();c.use.onclick();
  await waitFor(()=>c['pet-weapon'].textContent.includes('เขี้ยวสัตว์'));
  assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
  c['pet-weapon'].onclick();
  await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+});
+
+test('pet auto skills use the active pet, wait for HTTP confirmation and preserve eight player slots',async t=>{
+ const server=createServer();
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let ctx;
+ const c=client('http://127.0.0.1:'+server.address().port,context=>ctx=context);
+ const run=code=>vm.runInContext(code,ctx);
+ t.after(async()=>{c.exit.onclick();await new Promise(r=>server.close(r))});
+ c.login.value='petui';c.pass.value='demo-only';
+ await c.join.onsubmit({preventDefault(){},submitter:{value:'register'}});
+ await c.grid.children[0].onclick();
+ c.hero.value='Keeper';c.gender.value='หญิง';
+ await c.make.onsubmit({preventDefault(){}});
+ await c.grid.children[0].onclick();
+ await waitFor(()=>c.team.children.length===3);
+ assert.ok(c.companionCard.hidden);
+ const before=c.hotbar.children.map(b=>b['data-skill']),mp=c.mana.textContent;
+ assert.equal(before.length,8);
+ c.team.children[0].onclick();
+ await waitFor(()=>c.companionName.textContent==='เขี้ยวคู่');
+ assert.equal(c.companionCard.hidden,false);
+ assert.equal(c.companionCooldown.textContent,'คูลดาวน์ 8 วิ');
+ assert.equal(c.petAuto.textContent,'เปิดสกิลอัตโนมัติ');
+ assert.equal(c.petAuto['aria-checked'],'false');
+ const stale=c.petAuto.onclick;
+ c.petAuto.onclick();
+ assert.equal(c.petAuto['aria-checked'],'false');
+ assert.deepEqual(structuredClone(run('pendingSkill')),
+   {type:'petAuto',petId:run('snapshot.team[0].id'),enabled:true});
+ await waitFor(()=>c.petAuto['aria-checked']==='true');
+ assert.equal(c.companionStatus.textContent,'พร้อมใช้');
+ assert.equal(c.petAuto.textContent,'ปิดสกิลอัตโนมัติ');
+ stale();
+ assert.equal(run('pendingSkill'),null);
+ c.team.children[1].onclick();
+ c.petAuto.onclick();
+ assert.equal(run('pendingSkill'),null);
+ c.petAuto.onpointerdown();
+ await waitFor(()=>c.companionName.textContent==='แสงหิ่งห้อย');
+ assert.equal(c.petAuto['aria-checked'],'false');
+ c.petAuto.onclick({detail:1});
+ assert.equal(run('pendingSkill'),null);
+ stale();
+ assert.equal(run('pendingSkill'),null);
+ c.team.children[2].onclick();
+ await waitFor(()=>c.companionName.textContent==='เกราะอาชา');
+ assert.match(c.companionRole.textContent,/สัตว์ขี่/);
+ c.team.children[0].onclick();
+ await waitFor(()=>c.companionName.textContent==='เขี้ยวคู่');
+ assert.equal(c.petAuto['aria-checked'],'true');
+ c.petAuto.onclick();
+ await waitFor(()=>c.petAuto['aria-checked']==='false');
+ assert.deepEqual(c.hotbar.children.map(b=>b['data-skill']),before);
+ assert.equal(c.mana.textContent,mp);
+ c.team.children[0].onclick();
+ await waitFor(()=>c.companionCard.hidden);
+ assert.equal(c.petAuto.disabled,true);
+ assert.equal(c.petAuto.onclick,null);
+ assert.equal(c.companionName.textContent,'');
+});
+
+test('solo companion switch saves the selected mount preference in the local character',async t=>{
+ const {createSolo}=await import('../play/solo.js');
+ let data=null;
+ const store={getItem:()=>data,setItem:(_,value)=>{data=value}};
+ const solo=createSolo(store,message=>assert.fail(message));
+ const ui=client('',null,solo);
+ t.after(()=>ui.exit.onclick());
+ await waitFor(()=>ui.team.children.length===3);
+ ui.team.children[2].onclick();
+ await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
+ assert.equal(ui.petAuto['aria-checked'],'false');
+ ui.petAuto.onclick();
+ await waitFor(()=>ui.petAuto['aria-checked']==='true');
+ assert.deepEqual(JSON.parse(data).hero.team.map(p=>!!p.autoSkill),[false,false,true]);
+});
+
+test('companion countdowns keep the same switch and reflect guard expiry even when auto is off',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const run=code=>vm.runInContext(code,ctx);
+ const skill={petId:'pony',key:'horse',name:'เกราะอาชา',description:'รับดาเมจให้ผู้ขี่',
+   enabled:true,cooldown:14,wait:11,guard:9,guardSeconds:5};
+ ctx.state={companion:skill,team:[{id:'pony',active:true}]};
+ run("token='local';snapshot=state;renderCompanion(state)");
+ const toggle=ui.petAuto.onclick;
+ assert.equal(ui.companionReady.value,3);
+ assert.equal(ui.companionReady.max,14);
+ assert.equal(ui.companionGuard.hidden,false);
+ assert.equal(ui.companionGuard.textContent,'เกราะอาชา 9 หน่วย · 5 วิ');
+ skill.wait--;skill.guardSeconds--;
+ run('renderCompanion(state)');
+ assert.equal(ui.petAuto.onclick,toggle);
+ assert.equal(ui.companionReady.value,4);
+ assert.equal(ui.companionStatus.textContent,'เหลือ 10 วิ');
+ skill.enabled=false;
+ run('renderCompanion(state)');
+ assert.equal(ui.companionStatus.textContent,'ปิดอยู่ · เหลือ 10 วิ');
+ assert.equal(ui.companionGuard.textContent,'เกราะอาชา 9 หน่วย · 4 วิ');
+ assert.ok(ui.companionReady.hidden);
+ Object.assign(skill,{guard:0,guardSeconds:0,wait:6});
+ run('renderCompanion(state)');
+ assert.ok(ui.companionGuard.hidden);
+ const old=ui.petAuto.onclick;
+ ctx.state.team[0].active=false;
+ old();
+ assert.equal(run('pendingSkill'),null);
+ run('renderCompanion(state)');
+ assert.ok(ui.companionCard.hidden);
 });
 
 test('smith shows cost and risk, cancellation sends nothing, confirmation targets chosen duplicate',()=>{
@@ -995,6 +1109,40 @@ test('party badges update independently and the hunt separates cleansing, shield
  run('huntUI.update(snapshot)');
  assert.match(aid(),/ล้าง 2 สถานะ$/);
  assert.equal(ui.huntTotal.textContent,'10');
+});
+
+test('companion effects name each attack once and keep damage readable with light or off settings',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const run=code=>vm.runInContext(code,ctx);
+ ui.map.width=960;
+ const labels=[],arcs=[];
+ Object.assign(run('g'),{
+   beginPath(){},moveTo(){},lineTo(){},stroke(){},fill(){},strokeText(){},
+   ellipse(x,y,r){arcs.push(r)},fillText(label,x,y){labels.push({label,y})}
+ });
+ let seq=0;
+ function show(mode,...events){
+   labels.length=arcs.length=0;
+   ctx.mode=mode;
+   ctx.fx=events.map(([kind,amount,radius=0],i)=>[++seq,1000,220+i*8,170,amount,kind,radius]);
+   run("effectsMode=mode;floating=[];receiveEffects({world:{map:'meadow'},fx});drawEffects(100)");
+   return labels.map(e=>e.label);
+ }
+ assert.deepEqual(show('full',['fang',12]),['เขี้ยวคู่ −12']);
+ assert.deepEqual(show('full',['foxHeal',9]),['แสงหิ่งห้อย +9 HP']);
+ assert.deepEqual(show('full',['horseGuard',12]),['เกราะอาชา +12']);
+ assert.deepEqual(show('full',['horseBlock',4],['absorb',2],['hurt',1]),['เกราะอาชารับ 4','โล่รับ 2','−1']);
+ assert.equal(new Set(labels.map(e=>e.y)).size,3);
+ assert.deepEqual(show('full',['breath',9]),['ลมหายใจเพลิง −9']);
+ const area=[['breath',15,120],['breath',10],['breath',8]],expected=['ลมหายใจเพลิง −15','−10','−8'];
+ assert.deepEqual(show('full',...area),expected);
+ run('drawEffects(400)');
+ assert.ok(arcs.includes(120));
+ for(const mode of ['light','off']){
+   assert.deepEqual(show(mode,...area),expected);
+   assert.deepEqual(arcs,[]);
+ }
 });
 
 test('floating shield labels show absorption separately from any HP lost',()=>{

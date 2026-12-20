@@ -1,0 +1,80 @@
+import {attributes} from './pets.mjs';
+import {derived} from './progress.mjs';
+import {fight} from './stable.mjs';
+
+// This is a separate auto-attack ability, never a player spell or scroll.
+// The preference and absolute ready time live on the individual pet. A
+// temporary guard belongs to the current ride and must not survive a trip.
+const abilities=new Map([
+  ['หมาป่า',{key:'wolf',name:'เขี้ยวคู่',cooldown:8,description:'กัดเป้าหมายเดียวแรง 2 เท่าของพลังโจมตีสัตว์'}],
+  ['จิ้งจอก',{key:'fox',name:'แสงหิ่งห้อย',cooldown:10,description:'เมื่อเจ้าของบาดเจ็บ ฟื้น HP ให้ 10 บวกพลังโจมตีสัตว์'}],
+  ['ม้า',{key:'horse',name:'เกราะอาชา',cooldown:14,description:'สร้างเกราะรับดาเมจให้ผู้ขี่ 12 หน่วย นาน 8 วิ เกราะหายเมื่อลงจากม้าหรือย้ายแผนที่'}],
+  ['มังกร',{key:'dragon',name:'ลมหายใจเพลิง',cooldown:12,description:'โจมตีเป้าหมายหลัก 150% และศัตรูใกล้เคียงอีก 2 ตัวในรัศมี 120 หน่วย ตัวละ 100%'}]
+]);
+const seconds=ms=>Math.max(0,Math.ceil(ms/1000));
+
+export function companionView(p,now){
+  const pet=p.active,skill=abilities.get(pet?.name);
+  if(!skill)return null;
+  const guard=p.mountGuard;
+  const remaining=guard?.id===pet.id?seconds(guard.until-now):0;
+  return {...skill,petId:pet.id,enabled:pet.autoSkill===true,
+    wait:seconds((pet.skillReady??0)-now),guard:remaining?guard.amount:0,guardSeconds:remaining};
+}
+
+export function setCompanionAuto(p,cmd,save){
+  const pet=p.active;
+  if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name)||typeof cmd.enabled!=='boolean')
+    return 'ตรวจสอบสัตว์ที่เรียกอยู่';
+  if((pet.autoSkill===true)===cmd.enabled)return;
+  const active={...pet,autoSkill:cmd.enabled};
+  const team=p.team.map(c=>c===pet?active:c);
+  try{save({...p,active,team,operation:'petAuto'})}
+  catch{return 'บันทึกการตั้งค่าสัตว์ไม่ได้ ลองอีกครั้ง'}
+  p.team=team;p.active=active;
+  return (cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilities.get(pet.name).name;
+}
+
+// Apply to the same draft as the basic hit. Only the caller can publish the
+// damage, healing, protection and visuals, after all rewards are committed.
+export function companionAttack(p,m,now,meadow,before){
+  const pet=p.active;
+  const skill=pet.autoSkill===true&&now>=(pet.skillReady??0)?abilities.get(pet.name):null;
+  const power=skill?attributes(pet).attack:0;
+  const bonus=skill?.key==='wolf'?power:skill?.key==='dragon'?Math.floor(power/2):0;
+  if(!fight(p,m,now,bonus))return;
+  if(!p.active)p.mountGuard=null;
+  const result={hits:[[m,before.enemy.hp-m.hp]],kind:'pet',radius:0};
+  if(!skill)return result;
+  switch(skill.key){
+    case 'wolf':
+      result.kind='fang';
+      break;
+    case 'fox':{
+      const amount=Math.min(10+power,derived(p.info).maxHP-p.info.hp);
+      if(amount<=0)return result;
+      p.info.hp+=amount;
+      result.heal=amount;
+      break;
+    }
+    case 'horse':
+      if(!p.active)return result;
+      p.mountGuard={id:pet.id,amount:12,until:now+8000};
+      result.guard=12;
+      break;
+    case 'dragon':
+      result.kind='breath';
+      if(!m.spec)break;
+      result.radius=120;
+      before.extra=[];
+      for(const other of meadow.nearby(m,result.radius).slice(0,2)){
+        before.extra.push([other,other.hp]);
+        const amount=Math.min(other.hp,power);
+        other.hp-=amount;
+        result.hits.push([other,amount]);
+      }
+      break;
+  }
+  pet.skillReady=now+skill.cooldown*1000;
+  return result;
+}

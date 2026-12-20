@@ -27,11 +27,11 @@ export function canFight(p,m,now){
   return !!p.active && m.hp>0 && now-p.inputAt<=450 && !(now<p.nextHit) &&
      Math.hypot(m.x-p.x,m.y-p.y)<=95;
 }
-export function fight(p,m,now){
+export function fight(p,m,now,bonus=0){
   if(!canFight(p,m,now))return false;
   const a=attributes(p.active);
   p.nextHit=now+a.interval;
-  m.hp=Math.max(0,m.hp-a.attack);
+  m.hp=Math.max(0,m.hp-a.attack-bonus);
   if(m.hp){
     p.active.hp=Math.max(0,p.active.hp-Math.max(1,5-a.defense));
     if(!p.active.hp){

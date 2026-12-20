@@ -106,3 +106,28 @@ test('party HP is independently delta encoded and cleared when party dissolves',
  state.partyVitals=null;
  assert.equal(client.read(frame()).partyVitals,null);
 });
+
+test('pet countdown deltas omit the card, recover after loss and never cross summons',()=>{
+  const {client,state,next}=pair();
+  const full={petId:'a',key:'horse',name:'เกราะอาชา',description:'สร้างเกราะ',enabled:true,cooldown:14,wait:14,guard:12,guardSeconds:8};
+  state.companion=full;
+  const first=client.read(next());
+  state.companion={...full,wait:13,guard:8,guardSeconds:7};
+  const small=next();
+  assert.deepEqual(small.set.companion,{wait:13,guard:8,guardSeconds:7});
+  assert.deepEqual(client.read(small).companion,state.companion);
+  assert.deepEqual(first.companion,full);
+  state.companion={...state.companion,enabled:false};
+  assert.deepEqual(next().set.companion,{enabled:false}); // Lose this response.
+  const repair=next();
+  assert.equal(repair.base,0);
+  assert.deepEqual(client.read(repair).companion,state.companion);
+  state.companion={...full,petId:'b',key:'wolf',guard:0,guardSeconds:0};
+  const switched=next();
+  assert.deepEqual(switched.set.companion,state.companion);
+  assert.deepEqual(client.read(switched).companion,state.companion);
+  state.companion=null;
+  assert.equal(client.read(next()).companion,null);
+  assert.throws(()=>client.read({frame:client.ack+1,base:client.ack,set:{companion:{wait:1}}}),/baseline/);
+  assert.equal(client.ack,0);
+});

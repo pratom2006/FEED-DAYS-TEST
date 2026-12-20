@@ -46,7 +46,12 @@ export function receiver(){
       if(!actor)throw Error('Missing actor');
       actors.set(i,{...actor,...position(moves[k+1])});
     }
+    const pet=packet.set.companion,previous=state.companion;
     Object.assign(state,packet.set);
+    if(pet&&!Object.hasOwn(pet,'petId')){
+      if(!previous)throw Error('Missing companion baseline');
+      state.companion={...previous,...pet};
+    }
     const result={...state,...packet.once,players:[...actors.values()],roster:[...roster.values()]};
     if(!result.players.some(p=>p.id===result.self))throw Error('Missing local player');
     if(result.social){

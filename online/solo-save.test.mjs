@@ -165,3 +165,29 @@ test('valid shop inventory, vault, skill cooldown and pet changes survive valida
  assert.equal(store.data.get(slotKey),saved);
  untouched(store);b.solo.close();
 });
+
+test('solo uses the same wolf auto skill without touching the eight slots or restarting its cooldown',t=>{
+ const now=Date.parse('2026-12-20T12:00:00+07:00');
+ t.mock.timers.enable({apis:['Date'],now});
+ const store=memory(),a=play(store),first=a.sync();
+ const wolf=first.team[0].id;
+ assert.equal(a.sync({pet:wolf}).companion.enabled,false);
+ const active=a.sync({skill:{type:'petAuto',petId:wolf,enabled:true},target:1});
+ assert.equal(active.companion.enabled,true);
+ a.tick(50);
+ const strike=a.sync({},50);
+ assert.equal(strike.companion.wait,8);
+ assert.ok(strike.fx.some(e=>e[5]==='fang'&&e[4]===12));
+ assert.deepEqual(strike.skills.bar,first.skills.bar);
+ assert.equal(strike.progress.mp,first.progress.mp);
+ a.solo.close();
+ t.mock.timers.tick(2050);
+ const b=play(store);
+ assert.equal(b.sync().companion,null);
+ const rejoin=b.sync({pet:wolf});
+ assert.equal(rejoin.companion.enabled,true);
+ assert.equal(rejoin.companion.wait,6);
+ assert.equal(rejoin.team[0].hp,strike.team[0].hp);
+ assert.deepEqual(b.warnings,[]);
+ untouched(store);b.solo.close();
+});
