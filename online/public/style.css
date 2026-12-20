@@ -942,7 +942,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #supportList em{grid-area:1/2;justify-self:end;font-size:12px;line-height:20px;padding:1px 8px;background:var(--tone);color:#fff;font-style:normal;font-weight:650;border-radius:10px}
 #supportList button[data-recommended=true]{box-shadow:inset 0 0 0 1px var(--tone);border-color:var(--tone)}
 #supportList em[hidden]{display:none}
-#supportList button:has(progress[hidden]) strong{grid-row:1/-1}
+#supportBox[data-skill=flow] #supportList button:has(progress[hidden]) strong{grid-row:1/-1}
 @media(max-width:380px){
  #supportBox{padding:12px}
  #supportList button{padding-inline:9px;gap:2px 6px;grid-template-columns:minmax(0,1fr) 119px}
@@ -969,22 +969,45 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 @media(max-width:380px){
  #supportSelf{padding:5px 7px;font-size:12px}
 }
+/* Keep the name and recommendation on their own line. Only the second
+   line shares space between HP, remaining shield and the boss warning. */
 #supportList button:has(.healDanger){
- grid-template-columns:minmax(0,1fr) 118px;grid-template-rows:minmax(24px,auto) 22px 6px;
+ grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:minmax(24px,auto) 22px 6px;
  gap:3px 6px;padding-block:8px 10px;
 }
-#supportList button:has(.healDanger) strong{grid-area:1/1}
+#supportList button:has(.healDanger) strong{grid-area:1/1/2/-1;max-width:calc(100% - 124px)}
+#supportList button:has(.healDanger) em{grid-area:1/1/2/-1}
 #supportList button:has(.healDanger) small{
- grid-area:2/1/3/-1;justify-self:start;color:inherit;font-family:system-ui,"Apple Symbols","Segoe UI Symbol","DejaVu Sans",sans-serif;
- min-width:0;max-width:calc(100% - 100px);overflow:hidden;text-overflow:ellipsis;
+ grid-area:2/1;justify-self:start;color:inherit;font-family:system-ui,"Apple Symbols","Segoe UI Symbol","DejaVu Sans",sans-serif;
+ min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;
 }
 #supportList button:has(.healDanger) progress{grid-area:3/1/4/-1;height:6px}
-#supportList .healDanger{
- grid-area:2/2;justify-self:end;border-radius:10px;padding:1px 8px;
- color:#fff8ef;background:#a12a3e;font-size:12px;font-weight:700;line-height:20px;
+#supportList :is(.healShield,.healDanger){
+ grid-row:2;justify-self:end;border-radius:10px;padding:1px 8px;
+ font-size:12px;font-weight:700;line-height:20px;
  white-space:nowrap;pointer-events:none;
 }
-#supportList .healDanger[hidden]{display:none}
+#supportList .healDanger{grid-column:3;color:#fff8ef;background:#a12a3e}
+#supportList .healShield{
+ grid-column:2;display:flex;align-items:center;gap:4px;color:#624009;background:#ffedb2;
+ box-shadow:inset 0 0 0 1px #dbb555;
+}
+#supportList .healShield::before{
+ content:'';width:10px;height:12px;background:linear-gradient(90deg,#966214 50%,#c58a23 50%);
+ clip-path:polygon(50% 0,100% 16%,94% 65%,78% 84%,50% 100%,22% 84%,6% 65%,0 16%);
+}
+@media(max-width:438px){
+ #supportBox[data-skill=mend]{max-width:calc(100vw - 16px);padding-inline:12px}
+ #supportList button:has(.healDanger){column-gap:4px}
+ #supportList button:has(.healDanger) small{font-size:12px}
+ #supportList :is(.healShield,.healDanger){padding-inline:5px;font-size:11px}
+}
+@media(max-width:355px){
+ #supportBox[data-skill=mend]{padding-inline:8px}
+ #supportList button:has(.healDanger){padding-inline:7px}
+ #supportList .healShield::before{display:none}
+ #supportList button:has(.healDanger) small{font-size:11px}
+}
 #supportList button[data-danger=on]{
  background:#fff0e7;border-color:#da735b;box-shadow:inset 3px 0 #c64446;
 }
@@ -1005,7 +1028,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  #supportList:has(.healDanger){gap:3px}
  #supportList button:has(.healDanger){grid-template-rows:minmax(22px,auto) 21px 4px;padding-block:2px;row-gap:0}
  #supportList button:has(.healDanger) progress{height:4px}
- #supportList button:has(.healDanger) :is(.healDanger,em){line-height:18px;font-size:11px}
+ #supportList button:has(.healDanger) :is(.healShield,.healDanger,em){line-height:18px;font-size:11px}
 }
 @media(orientation:portrait) and (max-height:600px){
  #supportBox:has(.healDanger) #supportHint{font-size:12px;margin:4px 0 8px}

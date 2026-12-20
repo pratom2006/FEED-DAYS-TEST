@@ -2315,6 +2315,91 @@ function mendWarning(row,label){
  if(label)assert.equal(badge.textContent,label);
 }
 
+function mendShield(row,label=''){
+ const badge=row.children.find(el=>el.className==='healShield');
+ assert.ok(badge);
+ assert.equal(badge.hidden,!label);
+ if(label)assert.equal(badge.textContent.replace(/\s+/g,' '),label);
+}
+
+test('Mend tracks each shield by ally ID through absorption and break without changing HP or targeting',()=>{
+ const {rows,run,vitals,update}=healPicker(0,s=>{
+   s.partyVitals[2].shield=[18,12];
+   s.partyDanger=6;
+ });
+ const [first,low,,last]=rows;
+ // p1 is fourth in the incoming vitals and first on screen.
+ mendShield(first,'โล่ 18 (8 วิ)');
+ mendShield(last);
+ mendShield(low,'โล่ 18 (12 วิ)');
+ mendWarning(low,'⚠ วงกระทืบ');
+ assert.equal(low['data-recommended'],'true');
+ vitals[4].shield=[18,7];
+ vitals[2].shield=[6,11];
+ update(1000);
+ mendShield(low,'โล่ 6 (11 วิ)');
+ mendWarning(low,'⚠ วงกระทืบ');
+ assert.equal(low.children[1].textContent,'HP 20/100 · +26');
+ assert.equal(low.children[2].value,20);
+ delete vitals[2].shield;
+ update(1100);
+ mendShield(low);
+ mendWarning(low,'⚠ วงกระทืบ');
+ mendShield(first,'โล่ 18 (7 วิ)');
+ const current=run("$('supportList').children");
+ rows.forEach((row,i)=>assert.equal(current[i],row));
+ assert.deepEqual(current.filter(row=>row['data-recommended']==='true'),[low]);
+ assert.equal(run('pendingSkill'),null);
+ first.onclick();
+ assert.equal(run('pendingSkill.ally'),'p1');
+});
+
+test('Mend shows a shield for full or distant allies and clears it for death or a different map',()=>{
+ const {s,vitals,rows,run,update}=healPicker();
+ const friend=vitals[4],row=rows[0];
+ function check(now,reason,shield){
+   update(now);
+   mendShield(row,shield);
+   assert.equal(row.children[1].textContent,reason);
+   assert.equal(row.disabled,true);
+   row.onclick();
+   assert.equal(run('pendingSkill'),null);
+ }
+ friend.hp=100;check(50,'HP เต็ม','โล่ 18 (8 วิ)');
+ friend.hp=50;s.compass[4]=9;check(100,'→ อยู่นอกระยะ','โล่ 18 (8 วิ)');
+ friend.hp=0;check(150,'หมดสติ');
+ friend.hp=50;check(200,'→ อยู่นอกระยะ','โล่ 18 (8 วิ)');
+ friend.map='town';check(250,'ต่างแผนที่');
+ friend.map='meadow';
+ friend.shield=[0,8];check(300,'→ อยู่นอกระยะ');
+ friend.shield=[18,0];check(350,'→ อยู่นอกระยะ');
+});
+
+test('practice Mend reflects shield casts, remaining seconds and expiry while Flow stays unchanged',()=>{
+ const {vitals,rows,run,update}=healPicker(0,s=>{
+   s.world.map='field';
+   s.skills.practice=true;
+   for(const v of s.partyVitals)v.map='field';
+ });
+ const friend=vitals[2],row=rows[1];
+ mendShield(row);
+ friend.shield=[18,12];update(100);
+ mendShield(row,'โล่ 18 (12 วิ)');
+ assert.ok(rows.every(b=>b['data-danger']!=='on'));
+ delete vitals[4].shield;
+ friend.shield=[18,1];update(11100);
+ mendShield(row,'โล่ 18 (1 วิ)');
+ delete friend.shield;update(12100);
+ mendShield(row);
+ assert.equal(run('pendingSkill'),null);
+ friend.shield=[18,12];update(20100);
+ mendShield(row,'โล่ 18 (12 วิ)');
+ run("$('supportClose').onclick();useSlot(1)");
+ const mana=run("$('supportList').children");
+ assert.equal(mana[0].children[1].textContent,'MP 30/40 · +10');
+ assert.ok(mana.every(b=>!b.children.some(el=>el.className==='healShield')));
+});
+
 test('Mend marks exposed names by vitals ID without moving the recommendation or choosing a target',()=>{
  const {box,rows,s,run,update}=healPicker();
  const [first,low,third,last]=rows;

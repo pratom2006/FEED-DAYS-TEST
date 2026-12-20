@@ -45,7 +45,7 @@ test('public binding requires a private invite, HTTPS origin, and a database on 
 test('health and the lobby report no secrets and the server only allows public assets',async t=>{
  const {get,close}=await launch();t.after(close);
  const health=await get('/health');
- assert.deepEqual(await health.json(),{ok:true,version:'4.45.0',mode:'test'});
+ assert.deepEqual(await health.json(),{ok:true,version:'4.46.0',mode:'test'});
  assert.equal(health.headers.get('cache-control'),'no-store');
  const page=await get('/');
  assert.equal(page.headers.get('x-frame-options'),'DENY');
