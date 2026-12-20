@@ -1,9 +1,10 @@
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
-import {supportReadout,castBlock,teamReach} from './public/support-ready.js';
+import {supportReadout,castBlock,castBlockKey,activeControl,teamReach} from './public/support-ready.js';
 import {derived,supportRange} from './public/stats.js';
 import {fresh} from './progress.mjs';
+import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
 import {walkRelay} from './public/walk.js';
 import {motionView} from './public/motion.js';
@@ -19,7 +20,7 @@ import assert from 'node:assert/strict';
 
 // Exercise the actual game script with deterministic refresh timestamps.
 // Count canvas calls only. This is not a GPU or energy measurement.
-function screen(saved,root='public',solo){
+function screen(saved,root='public',solo,info=fresh()){
  const queue=new Map(),listeners={},timers=new Map(),nodes={},layers=[];
  let id=0,clock=0;
  const stats={draw:0,tiles:0,requests:0,monsters:0,walks:[]};
@@ -46,8 +47,8 @@ function screen(saved,root='public',solo){
    addEventListener(k,v){listeners[k]=v}};
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
- const w=createWorld(),a=w.join('A',{id:'A',info:{...fresh(),gold:40}});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,supportReadout,castBlock,teamReach,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,supportReadout,castBlock,castBlockKey,activeControl,teamReach,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -484,16 +485,16 @@ test('boss HP and combat numbers update once per event and stop redrawing after 
  assert.equal(h.nodes.bossPanel.hidden,true);
 });
 
-function controls(){
- const h=screen(),{map,stick}=h.nodes;
+function controls(info){
+ const h=screen(undefined,'public',undefined,info),{map,stick}=h.nodes;
  map.getBoundingClientRect=()=>({left:10,top:20,width:480,height:320});
  stick.getBoundingClientRect=()=>({left:0,top:0,width:100,height:100});
  h.run('globalThis.sent=[];globalThis.real=fetch;fetch=(path,o)=>{sent.push(JSON.parse(o.body));return real(path,o)}');
  return h;
 }
 const touch=(pointerId,clientX=84,clientY=50,type='pointerdown')=>({pointerId,clientX,clientY,type,button:0});
-async function movementControls(){
- const h=controls(),{stick}=h.nodes;
+async function movementControls(info){
+ const h=controls(info),{stick}=h.nodes;
  await h.start();
  // Feed a progress-only frame through the same rendering path as a sync.
  const status=h.run(`(ailments,hp=85)=>{
@@ -598,6 +599,112 @@ test('suspension and a lost connection clear the movement lock and any held dire
    else run('disconnected()');
    cue();
    assert.deepEqual({...run('movementAxes()')},{x:0,y:0});
+ }
+});
+
+async function combatControls(){
+ const info=['spark','leaf','mend'].reduce((hero,key)=>study(hero,key).info,fresh());
+ const h=await movementControls(info);
+ const {hotbar,attack}=h.nodes;
+ const buttons=[...hotbar.children];
+ const spell=buttons[0];
+ spell.getBoundingClientRect=()=>({left:0,top:0,right:100,bottom:100});
+ const blocked=(reason='')=>{
+   const stun=reason==='stun';
+   assert.equal(attack['data-blocked-by']??'',stun?'stun':'');
+   if(stun)assert.match(attack['aria-label'],/สตัน/);
+   for(const [i,b] of buttons.entries()){
+     assert.equal(hotbar.children[i],b);
+     assert.equal(b['data-blocked-by']??'',i<3?reason:'');
+     if(reason&&i<3)assert.match(b['aria-label'],stun?/สตัน/:/ใบ้/);
+   }
+ };
+ return {...h,attack,buttons,spell,blocked};
+}
+
+test('hotbar locks keep cooldowns and empty slots visible as stun replaces silence and wears off',async()=>{
+ const {buttons,status,blocked,attack,run,nodes,poll}=await combatControls();
+ const slots=()=>buttons.map(b=>b['data-slot']);
+ const wait=run('(seconds)=>{snapshot.skills.known[1].wait=seconds;renderSkills(snapshot)}');
+ const empty=['4 +','5 +','6 +','7 +','8 +'];
+ for(const invalid of [0,-1,1.5,100,'2',true,Infinity,NaN]){
+   status({stun:invalid,silence:invalid});blocked();
+   assert.equal(attack.disabled,false);
+   assert.ok(buttons.every(b=>!b.disabled));
+ }
+ status({stun:2,silence:2},0);blocked();
+ status({stun:'1',silence:99});blocked('silence');
+ wait(3.2);status({silence:3});blocked('silence');
+ assert.deepEqual(slots(),['ใบ้','3.2','ใบ้',...empty]);
+ assert.deepEqual(buttons.map(b=>b.disabled),[true,true,true,false,false,false,false,false]);
+ assert.equal(attack.disabled,false);
+ status({stun:1,silence:2});blocked('stun');
+ assert.equal(attack.disabled,true);
+ wait(2.1);blocked('stun');
+ assert.deepEqual(slots(),['สตัน','2.1','สตัน',...empty]);
+ status({silence:1});blocked('silence');
+ assert.equal(attack.disabled,false);
+ assert.equal(attack['aria-label'],'โจมตี กดค้างเพื่อโจมตีต่อเนื่อง');
+ status({root:3,slow:4,poison:2});blocked();
+ assert.deepEqual(slots(),['1','2.1','3',...empty]);
+ assert.equal(buttons[1].disabled,true);
+ wait(0);blocked();
+ assert.deepEqual(slots(),['1','2','3',...empty]);
+ assert.ok(buttons.every(b=>!b.disabled));
+ nodes.meadow.onclick();await poll();
+ assert.equal(run('snapshot.world.map'),'meadow');
+ status({stun:2});blocked('stun');
+ status();blocked();
+ nodes.travel.onclick();await poll();
+ assert.equal(run('snapshot.world.map'),'town');
+ status({stun:2});blocked();
+ assert.equal(attack.disabled,true);
+});
+
+test('silence blocks skill taps, clicks and number keys but still permits normal attacks, as does root',async()=>{
+ const {status,attack,spell,run,listeners,poll}=await combatControls();
+ status({silence:2});
+ spell.onpointerdown(touch(2));spell.onpointerup(touch(2));
+ spell.onclick({detail:0});listeners.keydown({key:'1'});
+ assert.equal(run('pendingSkill'),null);
+ attack.onclick({detail:0});await poll();
+ assert.ok(run('sent.at(-1).attack&&!sent.at(-1).skill'));
+ status({root:1});
+ attack.onpointerdown(touch(1));spell.onclick({detail:0});await poll();
+ assert.ok(run("sent.at(-1).attack&&sent.at(-1).skill?.key==='spark'"));
+});
+
+test('stun cancels held attack, space and skill presses without replaying them after recovery',async()=>{
+ const {status,attack,spell,run,listeners,poll}=await combatControls();
+ const space={key:' ',preventDefault(){}};
+ attack.onpointerdown(touch(1));listeners.keydown(space);
+ spell.onpointerdown(touch(2));listeners.keydown({key:'2'});
+ assert.ok(run("held===1&&attack&&skillPress&&keys.has(' ')&&pendingSkill?.key==='leaf'"));
+ status({stun:1});
+ assert.ok(run("held===null&&!attack&&!skillPress&&!keys.has(' ')&&!pendingSkill"));
+ assert.equal(attack['data-down'],'false');
+ attack.onclick({detail:0});listeners.keydown(space);listeners.keydown({key:'1'});
+ status();
+ attack.onpointerup(touch(1));spell.onpointerup(touch(2));
+ listeners.keydown({...space,repeat:true});
+ await poll();
+ assert.ok(run('!sent.at(-1).attack&&!sent.at(-1).skill'));
+ listeners.keyup(space);listeners.keydown(space);
+ spell.onpointerdown(touch(3));spell.onpointerup(touch(3));await poll();
+ assert.ok(run("sent.at(-1).attack&&sent.at(-1).skill?.key==='spark'"));
+});
+
+test('suspension and disconnection remove stale attack and learned skill lock cues',async()=>{
+ for(const event of ['hide','disconnect']){
+   const {status,attack,buttons,blocked,hide,run}=await combatControls();
+   run('snapshot.skills.known[1].wait=1.2');
+   status({stun:2});blocked('stun');
+   if(event==='hide')hide(true);
+   else run('disconnected()');
+   blocked();
+   assert.equal(attack['aria-label'],'โจมตี กดค้างเพื่อโจมตีต่อเนื่อง');
+   assert.deepEqual(buttons.slice(0,3).map(b=>b['data-slot']),['1','1.2','3']);
+   for(const b of buttons)assert.doesNotMatch(b['aria-label'],/สตัน|ใบ้/);
  }
 });
 

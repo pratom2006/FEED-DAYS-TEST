@@ -5,9 +5,19 @@ export function teamReach(code){
  return code<=8?'near':'far';
 }
 
-export function castBlock(s){
+export function activeControl(seconds){
+ return Number.isInteger(seconds)&&seconds>0&&seconds<100;
+}
+
+// One priority order for spell input, the action buttons and support readout.
+export function castBlockKey(s){
+ if(s?.world?.map==='town'||s?.progress?.hp<=0)return '';
  const active=s?.progress?.ailments;
- return active?.stun?'สตัน':active?.silence?'ใบ้':'';
+ return activeControl(active?.stun)?'stun':activeControl(active?.silence)?'silence':'';
+}
+export function castBlock(s){
+ const key=castBlockKey(s);
+ return key==='stun'?'สตัน':key==='silence'?'ใบ้':'';
 }
 
 const names=new Map([['mend','ฮีล'],['bloom','ฮีลหมู่'],['cleanse','ชำระล้าง'],['renew','ฮีลต่อเนื่อง'],['shield','โล่']]);

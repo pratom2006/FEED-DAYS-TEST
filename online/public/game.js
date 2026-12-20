@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.56.0';
-import {derived,supportRange} from './stats.js?v=4.56.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,teamReach} from './support-ready.js?v=4.57.0';
+import {derived,supportRange} from './stats.js?v=4.57.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.56.0';
-import {walkRelay} from './walk.js?v=4.56.0';
-import {installPing} from './ping.js?v=4.56.0';
-import {motionView} from './motion.js?v=4.56.0';
-import {heroRenderer} from './hero.js?v=4.56.0';
-import {creatureRenderer} from './reactions.js?v=4.56.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.56.0';
+import {receiver} from './wire.js?v=4.57.0';
+import {walkRelay} from './walk.js?v=4.57.0';
+import {installPing} from './ping.js?v=4.57.0';
+import {motionView} from './motion.js?v=4.57.0';
+import {heroRenderer} from './hero.js?v=4.57.0';
+import {creatureRenderer} from './reactions.js?v=4.57.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.57.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -262,9 +262,6 @@ function updatePicker(s,party){
 }
 // Only effects that stop movement or casting trigger the group warning.
 // Poison and slow still appear in the regular readout and Cleanse count.
-function activeControl(seconds){
- return Number.isInteger(seconds)&&seconds>0&&seconds<100;
-}
 function movementLock(v){
  return activeControl(v.ailments?.stun)?'stun':activeControl(v.ailments?.root)?'root':'';
 }
@@ -568,11 +565,37 @@ function renderBook(bar,known,practice){
  }
  list.scrollTop=top;
 }
+let combatLabelsDirty=false;
+function showAttackLock(stunned){
+ const button=$('attack'),key=stunned?'stun':'';
+ if(button.getAttribute?.('data-blocked-by')===key)return;
+ button.setAttribute('data-blocked-by',key);
+ button.setAttribute('aria-label',stunned?'สตัน · โจมตีไม่ได้':'โจมตี กดค้างเพื่อโจมตีต่อเนื่อง');
+}
+// A spell may be on cooldown and blocked at once. Keep the live timer in
+// the center and let the icon identify the additional restriction.
+function skillLabel(b,slot,skill,cause){
+ const lock=skill&&cause?conditions[cause][0]:'';
+ const time=skill?.wait?skill.wait.toFixed(1):'';
+ b.title=lock?b.textContent+' · '+lock+' ร่ายไม่ได้':b.textContent;
+ b.setAttribute('aria-label',b.title);
+ b.setAttribute('data-blocked-by',skill?cause:'');
+ b.setAttribute('data-slot',skill?(time||lock||String(slot)):slot+' +');
+}
+function clearCombatLabels(){
+ combatLabelsDirty=true;
+ showAttackLock(false);
+ const skills=snapshot?.skills;
+ if(!skills)return;
+ const buttons=$('hotbar').children;
+ for(let i=0;i<buttons.length;i++)skillLabel(buttons[i],i+1,skills.known.find(k=>k.key===skills.bar[i]),'');
+}
 function renderSkills(s){
+ combatLabelsDirty=false;
  const {bar,known}=s.skills;
- const lock=castBlock(s);
+ const cause=castBlockKey(s);
  // A touch begun before a stun must not fire when the finger lifts after recovery.
- if(lock){
+ if(cause){
    skillPress=null;
    if(pendingSkill?.type==='cast')pendingSkill=null;
  }
@@ -583,12 +606,10 @@ function renderSkills(s){
    const skill=known.find(k=>k.key===bar[i]);
    const title=skill?(i+1)+' '+skill.name+'\n'+(skill.wait?skill.wait.toFixed(1)+' วิ':skill.mp+' MP'):(i+1)+'  +';
    if(b.textContent!==title)b.textContent=title;
-   b.disabled=!!skill&&(!!skill.wait||!!lock);
+   b.disabled=!!skill&&(!!skill.wait||!!cause);
    b.className=skill?'learned':'empty';
-   b.title=skill&&lock?title+' · '+lock+' ร่ายไม่ได้':title;
-   b.setAttribute('aria-label',b.title);
    b.setAttribute('data-skill',skill?.key||'');
-   b.setAttribute('data-slot',skill?(skill.wait?skill.wait.toFixed(1):lock||String(i+1)):String(i+1)+' +');
+   skillLabel(b,i+1,skill,cause);
    if(skill)b.style.setProperty?.('--remaining',Math.min(100,skill.wait*100000/skill.cooldown)+'%');
    skillButton(b,i);
  }
@@ -1738,10 +1759,12 @@ function area(s){
  const active=s.progress.ailments,status=ailmentLine(active);
  const inField=s.world.map==='field'||wild;
  showStickLock(inField&&s.progress.hp>0&&!away&&!failures&&!document.hidden?movementLock(s.progress):'');
- const reason=active?.stun?'เดิน โจมตี และร่ายไม่ได้':active?.silence?(active.root?'เดินและร่ายไม่ได้':'ร่ายไม่ได้'):active?.root?'เดินไม่ได้':'';
+ const cause=castBlockKey(s),rooted=activeControl(active?.root);
+ const reason=cause==='stun'?'เดิน โจมตี และร่ายไม่ได้':cause==='silence'?(rooted?'เดินและร่ายไม่ได้':'ร่ายไม่ได้'):rooted?'เดินไม่ได้':'';
  setHidden('ailmentReadout',!status);
  updateText('ailmentReadout',status+(reason?' · '+reason:''));
- const blocked=inTown||!!active?.stun;
+ const blocked=inTown||cause==='stun';
+ showAttackLock(cause==='stun');
  if($('attack').disabled!==blocked){
    $('attack').disabled=blocked;
    if(blocked)releaseAttack();
@@ -2547,6 +2570,7 @@ function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
+ clearCombatLabels();
  showStickLock('');
  clearBossLock();
  clearSupport();
@@ -2845,7 +2869,7 @@ async function poll(run,refresh=false){
    const action=receiveEffects(s);
    refreshScene(s,packet,elapsed,action);
    const changed=packet.set??s;
-   if(changed.skills||changed.progress||changed.world)renderSkills(s);
+   if(combatLabelsDirty||changed.skills||changed.progress||changed.world)renderSkills(s);
    if(s.bag||changed.drops)inventory(s);
    const settled=savingStats&&(command.spend||(!allocation&&!retry));
    if(settled)finishStats(s.progress);
@@ -3476,14 +3500,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.56.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.57.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.56.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.56.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.56.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.57.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.57.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.57.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
