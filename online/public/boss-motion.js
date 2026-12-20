@@ -1,5 +1,5 @@
-import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=4.44.0';
-import {paintBossWarning,paintBossImpact,paintMoonWarning,paintMoonImpact} from './boss-art.js?v=4.44.0';
+import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=4.45.0';
+import {paintBossWarning,paintBossImpact,paintMoonWarning,paintMoonImpact} from './boss-art.js?v=4.45.0';
 
 // The server decides whether the hero is in range and when the wave lands.
 // Interpolate the gold clock between packets. Never turn a timer into a hit.
@@ -86,15 +86,21 @@ export function bossMotion(){
      else paintBossImpact(g,x,y+14,radius,phase,mode);
    }
  }
+ // Both the battlefield and the open healer dialog use this compensated
+ // deadline. A stale snapshot must not borrow a different attack's clock.
+ function warningTenths(now,warning=cue){
+   if(!cue?.warning||warning?.id!==cue.id||warning.kind!==cue.kind||warning.inside!==cue.inside)return 0;
+   return Math.ceil(remaining(now)/100);
+ }
  function label(now){
    if(cue?.kind==='stagger'&&now<cue.until)return 'ชะงัก · สวนกลับ '+(Math.ceil(remaining(now)/100)/10).toFixed(1)+' วิ';
    if(!cue?.warning)return '';
-   const tenths=Math.ceil(remaining(now)/100);
+   const tenths=warningTenths(now);
    if(cue.kind==='moon')return (cue.inside?'⚠ เข้ากลางหรือถอยไกล':'พ้นวงแหวน')+' · '+(tenths?(tenths/10).toFixed(1)+' วิ':'ระวังวงแหวน');
    if(cue.kind==='charge')return (cue.inside?'⚠ หลบด้านข้าง':'พ้นแนวพุ่ง')+' · '+(tenths?(tenths/10).toFixed(1)+' วิ':'ระวังพุ่งชน');
    return (cue.inside?'⚠ ออกจากวง':'อยู่นอกวง')+' · '+(tenths?(tenths/10).toFixed(1)+' วิ':'ระวังกระทืบ');
  }
  return {sync,clear,ground,stance,charge,dash,stagger,label,active:()=>running,
-   warningActive:now=>!!cue?.warning&&now<cue.until,
+   warningTenths,warningActive:now=>!!cue?.warning&&now<cue.until,
    phase2:()=>phase2,moon:()=>cue?.kind==='moon'};
 }

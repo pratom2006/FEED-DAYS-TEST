@@ -220,7 +220,9 @@ body:has(#game:not([hidden])){overflow:hidden}
 #play .movePad,#play .fightPad{position:absolute;bottom:var(--foot);padding:0;width:auto;display:flex;flex-direction:row;gap:12px}
 #play .movePad{left:calc(var(--pad) + 2vw)}
 .movePad span{display:none}
-#play #stick{width:clamp(92px,14vw,146px);border-color:#f1fffd94;background:#fff2}
+/* The transformed map follows the joystick in the DOM. Keep the round
+   control above it so a drag after cancelling a heal reaches the stick. */
+#play #stick{z-index:1;width:clamp(92px,14vw,146px);border-color:#f1fffd94;background:#fff2}
 #stick i{background:#effffda6}
 #play .fightPad{right:var(--right);--size:clamp(44px,5vw,60px)}
 #play #hotbar{width:auto;grid-template-columns:repeat(4,var(--size));gap:6px}
@@ -953,6 +955,20 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 /* Reserve space while Mend is open. A new warning must never shift a tap
    target, even if a different ally has the lowest percentage of HP. */
 #supportBox .supportTop small{color:#49695d;font-weight:650}
+/* Swap the prompt for a personal warning in the existing header. Neither
+   the dismiss button nor the roster moves when the countdown appears. */
+#supportBox .supportTop{position:sticky;top:0;z-index:1;background:#fffef8}
+#supportSelf{
+ padding:5px 11px;border-radius:10px;background:#9b2038;color:#fff9ed;
+ font-size:14px;font-weight:750;line-height:1.5;white-space:nowrap;
+ font-variant-numeric:tabular-nums;box-shadow:inset 3px 0 #ffbd62;
+}
+#supportSelf[hidden],#supportSelf:not([hidden])+small{display:none}
+#supportAlert{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#supportClose{flex:none}
+@media(max-width:380px){
+ #supportSelf{padding:5px 7px;font-size:12px}
+}
 #supportList button:has(.healDanger){
  grid-template-columns:minmax(0,1fr) 118px;grid-template-rows:minmax(24px,auto) 22px 6px;
  gap:3px 6px;padding-block:8px 10px;
@@ -978,6 +994,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  #supportBox:has(.healDanger){padding:10px 15px;max-height:96dvh}
  #supportBox:has(.healDanger) .supportTop{float:right;margin-left:8px}
  #supportBox:has(.healDanger) .supportTop small{display:none}
+ #supportSelf{position:absolute;right:calc(100% + 10px);top:0;padding:3px 7px;font-size:12px}
  #supportBox:has(.healDanger) #supportTitle{margin:0;font-size:18px}
  #supportBox:has(.healDanger) #supportTitle:before{width:28px;height:28px}
  #supportBox:has(.healDanger) #supportHint{font-size:12px;margin:2px 0 8px}

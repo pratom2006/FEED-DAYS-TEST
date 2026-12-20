@@ -2280,7 +2280,7 @@ test('team hints use each living peer on the current map and clear on suspension
  solo.repaint();assert.equal(solo.box.hidden,true);
 });
 
-function healPicker(slot=0){
+function healPicker(slot=0,prepare){
  const {run,s,sync,vitals,warning}=dangerHud();
  const box=run("$('supportBox')");
  box.showModal=function(){this.open=true};
@@ -2294,6 +2294,7 @@ function healPicker(slot=0){
  vitals[2].hp=20;
  // The warning's first ally slot now belongs to the last name in the party list.
  [vitals[1],vitals[4]]=[vitals[4],vitals[1]];
+ prepare?.(s);
  sync();
  run('useSlot('+slot+')');
  const rows=run("$('supportList').children");
@@ -2382,5 +2383,85 @@ test('Flow does not inherit Mend warnings even when all four allies are exposed'
  update(100);
  assert.ok(rows.every(b=>b['data-danger']!=='on'&&(!b.children[4]||b.children[4].hidden)));
  assert.equal(rows[0].children[1].textContent,'MP 30/40 · +10');
+ assert.equal(run('pendingSkill'),null);
+});
+
+function selfWarning(run,text=''){
+ const note=run("$('supportSelf')");
+ assert.equal(note.hidden,!text);
+ assert.equal(note.textContent,text);
+}
+
+test('Mend opens with a personal stomp warning and counts down without ally flags or new packets',()=>{
+ const {run,rows,update}=healPicker(0,s=>{
+   s.bossWarning.inside=true;
+   s.bossTarget='p1';
+   s.partyDanger=null;
+ });
+ selfWarning(run,'⚠ คุณอยู่ในวงกระทืบ · 1.4 วิ');
+ for(const row of rows)mendWarning(row);
+ // The 1400 ms windup loses half of the mocked 100 ms round trip.
+ run('ms=50;bossStatus(snapshot,ms)');
+ selfWarning(run,'⚠ คุณอยู่ในวงกระทืบ · 1.3 วิ');
+ run('ms=1349;bossStatus(snapshot,ms)');
+ selfWarning(run,'⚠ คุณอยู่ในวงกระทืบ · 0.1 วิ');
+ run('ms=1350;bossStatus(snapshot,ms)');
+ selfWarning(run);
+ update(1450); // A late duplicate of the same warning cannot restart it.
+ selfWarning(run);
+ assert.equal(run('pendingSkill'),null);
+});
+
+test('Mend follows the healer in and out of danger without moving or retargeting ally rows',()=>{
+ const {run,s,rows,warning,update}=healPicker();
+ const original=[...rows];
+ function check(now,text,ally){
+   update(now);
+   selfWarning(run,text);
+   const current=run("$('supportList').children");
+   original.forEach((row,i)=>assert.equal(current[i],row));
+   assert.deepEqual(current.filter(row=>row['data-recommended']==='true'),[original[1]]);
+   mendWarning(original[1]);
+   mendWarning(original[3],ally);
+   assert.equal(run('pendingSkill'),null);
+ }
+ s.bossTarget=s.self;
+ check(50,'','⚠ วงกระทืบ');
+ s.bossWarning={...warning,id:8,inside:true,kind:'moon',inner:76,radius:168};
+ check(100,'⚠ คุณอยู่ในวงแหวน · 1.4 วิ','⚠ วงแหวน');
+ s.bossWarning.inside=false;
+ check(300,'','⚠ วงแหวน');
+ s.bossWarning={...warning,id:9,inside:true,kind:'charge',radius:32,tx:1080,ty:438};
+ check(500,'⚠ คุณอยู่ในแนวพุ่ง · 1.4 วิ','⚠ แนวพุ่ง');
+ s.bossWarning=null;
+ check(550,'');
+});
+
+test('the personal warning leaves the healer free to cast on the selected ally',()=>{
+ const {run,rows,box}=healPicker(0,s=>{s.bossWarning.inside=true});
+ selfWarning(run,'⚠ คุณอยู่ในวงกระทืบ · 1.4 วิ');
+ assert.match(run("$('supportAlert').textContent"),/คุณอยู่ในวงกระทืบ/);
+ rows[3].onclick();
+ assert.equal(box.open,false);
+ selfWarning(run);
+ assert.equal(run("$('supportAlert').textContent"),'');
+ assert.equal(run('pendingSkill.key'),'mend');
+ assert.equal(run('pendingSkill.ally'),'p4');
+});
+
+test('cancel and suspension clear the Mend self warning and Flow never shows it',()=>{
+ const {run,box,update}=healPicker(0,s=>{s.bossWarning.inside=true});
+ selfWarning(run,'⚠ คุณอยู่ในวงกระทืบ · 1.4 วิ');
+ box.oncancel();
+ selfWarning(run);
+ run('useSlot(1)');
+ assert.equal(box.open,true);
+ update(100);
+ run('ms=150;bossStatus(snapshot,ms)');
+ selfWarning(run);
+ run("$('supportClose').onclick();useSlot(0)");
+ selfWarning(run,'⚠ คุณอยู่ในวงกระทืบ · 1.2 วิ');
+ run('suspend()');
+ selfWarning(run);
  assert.equal(run('pendingSkill'),null);
 });

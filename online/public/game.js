@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.44.0';
-import {derived,supportRange} from './stats.js?v=4.44.0';
+import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.45.0';
+import {derived,supportRange} from './stats.js?v=4.45.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.44.0';
-import {walkRelay} from './walk.js?v=4.44.0';
-import {installPing} from './ping.js?v=4.44.0';
-import {motionView} from './motion.js?v=4.44.0';
-import {heroRenderer} from './hero.js?v=4.44.0';
-import {creatureRenderer} from './reactions.js?v=4.44.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.44.0';
+import {receiver} from './wire.js?v=4.45.0';
+import {walkRelay} from './walk.js?v=4.45.0';
+import {installPing} from './ping.js?v=4.45.0';
+import {motionView} from './motion.js?v=4.45.0';
+import {heroRenderer} from './hero.js?v=4.45.0';
+import {creatureRenderer} from './reactions.js?v=4.45.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.45.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -35,6 +35,7 @@ function cancelOffensiveCast(){
 }
 let pickAlly=null;
 function stopPicking(){
+ if(pickAlly)clearSelfWarning();
  pickAlly=null;
  if($('supportBox').open)$('supportBox').close();
  $('supportList').replaceChildren();
@@ -91,12 +92,40 @@ function teamCast(s,skill,slot){
  if(skill.target==='party'){sendSkill(cmd);return}
  if(pickAlly||pendingSkill||failures||away||travel)return;
  reset();desktop?.closeAll();
- pickAlly={cmd,map:s.world.map,roster:party.members.map(m=>m.id).join('/')};
+ const heal=cmd.key==='mend'&&s.world.map==='meadow';
+ pickAlly={cmd,map:s.world.map,heal,roster:party.members.map(m=>m.id).join('/')};
+ clearSelfWarning();
  $('supportBox').setAttribute('data-skill',skill.key);
  $('supportTitle').textContent=skill.name;
  $('supportHint').textContent=supportDetails(skill)[0]+' · ใช้ '+skill.mp+' MP · ระยะ '+skill.range;
  $('supportBox').showModal();
  updatePicker(s,party);
+}
+function clearSelfWarning(){
+ setHidden('supportSelf',true);
+ updateText('supportSelf','');
+ updateText('supportAlert','');
+ if(pickAlly)pickAlly.tenths=0;
+}
+function updateSelfWarning(s,now){
+ if(!pickAlly?.heal)return;
+ // "inside" describes the viewer. The target lock and the party mask
+ // describe different things and can both be absent during a real hazard.
+ const w=s.bossWarning;
+ const tenths=w?.inside===true&&s.world.map==='meadow'&&s.bossState?.[2]>0?
+   creatures.boss.warningTenths(now,w):0;
+ if(!tenths){
+   if(pickAlly.tenths)clearSelfWarning();
+   return;
+ }
+ if(pickAlly.tenths===tenths&&pickAlly.attack===w.kind)return;
+ pickAlly.tenths=tenths;
+ pickAlly.attack=w.kind;
+ const message='คุณอยู่ใน'+attackName(w);
+ // Announce the hazard once. The visual timer changes every tenth of a second.
+ updateText('supportAlert',message+' กดยกเลิกเพื่อกลับไปหลบ');
+ updateText('supportSelf','⚠ '+message+' · '+(tenths/10).toFixed(1)+' วิ');
+ setHidden('supportSelf',false);
 }
 function showHealDanger(button,label){
  const badge=button.children[4];
@@ -112,15 +141,16 @@ function clearHealDanger(){
 }
 function updatePicker(s,party){
  if(!pickAlly)return;
- const {cmd,map,roster}=pickAlly;
+ const {cmd,map,roster,heal}=pickAlly;
  const skill=s.skills.known.find(k=>k.key===cmd.key);
  if(!party||castBlock(s)||cmd.group!==party.id||map!==s.world.map||s.skills.bar[cmd.slot]!==cmd.key||
     cmd.practice!==!!s.skills.practice||!skill||skill.wait||s.progress.mp<skill.mp||
     party.members.map(m=>m.id).join('/')!==roster)return stopPicking();
  const list=$('supportList'),mana=cmd.key==='flow';
- const heal=cmd.key==='mend'&&map==='meadow';
- pickAlly.risk=heal?activePartyRisk(s,renderTime()):0;
- const danger=pickAlly.risk?attackLabel(s.bossWarning):'';
+ const now=renderTime();
+ updateSelfWarning(s,now);
+ pickAlly.risk=heal?activePartyRisk(s,now):0;
+ const danger=pickAlly.risk?'⚠ '+attackName(s.bossWarning):'';
  let count=0,best=null,lowest=1;
  party.members.forEach(member=>{
    if(member.id===s.self)return;
@@ -1508,6 +1538,7 @@ function updateText(id,value){
 }
 let bossDefault='',bossCue='',bossStep=0,bossPhase=0,bossFocus='';
 function bossStatus(s,now){
+ updateSelfWarning(s,now);
  // Expire both views on the same animation frame even if the next packet is late.
  if((partyRisk||pickAlly?.risk)&&!creatures.boss.warningActive(now)){
    clearHealDanger();
@@ -2053,8 +2084,8 @@ function exposedAlly(s,risk,slot){
  const v=s.partyVitals?.[slot];
  return !!v&&v.id!==s.self&&v.map==='meadow'&&v.hp>0&&!!(risk&(1<<slot));
 }
-function attackLabel(warning){
- return '⚠ '+(warning.kind==='charge'?'แนวพุ่ง':warning.kind==='moon'?'วงแหวน':'วงกระทืบ');
+function attackName(warning){
+ return warning.kind==='charge'?'แนวพุ่ง':warning.kind==='moon'?'วงแหวน':'วงกระทืบ';
 }
 function drawParty(s,d,now=renderTime()){
  if(!d.party&&!partyKey)return;
@@ -2068,7 +2099,7 @@ function drawParty(s,d,now=renderTime()){
  // Match the bit to the vitals ID, even if the social roster is reordered.
  // Reuse the compensated boss clock. A shorter timer alone never rebuilds rows.
  const risk=d.party?activePartyRisk(s,now):0;
- const danger=risk?attackLabel(s.bossWarning):'';
+ const danger=risk?'⚠ '+attackName(s.bossWarning):'';
  const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id,risk,danger]):'';
  if(key===partyKey)return;
  partyKey=key;partyRisk=risk;
@@ -2352,6 +2383,7 @@ function releaseField(){
 function suspend(){
  readiness.clear();
  clearHealDanger();
+ if(pickAlly)clearSelfWarning();
  poses.reset();
  heroes.pause();creatures.pause();buddies.pause();
  if(partyRisk&&snapshot&&socialData)drawParty(snapshot,socialData);
@@ -3250,14 +3282,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.44.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.45.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.44.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.44.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.44.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.45.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.45.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.45.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

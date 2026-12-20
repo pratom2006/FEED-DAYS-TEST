@@ -1,6 +1,6 @@
 // Client version is baked into this module. The server manifest can move ahead
 // while an existing browser tab, including a running game, stays on this build.
-export const clientVersion='4.44.0';
+export const clientVersion='4.45.0';
 const manifestURL=new URL('./releases.json',import.meta.url);
 const seenKey='feed-days.foundation.notes.seen';
 const checkInterval=5*60*1000;

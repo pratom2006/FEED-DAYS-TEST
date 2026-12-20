@@ -35,6 +35,23 @@ test('a late or repeated frame never rewinds the warning and no local timeout ca
  assert.equal(draw(b,4420).length,0);
  assert.equal(b.active(),false);
 });
+test('the healer and battlefield share one deadline and reject unrelated warning clocks',()=>{
+ const b=bossMotion();
+ b.sync(status,false,500,200);
+ assert.equal(b.warningTenths(500,{...warn}),13);
+ assert.match(b.label(500),/1\.3 วิ/);
+ for(const patch of [{id:8},{kind:'moon'},{inside:false}]){
+   assert.equal(b.warningTenths(500,{...warn,...patch}),0);
+ }
+ b.sync(status,false,850);
+ assert.equal(b.warningTenths(850,warn),10);
+ assert.equal(b.warningTenths(1799,warn),1);
+ assert.equal(b.warningTenths(1800,warn),0);
+ b.sync({...state,bossImpact:impact},false,1800);
+ assert.equal(b.warningTenths(1800,warn),0);
+ b.sync({...state,bossStagger:{id:7,duration:2000,left:2000}},false,2250);
+ assert.equal(b.warningTenths(2250,warn),0);
+});
 test('a hidden tab, map change, boss death or explicit clear cancels both effects',()=>{
  for(const next of [state,{...status,world:{...status.world,map:'town'}},
    {...status,bossState:[910,438,0,60]},null]){
