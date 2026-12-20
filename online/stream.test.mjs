@@ -107,6 +107,23 @@ test('party HP is independently delta encoded and cleared when party dissolves',
  assert.equal(client.read(frame()).partyVitals,null);
 });
 
+test('the companion stream updates only XP until a level changes its description and goal',()=>{
+  const {client,state,next}=pair();
+  state.companion={petId:'a',key:'fox',level:1,xp:1,goal:3,description:'ฟื้น HP ให้ 10 บวกพลังโจมตีสัตว์'};
+  const first=client.read(next());
+  state.companion={...state.companion,xp:2};
+  const cast=next();
+  assert.deepEqual(cast.set.companion,{xp:2});
+  assert.equal(client.read(cast).companion.xp,2);
+  const promotion={xp:0,level:2,goal:5,description:'ฟื้น HP ให้ 11 บวกพลังโจมตีสัตว์'};
+  state.companion={...state.companion,...promotion};
+  const up=next();
+  assert.deepEqual(up.set.companion,promotion);
+  assert.deepEqual(client.read(up).companion,state.companion);
+  assert.equal(first.companion.level,1);
+  assert.ok(!Object.hasOwn(next().set,'companion'));
+});
+
 test('pet countdown deltas omit the card, recover after loss and never cross summons',()=>{
   const {client,state,next}=pair();
   const full={petId:'a',key:'horse',name:'เกราะอาชา',description:'สร้างเกราะ',enabled:true,cooldown:14,wait:14,guard:12,guardSeconds:8};

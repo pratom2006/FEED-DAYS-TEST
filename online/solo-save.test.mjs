@@ -108,8 +108,13 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
  const brokenBook=structuredClone(saved),brokenTeam=structuredClone(saved);
  brokenBook.hero.info.book.known=null;
  brokenTeam.hero.team[0]=null;
+ const invalidUses=[-1,1.5,'3',null,Number.MAX_SAFE_INTEGER+1].map(value=>{
+  const bad=structuredClone(saved);
+  bad.hero.team[0].skillUses=value;
+  return JSON.stringify(bad);
+ });
  saved.hero.bag.slots.pop();
- for(const raw of ['{','null','{}',future,JSON.stringify(online),JSON.stringify(saved),JSON.stringify(brokenBook),JSON.stringify(brokenTeam)]){
+ for(const raw of ['{','null','{}',future,JSON.stringify(online),JSON.stringify(saved),JSON.stringify(brokenBook),JSON.stringify(brokenTeam),...invalidUses]){
   const store=memory(raw),a=play(store);
   assert.equal(a.warnings.length,1);
   assert.equal(a.equip('bow').players[0].weapon,'bow');
@@ -166,7 +171,7 @@ test('valid shop inventory, vault, skill cooldown and pet changes survive valida
  untouched(store);b.solo.close();
 });
 
-test('solo uses the same wolf auto skill without touching the eight slots or restarting its cooldown',t=>{
+test('solo trains the wolf skill and resumes its progress and cooldown without touching the eight slots',t=>{
  const now=Date.parse('2026-12-20T12:00:00+07:00');
  t.mock.timers.enable({apis:['Date'],now});
  const store=memory(),a=play(store),first=a.sync();
@@ -174,9 +179,12 @@ test('solo uses the same wolf auto skill without touching the eight slots or res
  assert.equal(a.sync({pet:wolf}).companion.enabled,false);
  const active=a.sync({skill:{type:'petAuto',petId:wolf,enabled:true},target:1});
  assert.equal(active.companion.enabled,true);
+ assert.deepEqual([active.companion.level,active.companion.xp,active.companion.goal],[1,0,3]);
  a.tick(50);
  const strike=a.sync({},50);
  assert.equal(strike.companion.wait,8);
+ assert.equal(strike.companion.xp,1);
+ assert.equal(JSON.parse(store.data.get(slotKey)).hero.team[0].skillUses,1);
  assert.ok(strike.fx.some(e=>e[5]==='fang'&&e[4]===12));
  assert.deepEqual(strike.skills.bar,first.skills.bar);
  assert.equal(strike.progress.mp,first.progress.mp);
@@ -187,6 +195,7 @@ test('solo uses the same wolf auto skill without touching the eight slots or res
  const rejoin=b.sync({pet:wolf});
  assert.equal(rejoin.companion.enabled,true);
  assert.equal(rejoin.companion.wait,6);
+ assert.deepEqual([rejoin.companion.level,rejoin.companion.xp,rejoin.companion.goal],[1,1,3]);
  assert.equal(rejoin.team[0].hp,strike.team[0].hp);
  assert.deepEqual(b.warnings,[]);
  untouched(store);b.solo.close();

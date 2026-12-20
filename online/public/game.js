@@ -1,5 +1,5 @@
 import {derived} from './stats.js';
-import {receiver} from './wire.js?v=4.9.0';
+import {receiver} from './wire.js?v=4.9.1';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -437,12 +437,25 @@ function petTab(eggs){
 $('companions').onclick=()=>petTab(false);
 $('nursery').onclick=()=>petTab(true);
 const companionRoles={wolf:'โจมตีเดี่ยว',fox:'รักษาเจ้าของ',horse:'สัตว์ขี่ · ป้องกัน',dragon:'โจมตีหมู่'};
+const companionBonuses={wolf:'ดาเมจ +1',fox:'ฟื้น HP เพิ่ม 1 หน่วย',horse:'เกราะรับดาเมจเพิ่ม 1 หน่วย',dragon:'ดาเมจเป้าหมายหลัก +1'};
+function renderMastery(skill){
+ const {key,level,xp,goal}=skill??{};
+ const show=level>0&&xp>=0&&goal>xp;
+ setHidden('companionMastery',!show);
+ updateText('companionLevel',show?'สกิล Lv. '+level:'');
+ updateText('companionUses',show?'ใช้สำเร็จ '+xp+'/'+goal+' ครั้ง':'');
+ updateText('companionNext',show&&companionBonuses[key]?'เลเวลถัดไป · '+companionBonuses[key]:'');
+ const bar=$('companionTraining'),max=show?goal:1,value=show?xp:0;
+ if(bar.max!==max)bar.max=max;
+ if(bar.value!==value)bar.value=value;
+}
 let companionBinding=null,companionPress=null;
 function renderCompanion(s){
  const skill=s?.companion,button=$('petAuto');
  const active=skill&&s.team.some(p=>p.active&&p.id===skill.petId);
  if(pendingSkill?.type==='petAuto'&&(!active||pendingSkill.petId!==skill.petId))pendingSkill=null;
  setHidden('companionCard',!active);
+ renderMastery(active?skill:null);
  if(!active){
    companionBinding=null;
    $('companionCard').setAttribute('data-pet','');
@@ -455,6 +468,7 @@ function renderCompanion(s){
  }
  const {petId,key,cooldown,wait,guard,guardSeconds}=skill;
  const enabled=skill.enabled===true;
+ updateText('companionDescription',skill.description);
  // Keep the same control and focus during cooldown ticks. Bind each choice
  // to the exact pet and preference that the player was shown.
  if(companionBinding?.petId!==petId||companionBinding.enabled!==enabled){
@@ -462,7 +476,6 @@ function renderCompanion(s){
    $('companionCard').setAttribute('data-pet',key);
    updateText('companionName',skill.name);
    updateText('companionRole',companionRoles[key]);
-   updateText('companionDescription',skill.description);
    updateText('companionCooldown','คูลดาวน์ '+cooldown+' วิ');
    updateText('petAuto',enabled?'ปิดสกิลอัตโนมัติ':'เปิดสกิลอัตโนมัติ');
    button.setAttribute('aria-checked',String(enabled));
@@ -2354,14 +2367,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.9.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.9.1').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.9.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.9.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.9.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.9.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.9.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.9.1').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

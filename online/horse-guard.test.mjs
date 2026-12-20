@@ -5,10 +5,11 @@ import {demoTeam,RECOVERY} from './stable.mjs';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
 
-function rider({map='meadow',hp=30,save=()=>{}}={}){
+function rider({map='meadow',hp=30,save=()=>{},skillUses}={}){
   const world=createWorld(save,()=>.9,save,undefined,{saveGroup:save});
   const team=demoTeam(),horse=team[2].id;
   team[2].hp=hp;
+  team[2].skillUses=skillUses;
   const owner=world.join('Rider',{id:'rider',team,info:{...fresh(),mp:0}},map);
   let now=Date.now(),seq=0;
   const read=(p=owner)=>world.state(p.token,now);
@@ -146,15 +147,31 @@ test('travel, recall and swapping remove protection without resetting the horse 
   }
 });
 
+test('a guard retains its cast strength through promotion and the next guard grows by one',()=>{
+  const {read,send,tick,fx,enable}=rider({map:'field',skillUses:2});
+  enable();tick();
+  const c=read().companion;
+  assert.deepEqual([c.level,c.xp,c.goal,c.guard,c.guardSeconds],[2,0,5,12,8]);
+  assert.match(c.description,/13 หน่วย/);
+  tick(13950);send({});tick();
+  const next=read().companion;
+  assert.deepEqual([next.xp,next.guard,next.guardSeconds,next.wait],[1,13,8,14]);
+  assert.deepEqual(fx('horseGuard'),[13]);
+  send({attack:true});
+  assert.equal(read().companion.guard,9);
+});
+
 test('a fatal pet counter never grants protection and clears any surviving guard',()=>{
   for(const hp of [5,10]){
-    const {read,send,tick,fx,enable,horse}=rider({hp});
+    let uses;
+    const {read,send,tick,fx,enable,horse}=rider({hp,save:p=>{uses=p.team[2].skillUses}});
     enable();tick();
     if(hp===10){
       assert.equal(read().companion.guard,12);
       tick(1150);send({});tick();
     }
     assert.equal(read().companion,null);
+    assert.equal(uses??0,hp===5?0:1);
     assert.equal(read().team[2].wait,RECOVERY/1000);
     assert.deepEqual(fx('horseGuard'),[]);
     send({pet:horse});

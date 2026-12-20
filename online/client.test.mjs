@@ -300,6 +300,62 @@ test('solo companion switch saves the selected mount preference in the local cha
  assert.deepEqual(JSON.parse(data).hero.team.map(p=>!!p.autoSkill),[false,false,true]);
 });
 
+test('companion mastery updates on a cast and level-up without rebinding the auto switch',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const render=()=>vm.runInContext('snapshot=state;renderCompanion(state)',ctx);
+ const skill={petId:'fire',key:'dragon',name:'ลมหายใจเพลิง',description:'150%',
+   enabled:true,cooldown:12,wait:0,level:1,xp:1,goal:3};
+ ctx.state={companion:skill,team:[{id:'fire',active:true}]};
+ render();
+ const toggle=ui.petAuto.onclick;
+ assert.equal(ui.companionMastery.hidden,false);
+ assert.equal(ui.companionLevel.textContent,'สกิล Lv. 1');
+ assert.match(ui.companionNext.textContent,/เป้าหมายหลัก \+1/);
+ Object.assign(skill,{xp:2,wait:12});
+ render();
+ assert.equal(ui.companionUses.textContent,'ใช้สำเร็จ 2/3 ครั้ง');
+ assert.equal(ui.companionTraining.max,3);
+ assert.equal(ui.companionTraining.value,2);
+ assert.equal(ui.companionReady.value,0);
+ Object.assign(skill,{level:2,xp:0,goal:5,description:'150% +1'});
+ render();
+ assert.equal(ui.companionLevel.textContent,'สกิล Lv. 2');
+ assert.equal(ui.companionTraining.max,5);
+ assert.equal(ui.companionTraining.value,0);
+ assert.equal(ui.companionDescription.textContent,skill.description);
+ assert.equal(ui.petAuto.onclick,toggle);
+});
+
+test('mastery follows the individual pet and clears for recall or older snapshots',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const render=()=>vm.runInContext('snapshot=state;renderCompanion(state)',ctx);
+ for(const [id,key,bonus] of [['a','wolf',/ดาเมจ \+1/],['b','fox',/ฟื้น HP/],['c','horse',/เกราะ/]]){
+   ctx.state={team:[{id,active:true}],companion:{petId:id,key,cooldown:10,wait:0,level:2,xp:3,goal:5}};
+   render();
+   assert.equal(ui.companionReady.hidden,true);
+   assert.equal(ui.companionMastery.hidden,false);
+   assert.match(ui.companionNext.textContent,bonus);
+ }
+ ctx.state={team:[{id:'d',active:true}],companion:{petId:'d',key:'horse',cooldown:14,wait:0,level:1,xp:0,goal:3}};
+ render();
+ assert.equal(ui.companionUses.textContent,'ใช้สำเร็จ 0/3 ครั้ง');
+ delete ctx.state.companion.goal;
+ render();
+ assert.equal(ui.companionMastery.hidden,true);
+ assert.equal(ui.companionLevel.textContent,'');
+ assert.equal(ui.companionCard.hidden,false);
+ Object.assign(ctx.state.companion,{goal:3,xp:2});
+ render();
+ ctx.state.companion=null;
+ render();
+ assert.equal(ui.companionMastery.hidden,true);
+ assert.equal(ui.companionTraining.value,0);
+ assert.equal(ui.companionNext.textContent,'');
+ assert.equal(ui.companionUses.textContent,'');
+});
+
 test('companion countdowns keep the same switch and reflect guard expiry even when auto is off',()=>{
  let ctx;
  const ui=client('',context=>ctx=context);

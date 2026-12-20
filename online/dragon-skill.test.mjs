@@ -4,10 +4,10 @@ import {CONFIG,createWorld} from './server.mjs';
 import {demoTeam} from './stable.mjs';
 import {fresh} from './progress.mjs';
 
-function party(attack,{saveGroup,save=()=>{},strength=0,map='meadow'}={}){
+function party(attack,{saveGroup,save=()=>{},strength=0,map='meadow',skillUses}={}){
   const world=createWorld(save,()=>0,undefined,undefined,{saveGroup});
   const team=demoTeam(),pet=team[0];
-  Object.assign(pet,{name:'มังกร',mount:false,baseAttack:attack});
+  Object.assign(pet,{name:'มังกร',mount:false,baseAttack:attack,skillUses});
   const a=world.join('Lead',{id:'a',team},map),info=fresh();
   info.stats.STR=strength;
   const b=world.join('Friend',{id:'b',info},map);
@@ -75,7 +75,7 @@ test('dragon checks reach, strikes normally during cooldown and breathes again a
 
 test('a failed triple kill restores every slime, the pet and the item queue before one retry',()=>{
   let attempts=0;
-  const {a,b,read,tick,mark,summon,east,slimes,breath}=party(70,{saveGroup(){
+  const {a,b,read,tick,mark,summon,east,slimes,breath}=party(70,{skillUses:2,saveGroup(){
     if(++attempts===1)throw Error('disk');
   }});
   east(10);
@@ -86,6 +86,8 @@ test('a failed triple kill restores every slime, the pet and the item queue befo
   assert.deepEqual(slimes(),[60,60,60]);
   assert.deepEqual(read(a).team,before);
   assert.equal(read(a).companion.wait,0);
+  assert.equal(read(a).companion.xp,2);
+  assert.doesNotMatch(read(a).notice,/ลมหายใจเพลิง/);
   assert.deepEqual(read(a).hunt.damage,[0,0]);
   assert.deepEqual(read(a).reactions,[]);
   assert.deepEqual(breath(),[]);
@@ -100,6 +102,9 @@ test('a failed triple kill restores every slime, the pet and the item queue befo
   assert.deepEqual(slimes(),[0,0,0]);
   assert.deepEqual(breath(),[[60,120],[60,0],[60,0]]);
   assert.deepEqual([pet.level,pet.xp,pet.points],[2,10,2]);
+  assert.deepEqual([lead.companion.level,lead.companion.xp,lead.companion.goal],[2,0,5]);
+  assert.match(lead.notice,/ลมหายใจเพลิง.*Lv. 2.*EXP/);
+  assert.doesNotMatch(friend.notice,/ลมหายใจเพลิง/);
   assert.equal(lead.companion.wait,12);
   assert.deepEqual([lead.hunt.id,lead.hunt.status,lead.hunt.damage],[3,'won',[60,0]]);
   // Slime 3 is closer to the primary than slime 2, so it gets loot turn two.
@@ -109,6 +114,16 @@ test('a failed triple kill restores every slime, the pet and the item queue befo
   const items=[lead,friend].map(s=>s.bag.slots.filter(Boolean));
   assert.deepEqual(items.map(list=>list.length),[2,1]);
   assert.equal(new Set(items.flat().map(item=>item.id)).size,3);
+});
+
+test('trained breath boosts only the primary hit and awards one use across three targets',()=>{
+  const {a,read,tick,summon,east,slimes,breath}=party(7,{skillUses:8});
+  east(10);summon(1);tick();
+  const c=read(a).companion;
+  assert.deepEqual([c.level,c.xp,c.goal,c.wait],[3,1,7,12]);
+  assert.match(c.description,/150% บวกอีก 2 หน่วย/);
+  assert.deepEqual(slimes(),[48,53,53]);
+  assert.deepEqual(breath(),[[12,120],[7,0],[7,0]]);
 });
 
 test('a marked secondary can die alone and award only the HP it had left',()=>{

@@ -27,13 +27,13 @@ export function sender(){
       const value=JSON.stringify(s[key]);
       if(!base||encoded[key]!==value){out.set[key]=s[key];encoded[key]=value}
     }
-    // A skill's name, description and cooldown are fixed for a pet. When
-    // the last frame was acknowledged, send only the values that changed.
+    // The description changes on level-up. Reuse it on ordinary casts and
+    // send only the countdown fields that changed between casts.
     const skill=s.companion;
     if(!base||skill?.petId!==companion?.petId){
       out.set.companion=skill;
     }else if(skill){
-      for(const k of ['enabled','wait','guard','guardSeconds']){
+      for(const k of ['enabled','wait','guard','guardSeconds','level','xp','goal','description']){
         if(skill[k]!==companion[k])(out.set.companion??={})[k]=skill[k];
       }
     }
