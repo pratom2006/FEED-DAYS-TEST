@@ -492,6 +492,115 @@ function controls(){
  return h;
 }
 const touch=(pointerId,clientX=84,clientY=50,type='pointerdown')=>({pointerId,clientX,clientY,type,button:0});
+async function movementControls(){
+ const h=controls(),{stick}=h.nodes;
+ await h.start();
+ // Feed a progress-only frame through the same rendering path as a sync.
+ const status=h.run(`(ailments,hp=85)=>{
+   const progress={...snapshot.progress,hp,ailments};
+   snapshot={...snapshot,progress};
+   refreshScene(snapshot,{base:1,set:{progress}});
+   renderSkills(snapshot);area(snapshot);
+ }`);
+ const cue=(lock='',bearing='')=>{
+   assert.equal(stick['data-immobile']??'',lock);
+   assert.equal(stick['data-bearing']??'',bearing);
+   const directions=['ขวา','ขวาล่าง','ล่าง','ซ้ายล่าง','ซ้าย','ซ้ายบน','บน','ขวาบน'];
+   if(lock){
+     const status=lock==='stun'?'สตัน':'ตรึงร่าง';
+     assert.equal(stick['aria-label'],'จอยเดิน · '+status+' เดินไม่ได้'+(bearing?' · กดไปทาง'+directions[bearing]:''));
+   }else if(stick['aria-label'])assert.equal(stick['aria-label'],'จอยเดิน');
+   assert.equal(!!h.nodes.stickBearing.style.transform,!!bearing);
+   assert.ok(h.run('!pendingSkill&&!go&&!attack'));
+ };
+ return {...h,stick,status,cue};
+}
+
+test('the locked stick follows eight live directions and preserves the held axis on release from root',async()=>{
+ const {run,stick,status,cue,poll,step}=await movementControls();
+ cue();
+ stick.onpointerdown(touch(1));cue();
+ status({root:1});cue('root','0');
+ const directions=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+ for(const [i,[x,y]] of directions.entries()){
+   stick.onpointermove(touch(1,50+34*x,50+34*y,'pointermove'));
+   cue('root',String(i));
+ }
+ stick.onpointermove(touch(1,51,50,'pointermove'));cue('root');
+ stick.onpointermove(touch(1,50,84,'pointermove'));cue('root','2');
+ status({root:2,stun:99});cue('stun','2');
+ status({root:2});cue('root','2');
+ step(4);
+ assert.ok(run('!poses.active()&&sent.length===1'));
+ status();cue();
+ assert.deepEqual({...run('movementAxes()')},{x:0,y:1});
+ await poll();
+ assert.ok(run('sent.at(-1).y===1&&!sent.at(-1).x&&!sent.at(-1).attack&&!sent.at(-1).skill'));
+});
+
+test('a release, cancellation, capture loss or blur during a movement lock leaves no queued move',async()=>{
+ const {stick,status,cue,listeners,run,poll}=await movementControls();
+ for(const event of ['pointerup','pointercancel','lostpointercapture','blur']){
+   status({stun:1});cue('stun');
+   stick.onpointerdown(touch(1));cue('stun','0');
+   stick.onpointerup(touch(2));cue('stun','0');
+   if(event==='blur')listeners.blur();
+   else stick['on'+event](touch(1,84,50,event));
+   cue('stun');
+   status();cue();
+   assert.ok(run('pointer===null&&!poses.active()'));
+   assert.deepEqual({...run('movementAxes()')},{x:0,y:0});
+   await poll();
+   assert.ok(run('!sent.at(-1).x&&!sent.at(-1).y&&!sent.at(-1).destination&&!sent.at(-1).skill'));
+ }
+});
+
+test('keyboard and stick share a single locked bearing, only for living heroes with valid combat timers',async()=>{
+ const {run,stick,status,cue,listeners,nodes,poll}=await movementControls();
+ const down=key=>listeners.keydown({key,preventDefault(){}});
+ const up=key=>listeners.keyup({key});
+ down('ArrowLeft');
+ for(const seconds of [0,-1,1.5,100,'2',true,Infinity,NaN]){
+   status({root:seconds,stun:seconds});cue();
+ }
+ status({slow:3,silence:2,poison:5});cue();
+ status({root:1},0);cue();
+ status({root:99});cue('root','4');
+ down('w');cue('root','5');
+ stick.onpointerdown(touch(1));cue('root','6');
+ down('ArrowDown');cue('root');
+ up('w');cue('root','2');
+ up('ArrowDown');cue('root');
+ stick.onpointerup(touch(1));cue('root','4');
+ status();cue();
+ await poll();assert.equal(run('sent.at(-1).x'),-1);
+ up('ArrowLeft');
+ nodes.meadow.onclick();await poll();
+ assert.equal(run('snapshot.world.map'),'meadow');
+ status({stun:2});cue('stun');
+ down('d');cue('stun','0');
+ // The combined horizontal input exceeds one. Clamp it before deriving the bearing.
+ stick.onpointerdown(touch(2,76,65));cue('stun','1');
+ stick.onpointerup(touch(2));cue('stun','0');
+ up('d');cue('stun');
+ nodes.travel.onclick();await poll();
+ assert.equal(run('snapshot.world.map'),'town');
+ status({stun:2});cue();
+ assert.ok(run('sent.every(cmd=>!cmd.skill&&!cmd.attack)'));
+});
+
+test('suspension and a lost connection clear the movement lock and any held direction',async()=>{
+ for(const event of ['hide','disconnect']){
+   const {stick,status,cue,run,hide}=await movementControls();
+   status({root:1});
+   stick.onpointerdown(touch(1));cue('root','0');
+   if(event==='hide')hide(true);
+   else run('disconnected()');
+   cue();
+   assert.deepEqual({...run('movementAxes()')},{x:0,y:0});
+ }
+});
+
 test('manual input wakes the online canvas before polling without moving the wire position',async()=>{
  const h=controls(),{stick}=h.nodes;
  await h.start();h.step(3);

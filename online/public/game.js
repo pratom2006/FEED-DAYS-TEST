@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.55.0';
-import {derived,supportRange} from './stats.js?v=4.55.0';
+import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.56.0';
+import {derived,supportRange} from './stats.js?v=4.56.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.55.0';
-import {walkRelay} from './walk.js?v=4.55.0';
-import {installPing} from './ping.js?v=4.55.0';
-import {motionView} from './motion.js?v=4.55.0';
-import {heroRenderer} from './hero.js?v=4.55.0';
-import {creatureRenderer} from './reactions.js?v=4.55.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.55.0';
+import {receiver} from './wire.js?v=4.56.0';
+import {walkRelay} from './walk.js?v=4.56.0';
+import {installPing} from './ping.js?v=4.56.0';
+import {motionView} from './motion.js?v=4.56.0';
+import {heroRenderer} from './hero.js?v=4.56.0';
+import {creatureRenderer} from './reactions.js?v=4.56.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.56.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -1715,8 +1715,7 @@ function area(s){
    const me=s.players.find(p=>p.id===s.self);
    const [bx,by,hp,wait]=s.bossState;
    const boss=s.world.species[3];
-   const compass=['→','↘','↓','↙','←','↖','↑','↗'];
-   const arrow=compass[(Math.round(Math.atan2(by-me.y,bx-me.x)*4/Math.PI)+8)%8];
+   const arrow=partyArrows[bearingIndex(bx-me.x,by-me.y)];
    const phase=creatures.boss.phase2()?2:1;
    if(phase!==bossPhase){$('bossPanel').setAttribute('data-phase',String(phase));bossPhase=phase}
    const focus=heroes.conditions.targetLabel();
@@ -1737,6 +1736,8 @@ function area(s){
  }
  updateText('area',inTown?'เมือง':wild?'ทุ่งแสงจันทร์':'ลานฝึก');
  const active=s.progress.ailments,status=ailmentLine(active);
+ const inField=s.world.map==='field'||wild;
+ showStickLock(inField&&s.progress.hp>0&&!away&&!failures&&!document.hidden?movementLock(s.progress):'');
  const reason=active?.stun?'เดิน โจมตี และร่ายไม่ได้':active?.silence?(active.root?'เดินและร่ายไม่ได้':'ร่ายไม่ได้'):active?.root?'เดินไม่ได้':'';
  setHidden('ailmentReadout',!status);
  updateText('ailmentReadout',status+(reason?' · '+reason:''));
@@ -2167,6 +2168,7 @@ function socialTab(page){
 // Direction is relative to the viewer. It is not a promise of shared EXP,
 // which depends on the final distance to the defeated monster.
 const partyArrows=['→','↘','↓','↙','←','↖','↑','↗'];
+function bearingIndex(x,y){return (Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8}
 function partyArrow(code){return partyArrows[(code-1)%8]}
 function bearingLabel(code){
  if(code===0)return 'อยู่ใกล้กัน';
@@ -2545,6 +2547,7 @@ function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
+ showStickLock('');
  clearBossLock();
  clearSupport();
  clearHealDanger();
@@ -2768,8 +2771,10 @@ function movementAxes(){
 }
 // Wake a sleeping canvas immediately. The network loop remains single-flight.
 function steer(){
- if(solo||!snapshot||failures||away||document.hidden||travel)return;
+ if(!snapshot||failures||away||document.hidden||travel)return;
  const {x,y}=movementAxes();
+ if(stickLock)showStickBearing(x,y);
+ if(solo)return;
  if(!x&&!y&&!go)walks?.stop();
  poses.input(x,y,renderTime());
  if(poses.active())invalidate();
@@ -2924,6 +2929,29 @@ $('exit').onclick=()=>exit();function toggleGear(){
 }
 $('weapon').onclick=toggleGear;
 const joystick=$('stick'),strike=$('attack');
+let stickLock='',stickBearing='';
+// Display the current control input only. The server still needs a fresh
+// movement command after release from root/stun. Never queue a step here.
+function showStickBearing(x,y,force=false){
+ let bearing='';
+ if(stickLock&&(x||y)){
+   // Keyboard and touch input can add up. Match the server's per-axis clamp.
+   bearing=String(bearingIndex(Math.max(-1,Math.min(1,x)),Math.max(-1,Math.min(1,y))));
+ }
+ if(!force&&stickBearing===bearing)return;
+ stickBearing=bearing;
+ joystick.setAttribute('data-bearing',bearing);
+ const reason=stickLock?' · '+conditions[stickLock][0]+' เดินไม่ได้':'';
+ joystick.setAttribute('aria-label','จอยเดิน'+reason+(bearing?' · กดไปทาง'+compassWords[bearing]:''));
+ $('stickBearing').style.transform=bearing?'rotate('+Number(bearing)*45+'deg) translateX(335%)':'';
+}
+function showStickLock(lock){
+ if(stickLock===lock)return;
+ stickLock=lock;
+ joystick.setAttribute('data-immobile',lock);
+ const {x,y}=movementAxes();
+ showStickBearing(x,y,true);
+}
 let held=null,go=null,tapSerial=0,press=null,skillPress=null;
 function cancelWalk(){
  if(go){walks?.stop();go=null;invalidate()}
@@ -2935,6 +2963,7 @@ function reset(){
  keys.clear();pointer=null;held=null;press=null;skillPress=null;attack=false;
  stick={x:0,y:0};joystick.firstElementChild.style.transform='';
  joystick.setAttribute('data-down','false');
+ if(stickLock)showStickBearing(0,0);
  strike.setAttribute('data-down','false');
  cancelWalk();
  poses.input(0,0,renderTime());
@@ -3447,14 +3476,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.55.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.56.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.55.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.55.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.55.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.56.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.56.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.56.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
