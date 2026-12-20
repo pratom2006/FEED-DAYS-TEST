@@ -1,5 +1,5 @@
 // Local paired gameplay test. Each phase gets a new Node process and SQLite DB.
-// Usage: node load-pets.mjs [players] [seconds] [off,on|on,off|off,on,on,off|on] [basic|care] [roster size] [--breakdown] [--full-drops] [--pickup]
+// Usage: node load-pets.mjs [players] [seconds] [off,on|on,off|off,on,on,off|on] [basic|care] [roster size] [--breakdown] [--full-drops] [--pickup] [--legacy-moves]
 import {fork} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
@@ -101,7 +101,7 @@ export function checks(r){
 }
 // Count only the serialized field values, leaving names, delimiters and
 // all other fields in the difference from the complete response size.
-export function measureFields(bucket,packet,bytes,decodedDrops=packet.set?.drops){
+export function measureFields(bucket,packet,bytes,decodedDrops=packet.set?.drops,decodedMoves=packet.move){
   bucket.cycles++;
   bucket.outBytes+=bytes;
   for(const [key,value] of Object.entries({drops:packet.set?.drops,team:packet.set?.team,
@@ -115,6 +115,14 @@ export function measureFields(bucket,packet,bytes,decodedDrops=packet.set?.drops
       bucket.dropFrames=(bucket.dropFrames??0)+1;
       bucket.dropPatches=(bucket.dropPatches??0)+Number(patch);
       bucket.fullDrops=(bucket.fullDrops??0)+(patch?Buffer.byteLength(JSON.stringify(decodedDrops)):size);
+    }else if(key==='move'){
+      // Rebuild the old array only for actors updated in this exact packet.
+      if(!Array.isArray(decodedMoves)||decodedMoves.length%2)throw Error('Missing decoded moves');
+      const compact=typeof value==='string';
+      bucket.moveFrames=(bucket.moveFrames??0)+1;
+      bucket.compactFrames=(bucket.compactFrames??0)+Number(compact);
+      bucket.moveUpdates=(bucket.moveUpdates??0)+decodedMoves.length/2;
+      bucket.legacyMove=(bucket.legacyMove??0)+(compact?Buffer.byteLength(JSON.stringify(decodedMoves)):size);
     }
   }
 }
@@ -124,7 +132,13 @@ export function dropTraffic(windows){
   return {bytes,fullBytes,savedBytes,savedPct:fullBytes?round(100*savedBytes/fullBytes):0,
     frames:sum('dropFrames'),patches:sum('dropPatches')};
 }
-async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup){
+export function motionTraffic(windows){
+  const sum=key=>windows.reduce((total,w)=>total+(w[key]??0),0);
+  const bytes=sum('move'),legacyBytes=sum('legacyMove'),savedBytes=legacyBytes-bytes;
+  return {bytes,legacyBytes,savedBytes,savedPct:legacyBytes?round(100*savedBytes/legacyBytes):0,
+    frames:sum('moveFrames'),compactFrames:sum('compactFrames'),updates:sum('moveUpdates')};
+}
+async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionDelta){
   const dir=mkdtempSync(join(tmpdir(),'feed-pets-')),path=join(dir,'world.sqlite');
   const child=fork(new URL(import.meta.url),[path,String(n),care?'care':'basic',String(size)]);
   const done=once(child,'exit');
@@ -136,8 +150,12 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup){
       child.once('exit',exit);child.once('message',message);
     });
     const {port,ids}=await receive();
-    const bots=ids.map((id,i)=>({...id,i,pickup,seq:0,stream:receiver(),fx:0,uses:0,cycles:0,
-      active:0,casts:0,playerHits:0,petHits:0,doses:0,bag:-1,social:-1,market:-1}));
+    const bots=ids.map((id,i)=>{
+      const bot={...id,i,pickup,seq:0,fx:0,uses:0,cycles:0,moves:undefined,
+        active:0,casts:0,playerHits:0,petHits:0,doses:0,bag:-1,social:-1,market:-1};
+      bot.stream=receiver(detail?moves=>{bot.moves=moves}:undefined);
+      return bot;
+    });
     const times=[],errors={},monsters=new Set();
     const windows=[];
     let failed=0,inBytes=0,outBytes=0,teamBytes=0,teamFrames=0,pickupAttempts=0,pickupSuccesses=0;
@@ -147,10 +165,11 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup){
         const start=performance.now();
         try{
           const query='sync?frame='+bot.stream.ack+'&bag='+bot.bag+'&social='+bot.social+'&market='+bot.market+
-            (dropDelta?'&dropDelta=1':'');
+            (dropDelta?'&dropDelta=1':'')+(motionDelta?'&motionDelta=1':'');
           const cmd=command(bot,enabled);
           if(measure&&cmd.inventory)pickupAttempts++;
           const {data,bytes,sent}=await api(port,query,bot.token,cmd);
+          if(detail)bot.moves=undefined;
           const s=bot.stream.read(data);
           const latency=performance.now()-start;
           observe(bot,s,enabled,measure);
@@ -166,7 +185,7 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup){
             if(detail){
               const index=Math.floor((start-(until-seconds*1000))/30000);
               const bucket=windows[index]??={start:index*30,cycles:0,outBytes:0};
-              measureFields(bucket,data,bytes,s.drops);
+              measureFields(bucket,data,bytes,s.drops,bot.moves);
             }
             if(data.set?.team){
               teamBytes+=Buffer.byteLength(JSON.stringify(data.set.team));
@@ -197,7 +216,7 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup){
     const sum=key=>bots.reduce((s,b)=>s+b[key],0);
     const castsBySpecies={};
     for(const b of bots)castsBySpecies[b.species]=(castsBySpecies[b.species]??0)+b.casts;
-    const result={n,enabled,care,size,detail,dropDelta,pickup,pickupInterval:pickup?pickupInterval:null,
+    const result={n,enabled,care,size,detail,dropDelta,motionDelta,pickup,pickupInterval:pickup?pickupInterval:null,
       pickupAttempts,pickupSuccesses,seconds:round(elapsed),cycles:times.length,failed,errors,
       entered:bots.filter(b=>b.entered).length,monsters:monsters.size,
       combat:{playerHits:sum('playerHits'),petHits:sum('petHits'),casts:sum('casts'),castsBySpecies,
@@ -207,7 +226,7 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup){
       minHz:round(Math.min(...bots.map(b=>b.cycles))/elapsed),p50:pct(.5),p95:pct(.95),p99:pct(.99),
       inBytes,outBytes,teamBytes,teamFrames,bytesPerCycle:round(outBytes/times.length),
       outboundMbps:round(outBytes*8/elapsed/1e6),inboundMbps:round(inBytes*8/elapsed/1e6),
-      server,clients,...(detail?{windows,dropTraffic:dropTraffic(windows)}:{}),...audit(path)};
+      server,clients,...(detail?{windows,dropTraffic:dropTraffic(windows),motionTraffic:motionTraffic(windows)}:{}),...audit(path)};
     result.checks=checks(result);
     result.pass=Object.values(result.checks).every(Boolean);
     return result;
@@ -223,14 +242,15 @@ if(import.meta.main){
     const order=(pos[2]??'off,on').split(','),profile=pos[3]??'basic';
     const size=Number(pos[4]??4),care=profile==='care',detail=flags.includes('--breakdown');
     const dropDelta=!flags.includes('--full-drops'),pickup=flags.includes('--pickup');
-    if(pos.length>5||flags.some(flag=>!['--breakdown','--full-drops','--pickup'].includes(flag))||
+    const motionDelta=!flags.includes('--legacy-moves');
+    if(pos.length>5||flags.some(flag=>!['--breakdown','--full-drops','--pickup','--legacy-moves'].includes(flag))||
       !['basic','care'].includes(profile)||!Number.isInteger(size)||size<4||size>100||
       !Number.isInteger(n)||n<12||n>150||!Number.isInteger(seconds)||seconds<5||seconds>600||
       order.length>4||order.some(s=>!['on','off'].includes(s)))throw Error('Expected 12–150 players, 5–600 seconds, comma-separated off/on, basic or care, 4–100 pets');
     console.log(JSON.stringify({cpu:cpus()[0].model,logical:availableParallelism(),ramMiB:round(totalmem()/mib),
-      node:process.version,warmup,n,seconds,order,care,size,detail,dropDelta,pickup,pickupInterval:pickup?pickupInterval:null}));
+      node:process.version,warmup,n,seconds,order,care,size,detail,dropDelta,motionDelta,pickup,pickupInterval:pickup?pickupInterval:null}));
     for(const value of order){
-      const result=await stage(n,seconds,value==='on',care,size,detail,dropDelta,pickup);
+      const result=await stage(n,seconds,value==='on',care,size,detail,dropDelta,pickup,motionDelta);
       console.log(JSON.stringify(result));
       if(!result.pass)process.exitCode=1;
     }

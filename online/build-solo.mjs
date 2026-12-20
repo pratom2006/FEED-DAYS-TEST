@@ -40,6 +40,7 @@ function isDeepStrictEqual(a,b){
 }
 
 export function buildSolo(){
+ const {version}=JSON.parse(readFileSync(resolve(root,'package.json'),'utf8'));
  const modules=new Map(),pending=new Set(),imports=new Map();
  function compile(name){
   if(modules.has(name))return;
@@ -53,7 +54,7 @@ export function buildSolo(){
    let dep;
    if(shared){
     dep='public_'+shared[1];
-    imports.set(dep,'../'+basename(root)+'/public/'+shared[1]+'.js');
+    imports.set(dep,'../'+basename(root)+'/public/'+shared[1]+'.js'+(shared[1]==='wire'?'?v='+version:''));
    }else{
     const local=path.match(/^\.\/(\w+)\.mjs$/);
     if(!local)throw Error('Unsupported dependency '+path);

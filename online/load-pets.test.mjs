@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
-import {command,observe,checks,measureFields,dropTraffic} from './load-pets.mjs';
+import {command,observe,checks,measureFields,dropTraffic,motionTraffic} from './load-pets.mjs';
 import {api} from './load-local.mjs';
 
 test('pet benchmark counts confirmed effects once and measures casts independently from targets',()=>{
@@ -61,8 +61,29 @@ test('field breakdown counts only transmitted deltas, including an explicit empt
   for(const packet of packets)measureFields(window,packet,size(packet));
   assert.deepEqual(window,{cycles:3,outBytes:packets.map(size).reduce((n,k)=>n+k),
     drops:size(drops)+size([]),dropFrames:2,dropPatches:0,fullDrops:size(drops)+size([]),
-    bag:size(bag),move:size([0,6])});
+    bag:size(bag),move:size([0,6]),legacyMove:size([0,6]),moveFrames:1,compactFrames:0,moveUpdates:1});
   assert.deepEqual(dropTraffic([window]),{bytes:window.drops,fullBytes:window.drops,savedBytes:0,savedPct:0,frames:2,patches:0});
+  assert.deepEqual(motionTraffic([window]),{bytes:window.move,legacyBytes:window.move,savedBytes:0,savedPct:0,
+    frames:1,compactFrames:0,updates:1});
+});
+
+test('movement totals compare the same actor updates across compact, idle and fallback frames',()=>{
+  const a={cycles:0,outBytes:0},b={cycles:0,outBytes:0};
+  const compact=Object.freeze({move:'a0B7Yq'}),moves=Object.freeze([0,7197698148,81,8129601284]);
+  const fallback={move:[0,[23,19,1,0,false,false]]};
+  const size=value=>Buffer.byteLength(JSON.stringify(value));
+  measureFields(a,compact,61,undefined,moves);
+  measureFields(a,{},10);
+  measureFields(b,fallback,85);
+  const bytes=size(compact.move)+size(fallback.move),legacyBytes=size(moves)+size(fallback.move);
+  const savedBytes=legacyBytes-bytes;
+  assert.equal(a.legacyMove,size(moves));
+  assert.equal(a.move,size(compact.move));
+  assert.deepEqual(motionTraffic([a,b]),{bytes,legacyBytes,savedBytes,
+    savedPct:Math.round(10000*savedBytes/legacyBytes)/100,frames:2,compactFrames:1,updates:3});
+  assert.deepEqual(motionTraffic([]),{bytes:0,legacyBytes:0,savedBytes:0,savedPct:0,frames:0,compactFrames:0,updates:0});
+  assert.throws(()=>measureFields({cycles:0,outBytes:0},compact,61),/decoded moves/);
+  assert.throws(()=>measureFields({cycles:0,outBytes:0},compact,61,undefined,[0]),/decoded moves/);
 });
 
 test('drop totals compare the same changed frames, including resets and excluding omissions',()=>{

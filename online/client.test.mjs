@@ -421,6 +421,7 @@ test('the game updates the pickup button from drop flags and requests a fresh li
  assert.equal(ui.collect.disabled,true);
  assert.equal(queries.filter(q=>q.get('frame')==='0').length,2);
  assert.ok(queries.every(q=>q.get('dropDelta')==='1'));
+ assert.ok(queries.every(q=>q.get('motionDelta')==='1'));
 });
 
 test('solo sorting is local and the leading mount still saves in its original slot',async t=>{

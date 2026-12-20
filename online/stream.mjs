@@ -1,4 +1,4 @@
-import {motion} from './public/wire.js';
+import {motion,encodeMoves} from './public/wire.js';
 const margin=128;
 const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','lineage'];
 const once=['bag','shop','market','exchange'];
@@ -49,9 +49,10 @@ function dropChanges(before,after){
 }
 // One acknowledged baseline per session. A lost reply forces a fresh frame.
 export function sender(){
-  let frame=0,next=0,map,actors,encoded,chat,reactions,companion,priorDrops,delta;
-  return (s,ack,dropDelta=false)=>{
-    const base=ack===String(frame)&&map===s.world.map&&dropDelta===delta?frame:0;
+  let frame=0,next=0,map,actors,encoded,chat,reactions,companion,priorDrops,delta,compact;
+  return (s,ack,dropDelta=false,motionDelta=false)=>{
+    const base=ack===String(frame)&&map===s.world.map&&dropDelta===delta&&motionDelta===compact?frame:0;
+    compact=motionDelta;
     if(!base){reactions=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
     const out={frame:++frame,base,set:{},once:{}};
     // Delta by creature rather than resending every recent event. If an
@@ -100,6 +101,7 @@ export function sender(){
     const me=s.players.find(p=>p.id===s.self);
     const left=Math.max(0,Math.min(s.world.width-960,me.x-480));
     const top=Math.max(0,Math.min(s.world.height-640,me.y-320));
+    const origins=compact?[]:null;
     for(const p of s.players){
       let a=actors.get(p.id);
       if(!a){
@@ -119,12 +121,16 @@ export function sender(){
         a.level=p.level;a.pet=p.pet;a.weapon=p.weapon;a.look=p.look;a.strike=p.strike;a.shot=p.shot;
       }
       const packed=p.packed??motion(p);
-      if(!a.live||a.motion!==packed)(out.move??=[]).push(a.i,packed);
+      if(!a.live||a.motion!==packed){
+        (out.move??=[]).push(a.i,packed);
+        origins?.push(a.live?a.motion:undefined);
+      }
       a.motion=packed;a.live=true;
     }
     if(actors.size>s.players.length)for(const [id,a] of actors)if(a.seen!==frame){
       (out.remove??=[]).push(a.i);actors.delete(id);
     }
+    if(compact&&out.move)out.move=encodeMoves(out.move,origins);
     return out;
   };
 }
