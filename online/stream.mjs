@@ -1,6 +1,7 @@
-import {motion,encodeMoves} from './public/wire.js';
+import {motion,encodeMoves,encodeHerd} from './public/wire.js';
 const margin=128;
 const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','lineage'];
+const compactFields=fields.filter(key=>key!=='herd');
 const once=['bag','shop','market','exchange'];
 function overlap(previous,next){
   const last=previous.at(-1);
@@ -47,11 +48,27 @@ function dropChanges(before,after){
   }
   return patch;
 }
+// Copy only row values into a private reusable list. The previous scene
+// can then be reclaimed without waiting for the next acknowledgement.
+function cacheHerd(cache,rows){
+  if(!rows)return;
+  cache??=[];
+  for(let i=0;i<rows.length;i++){
+    const dest=cache[i],src=rows[i];
+    if(!Array.isArray(src))cache[i]=src;
+    else if(!Array.isArray(dest)||dest.length!==src.length)cache[i]=src.slice();
+    else for(let j=0;j<src.length;j++)dest[j]=src[j];
+  }
+  cache.length=rows.length;
+  return cache;
+}
 // One acknowledged baseline per session. A lost reply forces a fresh frame.
 export function sender(){
-  let frame=0,next=0,map,actors,encoded,chat,reactions,companion,priorDrops,delta,compact;
-  return (s,ack,dropDelta=false,motionDelta=false)=>{
-    const base=ack===String(frame)&&map===s.world.map&&dropDelta===delta&&motionDelta===compact?frame:0;
+  let frame=0,next=0,map,actors,encoded,chat,reactions,companion,priorDrops,delta,compact,priorHerd,herdMode;
+  return (s,ack,dropDelta=false,motionDelta=false,herdDelta=false)=>{
+    const sameFormat=dropDelta===delta&&motionDelta===compact&&herdDelta===herdMode;
+    const base=sameFormat&&ack===String(frame)&&map===s.world.map?frame:0;
+    herdMode=herdDelta;
     compact=motionDelta;
     if(!base){reactions=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
     const out={frame:++frame,base,set:{},once:{}};
@@ -63,10 +80,15 @@ export function sender(){
       reactions.set(id,seq);
       (out.once.reactions??=[]).push(row);
     }
-    for(const key of fields){
+    for(const key of herdDelta?compactFields:fields){
       const value=JSON.stringify(s[key]);
       if(!base||encoded[key]!==value){out.set[key]=s[key];encoded[key]=value}
     }
+    if(herdDelta&&s.herd){
+      const herd=base&&priorHerd?encodeHerd(priorHerd,s.herd):s.herd;
+      if(herd!==undefined)out.set.herd=herd;
+    }
+    priorHerd=herdDelta?cacheHerd(priorHerd,s.herd):undefined;
     delta=dropDelta;
     if(dropDelta){
       const drops=s.drops??[];

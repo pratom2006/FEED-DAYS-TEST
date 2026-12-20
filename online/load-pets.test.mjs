@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
-import {command,observe,checks,measureFields,dropTraffic,motionTraffic} from './load-pets.mjs';
+import {command,observe,checks,measureFields,dropTraffic,motionTraffic,herdTraffic} from './load-pets.mjs';
 import {api} from './load-local.mjs';
+import {encodeHerd} from './public/wire.js';
 
 test('pet benchmark counts confirmed effects once and measures casts independently from targets',()=>{
   const bot={id:'A',pet:'d',species:'มังกร',size:4,cycles:0,fx:0,uses:0,active:0,casts:0,playerHits:0,petHits:0,doses:0};
@@ -110,4 +111,23 @@ test('pickup is opt-in and sends staggered take commands without changing combat
     assert.deepEqual(taking,{...normal,inventory:[3,28].includes(seq)?{type:'take'}:undefined});
     assert.equal(taking.attack,true);
   }
+});
+
+test('herd totals compare patches to the same decoded monsters, skipping unchanged frames',()=>{
+  const a={cycles:0,outBytes:0},b={cycles:0,outBytes:0};
+  const herd=[[3,0,320,230,60,false],[9,1,340,220,42,true]];
+  const next=[[3,0,321,230,60,false],herd[1]],patch=encodeHerd(herd,next);
+  assert.equal(typeof patch,'string');
+  const size=value=>Buffer.byteLength(JSON.stringify(value));
+  measureFields(a,{base:0,set:{herd}},130);
+  measureFields(a,{base:1,set:{}},50,undefined,undefined,herd);
+  measureFields(b,{base:2,set:{herd:patch}},55,undefined,undefined,next);
+  measureFields(b,{base:3,set:{herd:[]}},60);
+  const bytes=size(herd)+size(patch)+size([]),fullBytes=size(herd)+size(next)+size([]);
+  assert.equal(a.herd,a.fullHerd);
+  assert.equal(b.herd,size(patch)+size([]));
+  assert.deepEqual(herdTraffic([a,b]),{bytes,fullBytes,savedBytes:fullBytes-bytes,
+    savedPct:Math.round((fullBytes-bytes)*10000/fullBytes)/100,frames:3,patches:1});
+  assert.deepEqual(herdTraffic([]),{bytes:0,fullBytes:0,savedBytes:0,savedPct:0,frames:0,patches:0});
+  assert.throws(()=>measureFields({cycles:0,outBytes:0},{set:{herd:patch}},55),/decoded herd/);
 });

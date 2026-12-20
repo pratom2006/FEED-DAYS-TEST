@@ -153,6 +153,111 @@ function applyDrops(before,patch){
   }
   return next;
 }
+// The meadow emits fresh rows [id, species, x, y, hp, alert] in ID order.
+// Larger maps or future row formats can always use the ordinary JSON list.
+function compactHerd(rows){
+  if(!Array.isArray(rows))return false;
+  let last=0;
+  for(const row of rows){
+    if(!Array.isArray(row)||row.length!==6||!Number.isInteger(row[0])||row[0]<=last||row[0]>63||
+       !Number.isInteger(row[1])||row[1]<0||row[1]>31||typeof row[5]!=='boolean')return false;
+    for(let i=2;i<=4;i++)if(!Number.isInteger(row[i])||row[i]<0||row[i]>=4096)return false;
+    if(!row[4])return false;
+    last=row[0];
+  }
+  return true;
+}
+
+// One digit counts edits. Each edit begins with an ID and a tag. Tags 0..48
+// contain a whole patrol step, 49 leaves view, 50 enters view. Tags 51..62
+// combine position format (none, signed step, absolute), HP and alert toggle.
+export function encodeHerd(before,after){
+  if(!before.length||!after.length)return before.length===after.length?undefined:after;
+  if(!compactHerd(before)||!compactHerd(after))
+    return JSON.stringify(before)===JSON.stringify(after)?undefined:after;
+  let i=0,j=0,count=0,text='';
+  while(i<before.length||j<after.length){
+    const a=before[i],b=after[j];
+    if(!b||a&&a[0]<b[0]){
+      text+=alphabet[a[0]]+alphabet[49];
+      i++;
+    }else if(!a||b[0]<a[0]){
+      text+=alphabet[b[0]]+alphabet[50]+alphabet[b[1]*2+Number(b[5])]+
+        digits(b[2],2)+digits(b[3],2)+digits(b[4],2);
+      j++;
+    }else{
+      i++;j++;
+      if(a[1]!==b[1])return after;
+      const dx=b[2]-a[2],dy=b[3]-a[3],hp=a[4]!==b[4],alert=a[5]!==b[5];
+      if(!dx&&!dy&&!hp&&!alert)continue;
+      text+=alphabet[b[0]];
+      if(!hp&&!alert&&Math.abs(dx)<=3&&Math.abs(dy)<=3){
+        text+=alphabet[(dx+3)*7+dy+3];
+      }else{
+        const pos=!dx&&!dy?0:dx>=-32&&dx<32&&dy>=-32&&dy<32?1:2;
+        text+=alphabet[51+pos*4+(hp?2:0)+(alert?1:0)];
+        if(pos===1)text+=alphabet[dx+32]+alphabet[dy+32];
+        if(pos===2)text+=digits(b[2],2)+digits(b[3],2);
+        if(hp)text+=digits(b[4],2);
+      }
+    }
+    count++;
+  }
+  if(!count)return;
+  // Account for the count and both JSON quotes. Compare exact sizes only
+  // when many monsters disappear at once (a full row takes at least 16 bytes).
+  if(text.length+3>=16*after.length&&text.length+3>=JSON.stringify(after).length)return after;
+  return alphabet[count]+text;
+}
+
+function applyHerd(before,text){
+  if(!compactHerd(before))throw Error('Missing herd baseline');
+  let offset=0;
+  function read(){
+    if(offset>=text.length)throw Error('Truncated herd');
+    const value=alphabet.indexOf(text[offset++]);
+    if(value<0)throw Error('Invalid herd character');
+    return value;
+  }
+  const pair=()=>read()*64+read();
+  const count=read(),next=[];
+  if(!count||text.length<1+count*2)throw Error('Invalid herd count');
+  let i=0,last=0;
+  for(let k=0;k<count;k++){
+    const id=read(),tag=read();
+    if(id<=last)throw Error('Unordered herd edit');
+    last=id;
+    while(i<before.length&&before[i][0]<id)next.push(before[i++]);
+    const exists=before[i]?.[0]===id;
+    if(tag===50){
+      if(exists)throw Error('Duplicate monster');
+      const meta=read();
+      next.push([id,meta>>1,pair(),pair(),pair(),!!(meta&1)]);
+      continue;
+    }
+    if(!exists)throw Error('Unknown monster');
+    const row=before[i++];
+    if(tag===49)continue;
+    const updated=row.slice();
+    if(tag<49){
+      if(tag===24)throw Error('Empty herd step');
+      updated[2]+=Math.floor(tag/7)-3;
+      updated[3]+=tag%7-3;
+    }else{
+      if(tag===51||tag===63)throw Error('Invalid herd tag');
+      const flags=tag-51,pos=flags>>2;
+      if(pos===1){updated[2]+=read()-32;updated[3]+=read()-32}
+      if(pos===2){updated[2]=pair();updated[3]=pair()}
+      if(flags&2)updated[4]=pair();
+      if(flags&1)updated[5]=!updated[5];
+    }
+    next.push(updated);
+  }
+  while(i<before.length)next.push(before[i++]);
+  if(offset!==text.length||!compactHerd(next))throw Error('Invalid herd result');
+  return next;
+}
+
 export function receiver(onMoves){
   let ack=0,roster,actors,state,chat,origins;
   function reset(){
@@ -190,7 +295,11 @@ export function receiver(onMoves){
     const pet=packet.set.companion,previous=state.companion;
     const drops=packet.set.drops;
     const merged=drops!==undefined&&!Array.isArray(drops)?applyDrops(state.drops,drops):undefined;
+    const herd=packet.set.herd;
+    const monsters=typeof herd==='string'?applyHerd(state.herd,herd):herd;
+    if(monsters!==undefined&&!Array.isArray(monsters))throw Error('Invalid herd');
     Object.assign(state,packet.set);
+    if(monsters!==undefined)state.herd=monsters;
     if(merged)state.drops=merged;
     if(pet&&!Object.hasOwn(pet,'petId')){
       if(!previous)throw Error('Missing companion baseline');

@@ -32,7 +32,7 @@ async function browserCore(t){
  return import(pathToFileURL(join(dist,'engine.mjs')));
 }
 
-function simulate(api,time,fail=false){
+function simulate(api,time,fail=false,herdDelta=false){
  const saved=[],states=[],wire=receiver();
  const w=api.createWorld(p=>{
   if(fail)throw Error('Storage unavailable');
@@ -50,7 +50,8 @@ function simulate(api,time,fail=false){
   const now=time+elapsed;
   if(cmd)assert.ok(w.input(token,{...cmd,seq:++seq},now));
   w.tick(now);
-  const s=w.state(token,now,null,null,new URLSearchParams('frame='+wire.ack));
+  const s=w.state(token,now,null,null,new URLSearchParams('frame='+wire.ack+(herdDelta?'&herdDelta=1':'')));
+  if(herdDelta&&elapsed===200)assert.equal(typeof s.set.herd,'string');
   states.push(wire.read(JSON.parse(JSON.stringify(s))));
   return states.at(-1);
  }
@@ -84,7 +85,9 @@ test('solo gameplay matches Node across equipment, navigation, zones, skills, co
  const browser=await browserCore(t);
  const original={createWorld:server.createWorld,emptyBag,makeGear,fresh,study,bind};
  const time=Date.now()+100;
- assert.deepEqual(simulate(browser,time),simulate(original,time));
+ const expected=simulate(original,time);
+ assert.deepEqual(simulate(browser,time),expected);
+ assert.deepEqual(simulate(browser,time,false,true),expected);
  assert.deepEqual(simulate(browser,time,true),simulate(original,time,true));
  const pets=browser.demoTeam();
  assert.equal(new Set(pets.map(p=>p.id)).size,3);

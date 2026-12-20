@@ -76,7 +76,7 @@ async function stage(n,seconds){
             inventory:seq%25===i%25?{type:'take'}:undefined,
             social:i%10===0&&seq%60===i%60?{type:'map',text:'ทดสอบ '+seq}:undefined};
           const r=split?await api(port,'input',token,cmd):null;
-          const v=await api(port,(split?'state':'sync')+'?bag='+bot.bag+'&social='+bot.social+'&market='+bot.market+(legacy?'':'&frame='+bot.stream.ack+'&dropDelta=1&motionDelta=1'),token,split?undefined:cmd);
+          const v=await api(port,(split?'state':'sync')+'?bag='+bot.bag+'&social='+bot.social+'&market='+bot.market+(legacy?'':'&frame='+bot.stream.ack+'&dropDelta=1&motionDelta=1&herdDelta=1'),token,split?undefined:cmd);
           const s=bot.stream.read(v.data);
           bot.me=s.players.find(x=>x.id===id);bot.field=s.world.map===(meadow?'meadow':'field');
           bot.herd=s.herd;

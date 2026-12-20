@@ -19,7 +19,7 @@ function replay(profile,hz){
   const world=createWorld(()=>{},()=>.5),me=world.join('Local'),peer=world.join('Peer');
   const epoch=Date.now(),wire=receiver(),poses=motionView(),frames=[];
   function snapshot(now,ack){
-    const query=new URLSearchParams('frame='+ack+'&motionDelta=1&dropDelta=1');
+    const query=new URLSearchParams('frame='+ack+'&motionDelta=1&dropDelta=1&herdDelta=1');
     return JSON.parse(JSON.stringify(world.state(me.token,epoch+now,null,null,query)));
   }
   // Start just after a stationary baseline. Both players hold right for

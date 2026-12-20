@@ -594,7 +594,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    result.players=views(p.map,now,params?.has('frame'),result.population);
    if(!params?.has('frame'))return result;
    p.stream??=sender();
-   return p.stream(result,params.get('frame'),params.get('dropDelta')==='1',params.get('motionDelta')==='1');
+   return p.stream(result,params.get('frame'),params.get('dropDelta')==='1',params.get('motionDelta')==='1',params.get('herdDelta')==='1');
  }
  return {join,input,walk,tick,state,leave};
 }
@@ -619,7 +619,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.21.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.23.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

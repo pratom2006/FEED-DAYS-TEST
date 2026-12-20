@@ -1,5 +1,5 @@
 // Local paired gameplay test. Each phase gets a new Node process and SQLite DB.
-// Usage: node load-pets.mjs [players] [seconds] [off,on|on,off|off,on,on,off|on] [basic|care] [roster size] [--breakdown] [--full-drops] [--pickup] [--legacy-moves] [--world=local|mixed|slow|sync-only|crowd]
+// Usage: node load-pets.mjs [players] [seconds] [off,on|on,off|off,on,on,off|on] [basic|care] [roster size] [--breakdown] [--full-drops] [--pickup] [--legacy-moves] [--full-herd] [--world=local|mixed|slow|sync-only|crowd]
 import {fork} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
@@ -106,7 +106,7 @@ export function checks(r){
 }
 // Count only the serialized field values, leaving names, delimiters and
 // all other fields in the difference from the complete response size.
-export function measureFields(bucket,packet,bytes,decodedDrops=packet.set?.drops,decodedMoves=packet.move){
+export function measureFields(bucket,packet,bytes,decodedDrops=packet.set?.drops,decodedMoves=packet.move,decodedHerd=packet.set?.herd){
   bucket.cycles++;
   bucket.outBytes+=bytes;
   for(const [key,value] of Object.entries({drops:packet.set?.drops,team:packet.set?.team,
@@ -120,6 +120,14 @@ export function measureFields(bucket,packet,bytes,decodedDrops=packet.set?.drops
       bucket.dropFrames=(bucket.dropFrames??0)+1;
       bucket.dropPatches=(bucket.dropPatches??0)+Number(patch);
       bucket.fullDrops=(bucket.fullDrops??0)+(patch?Buffer.byteLength(JSON.stringify(decodedDrops)):size);
+    }else if(key==='herd'){
+      // An omitted field costs nothing in either protocol. Only a delta
+      // needs its reconstructed list serialized for a same-frame comparison.
+      if(!Array.isArray(decodedHerd))throw Error('Missing decoded herd');
+      const patch=typeof value==='string';
+      bucket.herdFrames=(bucket.herdFrames??0)+1;
+      bucket.herdPatches=(bucket.herdPatches??0)+Number(patch);
+      bucket.fullHerd=(bucket.fullHerd??0)+(patch?Buffer.byteLength(JSON.stringify(decodedHerd)):size);
     }else if(key==='move'){
       // Rebuild the old array only for actors updated in this exact packet.
       if(!Array.isArray(decodedMoves)||decodedMoves.length%2)throw Error('Missing decoded moves');
@@ -131,11 +139,17 @@ export function measureFields(bucket,packet,bytes,decodedDrops=packet.set?.drops
     }
   }
 }
-export function dropTraffic(windows){
+function listTraffic(windows,field,full,prefix){
   const sum=key=>windows.reduce((total,w)=>total+(w[key]??0),0);
-  const bytes=sum('drops'),fullBytes=sum('fullDrops'),savedBytes=fullBytes-bytes;
+  const bytes=sum(field),fullBytes=sum(full),savedBytes=fullBytes-bytes;
   return {bytes,fullBytes,savedBytes,savedPct:fullBytes?round(100*savedBytes/fullBytes):0,
-    frames:sum('dropFrames'),patches:sum('dropPatches')};
+    frames:sum(prefix+'Frames'),patches:sum(prefix+'Patches')};
+}
+export function dropTraffic(windows){
+  return listTraffic(windows,'drops','fullDrops','drop');
+}
+export function herdTraffic(windows){
+  return listTraffic(windows,'herd','fullHerd','herd');
 }
 export function motionTraffic(windows){
   const sum=key=>windows.reduce((total,w)=>total+(w[key]??0),0);
@@ -143,7 +157,7 @@ export function motionTraffic(windows){
   return {bytes,legacyBytes,savedBytes,savedPct:legacyBytes?round(100*savedBytes/legacyBytes):0,
     frames:sum('moveFrames'),compactFrames:sum('compactFrames'),updates:sum('moveUpdates')};
 }
-async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionDelta,scenario){
+async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionDelta,herdDelta,scenario){
   const dir=mkdtempSync(join(tmpdir(),'feed-pets-')),path=join(dir,'world.sqlite');
   const child=fork(new URL(import.meta.url),[path,String(n),care?'care':'basic',String(size),scenario??'']);
   const done=once(child,'exit');
@@ -171,7 +185,7 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
         const start=performance.now();
         try{
           const query='sync?frame='+bot.stream.ack+'&bag='+bot.bag+'&social='+bot.social+'&market='+bot.market+
-            (dropDelta?'&dropDelta=1':'')+(motionDelta?'&motionDelta=1':'');
+            (dropDelta?'&dropDelta=1':'')+(motionDelta?'&motionDelta=1':'')+(herdDelta?'&herdDelta=1':'');
           const cmd=command(bot,enabled);
           if(measure&&cmd.inventory)pickupAttempts++;
           const {data,bytes,sent}=profile?await profile.sync(bot,query,cmd):await api(port,query,bot.token,cmd);
@@ -192,7 +206,7 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
             if(detail){
               const index=Math.floor((start-(until-seconds*1000))/30000);
               const bucket=windows[index]??={start:index*30,cycles:0,outBytes:0};
-              measureFields(bucket,data,bytes,s.drops,bot.moves);
+              measureFields(bucket,data,bytes,s.drops,bot.moves,s.herd);
             }
             if(data.set?.team){
               teamBytes+=Buffer.byteLength(JSON.stringify(data.set.team));
@@ -226,7 +240,7 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
     for(const b of bots)castsBySpecies[b.species]=(castsBySpecies[b.species]??0)+b.casts;
     const world=profile?.summary(elapsed);
     if(world){inBytes+=world.extra.inBytes;outBytes+=world.extra.outBytes}
-    const result={n,enabled,care,size,detail,dropDelta,motionDelta,pickup,pickupInterval:pickup?pickupInterval:null,
+    const result={n,enabled,care,size,detail,dropDelta,motionDelta,herdDelta,pickup,pickupInterval:pickup?pickupInterval:null,
       pickupAttempts,pickupSuccesses,seconds:round(elapsed),cycles:times.length,failed,errors,
       entered:bots.filter(b=>b.entered).length,monsters:monsters.size,
       combat:{playerHits:sum('playerHits'),petHits:sum('petHits'),casts:sum('casts'),castsBySpecies,
@@ -236,7 +250,7 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
       minHz:round(Math.min(...bots.map(b=>b.cycles))/elapsed),p50:pct(.5),p95:pct(.95),p99:pct(.99),
       inBytes,outBytes,teamBytes,teamFrames,bytesPerCycle:round((outBytes-(world?.extra.outBytes??0))/times.length),
       outboundMbps:round(outBytes*8/elapsed/1e6),inboundMbps:round(inBytes*8/elapsed/1e6),
-      server,clients,world,...(detail?{windows,dropTraffic:dropTraffic(windows),motionTraffic:motionTraffic(windows)}:{}),...audit(path)};
+      server,clients,world,...(detail?{windows,dropTraffic:dropTraffic(windows),motionTraffic:motionTraffic(windows),herdTraffic:herdTraffic(windows)}:{}),...audit(path)};
     result.checks=checks(result);
     if(world)result.checks=combinedChecks(result);
     result.pass=Object.values(result.checks).every(Boolean);
@@ -253,19 +267,19 @@ if(import.meta.main){
     const order=(pos[2]??'off,on').split(','),profile=pos[3]??'basic';
     const size=Number(pos[4]??4),care=profile==='care',detail=flags.includes('--breakdown');
     const dropDelta=!flags.includes('--full-drops'),pickup=flags.includes('--pickup');
-    const motionDelta=!flags.includes('--legacy-moves');
+    const motionDelta=!flags.includes('--legacy-moves'),herdDelta=!flags.includes('--full-herd');
     const modes=flags.filter(x=>x.startsWith('--world='));
     const scenario=modes[0]?.slice(8);
     if(modes.length&&(modes.length>1||!scenarios.includes(scenario)||!pickup||!dropDelta||!motionDelta||order.some(x=>x!=='on')))
       throw Error('Use on with --pickup and --world='+scenarios.join('|'));
-    if(pos.length>5||flags.some(flag=>flag!==modes[0]&&!['--breakdown','--full-drops','--pickup','--legacy-moves'].includes(flag))||
+    if(pos.length>5||flags.some(flag=>flag!==modes[0]&&!['--breakdown','--full-drops','--pickup','--legacy-moves','--full-herd'].includes(flag))||
       !['basic','care'].includes(profile)||!Number.isInteger(size)||size<4||size>100||
       !Number.isInteger(n)||n<12||n>150||!Number.isInteger(seconds)||seconds<5||seconds>600||
       order.length>4||order.some(s=>!['on','off'].includes(s)))throw Error('Expected 12–150 players, 5–600 seconds, comma-separated off/on, basic or care, 4–100 pets');
     console.log(JSON.stringify({cpu:cpus()[0].model,logical:availableParallelism(),ramMiB:round(totalmem()/mib),
-      node:process.version,scenario,warmup,n,seconds,order,care,size,detail,dropDelta,motionDelta,pickup,pickupInterval:pickup?pickupInterval:null}));
+      node:process.version,scenario,warmup,n,seconds,order,care,size,detail,dropDelta,motionDelta,herdDelta,pickup,pickupInterval:pickup?pickupInterval:null}));
     for(const value of order){
-      const result=await stage(n,seconds,value==='on',care,size,detail,dropDelta,pickup,motionDelta,scenario);
+      const result=await stage(n,seconds,value==='on',care,size,detail,dropDelta,pickup,motionDelta,herdDelta,scenario);
       console.log(JSON.stringify(result));
       if(!result.pass)process.exitCode=1;
     }

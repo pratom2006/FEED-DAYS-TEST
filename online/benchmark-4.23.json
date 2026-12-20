@@ -1,0 +1,2740 @@
+{
+  "round": "4.23",
+  "baselineCommit": "ced88b831d0f5527a5d8f41bd357b8f06cf70e38",
+  "dateBangkok": "2026-12-20",
+  "scope": "100 simulated players on local HTTP, fresh Node and SQLite per run. Outbound JSON bytes include walk confirmations but exclude headers and TLS. Comparisons reconstruct the full herd on the same frames.",
+  "summary": {
+    "syncs": 677391,
+    "extraPosts": 7038,
+    "failures": 0,
+    "serverMaxRssMiB": 219.84,
+    "measurementSeconds": 601.85,
+    "passed": 10,
+    "databaseChecks": 10
+  },
+  "runs": [
+    {
+      "id": "before423-local",
+      "phase": "baseline",
+      "game": "4.21.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "local",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 1313538,
+        "sameFramesFullHerdBytes": 1313538,
+        "sameFramesFullOutboundBytes": 24026237,
+        "herdSavedPct": 0.0,
+        "allOutboundSavedPct": 0.0
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2880,
+        "pickupSuccesses": 92,
+        "seconds": 60.08,
+        "cycles": 72052,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 37,
+        "combat": {
+          "playerHits": 484,
+          "petHits": 1798,
+          "casts": 433,
+          "castsBySpecies": {
+            "หมาป่า": 148,
+            "จิ้งจอก": 79,
+            "ม้า": 95,
+            "มังกร": 111
+          },
+          "doses": 280,
+          "recovering": 0,
+          "playerHitters": 98,
+          "petHitters": 100,
+          "activeSamples": 72052,
+          "activeOwners": 100
+        },
+        "minHz": 11.97,
+        "p50": 1.02,
+        "p95": 7.89,
+        "p99": 30.82,
+        "inBytes": 7236117,
+        "outBytes": 24026237,
+        "teamBytes": 1948258,
+        "teamFrames": 1875,
+        "bytesPerCycle": 333.46,
+        "outboundMbps": 3.2,
+        "inboundMbps": 0.96,
+        "server": {
+          "corePct": 39.01,
+          "peakMiB": 184.4,
+          "loopP99ms": 16.39,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60082.97,
+            "count": 1187,
+            "hz": 19.76,
+            "gaps": 1186,
+            "p50ms": 50.14,
+            "p95ms": 52.21,
+            "p99ms": 62.63,
+            "maxMs": 125.62,
+            "over75ms": 7,
+            "over100ms": 1,
+            "firstDelayMs": 38.83,
+            "tailMs": 17.39
+          },
+          "arrivals": {
+            "local": {
+              "sync": 72052,
+              "walk": 0,
+              "intervals": 70183,
+              "overTimeout": 0,
+              "maxGapMs": 269.42
+            }
+          }
+        },
+        "clients": {
+          "corePct": 45.99,
+          "peakMiB": 259.77
+        },
+        "world": {
+          "scenario": "local",
+          "cohorts": {
+            "local": {
+              "n": 100,
+              "rttMs": [
+                0
+              ],
+              "syncs": 72052,
+              "nominalHz": 12.5,
+              "minHz": 11.97,
+              "syncMs": {
+                "p50": 1.02,
+                "p95": 7.89,
+                "p99": 30.82,
+                "max": 185.23
+              },
+              "httpMs": {
+                "p50": 0.95,
+                "p95": 7.78,
+                "p99": 30.58,
+                "max": 185.13
+              }
+            }
+          },
+          "view": {
+            "samples": 178400,
+            "positions": 8843994,
+            "invalid": 0,
+            "peakVisible": 77,
+            "fullRoom": 72052,
+            "meadow": 72052,
+            "peakDrops": 31
+          },
+          "extra": {
+            "calls": 0,
+            "failed": 0,
+            "inBytes": 0,
+            "outBytes": 0
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 35994,
+            "outBytes": 11285964,
+            "move": 5668701,
+            "moveFrames": 35994,
+            "compactFrames": 35994,
+            "moveUpdates": 1504045,
+            "legacyMove": 22119964,
+            "companion": 90392,
+            "herd": 619409,
+            "team": 919924,
+            "drops": 504500,
+            "dropFrames": 5168,
+            "dropPatches": 5168,
+            "fullDrops": 6786755,
+            "bag": 363353
+          },
+          {
+            "start": 30,
+            "cycles": 36058,
+            "outBytes": 12740273,
+            "move": 5980399,
+            "moveFrames": 36058,
+            "compactFrames": 36058,
+            "moveUpdates": 1579189,
+            "legacyMove": 23229151,
+            "herd": 694129,
+            "team": 1028334,
+            "companion": 79143,
+            "drops": 648416,
+            "dropFrames": 5897,
+            "dropPatches": 5897,
+            "fullDrops": 13693524,
+            "bag": 676842
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 1152916,
+          "fullBytes": 20480279,
+          "savedBytes": 19327363,
+          "savedPct": 94.37,
+          "frames": 11065,
+          "patches": 11065
+        },
+        "motionTraffic": {
+          "bytes": 11649100,
+          "legacyBytes": 45349115,
+          "savedBytes": 33700015,
+          "savedPct": 74.31,
+          "frames": 72052,
+          "compactFrames": 72052,
+          "updates": 3083234
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 854,
+          "items": 2223,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "before423-crowd",
+      "phase": "baseline",
+      "game": "4.21.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "crowd",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 17844861,
+        "sameFramesFullHerdBytes": 17844861,
+        "sameFramesFullOutboundBytes": 50033192,
+        "herdSavedPct": 0.0,
+        "allOutboundSavedPct": 0.0
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2874,
+        "pickupSuccesses": 17,
+        "seconds": 60.08,
+        "cycles": 71807,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 33,
+        "combat": {
+          "playerHits": 27,
+          "petHits": 334,
+          "casts": 211,
+          "castsBySpecies": {
+            "หมาป่า": 84,
+            "จิ้งจอก": 40,
+            "ม้า": 49,
+            "มังกร": 38
+          },
+          "doses": 9,
+          "recovering": 0,
+          "playerHitters": 21,
+          "petHitters": 82,
+          "activeSamples": 71807,
+          "activeOwners": 100
+        },
+        "minHz": 11.92,
+        "p50": 1.21,
+        "p95": 9.23,
+        "p99": 23.17,
+        "inBytes": 7753725,
+        "outBytes": 50033192,
+        "teamBytes": 345510,
+        "teamFrames": 334,
+        "bytesPerCycle": 696.77,
+        "outboundMbps": 6.66,
+        "inboundMbps": 1.03,
+        "server": {
+          "corePct": 33.83,
+          "peakMiB": 140.47,
+          "loopP99ms": 15.71,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60086.26,
+            "count": 1191,
+            "hz": 19.82,
+            "gaps": 1190,
+            "p50ms": 50.1,
+            "p95ms": 51.92,
+            "p99ms": 59.3,
+            "maxMs": 120.5,
+            "over75ms": 2,
+            "over100ms": 1,
+            "firstDelayMs": 33.2,
+            "tailMs": 21.18
+          },
+          "arrivals": {
+            "local": {
+              "sync": 71807,
+              "walk": 0,
+              "intervals": 71707,
+              "overTimeout": 0,
+              "maxGapMs": 243.94
+            }
+          }
+        },
+        "clients": {
+          "corePct": 60.5,
+          "peakMiB": 281.28
+        },
+        "world": {
+          "scenario": "crowd",
+          "cohorts": {
+            "local": {
+              "n": 100,
+              "rttMs": [
+                0
+              ],
+              "syncs": 71807,
+              "nominalHz": 12.5,
+              "minHz": 11.92,
+              "syncMs": {
+                "p50": 1.21,
+                "p95": 9.23,
+                "p99": 23.17,
+                "max": 165.95
+              },
+              "httpMs": {
+                "p50": 1.1,
+                "p95": 9.05,
+                "p99": 22.89,
+                "max": 165.88
+              }
+            }
+          },
+          "view": {
+            "samples": 178200,
+            "positions": 17820000,
+            "invalid": 0,
+            "peakVisible": 100,
+            "fullRoom": 71807,
+            "meadow": 71807,
+            "peakDrops": 6
+          },
+          "extra": {
+            "calls": 0,
+            "failed": 0,
+            "inBytes": 0,
+            "outBytes": 0
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 35575,
+            "outBytes": 24602379,
+            "herd": 8862246,
+            "move": 13015596,
+            "moveFrames": 35575,
+            "compactFrames": 35575,
+            "moveUpdates": 3557500,
+            "legacyMove": 53042325,
+            "companion": 28225,
+            "drops": 158679,
+            "dropFrames": 1621,
+            "dropPatches": 1147,
+            "fullDrops": 394004,
+            "team": 157200,
+            "bag": 15589
+          },
+          {
+            "start": 30,
+            "cycles": 36232,
+            "outBytes": 25430813,
+            "herd": 8982615,
+            "move": 13323031,
+            "moveFrames": 36232,
+            "compactFrames": 36232,
+            "moveUpdates": 3623200,
+            "legacyMove": 54021912,
+            "drops": 265696,
+            "dropFrames": 2987,
+            "dropPatches": 2987,
+            "fullDrops": 1438780,
+            "companion": 30970,
+            "bag": 63861,
+            "team": 188310
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 424375,
+          "fullBytes": 1832784,
+          "savedBytes": 1408409,
+          "savedPct": 76.85,
+          "frames": 4608,
+          "patches": 4134
+        },
+        "motionTraffic": {
+          "bytes": 26338627,
+          "legacyBytes": 107064237,
+          "savedBytes": 80725610,
+          "savedPct": 75.4,
+          "frames": 71807,
+          "compactFrames": 71807,
+          "updates": 7180700
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 200,
+          "items": 2411,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "after423-crowd",
+      "phase": "prototype",
+      "game": "4.23.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "crowd",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 1749506,
+        "sameFramesFullHerdBytes": 17734312,
+        "sameFramesFullOutboundBytes": 48830903,
+        "herdSavedPct": 90.13,
+        "allOutboundSavedPct": 32.74
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2855,
+        "pickupSuccesses": 15,
+        "seconds": 60.08,
+        "cycles": 71351,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 33,
+        "combat": {
+          "playerHits": 26,
+          "petHits": 336,
+          "casts": 207,
+          "castsBySpecies": {
+            "หมาป่า": 84,
+            "จิ้งจอก": 35,
+            "ม้า": 50,
+            "มังกร": 38
+          },
+          "doses": 12,
+          "recovering": 0,
+          "playerHitters": 23,
+          "petHitters": 82,
+          "activeSamples": 71351,
+          "activeOwners": 100
+        },
+        "minHz": 11.85,
+        "p50": 1.24,
+        "p95": 9.41,
+        "p99": 33.28,
+        "inBytes": 7704133,
+        "outBytes": 32846097,
+        "teamBytes": 349886,
+        "teamFrames": 338,
+        "bytesPerCycle": 460.35,
+        "outboundMbps": 4.37,
+        "inboundMbps": 1.03,
+        "server": {
+          "corePct": 34.74,
+          "peakMiB": 185.57,
+          "loopP99ms": 15.61,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60080.11,
+            "count": 1184,
+            "hz": 19.71,
+            "gaps": 1183,
+            "p50ms": 50.13,
+            "p95ms": 51.28,
+            "p99ms": 63.69,
+            "maxMs": 142.71,
+            "over75ms": 8,
+            "over100ms": 5,
+            "firstDelayMs": 47.14,
+            "tailMs": 47.6
+          },
+          "arrivals": {
+            "local": {
+              "sync": 71351,
+              "walk": 0,
+              "intervals": 71251,
+              "overTimeout": 0,
+              "maxGapMs": 206.67
+            }
+          }
+        },
+        "clients": {
+          "corePct": 63.55,
+          "peakMiB": 279.73
+        },
+        "world": {
+          "scenario": "crowd",
+          "cohorts": {
+            "local": {
+              "n": 100,
+              "rttMs": [
+                0
+              ],
+              "syncs": 71351,
+              "nominalHz": 12.5,
+              "minHz": 11.85,
+              "syncMs": {
+                "p50": 1.24,
+                "p95": 9.41,
+                "p99": 33.28,
+                "max": 127.94
+              },
+              "httpMs": {
+                "p50": 1.12,
+                "p95": 9.26,
+                "p99": 33.14,
+                "max": 125.54
+              }
+            }
+          },
+          "view": {
+            "samples": 178000,
+            "positions": 17800000,
+            "invalid": 0,
+            "peakVisible": 100,
+            "fullRoom": 71351,
+            "meadow": 71351,
+            "peakDrops": 7
+          },
+          "extra": {
+            "calls": 0,
+            "failed": 0,
+            "inBytes": 0,
+            "outBytes": 0
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 35614,
+            "outBytes": 16238297,
+            "herd": 870625,
+            "herdFrames": 35614,
+            "herdPatches": 35614,
+            "fullHerd": 8864944,
+            "move": 12617240,
+            "moveFrames": 35614,
+            "compactFrames": 35614,
+            "moveUpdates": 3561400,
+            "legacyMove": 53100474,
+            "drops": 159853,
+            "dropFrames": 1688,
+            "dropPatches": 1688,
+            "fullDrops": 918487,
+            "companion": 28232,
+            "team": 161387,
+            "bag": 26415
+          },
+          {
+            "start": 30,
+            "cycles": 35737,
+            "outBytes": 16607800,
+            "herd": 878881,
+            "herdFrames": 35737,
+            "herdPatches": 35737,
+            "fullHerd": 8869368,
+            "move": 12754714,
+            "moveFrames": 35737,
+            "compactFrames": 35737,
+            "moveUpdates": 3573700,
+            "legacyMove": 53283867,
+            "drops": 180900,
+            "dropFrames": 2144,
+            "dropPatches": 2144,
+            "fullDrops": 1448372,
+            "bag": 51771,
+            "companion": 30541,
+            "team": 188499
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 340753,
+          "fullBytes": 2366859,
+          "savedBytes": 2026106,
+          "savedPct": 85.6,
+          "frames": 3832,
+          "patches": 3832
+        },
+        "motionTraffic": {
+          "bytes": 25371954,
+          "legacyBytes": 106384341,
+          "savedBytes": 81012387,
+          "savedPct": 76.15,
+          "frames": 71351,
+          "compactFrames": 71351,
+          "updates": 7135100
+        },
+        "herdTraffic": {
+          "bytes": 1749506,
+          "fullBytes": 17734312,
+          "savedBytes": 15984806,
+          "savedPct": 90.13,
+          "frames": 71351,
+          "patches": 71351
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 201,
+          "items": 2406,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "after423-local",
+      "phase": "prototype",
+      "game": "4.23.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "local",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 446252,
+        "sameFramesFullHerdBytes": 1311025,
+        "sameFramesFullOutboundBytes": 23146932,
+        "herdSavedPct": 65.96,
+        "allOutboundSavedPct": 3.74
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2886,
+        "pickupSuccesses": 79,
+        "seconds": 60.08,
+        "cycles": 72169,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 37,
+        "combat": {
+          "playerHits": 498,
+          "petHits": 1791,
+          "casts": 441,
+          "castsBySpecies": {
+            "หมาป่า": 148,
+            "จิ้งจอก": 86,
+            "ม้า": 97,
+            "มังกร": 110
+          },
+          "doses": 282,
+          "recovering": 0,
+          "playerHitters": 95,
+          "petHitters": 100,
+          "activeSamples": 72169,
+          "activeOwners": 100
+        },
+        "minHz": 11.98,
+        "p50": 1.13,
+        "p95": 8,
+        "p99": 26.5,
+        "inBytes": 7248610,
+        "outBytes": 22282159,
+        "teamBytes": 1945925,
+        "teamFrames": 1872,
+        "bytesPerCycle": 308.75,
+        "outboundMbps": 2.97,
+        "inboundMbps": 0.97,
+        "server": {
+          "corePct": 37.59,
+          "peakMiB": 219.84,
+          "loopP99ms": 15.83,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60087.68,
+            "count": 1188,
+            "hz": 19.77,
+            "gaps": 1187,
+            "p50ms": 50.13,
+            "p95ms": 51.73,
+            "p99ms": 59.17,
+            "maxMs": 125.27,
+            "over75ms": 6,
+            "over100ms": 2,
+            "firstDelayMs": 34.22,
+            "tailMs": 29.25
+          },
+          "arrivals": {
+            "local": {
+              "sync": 72169,
+              "walk": 0,
+              "intervals": 70147,
+              "overTimeout": 0,
+              "maxGapMs": 173.01
+            }
+          }
+        },
+        "clients": {
+          "corePct": 46.27,
+          "peakMiB": 265.08
+        },
+        "world": {
+          "scenario": "local",
+          "cohorts": {
+            "local": {
+              "n": 100,
+              "rttMs": [
+                0
+              ],
+              "syncs": 72169,
+              "nominalHz": 12.5,
+              "minHz": 11.98,
+              "syncMs": {
+                "p50": 1.13,
+                "p95": 8,
+                "p99": 26.5,
+                "max": 94.13
+              },
+              "httpMs": {
+                "p50": 1.06,
+                "p95": 7.88,
+                "p99": 26.33,
+                "max": 94.07
+              }
+            }
+          },
+          "view": {
+            "samples": 179700,
+            "positions": 8911622,
+            "invalid": 0,
+            "peakVisible": 77,
+            "fullRoom": 72169,
+            "meadow": 72169,
+            "peakDrops": 31
+          },
+          "extra": {
+            "calls": 0,
+            "failed": 0,
+            "inBytes": 0,
+            "outBytes": 0
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 36065,
+            "outBytes": 10438078,
+            "move": 5320024,
+            "moveFrames": 36065,
+            "compactFrames": 36065,
+            "moveUpdates": 1500960,
+            "legacyMove": 22077874,
+            "companion": 90943,
+            "herd": 213658,
+            "herdFrames": 19531,
+            "herdPatches": 14625,
+            "fullHerd": 627631,
+            "drops": 481952,
+            "dropFrames": 4563,
+            "dropPatches": 4563,
+            "fullDrops": 6993627,
+            "team": 917224,
+            "bag": 321795
+          },
+          {
+            "start": 30,
+            "cycles": 36104,
+            "outBytes": 11844081,
+            "drops": 613103,
+            "dropFrames": 5915,
+            "dropPatches": 5915,
+            "fullDrops": 16792157,
+            "herd": 232594,
+            "herdFrames": 22660,
+            "herdPatches": 17417,
+            "fullHerd": 683394,
+            "move": 5575518,
+            "moveFrames": 36104,
+            "compactFrames": 36104,
+            "moveUpdates": 1565286,
+            "legacyMove": 23020715,
+            "companion": 79775,
+            "team": 1028701,
+            "bag": 670626
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 1095055,
+          "fullBytes": 23785784,
+          "savedBytes": 22690729,
+          "savedPct": 95.4,
+          "frames": 10478,
+          "patches": 10478
+        },
+        "motionTraffic": {
+          "bytes": 10895542,
+          "legacyBytes": 45098589,
+          "savedBytes": 34203047,
+          "savedPct": 75.84,
+          "frames": 72169,
+          "compactFrames": 72169,
+          "updates": 3066246
+        },
+        "herdTraffic": {
+          "bytes": 446252,
+          "fullBytes": 1311025,
+          "savedBytes": 864773,
+          "savedPct": 65.96,
+          "frames": 42191,
+          "patches": 32042
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 837,
+          "items": 2204,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "after423-mixed",
+      "phase": "prototype",
+      "game": "4.23.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "mixed",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 385110,
+        "sameFramesFullHerdBytes": 1139627,
+        "sameFramesFullOutboundBytes": 20058287,
+        "herdSavedPct": 66.21,
+        "allOutboundSavedPct": 3.76
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2031,
+        "pickupSuccesses": 91,
+        "seconds": 60.6,
+        "cycles": 50775,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 37,
+        "combat": {
+          "playerHits": 553,
+          "petHits": 1743,
+          "casts": 426,
+          "castsBySpecies": {
+            "หมาป่า": 142,
+            "จิ้งจอก": 88,
+            "ม้า": 90,
+            "มังกร": 106
+          },
+          "doses": 278,
+          "recovering": 0,
+          "playerHitters": 75,
+          "petHitters": 100,
+          "activeSamples": 50775,
+          "activeOwners": 100
+        },
+        "minHz": 1.45,
+        "p50": 1.16,
+        "p95": 200.76,
+        "p99": 643.74,
+        "inBytes": 5481875,
+        "outBytes": 19303770,
+        "teamBytes": 1900179,
+        "teamFrames": 1829,
+        "bytesPerCycle": 379.42,
+        "outboundMbps": 2.55,
+        "inboundMbps": 0.72,
+        "server": {
+          "corePct": 35.07,
+          "peakMiB": 180.13,
+          "loopP99ms": 12.98,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60597.97,
+            "count": 1206,
+            "hz": 19.9,
+            "gaps": 1205,
+            "p50ms": 50.1,
+            "p95ms": 50.97,
+            "p99ms": 52.52,
+            "maxMs": 104.73,
+            "over75ms": 2,
+            "over100ms": 1,
+            "firstDelayMs": 10.63,
+            "tailMs": 21.74
+          },
+          "arrivals": {
+            "local": {
+              "sync": 43855,
+              "walk": 0,
+              "intervals": 42718,
+              "overTimeout": 0,
+              "maxGapMs": 193.44
+            },
+            "mobile": {
+              "sync": 5160,
+              "walk": 0,
+              "intervals": 4499,
+              "overTimeout": 0,
+              "maxGapMs": 345.69
+            },
+            "jitter": {
+              "sync": 1760,
+              "walk": 3520,
+              "intervals": 5260,
+              "overTimeout": 0,
+              "maxGapMs": 371.58
+            }
+          }
+        },
+        "clients": {
+          "corePct": 40.42,
+          "peakMiB": 252.72
+        },
+        "world": {
+          "scenario": "mixed",
+          "cohorts": {
+            "local": {
+              "n": 60,
+              "rttMs": [
+                0
+              ],
+              "syncs": 43855,
+              "nominalHz": 12.5,
+              "minHz": 12.05,
+              "syncMs": {
+                "p50": 1.02,
+                "p95": 4,
+                "p99": 12.89,
+                "max": 119.55
+              },
+              "httpMs": {
+                "p50": 0.93,
+                "p95": 3.9,
+                "p99": 12.83,
+                "max": 119.49
+              }
+            },
+            "mobile": {
+              "n": 20,
+              "rttMs": [
+                100,
+                200,
+                120,
+                180,
+                150
+              ],
+              "syncs": 5160,
+              "nominalHz": 4.35,
+              "minHz": 4.24,
+              "syncMs": {
+                "p50": 151.34,
+                "p95": 202.25,
+                "p99": 211.35,
+                "max": 299.13
+              },
+              "httpMs": {
+                "p50": 0.76,
+                "p95": 3.53,
+                "p99": 11.36,
+                "max": 64.87
+              }
+            },
+            "jitter": {
+              "n": 20,
+              "rttMs": [
+                500,
+                700,
+                560,
+                640
+              ],
+              "syncs": 1760,
+              "nominalHz": 1.47,
+              "minHz": 1.45,
+              "syncMs": {
+                "p50": 632.31,
+                "p95": 702.95,
+                "p99": 714.77,
+                "max": 753.45
+              },
+              "httpMs": {
+                "p50": 0.88,
+                "p95": 5.07,
+                "p99": 28.38,
+                "max": 67.09
+              }
+            }
+          },
+          "view": {
+            "samples": 181700,
+            "positions": 8965673,
+            "invalid": 0,
+            "peakVisible": 77,
+            "fullRoom": 50775,
+            "meadow": 50775,
+            "peakDrops": 39
+          },
+          "extra": {
+            "calls": 3520,
+            "failed": 0,
+            "inBytes": 376540,
+            "outBytes": 38720
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 25394,
+            "outBytes": 9196532,
+            "drops": 612680,
+            "dropFrames": 4631,
+            "dropPatches": 4631,
+            "fullDrops": 9674486,
+            "team": 950115,
+            "companion": 87235,
+            "herd": 180826,
+            "herdFrames": 15682,
+            "herdPatches": 12226,
+            "fullHerd": 528032,
+            "move": 4316490,
+            "moveFrames": 25394,
+            "compactFrames": 25394,
+            "moveUpdates": 1100041,
+            "legacyMove": 16178724,
+            "bag": 388992
+          },
+          {
+            "start": 30,
+            "cycles": 25381,
+            "outBytes": 10068518,
+            "move": 4396261,
+            "moveFrames": 25381,
+            "compactFrames": 25381,
+            "moveUpdates": 1121414,
+            "legacyMove": 16501091,
+            "herd": 204284,
+            "herdFrames": 17585,
+            "herdPatches": 13926,
+            "fullHerd": 611595,
+            "companion": 78767,
+            "team": 950064,
+            "drops": 668862,
+            "dropFrames": 5845,
+            "dropPatches": 5845,
+            "fullDrops": 21943671,
+            "bag": 635026
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 1281542,
+          "fullBytes": 31618157,
+          "savedBytes": 30336615,
+          "savedPct": 95.95,
+          "frames": 10476,
+          "patches": 10476
+        },
+        "motionTraffic": {
+          "bytes": 8712751,
+          "legacyBytes": 32679815,
+          "savedBytes": 23967064,
+          "savedPct": 73.34,
+          "frames": 50775,
+          "compactFrames": 50775,
+          "updates": 2221455
+        },
+        "herdTraffic": {
+          "bytes": 385110,
+          "fullBytes": 1139627,
+          "savedBytes": 754517,
+          "savedPct": 66.21,
+          "frames": 33267,
+          "patches": 26152
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 852,
+          "items": 2227,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "repeat423-crowd",
+      "phase": "prototype",
+      "game": "4.23.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "crowd",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 1779171,
+        "sameFramesFullHerdBytes": 18045842,
+        "sameFramesFullOutboundBytes": 49120480,
+        "herdSavedPct": 90.14,
+        "allOutboundSavedPct": 33.12
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2902,
+        "pickupSuccesses": 16,
+        "seconds": 60.08,
+        "cycles": 72604,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 33,
+        "combat": {
+          "playerHits": 28,
+          "petHits": 333,
+          "casts": 200,
+          "castsBySpecies": {
+            "หมาป่า": 83,
+            "จิ้งจอก": 38,
+            "ม้า": 46,
+            "มังกร": 33
+          },
+          "doses": 13,
+          "recovering": 0,
+          "playerHitters": 21,
+          "petHitters": 81,
+          "activeSamples": 72604,
+          "activeOwners": 100
+        },
+        "minHz": 12.07,
+        "p50": 1.07,
+        "p95": 5.53,
+        "p99": 15.07,
+        "inBytes": 7840980,
+        "outBytes": 32853809,
+        "teamBytes": 346604,
+        "teamFrames": 335,
+        "bytesPerCycle": 452.51,
+        "outboundMbps": 4.37,
+        "inboundMbps": 1.04,
+        "server": {
+          "corePct": 30.52,
+          "peakMiB": 180.48,
+          "loopP99ms": 12.62,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60083.2,
+            "count": 1195,
+            "hz": 19.89,
+            "gaps": 1194,
+            "p50ms": 50.1,
+            "p95ms": 51,
+            "p99ms": 53.76,
+            "maxMs": 126.01,
+            "over75ms": 1,
+            "over100ms": 1,
+            "firstDelayMs": 39.89,
+            "tailMs": 17.11
+          },
+          "arrivals": {
+            "local": {
+              "sync": 72604,
+              "walk": 0,
+              "intervals": 72504,
+              "overTimeout": 0,
+              "maxGapMs": 201.63
+            }
+          }
+        },
+        "clients": {
+          "corePct": 58.68,
+          "peakMiB": 285.61
+        },
+        "world": {
+          "scenario": "crowd",
+          "cohorts": {
+            "local": {
+              "n": 100,
+              "rttMs": [
+                0
+              ],
+              "syncs": 72604,
+              "nominalHz": 12.5,
+              "minHz": 12.07,
+              "syncMs": {
+                "p50": 1.07,
+                "p95": 5.53,
+                "p99": 15.07,
+                "max": 120.96
+              },
+              "httpMs": {
+                "p50": 0.97,
+                "p95": 5.37,
+                "p99": 14.84,
+                "max": 120.82
+              }
+            }
+          },
+          "view": {
+            "samples": 179500,
+            "positions": 17950000,
+            "invalid": 0,
+            "peakVisible": 100,
+            "fullRoom": 72604,
+            "meadow": 72604,
+            "peakDrops": 9
+          },
+          "extra": {
+            "calls": 0,
+            "failed": 0,
+            "inBytes": 0,
+            "outBytes": 0
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 36098,
+            "outBytes": 16145517,
+            "herd": 881617,
+            "herdFrames": 36098,
+            "herdPatches": 36098,
+            "fullHerd": 8992286,
+            "move": 12459072,
+            "moveFrames": 36098,
+            "compactFrames": 36098,
+            "moveUpdates": 3609800,
+            "legacyMove": 53822118,
+            "drops": 174706,
+            "dropFrames": 1843,
+            "dropPatches": 1843,
+            "fullDrops": 1168730,
+            "companion": 26983,
+            "bag": 35252,
+            "team": 158264
+          },
+          {
+            "start": 30,
+            "cycles": 36506,
+            "outBytes": 16708292,
+            "herd": 897554,
+            "herdFrames": 36506,
+            "herdPatches": 36506,
+            "fullHerd": 9053556,
+            "move": 12719282,
+            "moveFrames": 36506,
+            "compactFrames": 36506,
+            "moveUpdates": 3650600,
+            "legacyMove": 54430446,
+            "companion": 29743,
+            "drops": 219157,
+            "dropFrames": 2505,
+            "dropPatches": 2505,
+            "fullDrops": 2627171,
+            "team": 188340,
+            "bag": 56129
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 393863,
+          "fullBytes": 3795901,
+          "savedBytes": 3402038,
+          "savedPct": 89.62,
+          "frames": 4348,
+          "patches": 4348
+        },
+        "motionTraffic": {
+          "bytes": 25178354,
+          "legacyBytes": 108252564,
+          "savedBytes": 83074210,
+          "savedPct": 76.74,
+          "frames": 72604,
+          "compactFrames": 72604,
+          "updates": 7260400
+        },
+        "herdTraffic": {
+          "bytes": 1779171,
+          "fullBytes": 18045842,
+          "savedBytes": 16266671,
+          "savedPct": 90.14,
+          "frames": 72604,
+          "patches": 72604
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 207,
+          "items": 2410,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "control423-crowd",
+      "phase": "control",
+      "game": "4.23.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "crowd",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": false,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 17849606,
+        "sameFramesFullHerdBytes": 17849606,
+        "sameFramesFullOutboundBytes": 50857917,
+        "herdSavedPct": 0.0,
+        "allOutboundSavedPct": 0.0
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": false,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2869,
+        "pickupSuccesses": 16,
+        "seconds": 60.09,
+        "cycles": 71859,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 33,
+        "combat": {
+          "playerHits": 27,
+          "petHits": 335,
+          "casts": 198,
+          "castsBySpecies": {
+            "หมาป่า": 80,
+            "จิ้งจอก": 36,
+            "ม้า": 48,
+            "มังกร": 34
+          },
+          "doses": 13,
+          "recovering": 0,
+          "playerHitters": 21,
+          "petHitters": 84,
+          "activeSamples": 71859,
+          "activeOwners": 100
+        },
+        "minHz": 11.93,
+        "p50": 1.29,
+        "p95": 8.23,
+        "p99": 24.12,
+        "inBytes": 7759393,
+        "outBytes": 50857917,
+        "teamBytes": 347614,
+        "teamFrames": 336,
+        "bytesPerCycle": 707.75,
+        "outboundMbps": 6.77,
+        "inboundMbps": 1.03,
+        "server": {
+          "corePct": 37.96,
+          "peakMiB": 142,
+          "loopP99ms": 15.79,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60097.56,
+            "count": 1189,
+            "hz": 19.78,
+            "gaps": 1188,
+            "p50ms": 50.15,
+            "p95ms": 51.24,
+            "p99ms": 62.02,
+            "maxMs": 148.64,
+            "over75ms": 4,
+            "over100ms": 1,
+            "firstDelayMs": 41.97,
+            "tailMs": 32.16
+          },
+          "arrivals": {
+            "local": {
+              "sync": 71859,
+              "walk": 0,
+              "intervals": 71759,
+              "overTimeout": 0,
+              "maxGapMs": 190.74
+            }
+          }
+        },
+        "clients": {
+          "corePct": 62.23,
+          "peakMiB": 278.18
+        },
+        "world": {
+          "scenario": "crowd",
+          "cohorts": {
+            "local": {
+              "n": 100,
+              "rttMs": [
+                0
+              ],
+              "syncs": 71859,
+              "nominalHz": 12.5,
+              "minHz": 11.93,
+              "syncMs": {
+                "p50": 1.29,
+                "p95": 8.23,
+                "p99": 24.12,
+                "max": 112.66
+              },
+              "httpMs": {
+                "p50": 1.18,
+                "p95": 8.09,
+                "p99": 23.93,
+                "max": 112.35
+              }
+            }
+          },
+          "view": {
+            "samples": 178900,
+            "positions": 17890000,
+            "invalid": 0,
+            "peakVisible": 100,
+            "fullRoom": 71859,
+            "meadow": 71859,
+            "peakDrops": 6
+          },
+          "extra": {
+            "calls": 0,
+            "failed": 0,
+            "inBytes": 0,
+            "outBytes": 0
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 36001,
+            "outBytes": 25271574,
+            "herd": 8959206,
+            "herdFrames": 36001,
+            "herdPatches": 0,
+            "fullHerd": 8959206,
+            "move": 13561603,
+            "moveFrames": 36001,
+            "compactFrames": 36001,
+            "moveUpdates": 3600100,
+            "legacyMove": 53677491,
+            "companion": 27000,
+            "drops": 154991,
+            "dropFrames": 1552,
+            "dropPatches": 1269,
+            "fullDrops": 568580,
+            "team": 159264,
+            "bag": 26291
+          },
+          {
+            "start": 30,
+            "cycles": 35858,
+            "outBytes": 25586343,
+            "herd": 8890400,
+            "herdFrames": 35858,
+            "herdPatches": 0,
+            "fullHerd": 8890400,
+            "move": 13636609,
+            "moveFrames": 35858,
+            "compactFrames": 35858,
+            "moveUpdates": 3585775,
+            "legacyMove": 53463903,
+            "companion": 30116,
+            "drops": 231817,
+            "dropFrames": 2522,
+            "dropPatches": 2522,
+            "fullDrops": 1422335,
+            "team": 188350,
+            "bag": 58482
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 386808,
+          "fullBytes": 1990915,
+          "savedBytes": 1604107,
+          "savedPct": 80.57,
+          "frames": 4074,
+          "patches": 3791
+        },
+        "motionTraffic": {
+          "bytes": 27198212,
+          "legacyBytes": 107141394,
+          "savedBytes": 79943182,
+          "savedPct": 74.61,
+          "frames": 71859,
+          "compactFrames": 71859,
+          "updates": 7185875
+        },
+        "herdTraffic": {
+          "bytes": 17849606,
+          "fullBytes": 17849606,
+          "savedBytes": 0,
+          "savedPct": 0,
+          "frames": 71859,
+          "patches": 0
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 202,
+          "items": 2405,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "final423-crowd",
+      "phase": "release",
+      "game": "4.23.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "crowd",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 1772997,
+        "sameFramesFullHerdBytes": 17971781,
+        "sameFramesFullOutboundBytes": 48638267,
+        "herdSavedPct": 90.13,
+        "allOutboundSavedPct": 33.3
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2893,
+        "pickupSuccesses": 24,
+        "seconds": 60.08,
+        "cycles": 72304,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 33,
+        "combat": {
+          "playerHits": 24,
+          "petHits": 338,
+          "casts": 195,
+          "castsBySpecies": {
+            "หมาป่า": 79,
+            "จิ้งจอก": 33,
+            "ม้า": 48,
+            "มังกร": 35
+          },
+          "doses": 14,
+          "recovering": 0,
+          "playerHitters": 19,
+          "petHitters": 83,
+          "activeSamples": 72304,
+          "activeOwners": 100
+        },
+        "minHz": 12.02,
+        "p50": 1.34,
+        "p95": 6.46,
+        "p99": 14.88,
+        "inBytes": 7807729,
+        "outBytes": 32439483,
+        "teamBytes": 349755,
+        "teamFrames": 338,
+        "bytesPerCycle": 448.65,
+        "outboundMbps": 4.32,
+        "inboundMbps": 1.04,
+        "server": {
+          "corePct": 40.28,
+          "peakMiB": 143.27,
+          "loopP99ms": 12.85,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60081.16,
+            "count": 1197,
+            "hz": 19.92,
+            "gaps": 1196,
+            "p50ms": 50.13,
+            "p95ms": 50.98,
+            "p99ms": 52.39,
+            "maxMs": 57.65,
+            "over75ms": 0,
+            "over100ms": 0,
+            "firstDelayMs": 36.69,
+            "tailMs": 27.73
+          },
+          "arrivals": {
+            "local": {
+              "sync": 72304,
+              "walk": 0,
+              "intervals": 72204,
+              "overTimeout": 0,
+              "maxGapMs": 168.89
+            }
+          }
+        },
+        "clients": {
+          "corePct": 68.23,
+          "peakMiB": 281.04
+        },
+        "world": {
+          "scenario": "crowd",
+          "cohorts": {
+            "local": {
+              "n": 100,
+              "rttMs": [
+                0
+              ],
+              "syncs": 72304,
+              "nominalHz": 12.5,
+              "minHz": 12.02,
+              "syncMs": {
+                "p50": 1.34,
+                "p95": 6.46,
+                "p99": 14.88,
+                "max": 87.44
+              },
+              "httpMs": {
+                "p50": 1.21,
+                "p95": 6.33,
+                "p99": 14.69,
+                "max": 87.35
+              }
+            }
+          },
+          "view": {
+            "samples": 179300,
+            "positions": 17930000,
+            "invalid": 0,
+            "peakVisible": 100,
+            "fullRoom": 72304,
+            "meadow": 72304,
+            "peakDrops": 7
+          },
+          "extra": {
+            "calls": 0,
+            "failed": 0,
+            "inBytes": 0,
+            "outBytes": 0
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 36200,
+            "outBytes": 16163838,
+            "herd": 886070,
+            "herdFrames": 36200,
+            "herdPatches": 36200,
+            "fullHerd": 9018004,
+            "move": 12303234,
+            "moveFrames": 36200,
+            "compactFrames": 36200,
+            "moveUpdates": 3620000,
+            "legacyMove": 53974200,
+            "companion": 27189,
+            "drops": 300195,
+            "dropFrames": 3106,
+            "dropPatches": 2812,
+            "fullDrops": 1426227,
+            "team": 159315,
+            "bag": 50601
+          },
+          {
+            "start": 30,
+            "cycles": 36104,
+            "outBytes": 16275645,
+            "herd": 886927,
+            "herdFrames": 36104,
+            "herdPatches": 36104,
+            "fullHerd": 8953777,
+            "move": 12341136,
+            "moveFrames": 36104,
+            "compactFrames": 36104,
+            "moveUpdates": 3610400,
+            "legacyMove": 53831064,
+            "drops": 205342,
+            "dropFrames": 2566,
+            "dropPatches": 2566,
+            "fullDrops": 1428330,
+            "bag": 64257,
+            "companion": 30495,
+            "team": 190440
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 505537,
+          "fullBytes": 2854557,
+          "savedBytes": 2349020,
+          "savedPct": 82.29,
+          "frames": 5672,
+          "patches": 5378
+        },
+        "motionTraffic": {
+          "bytes": 24644370,
+          "legacyBytes": 107805264,
+          "savedBytes": 83160894,
+          "savedPct": 77.14,
+          "frames": 72304,
+          "compactFrames": 72304,
+          "updates": 7230400
+        },
+        "herdTraffic": {
+          "bytes": 1772997,
+          "fullBytes": 17971781,
+          "savedBytes": 16198784,
+          "savedPct": 90.13,
+          "frames": 72304,
+          "patches": 72304
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 214,
+          "items": 2415,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "final423-local",
+      "phase": "release",
+      "game": "4.23.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "local",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 452224,
+        "sameFramesFullHerdBytes": 1353872,
+        "sameFramesFullOutboundBytes": 24017579,
+        "herdSavedPct": 66.6,
+        "allOutboundSavedPct": 3.75
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2862,
+        "pickupSuccesses": 92,
+        "seconds": 60.07,
+        "cycles": 71622,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 37,
+        "combat": {
+          "playerHits": 536,
+          "petHits": 1751,
+          "casts": 444,
+          "castsBySpecies": {
+            "หมาป่า": 149,
+            "จิ้งจอก": 88,
+            "ม้า": 96,
+            "มังกร": 111
+          },
+          "doses": 275,
+          "recovering": 0,
+          "playerHitters": 100,
+          "petHitters": 100,
+          "activeSamples": 71622,
+          "activeOwners": 100
+        },
+        "minHz": 11.89,
+        "p50": 1.31,
+        "p95": 10.65,
+        "p99": 28.72,
+        "inBytes": 7194160,
+        "outBytes": 23115931,
+        "teamBytes": 1918763,
+        "teamFrames": 1847,
+        "bytesPerCycle": 322.75,
+        "outboundMbps": 3.08,
+        "inboundMbps": 0.96,
+        "server": {
+          "corePct": 44.42,
+          "peakMiB": 144.49,
+          "loopP99ms": 19.92,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60070.54,
+            "count": 1180,
+            "hz": 19.64,
+            "gaps": 1179,
+            "p50ms": 50.21,
+            "p95ms": 53.4,
+            "p99ms": 67.27,
+            "maxMs": 134.9,
+            "over75ms": 7,
+            "over100ms": 1,
+            "firstDelayMs": 25.05,
+            "tailMs": 41.42
+          },
+          "arrivals": {
+            "local": {
+              "sync": 71622,
+              "walk": 0,
+              "intervals": 69399,
+              "overTimeout": 0,
+              "maxGapMs": 210.22
+            }
+          }
+        },
+        "clients": {
+          "corePct": 48.59,
+          "peakMiB": 272.83
+        },
+        "world": {
+          "scenario": "local",
+          "cohorts": {
+            "local": {
+              "n": 100,
+              "rttMs": [
+                0
+              ],
+              "syncs": 71622,
+              "nominalHz": 12.5,
+              "minHz": 11.89,
+              "syncMs": {
+                "p50": 1.31,
+                "p95": 10.65,
+                "p99": 28.72,
+                "max": 113.56
+              },
+              "httpMs": {
+                "p50": 1.23,
+                "p95": 10.54,
+                "p99": 28.56,
+                "max": 113.45
+              }
+            }
+          },
+          "view": {
+            "samples": 179300,
+            "positions": 8892084,
+            "invalid": 0,
+            "peakVisible": 77,
+            "fullRoom": 71622,
+            "meadow": 71622,
+            "peakDrops": 29
+          },
+          "extra": {
+            "calls": 0,
+            "failed": 0,
+            "inBytes": 0,
+            "outBytes": 0
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 36117,
+            "outBytes": 10911628,
+            "move": 5776591,
+            "moveFrames": 36117,
+            "compactFrames": 36117,
+            "moveUpdates": 1497148,
+            "legacyMove": 22018238,
+            "herd": 217226,
+            "herdFrames": 19749,
+            "herdPatches": 14907,
+            "fullHerd": 647724,
+            "drops": 478276,
+            "dropFrames": 4702,
+            "dropPatches": 4702,
+            "fullDrops": 5894948,
+            "team": 915387,
+            "companion": 90389,
+            "bag": 325530
+          },
+          {
+            "start": 30,
+            "cycles": 35505,
+            "outBytes": 12204303,
+            "move": 5893079,
+            "moveFrames": 35505,
+            "compactFrames": 35505,
+            "moveUpdates": 1523096,
+            "legacyMove": 22397208,
+            "team": 1003376,
+            "companion": 79101,
+            "bag": 709846,
+            "herd": 234998,
+            "herdFrames": 22261,
+            "herdPatches": 17190,
+            "fullHerd": 706148,
+            "drops": 628485,
+            "dropFrames": 5943,
+            "dropPatches": 5943,
+            "fullDrops": 13902743
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 1106761,
+          "fullBytes": 19797691,
+          "savedBytes": 18690930,
+          "savedPct": 94.41,
+          "frames": 10645,
+          "patches": 10645
+        },
+        "motionTraffic": {
+          "bytes": 11669670,
+          "legacyBytes": 44415446,
+          "savedBytes": 32745776,
+          "savedPct": 73.73,
+          "frames": 71622,
+          "compactFrames": 71622,
+          "updates": 3020244
+        },
+        "herdTraffic": {
+          "bytes": 452224,
+          "fullBytes": 1353872,
+          "savedBytes": 901648,
+          "savedPct": 66.6,
+          "frames": 42010,
+          "patches": 32097
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 853,
+          "items": 2233,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "final423-mixed",
+      "phase": "release",
+      "game": "4.23.0",
+      "options": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "logical": 9,
+        "ramMiB": 9967.23,
+        "node": "v24.24.0",
+        "scenario": "mixed",
+        "warmup": 15,
+        "n": 100,
+        "seconds": 60,
+        "order": [
+          "on"
+        ],
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25
+      },
+      "comparison": {
+        "herdBytes": 385121,
+        "sameFramesFullHerdBytes": 1144097,
+        "sameFramesFullOutboundBytes": 20442284,
+        "herdSavedPct": 66.34,
+        "allOutboundSavedPct": 3.71
+      },
+      "result": {
+        "n": 100,
+        "enabled": true,
+        "care": true,
+        "size": 4,
+        "detail": true,
+        "dropDelta": true,
+        "motionDelta": true,
+        "herdDelta": true,
+        "pickup": true,
+        "pickupInterval": 25,
+        "pickupAttempts": 2035,
+        "pickupSuccesses": 90,
+        "seconds": 60.61,
+        "cycles": 50848,
+        "failed": 0,
+        "errors": {},
+        "entered": 100,
+        "monsters": 37,
+        "combat": {
+          "playerHits": 570,
+          "petHits": 1723,
+          "casts": 421,
+          "castsBySpecies": {
+            "หมาป่า": 141,
+            "จิ้งจอก": 86,
+            "ม้า": 90,
+            "มังกร": 104
+          },
+          "doses": 275,
+          "recovering": 0,
+          "playerHitters": 76,
+          "petHitters": 100,
+          "activeSamples": 50848,
+          "activeOwners": 100
+        },
+        "minHz": 1.45,
+        "p50": 1.16,
+        "p95": 200.73,
+        "p99": 643.05,
+        "inBytes": 5497344,
+        "outBytes": 19683308,
+        "teamBytes": 1895954,
+        "teamFrames": 1825,
+        "bytesPerCycle": 386.34,
+        "outboundMbps": 2.6,
+        "inboundMbps": 0.73,
+        "server": {
+          "corePct": 33.72,
+          "peakMiB": 133.86,
+          "loopP99ms": 12.71,
+          "ticks": {
+            "periodMs": 50,
+            "elapsedMs": 60610.99,
+            "count": 1208,
+            "hz": 19.93,
+            "gaps": 1207,
+            "p50ms": 50.09,
+            "p95ms": 50.98,
+            "p99ms": 52.41,
+            "maxMs": 83.85,
+            "over75ms": 1,
+            "over100ms": 0,
+            "firstDelayMs": 34.23,
+            "tailMs": 7.08
+          },
+          "arrivals": {
+            "local": {
+              "sync": 43924,
+              "walk": 0,
+              "intervals": 43144,
+              "overTimeout": 0,
+              "maxGapMs": 152.66
+            },
+            "mobile": {
+              "sync": 5164,
+              "walk": 0,
+              "intervals": 4466,
+              "overTimeout": 0,
+              "maxGapMs": 330.52
+            },
+            "jitter": {
+              "sync": 1760,
+              "walk": 3518,
+              "intervals": 5256,
+              "overTimeout": 0,
+              "maxGapMs": 375.46
+            }
+          }
+        },
+        "clients": {
+          "corePct": 40.15,
+          "peakMiB": 259.12
+        },
+        "world": {
+          "scenario": "mixed",
+          "cohorts": {
+            "local": {
+              "n": 60,
+              "rttMs": [
+                0
+              ],
+              "syncs": 43924,
+              "nominalHz": 12.5,
+              "minHz": 12.06,
+              "syncMs": {
+                "p50": 1.02,
+                "p95": 3.7,
+                "p99": 10.26,
+                "max": 56.79
+              },
+              "httpMs": {
+                "p50": 0.94,
+                "p95": 3.6,
+                "p99": 10.14,
+                "max": 46.39
+              }
+            },
+            "mobile": {
+              "n": 20,
+              "rttMs": [
+                100,
+                200,
+                120,
+                180,
+                150
+              ],
+              "syncs": 5164,
+              "nominalHz": 4.35,
+              "minHz": 4.26,
+              "syncMs": {
+                "p50": 151.3,
+                "p95": 202.17,
+                "p99": 206.61,
+                "max": 295.89
+              },
+              "httpMs": {
+                "p50": 0.77,
+                "p95": 3.34,
+                "p99": 11.7,
+                "max": 33.22
+              }
+            },
+            "jitter": {
+              "n": 20,
+              "rttMs": [
+                500,
+                700,
+                560,
+                640
+              ],
+              "syncs": 1760,
+              "nominalHz": 1.47,
+              "minHz": 1.45,
+              "syncMs": {
+                "p50": 639.19,
+                "p95": 702.79,
+                "p99": 709.66,
+                "max": 795.9
+              },
+              "httpMs": {
+                "p50": 0.85,
+                "p95": 4,
+                "p99": 23.47,
+                "max": 38.34
+              }
+            }
+          },
+          "view": {
+            "samples": 182000,
+            "positions": 8976654,
+            "invalid": 0,
+            "peakVisible": 77,
+            "fullRoom": 50848,
+            "meadow": 50848,
+            "peakDrops": 25
+          },
+          "extra": {
+            "calls": 3518,
+            "failed": 0,
+            "inBytes": 378194,
+            "outBytes": 38698
+          }
+        },
+        "windows": [
+          {
+            "start": 0,
+            "cycles": 25482,
+            "outBytes": 9425297,
+            "team": 926075,
+            "companion": 87266,
+            "herd": 182133,
+            "herdFrames": 15682,
+            "herdPatches": 12225,
+            "fullHerd": 535442,
+            "move": 4624789,
+            "moveFrames": 25482,
+            "compactFrames": 25482,
+            "moveUpdates": 1094431,
+            "legacyMove": 16095817,
+            "drops": 532033,
+            "dropFrames": 4691,
+            "dropPatches": 4691,
+            "fullDrops": 6579353,
+            "bag": 406238
+          },
+          {
+            "start": 30,
+            "cycles": 25366,
+            "outBytes": 10219313,
+            "herd": 202988,
+            "herdFrames": 17506,
+            "herdPatches": 13920,
+            "fullHerd": 608655,
+            "move": 4744334,
+            "moveFrames": 25366,
+            "compactFrames": 25366,
+            "moveUpdates": 1123874,
+            "legacyMove": 16535348,
+            "companion": 77951,
+            "team": 969879,
+            "bag": 616207,
+            "drops": 541236,
+            "dropFrames": 4684,
+            "dropPatches": 4684,
+            "fullDrops": 9471751
+          }
+        ],
+        "dropTraffic": {
+          "bytes": 1073269,
+          "fullBytes": 16051104,
+          "savedBytes": 14977835,
+          "savedPct": 93.31,
+          "frames": 9375,
+          "patches": 9375
+        },
+        "motionTraffic": {
+          "bytes": 9369123,
+          "legacyBytes": 32631165,
+          "savedBytes": 23262042,
+          "savedPct": 71.29,
+          "frames": 50848,
+          "compactFrames": 50848,
+          "updates": 2218305
+        },
+        "herdTraffic": {
+          "bytes": 385121,
+          "fullBytes": 1144097,
+          "savedBytes": 758976,
+          "savedPct": 66.34,
+          "frames": 33188,
+          "patches": 26145
+        },
+        "healthy": true,
+        "economy": {
+          "heroes": 100,
+          "records": 849,
+          "items": 2234,
+          "listings": 0,
+          "unclaimed": 0,
+          "withoutHistory": 0
+        },
+        "checks": {
+          "play": true,
+          "pets": true,
+          "data": true,
+          "requests": true,
+          "frequency": true,
+          "latency": true,
+          "cpu": true,
+          "loop": true,
+          "traffic": true,
+          "display": true,
+          "pickups": true,
+          "ticks": true
+        },
+        "pass": true
+      }
+    }
+  ],
+  "senderMemory": {
+    "scope": "Isolated 100 senders, 37 visible monsters, 3000 frames each, fresh process per option. Samples after forced GC in bytes. No HTTP or other game systems.",
+    "profiles": {
+      "full": {
+        "compact": false,
+        "node": "v24.24.0",
+        "sessions": 100,
+        "bytes": 277905165,
+        "samples": [
+          {
+            "frame": 0,
+            "rss": 41627648,
+            "heapUsed": 7090200
+          },
+          {
+            "frame": 100,
+            "rss": 56520704,
+            "heapUsed": 7519928
+          },
+          {
+            "frame": 500,
+            "rss": 65171456,
+            "heapUsed": 7537760
+          },
+          {
+            "frame": 1000,
+            "rss": 65171456,
+            "heapUsed": 7537368
+          },
+          {
+            "frame": 1500,
+            "rss": 82341888,
+            "heapUsed": 7532704
+          },
+          {
+            "frame": 2000,
+            "rss": 82341888,
+            "heapUsed": 7532736
+          },
+          {
+            "frame": 2500,
+            "rss": 82341888,
+            "heapUsed": 7533248
+          },
+          {
+            "frame": 3000,
+            "rss": 82341888,
+            "heapUsed": 7533384
+          }
+        ]
+      },
+      "prototype": {
+        "compact": true,
+        "node": "v24.24.0",
+        "sessions": 100,
+        "bytes": 82957493,
+        "samples": [
+          {
+            "frame": 0,
+            "rss": 41369600,
+            "heapUsed": 7090184
+          },
+          {
+            "frame": 100,
+            "rss": 66162688,
+            "heapUsed": 7790560
+          },
+          {
+            "frame": 500,
+            "rss": 83202048,
+            "heapUsed": 7807888
+          },
+          {
+            "frame": 1000,
+            "rss": 117280768,
+            "heapUsed": 7807464
+          },
+          {
+            "frame": 1500,
+            "rss": 117444608,
+            "heapUsed": 7803616
+          },
+          {
+            "frame": 2000,
+            "rss": 117444608,
+            "heapUsed": 7803696
+          },
+          {
+            "frame": 2500,
+            "rss": 117575680,
+            "heapUsed": 7804128
+          },
+          {
+            "frame": 3000,
+            "rss": 117575680,
+            "heapUsed": 7803880
+          }
+        ]
+      },
+      "release": {
+        "compact": true,
+        "node": "v24.24.0",
+        "sessions": 100,
+        "bytes": 82957493,
+        "samples": [
+          {
+            "frame": 0,
+            "rss": 41365504,
+            "heapUsed": 7090560
+          },
+          {
+            "frame": 100,
+            "rss": 59596800,
+            "heapUsed": 7808496
+          },
+          {
+            "frame": 500,
+            "rss": 58191872,
+            "heapUsed": 7821960
+          },
+          {
+            "frame": 1000,
+            "rss": 58191872,
+            "heapUsed": 7821800
+          },
+          {
+            "frame": 1500,
+            "rss": 58191872,
+            "heapUsed": 7821496
+          },
+          {
+            "frame": 2000,
+            "rss": 67588096,
+            "heapUsed": 7816936
+          },
+          {
+            "frame": 2500,
+            "rss": 67588096,
+            "heapUsed": 7817016
+          },
+          {
+            "frame": 3000,
+            "rss": 67588096,
+            "heapUsed": 7817120
+          }
+        ]
+      }
+    }
+  }
+}
