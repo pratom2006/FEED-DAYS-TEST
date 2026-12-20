@@ -602,8 +602,8 @@ test('suspension and a lost connection clear the movement lock and any held dire
  }
 });
 
-async function combatControls(){
- const info=['spark','leaf','mend'].reduce((hero,key)=>study(hero,key).info,fresh());
+async function combatControls(keys=['spark','leaf','mend']){
+ const info=keys.reduce((hero,key)=>study(hero,key).info,fresh());
  const h=await movementControls(info);
  const {hotbar,attack}=h.nodes;
  const buttons=[...hotbar.children];
@@ -628,6 +628,110 @@ async function combatControls(){
  }`);
  return {...h,attack,buttons,spell,blocked,setMP};
 }
+
+async function weaponControls(){
+ const h=await combatControls(['wave','star','spark']);
+ const [wave,star,spark]=h.buttons;
+ star.getBoundingClientRect=spark.getBoundingClientRect=wave.getBoundingClientRect;
+ const equip=h.run(`weapon=>{
+   const me=snapshot.players.find(p=>p.id===snapshot.self);
+   snapshot={...snapshot,players:[{...me,id:'peer',weapon:'sword'},{...me,weapon}]};
+   renderSkills(snapshot);
+ }`);
+ return {...h,wave,star,spark,equip};
+}
+
+test('weapon requirements follow the local actor through metadata-only updates and unchanged frames',async()=>{
+ const {run,nodes,poll,wave,star,spark}=await weaponControls();
+ // A same-tier switch can leave both progress and skills unchanged. Feed only
+ // the actor metadata to the real receiver, with no inventory update.
+ const ctx=run('globalThis'),fetch=ctx.fetch;
+ let weapon;
+ ctx.fetch=async(...args)=>{
+   const reply=await fetch(...args),packet=await reply.json();
+   assert.ok(packet.base&&!packet.set.skills&&!packet.set.progress&&!packet.once?.bag);
+   if(weapon)packet.meta=[[0,1,null,weapon,0]];
+   return {...reply,json:async()=>packet};
+ };
+ const check=(sword,staff)=>{
+   assert.equal(nodes.hotbar.children[0],wave);
+   assert.equal(nodes.hotbar.children[1],star);
+   assert.equal(wave.disabled,!sword);
+   assert.equal(star.disabled,!staff);
+   assert.equal(wave['data-blocked-by'],sword?'':'sword');
+   assert.equal(star['data-blocked-by'],staff?'':'staff');
+   assert.equal(wave['data-slot'],sword?'1':'ดาบ');
+   assert.equal(star['data-slot'],staff?'2':'ไม้เท้า');
+   assert.equal(spark.disabled,false);
+ };
+ check(false,false);
+ weapon='sword';await poll();check(true,false);
+ weapon='staff';await poll();check(false,true);
+ weapon=undefined;await poll();check(false,true);
+ weapon='none';await poll();check(false,false);
+});
+
+test('weapon cues distinguish sword types and preserve cooldown, control and MP reasons',async()=>{
+ const {wave,star,spark,equip,setMP,status,run,hide}=await weaponControls();
+ for(const weapon of ['none','dual','greatsword','dagger','spear','bow']){
+   equip(weapon);
+   assert.equal(wave['data-blocked-by'],'sword');
+   assert.equal(star['data-blocked-by'],'staff');
+   assert.match(wave.title,/ต้องถือดาบ/);
+   assert.match(star.title,/ต้องถือไม้เท้า/);
+ }
+ equip(undefined);
+ assert.ok(!wave.disabled&&!star.disabled);
+ assert.doesNotMatch(wave.title+star.title,/ต้องถือ/);
+ equip('none');setMP(6);
+ const check=(reason,slot)=>{
+   assert.equal(wave['data-blocked-by'],reason);
+   assert.equal(wave['data-slot'],slot);
+   assert.equal(wave.disabled,true);
+   assert.equal(wave.title,wave['aria-label']);
+   assert.match(wave.title,/ต้องถือดาบ/);
+   assert.match(wave.title,/ขาด 1 MP/);
+   assert.equal(star.title,star['aria-label']);
+   assert.match(star.title,/ต้องถือไม้เท้า/);
+   assert.match(star.title,/ขาด 6 MP/);
+ };
+ check('sword','ดาบ');assert.equal(spark.disabled,false);
+ run('snapshot.skills.known[0].wait=2.4;renderSkills(snapshot)');check('','2.4');
+ status({silence:2,stun:1});check('stun','2.4');
+ run('snapshot.skills.known[0].wait=0');status({silence:2});check('silence','ใบ้');
+ status();check('sword','ดาบ');
+ equip('sword');
+ assert.equal(wave['data-blocked-by'],'mp');
+ assert.doesNotMatch(wave.title,/ต้องถือดาบ/);
+ setMP(7);assert.equal(wave.disabled,false);
+ hide(true);
+ assert.ok(!star['data-blocked-by']);
+ assert.equal(star['data-slot'],'2');
+ assert.doesNotMatch(star['aria-label'],/ต้องถือ|ขาด/);
+});
+
+test('weapon switches cancel only invalid skill inputs and never replay them on re-equipping',async()=>{
+ const {wave,star,spark,equip,listeners,run,attack,poll}=await weaponControls();
+ for(const [i,b] of [wave,star].entries()){
+   b.onpointerdown(touch(1));b.onpointerup(touch(1));
+   b.onclick({detail:0});listeners.keydown({key:String(i+1)});
+   assert.ok(run('!skillPress&&!pendingSkill'));
+ }
+ attack.onpointerdown(touch(4));
+ equip('sword');wave.onpointerdown(touch(1));assert.ok(run('skillPress'));
+ equip('staff');assert.equal(run('skillPress'),null);
+ equip('sword');wave.onpointerup(touch(1));
+ assert.equal(run('pendingSkill'),null);
+ equip('staff');spark.onpointerdown(touch(2));listeners.keydown({key:'2'});
+ assert.ok(run("skillPress&&pendingSkill?.key==='star'"));
+ equip('none');assert.ok(run('skillPress&&!pendingSkill'));
+ equip('staff');assert.equal(run('pendingSkill'),null);
+ spark.onpointerup(touch(2));assert.equal(run('pendingSkill.key'),'spark');
+ equip('sword');assert.ok(run("held===4&&attack&&pendingSkill?.key==='spark'"));
+ await poll();
+ assert.ok(run("sent.at(-1).attack&&sent.at(-1).skill?.key==='spark'"));
+ assert.ok(run("sent.every(c=>!c.skill||c.skill.key==='spark')"));
+});
 
 test('MP-only updates show each hotbar shortfall and enable exact-cost casts without replacing buttons',async()=>{
  const {setMP,buttons,nodes,attack,poll,run}=await combatControls();

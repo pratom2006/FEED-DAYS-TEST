@@ -18,6 +18,7 @@ import {createServer,createWorld,CONFIG} from './server.mjs';
 import {fresh} from './progress.mjs';
 import {feed,retreat} from './boss-fixture.mjs';
 import {study} from './skills.mjs';
+import {makeGear} from './gear.mjs';
 import {petPotion} from './commerce.mjs';
 import {petView} from './pets.mjs';
 
@@ -187,6 +188,48 @@ test('equipment controls save pants across server restart and remove them to bag
       }
     }finally{c.exit.onclick();await new Promise(r=>server.close(r))}
   }
+});
+
+test('bag controls refresh sword and staff skills over HTTP without resetting an active cooldown',async t=>{
+ let db;
+ const server=createServer(':memory:',(_,storage)=>{db=storage});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const c=client('http://127.0.0.1:'+server.address().port);
+ t.after(async()=>{c.exit.onclick();await new Promise(resolve=>server.close(resolve))});
+ await db.auth({login:'switcher',password:'demo-only'},true);
+ db.create('switcher',{slot:0,name:'Tester',gender:'หญิง'});
+ const hero=db.load('switcher',0);
+ for(const key of ['wave','star'])hero.info=study(hero.info,key).info;
+ hero.bag.slots[0]={id:'sword',...makeGear(0,1)};
+ hero.bag.slots[1]={id:'staff',...makeGear(1,1)};
+ db.save(hero);
+ c.login.value='switcher';c.pass.value='demo-only';
+ await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+ await c.grid.children[0].onclick();
+ await waitFor(()=>c.bagSlots.children.length===80);
+ const [wave,star]=c.hotbar.children;
+ assert.equal(wave['data-slot'],'ดาบ');
+ assert.equal(star['data-slot'],'ไม้เท้า');
+ c.travel.onclick();
+ await waitFor(()=>c.area.textContent==='ลานฝึก');
+ const equip=async(index,name)=>{
+   c.bagSlots.children[index].onclick();c.equip.onclick();
+   await waitFor(()=>c.weapon.textContent===name);
+ };
+ await equip(0,'ดาบไม้');
+ assert.ok(!wave.disabled&&star.disabled);
+ await equip(1,'ไม้เท้าต้นอ่อน');
+ assert.ok(wave.disabled&&!star.disabled);
+ star.onclick();
+ await waitFor(()=>c.mana.textContent==='MP 28/40');
+ await equip(1,'ดาบไม้');
+ assert.equal(wave.disabled,false);
+ assert.match(star['data-slot'],/^\d+\.\d$/);
+ assert.match(star['aria-label'],/ต้องถือไม้เท้า/);
+ c.gear.children[0].onclick();c.equip.onclick();
+ await waitFor(()=>c.gear.children[0].disabled);
+ assert.equal(wave['data-slot'],'ดาบ');
+ assert.equal(c.mana.textContent,'MP 28/40');
 });
 
 test('client learns a scroll, assigns slot eight, casts and reopens saved skills',async t=>{

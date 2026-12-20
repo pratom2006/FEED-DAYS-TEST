@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FEED DAYS">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./online/public/updates.css?v=4.58.0">
+<link rel="stylesheet" href="./online/public/updates.css?v=4.59.0">
 <title>FEED DAYS · เลือกเกม</title>
 <style>
 *{box-sizing:border-box}
@@ -95,7 +95,7 @@ p{color:var(--muted);font-size:clamp(15px,1.7vw,18px);text-wrap:pretty}
 <button id="motion" hidden aria-label="หยุดภาพเคลื่อนไหว" aria-pressed="false">
 <svg class="pause" fill="currentColor" viewBox="0 0 20 20"><rect x="5" y="4" width="3.5" height="12" rx="1"/><rect x="12" y="4" width="3.5" height="12" rx="1"/></svg><svg class="resume" viewBox="0 0 20 20" fill="currentColor"><path d="M6 3v14l11-7Z"/></svg></button>
 </div>
-<div class="copy"><div class="versions">FOUNDATION 4.58.0</div>
+<div class="copy"><div class="versions">FOUNDATION 4.59.0</div>
 <h1>ทุ่งแสงจันทร์</h1>
 <p>เลือกอาวุธจากกระเป๋า ออกล่ามอนสเตอร์ แล้วท้าสู้กับราชันกวางจันทรา</p>
 <a class="go" href="./play/"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 3v14l12-7Z"/></svg>เล่นคนเดียว</a>
@@ -110,7 +110,7 @@ p{color:var(--muted);font-size:clamp(15px,1.7vw,18px);text-wrap:pretty}
 <div class="links"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><rect x="3" y="4" rx="3" width="18" height="16"/><path d="M9 17h6"/></svg>โหมดเล่นคนเดียวและเกมเดิมบันทึกในเบราว์เซอร์ · ออนไลน์บันทึกบนเซิร์ฟเวอร์ทดสอบ</div>
 </main>
 <script type="module">
-import {paintGarden} from './online/public/garden.js?v=4.58.0';
+import {paintGarden} from './online/public/garden.js?v=4.59.0';
 const g=document.getElementById('garden').getContext('2d'),button=document.getElementById('motion');
 let stopped=matchMedia('(prefers-reduced-motion: reduce)').matches,frame,age=0,previous;
 function render(now){
@@ -132,7 +132,7 @@ button.onclick=()=>{stopped=!stopped;update()};
 document.addEventListener('visibilitychange',update);update();
 </script>
 <script type="module">
-import {installUpdates} from './online/public/updates.js?v=4.58.0';
+import {installUpdates} from './online/public/updates.js?v=4.59.0';
 const news=document.getElementById('homeUpdates');
 installUpdates({buttons:[news],autoOpen:true});
 news.hidden=false;
