@@ -103,11 +103,13 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
  play(seed).solo.close();
  const saved=JSON.parse(seed.data.get(slotKey));
  const future=JSON.stringify({...saved,schema:2});
+ const online=structuredClone(saved);
+ online.hero.info.book.known.lunar={role:'original',level:1,xp:0,ready:0};
  const brokenBook=structuredClone(saved),brokenTeam=structuredClone(saved);
  brokenBook.hero.info.book.known=null;
  brokenTeam.hero.team[0]=null;
  saved.hero.bag.slots.pop();
- for(const raw of ['{','null','{}',future,JSON.stringify(saved),JSON.stringify(brokenBook),JSON.stringify(brokenTeam)]){
+ for(const raw of ['{','null','{}',future,JSON.stringify(online),JSON.stringify(saved),JSON.stringify(brokenBook),JSON.stringify(brokenTeam)]){
   const store=memory(raw),a=play(store);
   assert.equal(a.warnings.length,1);
   assert.equal(a.equip('bow').players[0].weapon,'bow');

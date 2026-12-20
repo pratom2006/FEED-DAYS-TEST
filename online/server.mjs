@@ -39,6 +39,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
 export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=false}={}){
  const social=community(notice,db?.contacts);
+ const lineage=solo?null:db?.lineage?.(social,notice);
  const market=stalls(notice,savePair);
  const loot=createLoot(save,random,market,!solo);
  const meadow=createMeadow();
@@ -48,6 +49,7 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
  function leave(token){
+   lineage?.clear(players.get(token));
    social.leave(players.get(token));
    market.close(players.get(token));
    trades.close(players.get(token),Date.now());
@@ -55,7 +57,7 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  }
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
-const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq);players.set(token,p);social.join(p);return {token,id:p.id};}
+const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq);players.set(token,p);social.join(p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
@@ -113,10 +115,12 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  function finish(p,now,before,dead=[before.monster]){
    const batch=rewardBatch(social.partyOf(p),loot,random);
    const {grants}=batch;
-   let report;
+   let report,winner;
    for(const monster of dead){
      const members=social.recipients(p,monster,now);
      const win=batch.add(p,monster,members,monster.spec??rules);
+     // An additional roll leaves the egg and all regular loot queues intact.
+     winner??=lineage?.roll(monster,members,random);
      const mark=hunts.match(p,monster,now);
      if(mark)report={mark,win};
      train(p.active,monster.boss);
@@ -130,7 +134,11 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      drafts.push({...q,info,bag:g.bag,operation:'reward'});
    }
    try{
-     if(db?.saveGroup&&drafts.length>1)db.saveGroup(...drafts);
+     if(winner){
+       if(db.saveRewards(drafts,winner.id,now)){
+         grants.get(winner).info=drafts.find(q=>q.id===winner.id).info;
+       }else winner=null;
+     }else if(db?.saveGroup&&drafts.length>1)db.saveGroup(...drafts);
      else for(const draft of drafts)save(draft);
    }catch{
      rollback(p,now,before);
@@ -158,7 +166,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      const note=label(drops.filter(d=>!d.ground),'เข้ากระเป๋า')+
        label(drops.filter(d=>!d.shared),'ดรอป')+
        label(drops.filter(d=>d.shared&&d.ground),'กระเป๋าเต็ม เก็บก่อน 60 วิ');
-     notice(q,now,(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
+     notice(q,now,(q===winner?'ได้รับตำรา Unique · เปิดคลังสกิลเพื่อเรียน · ':'')+(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
        '+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
    }
    return true;
@@ -229,6 +237,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
   if(['town','field','meadow'].includes(targetMap)&&targetMap!==p.map){
     trades.close(p,now);
     market.close(p);
+    lineage?.clear(p);
     place(p,targetMap,players,reactionSeq);
     return true;
   }
@@ -251,6 +260,11 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
+  if(cmd.skill?.type==='lineage'){
+    const msg=lineage?.action(p,cmd.skill,now);
+    if(msg)notice(p,now,msg);
+    return true;
+  }
   if(cmd.skill?.type==='cast'||(cmd.attack===true&&!cmd.skill)){
     if(afflicted(p,'stun',now)){
       notice(p,now,'ติดสตัน · รอให้หายหรือให้เพื่อนชำระล้าง');
@@ -468,6 +482,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
       if(key)notice(p,now,p.message.text+' · ติด'+ailmentLabels[key]);
     }
   });
+  lineage?.check(now);
   support.tick(now);
   const monster=training;
   if(monster.hp===0&&now>=monster.reviveAt){
@@ -482,6 +497,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
    if(ailments)result.progress.ailments=ailments;
    result.players=views(p.map,now,params?.has('frame'),result.population);
@@ -512,7 +528,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.7.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.8.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

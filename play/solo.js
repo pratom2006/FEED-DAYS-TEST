@@ -26,6 +26,7 @@ function checkHero(data){
     !Object.values(bag.equipped).every(item)||
     (bag.vault!=null&&(!Array.isArray(bag.vault)||!bag.vault.every(item)))||
     !Array.isArray(h.team)||!h.team.every(named)||!record(book?.known)||
+    Object.hasOwn(book.known,'lunar')||book.lunarScroll||
     !Array.isArray(book.bar)||book.bar.length!==8||
     !book.bar.every(key=>key===null||typeof key==='string'&&Object.hasOwn(book.known,key))||
     !Object.values(book.known).every(r=>positive(r?.level)&&r.level>0&&positive(r.xp)&&Number.isFinite(r.ready))||

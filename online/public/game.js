@@ -201,6 +201,122 @@ function useSlot(slot){
 }
 $('rest').onclick=()=>sendSkill({type:'rest'});
 $('clearSkill').onclick=()=>sendSkill({type:'bind',slot:chosen,key:null});
+const lunarRoles={original:'ต้นฉบับ 100%',heir:'ผู้สืบทอด 70%'};
+let lineageGroup=null,lineageList=null,lineageInvite=null,lineageUntil=0;
+$('lineageAlert').onclick=()=>{
+ if(!snapshot?.lineage||$('lineageAlert').hidden)return;
+ reset();desktop?.show('spellbook');
+ $('spellbook').open=$('lineageBox').open=true;
+ $('lineageTitle').focus();
+ $('lineageBox').scrollIntoView?.({block:'start'});
+};
+$('lineageBox').onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
+function lineageAction(action,data={}){
+ if(!snapshot?.lineage||failures||away||travel)return;
+ sendSkill({type:'lineage',action,...data});
+}
+$('lineageLearn').onclick=()=>{
+ if(snapshot?.lineage?.scroll)lineageAction('learn');
+};
+function lineageTarget(){
+ const info=snapshot?.lineage;
+ if(info?.role!=='original'||info.used||info.outgoing||snapshot.world.map!=='town'||
+    !lineageGroup||lineageGroup!==socialData?.party?.id)return;
+ return info.candidates?.find(p=>String(p.id)===$('lineagePeer').value);
+}
+$('lineagePeer').onchange=()=>{$('lineageOffer').disabled=!lineageTarget()};
+$('lineageOffer').onclick=()=>{
+ const target=lineageTarget();
+ if(target)lineageAction('offer',{peer:target.id,group:lineageGroup});
+};
+function renderRecipients(group,peers){
+ const members=socialData?.party?.members??peers;
+ const key=peers.length?JSON.stringify([peers,members.map(m=>m.id)]):'';
+ if(lineageList===key&&lineageGroup===group)return;
+ const select=$('lineagePeer'),previous=lineageGroup===group?select.value:'';
+ lineageGroup=group;lineageList=key;
+ select.replaceChildren();
+ setHidden('lineageTeach',!peers.length);
+ if(peers.length){
+   for(const {id,name} of [{id:'',name:'เลือกเพื่อนในปาร์ตี้'},...peers]){
+     const option=document.createElement('option');
+     const duplicate=members.some(p=>p.name===name&&p.id!==id);
+     const prefix=duplicate?'ลำดับ '+(members.findIndex(p=>p.id===id)+1)+' · ':'';
+     option.value=String(id);option.textContent=prefix+name;select.appendChild(option);
+   }
+ }
+ select.value=peers.some(p=>String(p.id)===previous)?previous:'';
+ select.onchange();
+}
+function renderInvitation(invite,incoming){
+ const now=Date.now();
+ const deadline=now+(invite?.remainingMs??0);
+ // Delta frames can repeat the last value. A repeated invitation must never extend its own timer.
+ lineageUntil=invite&&invite.id===lineageInvite?Math.min(lineageUntil,deadline):deadline;
+ const seconds=Math.max(0,Math.ceil((lineageUntil-now)/1000));
+ updateText('lineageTime',invite?(seconds?'เหลือ '+seconds+' วิ':'หมดเวลาแล้ว'):'');
+ const id=invite?.id??null;
+ if(lineageInvite!==id){
+   lineageInvite=id;
+   const reply=$('lineageReply');
+   reply.replaceChildren();
+   if(invite){
+     const actions=incoming?[['accept','รับการถ่ายทอด'],['decline','ปฏิเสธ']]:[['cancel','ยกเลิกคำเชิญ']];
+     for(const [action,label] of actions){
+       const b=document.createElement('button');
+       b.type='button';b.textContent=label;
+       b.onclick=()=>{
+         const current=snapshot?.lineage?.[incoming?'incoming':'outgoing'];
+         if(current?.id===id&&Date.now()<lineageUntil)lineageAction(action,{id});
+       };
+       reply.appendChild(b);
+     }
+   }
+ }
+ setHidden('lineageReply',!seconds);
+ return seconds;
+}
+function renderLineage(s){
+ const info=s?.lineage,group=socialData?.party?.id;
+ const invite=info?.incoming||info?.outgoing;
+ const seconds=renderInvitation(invite,!!info?.incoming);
+ const canOffer=info?.role==='original'&&!info.used&&!invite&&group&&s.world.map==='town';
+ renderRecipients(canOffer?group:null,canOffer?info.candidates??[]:[]);
+ setHidden('lineageBox',!info);
+ setHidden('lineageLearn',!info?.scroll);
+ const alert=info?.incoming&&seconds?'คำเชิญรับวิชา · '+seconds+' วิ':info?.scroll?'เปิดตำรา Unique':'';
+ setHidden('lineageAlert',!alert);
+ updateText('lineageAlert',alert);
+ let tag='',state='',hint='';
+ if(!info){
+   $('lineageBox').open=false;
+ }else if(invite){
+   tag=info.incoming?'คำเชิญรับวิชา':'รอตอบรับ';
+   state=info.incoming?invite.name+' ต้องการถ่ายทอดวิชาให้คุณ':'ส่งคำเชิญให้ '+invite.name+' แล้ว';
+   hint=(info.incoming?'ผู้สืบทอดมีพลัง 70% และถ่ายทอดต่อไม่ได้ · ':'')+
+     'อยู่ในปาร์ตี้เดียวกันในเมือง ระยะไม่เกิน 250 หน่วย จนกว่าจะตอบรับ';
+ }else if(info.scroll){
+   tag='มีตำรา';
+   state='คุณได้รับตำราต้นฉบับแล้ว';
+   hint='ตำรานี้เก็บไว้ในคลังสกิล แตะเรียนเพื่อเป็นเจ้าของวิชาและถ่ายทอดให้เพื่อน';
+ }else if(info.role==='original'){
+   tag=lunarRoles.original;
+   state=(info.used?'วันนี้ถ่ายทอดแล้ว':'ถ่ายทอดได้อีก 1 คนวันนี้')+' · รีเซ็ต 00:00 น. เวลาไทย';
+   hint=info.used?'ถ่ายทอดได้วันละ 1 คน เมื่อตอบรับสำเร็จเท่านั้น':
+     'ชวนเพื่อนในปาร์ตี้เดียวกันมาอยู่ในเมือง ระยะไม่เกิน 250 หน่วย ใช้สิทธิ์เมื่อเพื่อนตอบรับภายใน 30 วิ';
+ }else if(info.role==='heir'){
+   tag=lunarRoles.heir;
+   state='รับวิชาจาก '+info.master;
+   hint='ใช้วิชานี้ในการต่อสู้เพื่อเพิ่ม EXP สกิลของคุณ ผู้สืบทอดถ่ายทอดต่อไม่ได้';
+ }else{
+   state=info.claimed?'มีผู้ได้รับตำราต้นฉบับแล้ว':'ตำราต้นฉบับมีเพียง 1 เล่มต่อเซิร์ฟเวอร์';
+   hint=info.claimed?'ขอรับวิชาจากเจ้าของต้นฉบับได้ในเมือง ต้องอยู่ปาร์ตี้เดียวกันและห่างไม่เกิน 250 หน่วย':
+     'ปราบราชันกวางจันทราในทุ่งแสงจันทร์ มีโอกาสได้ตำรา 5% ลุ้นแยกจากของรางวัลปกติ';
+ }
+ updateText('lineageTag',tag);
+ updateText('lineageState',state);
+ updateText('lineageHint',hint);
+}
 function skillDetails(skill){
  if(skill.target)return supportDetails(skill);
  const heal=skill.category==='รักษา';
@@ -208,7 +324,8 @@ function skillDetails(skill){
  const effect=(heal?'ฟื้น HP สูงสุด ':'ดาเมจ ')+skill.amount;
  const range=heal?'ตัวเอง':'ระยะ '+skill.range;
  const area=skill.radius?' · รัศมี '+skill.radius+' สูงสุด 5 ตัว':'';
- return [skill.category+' · '+effect+(weapon?' · ต้องใช้'+weapon:''),
+ const role=skill.key==='lunar'?' · '+lunarRoles[skill.role]:'';
+ return [skill.category+' · '+effect+role+(weapon?' · ต้องใช้'+weapon:''),
    skill.mp+' MP · '+skill.cooldown/1000+' วิ · '+range+area];
 }
 function slotLabel(i,skill){
@@ -283,7 +400,7 @@ function renderSkills(s){
    if(skill)b.style.setProperty?.('--remaining',Math.min(100,skill.wait*100000/skill.cooldown)+'%');
    skillButton(b,i);
  }
- const signature=JSON.stringify([!!s.skills.practice,chosen,bar,known.map(k=>[k.key,k.level,k.xp,k.amount])]);
+ const signature=JSON.stringify([!!s.skills.practice,chosen,bar,known.map(k=>[k.key,k.level,k.xp,k.amount,k.role])]);
  if(signature===skillSignature)return;
  skillSignature=signature;
  renderBook(bar,known,!!s.skills.practice);
@@ -1624,7 +1741,7 @@ function pauseGame(){
  // A frozen page can still receive an earlier response after it is restored.
  ++epoch;polling=null;clearTimeout(loopTimer);abortSync();
  reset();aim=undefined;socialOrder=huntOrder=null;huntUI?.off();suspend();
- if(pendingSkill?.type==='rest')pendingSkill=null;
+ if(pendingSkill?.type==='rest'||pendingSkill?.type==='lineage')pendingSkill=null;
  if(retry){
    // Use a fresh sequence to stop a previous walk unless an action needs replay.
    const {token,seq,...actions}=retry.command;
@@ -1698,6 +1815,7 @@ async function poll(run,refresh=false){
    if(settled)finishStats(s.progress);
    if(changed.progress||s.bag||settled||'notice' in changed)progress(s);
    area(s);renderSocial(s);
+   if(changed.lineage||s.social||s.lineage?.incoming||s.lineage?.outgoing)renderLineage(s);
    renderTrade(s);renderStalls(s);renderExchange(s);
    if(changed.team)renderTeam(s.team);
    if(s.bag||changed.team||changed.world||'monster' in changed||'hatch' in changed)renderPets(s);
@@ -1730,7 +1848,7 @@ function exit(send=true){
  $('petTools').hidden=true;$('claim').hidden=true;
  for(const id of ['petInfo','hunt','hatch'])$(id).textContent='';
  pendingSkill=null;chosen=null;skillSignature='';
- $('spellbook').open=false;
+ $('spellbook').open=false;renderLineage(null);
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
  stopPicking();$('buffReadout').hidden=true;$('ailmentReadout').hidden=true;$('supportDrill').hidden=true;
@@ -2148,14 +2266,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.7.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.8.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.7.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.7.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.7.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.8.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.8.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.8.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

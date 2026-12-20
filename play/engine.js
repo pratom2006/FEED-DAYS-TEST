@@ -395,7 +395,7 @@ return {actorViews};
 const $stream=(()=>{
 const {motion}=$public_wire;
 const margin=128;
-const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','drops'];
+const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','lineage','drops'];
 const once=['bag','shop','market','exchange'];
 function overlap(previous,next){
   const last=previous.at(-1);
@@ -1426,6 +1426,9 @@ const catalog={
   shield:['โล่แสงดาว','สนับสนุน',10,20000,250,18],
   cleanse:['ชำระล้าง','สนับสนุน',8,12000,250,0]
 };
+// Only ordinary scrolls belong in catalog. The unique spell can enter a book
+// solely through the server's award or inheritance transaction.
+const lunar=['จันทราถล่ม','เวท',14,8000,230,40];
 const standardKit=Object.freeze(['mend','bloom','rally','ward','flow','renew','spring','shield']);
 const cleanseKit=Object.freeze(standardKit.map(key=>key==='flow'?'cleanse':key));
 const teamKeys=Object.freeze([...standardKit,'cleanse']);
@@ -1448,44 +1451,69 @@ function advance(record,amount){
     record.level++;
   }
 }
+function copyBook(info){
+  return structuredClone(info.book??{known:{},bar:Array(8).fill(null)});
+}
+function learn(book,key,origin){
+  book.known[key]={level:1,xp:0,ready:0,...origin};
+  const free=book.bar.indexOf(null);
+  if(free>=0)book.bar[free]=key;
+}
+function validOrigin(role,master){
+  return role==='original'?master===undefined:
+    role==='heir'&&typeof master==='string'&&master.trim().length>0;
+}
+function validLunar(record){
+  return !!record&&validOrigin(record.role,record.master)&&
+    Number.isSafeInteger(record.level)&&record.level>=1&&
+    Number.isSafeInteger(record.xp)&&record.xp>=0&&record.xp<goal(record.level)&&
+    Number.isFinite(record.ready)&&record.ready>=0;
+}
+function learnLunar(info,role,master){
+  if(!info?.stats||!validOrigin(role,master))return;
+  const book=copyBook(info);
+  if(!Array.isArray(book.bar)||book.bar.length!==8||!book.known||typeof book.known!=='object'||
+     Array.isArray(book.known)||Object.hasOwn(book.known,'lunar')||book.bar.includes('lunar'))return;
+  learn(book,'lunar',role==='heir'?{role,master}:{role});
+  return {...info,book};
+}
 function study(info,key){
   if(typeof key!=='string'||!Object.hasOwn(catalog,key))return;
-  const book=structuredClone(info.book??{known:{},bar:Array(8).fill(null)});
+  const book=copyBook(info);
   const duplicate=!!book.known[key];
   if(duplicate)advance(book.known[key],5);
-  else{
-    book.known[key]={level:1,xp:0,ready:0};
-    const free=book.bar.indexOf(null);
-    if(free>=0)book.bar[free]=key;
-  }
+  else learn(book,key);
   return {info:{...info,book},message:catalog[key][0]+(duplicate?' · +5 EXP สกิล':' · เรียนแล้ว')};
 }
 function bind(info,{slot,key}){
   const book=info.book;
   if(!book||!valid(slot))return false;
   if(key!==null&&(typeof key!=='string'||!Object.hasOwn(book.known,key)))return false;
+  if(key==='lunar'&&!validLunar(book.known.lunar))return false;
   const old=key===null?-1:book.bar.indexOf(key);
   if(old>=0)book.bar[old]=book.bar[slot];
   book.bar[slot]=key;
   return true;
 }
 function spec(key,record){
-  const [name,category,mp,ms,range,base,weapon]=catalog[key];
+  const [name,category,mp,ms,range,base,weapon]=key==='lunar'?lunar:catalog[key];
   const n=record.level-1;
   const support=teamKeys.includes(key),duration=durations[key]??0;
   const periodic=key==='renew'||key==='spring';
   // Mana and cleanse improve by cooldown only. Healing scales per pulse.
   const bonus=key==='flow'||key==='spring'||key==='cleanse'?0:duration?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
   return {key,name,category,mp,range,weapon,
+    ...(key==='lunar'?{role:record.role}:{}),
     ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration}:{}),
     ...(periodic?{interval:2000}:{}),
-    radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
+    radius:key==='quake'?155:key==='star'||key==='lunar'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
     cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+bonus};
 }
 function potency(skill,info,attr){
   if(skill.key==='renew')return skill.power+Math.floor(info.stats.INT/5);
   if(skill.duration||skill.key==='flow'||skill.key==='cleanse')return skill.power;
-  return skill.power+(skill.category==='กายภาพ'?Math.floor(attr.power/2):info.stats.INT);
+  const amount=skill.power+(skill.category==='กายภาพ'?Math.floor(attr.power/2):info.stats.INT);
+  return skill.role==='heir'?Math.max(1,Math.floor(amount*7/10)):amount;
 }
 function teamCard(p,key,now){
   if(!teamKeys.includes(key))return null;
@@ -1502,16 +1530,19 @@ function skillView(info,now,attr=combat({info,bag:{}}),p){
     return {practice:true,bar,known:bar.map(k=>teamCard(p,k,now))};
   }
   if(!info.book)return {bar:Array(8).fill(null),known:[]};
-  return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>{
+  const {known,bar}=info.book;
+  const usable=key=>key!=='lunar'||validLunar(known.lunar);
+  return {bar:bar.map(key=>usable(key)?key:null),known:Object.keys(known).filter(usable).map(key=>{
     if(teamKeys.includes(key))return teamCard(p??{info},key,now);
-    const skill=spec(key,r);
-    return {...skill,amount:potency(skill,info,attr),wait:Math.max(0,Math.ceil((r.ready-now)/100)/10)};
+    const record=known[key],skill=spec(key,record);
+    return {...skill,amount:potency(skill,info,attr),wait:Math.max(0,Math.ceil((record.ready-now)/100)/10)};
   })};
 }
 function cast(p,monster,cmd,now){
   const {book}=p.info;
   const key=book?.bar[cmd.slot];
-  if(!valid(cmd.slot)||!key||teamKeys.includes(key)||cmd.key!==key)return {error:'ตรวจสอบช่องสกิล'};
+  if(!valid(cmd.slot)||!key||teamKeys.includes(key)||cmd.key!==key||
+     key==='lunar'&&!validLunar(book.known.lunar))return {error:'ตรวจสอบช่องสกิล'};
   const record=book.known[key],s=spec(key,record);
   if(now<record.ready)return {error:'สกิลกำลังฟื้น'};
   if(s.weapon&&s.weapon!==p.bag.equipped?.weapon?.weapon)return {error:s.weapon==='staff'?'ต้องถือไม้เท้า':'ต้องถือดาบ'};
@@ -1535,7 +1566,7 @@ function cast(p,monster,cmd,now){
   advance(record,1);
   return {amount,power,radius:s.radius,kill:s.category!=='รักษา'&&!monster.hp,message:s.name+' · '+(s.category==='รักษา'?'+':'−')+amount+' HP'+(record.level>s.level?' · สกิล Lv.'+record.level:'')};
 }
-return {teamKeys,practiceBar,scroll,advance,study,bind,teamCard,skillView,cast};
+return {teamKeys,practiceBar,scroll,advance,learnLunar,study,bind,teamCard,skillView,cast};
 })();
 const $support=(()=>{
 const {advance,practiceBar,teamCard,teamKeys}=$skills;
@@ -2077,6 +2108,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
 function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=false}={}){
  const social=community(notice,db?.contacts);
+ const lineage=solo?null:db?.lineage?.(social,notice);
  const market=stalls(notice,savePair);
  const loot=createLoot(save,random,market,!solo);
  const meadow=createMeadow();
@@ -2086,6 +2118,7 @@ function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=f
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
  function leave(token){
+   lineage?.clear(players.get(token));
    social.leave(players.get(token));
    market.close(players.get(token));
    trades.close(players.get(token),Date.now());
@@ -2093,7 +2126,7 @@ function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=f
  }
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
-const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq);players.set(token,p);social.join(p);return {token,id:p.id};}
+const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq);players.set(token,p);social.join(p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
@@ -2151,10 +2184,12 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  function finish(p,now,before,dead=[before.monster]){
    const batch=rewardBatch(social.partyOf(p),loot,random);
    const {grants}=batch;
-   let report;
+   let report,winner;
    for(const monster of dead){
      const members=social.recipients(p,monster,now);
      const win=batch.add(p,monster,members,monster.spec??rules);
+     // An additional roll leaves the egg and all regular loot queues intact.
+     winner??=lineage?.roll(monster,members,random);
      const mark=hunts.match(p,monster,now);
      if(mark)report={mark,win};
      train(p.active,monster.boss);
@@ -2168,7 +2203,11 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      drafts.push({...q,info,bag:g.bag,operation:'reward'});
    }
    try{
-     if(db?.saveGroup&&drafts.length>1)db.saveGroup(...drafts);
+     if(winner){
+       if(db.saveRewards(drafts,winner.id,now)){
+         grants.get(winner).info=drafts.find(q=>q.id===winner.id).info;
+       }else winner=null;
+     }else if(db?.saveGroup&&drafts.length>1)db.saveGroup(...drafts);
      else for(const draft of drafts)save(draft);
    }catch{
      rollback(p,now,before);
@@ -2196,7 +2235,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      const note=label(drops.filter(d=>!d.ground),'เข้ากระเป๋า')+
        label(drops.filter(d=>!d.shared),'ดรอป')+
        label(drops.filter(d=>d.shared&&d.ground),'กระเป๋าเต็ม เก็บก่อน 60 วิ');
-     notice(q,now,(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
+     notice(q,now,(q===winner?'ได้รับตำรา Unique · เปิดคลังสกิลเพื่อเรียน · ':'')+(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
        '+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
    }
    return true;
@@ -2267,6 +2306,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
   if(['town','field','meadow'].includes(targetMap)&&targetMap!==p.map){
     trades.close(p,now);
     market.close(p);
+    lineage?.clear(p);
     place(p,targetMap,players,reactionSeq);
     return true;
   }
@@ -2289,6 +2329,11 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
+  if(cmd.skill?.type==='lineage'){
+    const msg=lineage?.action(p,cmd.skill,now);
+    if(msg)notice(p,now,msg);
+    return true;
+  }
   if(cmd.skill?.type==='cast'||(cmd.attack===true&&!cmd.skill)){
     if(afflicted(p,'stun',now)){
       notice(p,now,'ติดสตัน · รอให้หายหรือให้เพื่อนชำระล้าง');
@@ -2506,6 +2551,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
       if(key)notice(p,now,p.message.text+' · ติด'+ailmentLabels[key]);
     }
   });
+  lineage?.check(now);
   support.tick(now);
   const monster=training;
   if(monster.hp===0&&now>=monster.reviveAt){
@@ -2520,6 +2566,7 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
    if(ailments)result.progress.ailments=ailments;
    result.players=views(p.map,now,params?.has('frame'),result.population);

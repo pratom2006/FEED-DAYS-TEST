@@ -585,7 +585,7 @@ async function partyInMeadow(t,prepareHero){
    await c.make.onsubmit({preventDefault(){}});
    if(prepareHero){
      const hero=database.load(name.toLowerCase(),0);
-     prepareHero(hero,name);
+     prepareHero(hero,name,database);
      database.save(hero);
    }
    await c.grid.children[0].onclick();
@@ -621,6 +621,114 @@ test('two touch clients invite and accept in นัดพบ, see the countdown 
  assert.equal(b.area.textContent,'ทุ่งแสงจันทร์');
  b.meetClose.onclick();
  assert.equal(b.meetList.children.length,0);assert.equal(b.meetLeader.textContent,'');
+});
+
+test('two touch clients learn lunar from a protected scroll and consent to teaching in town',async t=>{
+ const {a,b}=await partyInMeadow(t,(hero,name,database)=>{
+   if(name==='Lead')assert.ok(database.saveRewards([hero],hero.id,Date.now()));
+ });
+ assert.equal(a.lineageAlert.textContent,'เปิดตำรา Unique');
+ assert.equal(b.lineageAlert.hidden,true);
+ assert.match(b.lineageState.textContent,/มีผู้ได้รับ/);
+ assert.doesNotMatch(b.lineageState.textContent+b.lineageHint.textContent,/Lead/);
+ a.lineageAlert.onclick();
+ assert.ok(a.spellbook.open&&a.lineageBox.open);
+ assert.equal(a.lineageLearn.hidden,false);
+ assert.equal(a.library.children.length,0);
+ a.lineageLearn.onclick();
+ await waitFor(()=>a.lineageTag.textContent.includes('ต้นฉบับ'));
+ assert.equal(a.lineageAlert.hidden,true);
+ assert.equal(a.lineageTeach.hidden,true);
+ assert.match(a.library.children[0].textContent,/จันทราถล่ม.*ต้นฉบับ 100%/);
+ for(const c of [a,b])c.travel.onclick();
+ await waitFor(()=>!a.lineageTeach.hidden);
+ assert.equal(a.lineageOffer.disabled,true);
+ assert.equal(a.lineagePeer.children[1].textContent,'Guest');
+ a.lineagePeer.value=a.lineagePeer.children[1].value;
+ a.lineagePeer.onchange();
+ assert.equal(a.lineageOffer.disabled,false);
+ a.lineageOffer.onclick();
+ await waitFor(()=>!b.lineageAlert.hidden&&!a.lineageReply.hidden);
+ assert.match(b.lineageAlert.textContent,/คำเชิญรับวิชา · \d+ วิ/);
+ assert.match(b.lineageState.textContent,/Lead/);
+ assert.match(b.lineageHint.textContent,/70%.*ถ่ายทอดต่อไม่ได้/);
+ assert.match(a.lineageState.textContent,/Guest/);
+ assert.equal(a.lineageReply.children[0].textContent,'ยกเลิกคำเชิญ');
+ assert.equal(a.lineageTeach.hidden,true);
+ b.lineageAlert.onclick();
+ assert.ok(b.spellbook.open&&b.lineageBox.open);
+ assert.equal(b.library.children.length,0);
+ assert.deepEqual(b.lineageReply.children.map(x=>x.textContent),['รับการถ่ายทอด','ปฏิเสธ']);
+ b.lineageReply.children[0].onclick();
+ await waitFor(()=>b.lineageTag.textContent.includes('ผู้สืบทอด')&&a.lineageState.textContent.includes('วันนี้ถ่ายทอดแล้ว'));
+ assert.match(a.lineageState.textContent,/00:00.*เวลาไทย/);
+ assert.match(b.lineageState.textContent,/Lead/);
+ assert.match(b.lineageHint.textContent,/ถ่ายทอดต่อไม่ได้/);
+ assert.match(b.library.children[0].textContent,/จันทราถล่ม.*ผู้สืบทอด 70%/);
+ for(const c of [a,b]){
+   assert.ok(c.lineageTeach.hidden&&c.lineageReply.hidden&&c.lineageAlert.hidden);
+   assert.equal(c.hotbar.children.length,8);
+   assert.equal(c.hotbar.children[0]['data-skill'],'lunar');
+ }
+});
+
+test('lineage prompts preserve focus across countdowns and reject expired or replaced invitations',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const run=code=>vm.runInContext(code,ctx);
+ ctx.state={world:{map:'town'}};
+ const show=lineage=>{ctx.state.lineage=lineage;run('renderLineage(snapshot)')};
+ run("token='local';snapshot=state;socialData={party:{id:'p'}};let clock=0;Date.now=()=>clock");
+ show(undefined);
+ assert.ok(ui.lineageBox.hidden&&ui.lineageAlert.hidden);
+ show({});
+ assert.equal(ui.lineageBox.hidden,false);
+ assert.match(ui.lineageHint.textContent,/ราชันกวางจันทรา.*5%/);
+ const incoming={id:'one',name:'A',remainingMs:30000};
+ show({incoming});
+ const [accept,decline]=ui.lineageReply.children;
+ run('clock=1500');
+ show({incoming});
+ assert.equal(ui.lineageTime.textContent,'เหลือ 29 วิ');
+ assert.equal(ui.lineageReply.children[0],accept);
+ show({incoming:{...incoming,id:'two',name:'B'}});
+ accept.onclick();
+ assert.equal(run('pendingSkill'),null);
+ ui.lineageReply.children[1].onclick();
+ assert.deepEqual(structuredClone(run('pendingSkill')),{type:'lineage',action:'decline',id:'two'});
+ run('pendingSkill=null;clock+=30000');
+ show({incoming:{...incoming,id:'two',name:'B'}});
+ assert.ok(ui.lineageAlert.hidden&&ui.lineageReply.hidden);
+ ui.lineageReply.children[0].onclick();
+ decline.onclick();
+ assert.equal(run('pendingSkill'),null);
+ show({role:'original',outgoing:{id:'three',name:'C',remainingMs:20000}});
+ ui.lineageReply.children[0].onclick();
+ assert.deepEqual(structuredClone(run('pendingSkill')),{type:'lineage',action:'cancel',id:'three'});
+ run('pendingSkill=null');
+ const original={role:'original',candidates:[{id:'peer',name:'C'}]};
+ show(original);
+ const option=ui.lineagePeer.children[1];
+ ui.lineagePeer.value='peer';ui.lineagePeer.onchange();
+ show(structuredClone(original));
+ assert.equal(ui.lineagePeer.children[1],option);
+ assert.equal(ui.lineagePeer.value,'peer');
+ run("socialData.party.id='new'");
+ ui.lineageOffer.onclick();
+ assert.equal(run('pendingSkill'),null);
+ show(original);
+ assert.equal(ui.lineagePeer.value,'');
+ assert.ok(ui.lineageOffer.disabled);
+ original.candidates.push({id:'other',name:'C'});
+ ctx.members=[{id:'me',name:'Teacher'},...original.candidates];
+ run('socialData.party.members=members');
+ show(original);
+ assert.deepEqual(ui.lineagePeer.children.slice(1).map(o=>o.textContent),['ลำดับ 2 · C','ลำดับ 3 · C']);
+ ui.lineagePeer.value='other';ui.lineagePeer.onchange();ui.lineageOffer.onclick();
+ assert.deepEqual(structuredClone(run('pendingSkill')),{type:'lineage',action:'offer',group:'new',peer:'other'});
+ show(undefined);
+ assert.equal(ui.lineagePeer.children.length,0);
+ assert.equal(ui.lineageState.textContent,'');
 });
 
 test('two touch clients hunt the real boss, see equal shares and clear personal reward history on leaving', {timeout:20000},async t=>{

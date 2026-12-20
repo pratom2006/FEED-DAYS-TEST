@@ -1,3 +1,4 @@
+import {lineageStore} from './lineage-store.mjs';
 import {ledger} from './ledger.mjs';
 import {contacts} from './social.mjs';
 import {exchange} from './exchange.mjs';
@@ -70,19 +71,25 @@ export function storage(path){
       throw error;
     }
   }
-  function saveGroup(...members){
-    if(new Set(members.map(p=>p.id)).size!==members.length)throw Error('Duplicate hero');
+  function atomic(change){
     db.exec('BEGIN IMMEDIATE');
     try{
-      const tx=randomUUID();
-      for(const hero of members)write(hero,tx);
+      const result=change();
       db.exec('COMMIT');
+      return result;
     }catch(error){
       if(db.isTransaction)db.exec('ROLLBACK');
       throw error;
     }
   }
+  function writeGroup(members){
+    if(new Set(members.map(p=>p.id)).size!==members.length)throw Error('Duplicate hero');
+    const tx=randomUUID();
+    for(const hero of members)write(hero,tx);
+  }
+  function saveGroup(...members){atomic(()=>writeGroup(members))}
   return {
+    ...lineageStore(db,atomic,writeGroup),
     contacts:contacts(db),saveGroup,flag:log.flag,
     async auth({login,password},register,limit=null){
       if(typeof login!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(login)||

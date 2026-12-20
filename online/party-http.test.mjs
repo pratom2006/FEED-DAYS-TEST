@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {createServer} from './server.mjs';
 import {receiver} from './public/wire.js';
 
-async function clients(t, names, initialize) {
+async function clients(t, names, initialize, beforeEnter) {
   const origin = 'https://party.example.test', invite = randomUUID();
   const server = createServer(':memory:', initialize, {origin, invite});
   server.listen(0, '127.0.0.1');
@@ -25,6 +25,7 @@ async function clients(t, names, initialize) {
     const login = 'player_' + result.length;
     const {session} = await post('register', {login, password: randomUUID(), invite});
     await post('create', {session, name, slot: 0, gender: 'หญิง'});
+    beforeEnter?.(login);
     const {id, token} = await post('enter', {session, slot: 0});
     const wire = receiver();
     let seq = 0, social, packet;
@@ -419,4 +420,32 @@ test('HTTP training status updates are private and a lost cleanse reply spends M
   const stale = await a.sync({skill: cleanse});
   assert.equal(stale.skills.bar[4], 'flow');
   assert.equal(stale.progress.mp, before.progress.mp - 8);
+});
+
+test('HTTP Unique lesson survives a lost acceptance response and cannot be replayed', async t => {
+  let db;
+  const [teacher, student, observer] = await clients(t, ['ดาว', 'เมฆ', 'ฟ้า'],
+    (_, store) => {db = store}, login => {
+      if (login !== 'player_0') return;
+      const hero = db.load(login, 0);
+      assert.equal(db.saveRewards([hero], hero.id, Date.now()), true);
+    });
+  const lesson = (action, params = {}) => ({skill: {type: 'lineage', action, ...params}});
+  const {key, group} = await inviteFromTown(teacher, student);
+  await student.sync({social: {type: 'join', key}});
+  assert.equal((await teacher.sync(lesson('learn'))).lineage.role, 'original');
+  const sent = await teacher.sync(lesson('offer', {group, peer: student.id}));
+  const {id} = sent.lineage.outgoing;
+  assert.equal((await student.sync()).lineage.incoming.id, id);
+  assert.deepEqual((await observer.sync(lesson('accept', {id}))).lineage, {claimed:true});
+  assert.ok(!JSON.stringify(observer.packet).includes(id));
+  await student.sync(lesson('accept', {id}), true);
+  const recovered = await student.sync(lesson('accept', {id, role: 'original'}));
+  assert.equal(student.packet.base, 0);
+  assert.equal(recovered.lineage.role, 'heir');
+  assert.equal(recovered.lineage.master, 'ดาว');
+  assert.deepEqual(recovered.skills.known.map(s => [s.key,s.amount,s.xp]), [['lunar',28,0]]);
+  assert.equal((await teacher.sync()).lineage.used, true);
+  assert.equal(db.load('player_1',0).info.book.known.lunar.role, 'heir');
+  assert.equal(db.load('player_2',0).info.book, undefined);
 });
