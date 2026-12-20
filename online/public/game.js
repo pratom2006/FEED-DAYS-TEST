@@ -1,13 +1,13 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.38.0';
-import {walkRelay} from './walk.js?v=4.38.0';
-import {installPing} from './ping.js?v=4.38.0';
-import {motionView} from './motion.js?v=4.38.0';
-import {heroRenderer} from './hero.js?v=4.38.0';
-import {creatureRenderer} from './reactions.js?v=4.38.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.38.0';
+import {receiver} from './wire.js?v=4.39.0';
+import {walkRelay} from './walk.js?v=4.39.0';
+import {installPing} from './ping.js?v=4.39.0';
+import {motionView} from './motion.js?v=4.39.0';
+import {heroRenderer} from './hero.js?v=4.39.0';
+import {creatureRenderer} from './reactions.js?v=4.39.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.39.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -1485,7 +1485,7 @@ function setHidden(id,value){
 function updateText(id,value){
  if($(id).textContent!==value)$(id).textContent=value;
 }
-let bossDefault='',bossCue='',bossStep=0;
+let bossDefault='',bossCue='',bossStep=0,bossPhase=0;
 function bossStatus(s,now){
  const warning=s.bossWarning,elapsed=creatures.boss.stagger(now);
  const cue=warning?(warning.inside?'inside':'outside'):elapsed!==undefined?'stagger':'';
@@ -1521,7 +1521,9 @@ function area(s){
    const boss=s.world.species[3];
    const compass=['→','↘','↓','↙','←','↖','↑','↗'];
    const arrow=compass[(Math.round(Math.atan2(by-me.y,bx-me.x)*4/Math.PI)+8)%8];
-   updateText('bossName','♛ '+boss.name);
+   const phase=creatures.boss.phase2()?2:1;
+   if(phase!==bossPhase){$('bossPanel').setAttribute('data-phase',String(phase));bossPhase=phase}
+   updateText('bossName','♛ '+boss.name+(phase===2?' · เฟส 2':''));
    bossDefault=hp?arrow+' '+Math.round(Math.hypot(bx-me.x,by-me.y))+' หน่วย · HP '+hp+'/'+boss.hp:'เกิดใหม่ใน '+wait+' วินาที';
    bossStatus(s,renderTime());
    const meter=$('bossHealth');
@@ -2836,7 +2838,7 @@ function drawCreature(m,now){
    ellipse(x,y+(stag?17:11),stag?44:29,stag?12:11,stag?'#473962':'#526b66');
  }
  creatures.draw(g,id,kind,x,y,now,effectsMode);
- const accent=creatureColors[kind],bar=y-creatureBars[kind];
+ const accent=stag&&creatures.boss.phase2()?'#93f4ff':creatureColors[kind],bar=y-creatureBars[kind];
  const name=m.spec?(stag?'♛ ':m.alert?'! ':'')+m.spec.name:m.boss?'ราชาสไลม์':'สไลม์ทดสอบ';
  healthBar(x,bar,stag?106:m.boss?90:chosen?70:52,hp,m.spec?.hp??m.maxHP,accent);
  text((marked?'◆ ':'')+name,x,bar-8,marked?'#9effde':chosen?'#ffe98d':m.spec?accent:'#fff');
@@ -3155,14 +3157,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.38.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.39.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.38.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.38.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.38.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.39.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.39.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.39.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

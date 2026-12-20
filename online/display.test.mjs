@@ -1264,3 +1264,45 @@ test('a stagger-only frame shows a shrinking counter window and retires on time 
  assert.equal(ui.bossPanel['data-stomp'],'');
  assert.equal(h.queue.size,0);
 });
+
+test('a half-health stag changes cached tiles and HUD without a warning, then restores them on respawn',async()=>{
+ const h=screen('60');await h.start();h.step(50);
+ const panel=h.nodes.bossPanel;
+ h.run(`
+   effectsMode='off';
+   const showPhase=(hp,life=1,warning=null)=>{
+     const set={world:{map:'meadow',width:1920,height:1280,
+       species:[null,null,null,{name:'ราชันกวางจันทรา',hp:600}]},
+       social:undefined,bossState:[425,310,hp,hp?0:60],monster:null,
+       herd:hp?[[37,3,425,310,hp,true]]:[],lives:{37:life},bossWarning:warning};
+     snapshot={...snapshot,...set};refreshScene(snapshot,{base:1,set});area(snapshot);
+   };
+   const tileLog=[];
+   const drawTile=g.drawImage;
+   g.drawImage=(tile,...args)=>{
+     if(tile.width===128&&tile.height===120)tileLog.push(tile);
+     drawTile(tile,...args);
+   };
+   showPhase(301);
+ `);
+ h.step(6);assert.equal(h.queue.size,0);
+ assert.equal(panel['data-phase'],'1');
+ const normal=h.run('tileLog.at(-1)');assert.ok(normal);
+ h.run('showPhase(300)');h.step(6);
+ const crystal=h.run('tileLog.at(-1)');assert.ok(crystal);
+ assert.notEqual(normal,crystal);
+ assert.match(h.nodes.bossName.textContent,/เฟส 2/);
+ assert.match(h.nodes.bossInfo.textContent,/300\/600/);
+ assert.equal(panel['data-phase'],'2');
+ assert.equal(h.queue.size,0);
+ h.run('showPhase(288,1,{id:2,x:425,y:310,kind:"moon",inner:76,radius:168,left:1400,duration:1400,inside:true})');
+ assert.match(h.nodes.bossInfo.textContent,/เข้ากลางหรือถอยไกล/);
+ h.step(8);
+ h.run('showPhase(0)');h.step(8);
+ assert.doesNotMatch(h.nodes.bossName.textContent,/เฟส 2/);
+ assert.match(h.nodes.bossInfo.textContent,/เกิดใหม่/);
+ h.run('showPhase(600,2)');h.step(8);
+ assert.equal(panel['data-phase'],'1');
+ assert.equal(h.run('tileLog.at(-1)'),normal);
+ assert.equal(h.queue.size,0);
+});

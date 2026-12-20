@@ -1717,6 +1717,7 @@ test('two touch clients hunt the real boss, see equal shares and clear personal 
  await waitFor(()=>a.mana.textContent==='MP 30/40'&&b.mana.textContent==='MP 40/40');
  a.attack.onclick();
  await waitFor(()=>b.bossHealth.value===270);
+ assert.match(b.bossName.textContent,/เฟส 2/);
  b.attack.onclick();
  await waitFor(()=>[a,b].every(c=>c.huntKey.textContent.includes('ชนะ')));
  for(const c of [a,b]){

@@ -8,8 +8,11 @@ export const meadowMap={map:'meadow',width:1920,height:1280,species:[
  {name:'ราชันกวางจันทรา',mood:'บอส',hp:600,xp:240,gold:50,speed:72,damage:12,delay:60000}
 ]};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const swingMs=1400,stompRadius=76,impactMs=320,staggerMs=2000;
-const inStomp=(p,area)=>distance(p,area)<=area.radius;
+const swingMs=1400,stompRadius=76,moonRadius=168,impactMs=320,staggerMs=2000;
+function inStomp(p,area){
+ const d=distance(p,area);
+ return d<=area.radius&&d>=(area.inner??0);
+}
 const patrol=[[26,0],[12,23],[-25,10],[-10,-21]];
 function move(m,x,y,step){
  const d=Math.hypot(x-m.x,y-m.y);
@@ -33,22 +36,22 @@ export function createMeadow(){
  mobs.push(boss);
  // The third attack replaces a regular hit. The center and deadline
  // cannot follow a new target or move after the ring is announced.
- let swings=0,serial=0,warning=null,impact=null,canCharge=false;
+ let swings=0,serial=0,warning=null,impact=null,followUp=null;
  function resetBoss(){
-   swings=0;warning=impact=null;canCharge=false;
+   swings=0;warning=impact=followUp=null;
  }
  function stomp(local,now,strike){
    if(now<warning.at)return;
    const area=warning;
    warning=null;
    impact={...area,at:now};
-   canCharge=true;
+   followUp=area.echo?'moon':'charge';
    boss.nextHit=now+swingMs;
    // Strike through the usual mitigation, persistence and feedback path.
    // A player that died to a wolf earlier in this tick may be in town.
    // Evaluate everyone's mitigation before any lethal hit disbands a guard.
    const pending=[];
-   for(const p of local.values())if(p.map==='meadow'&&inStomp(p,area))strike(p,boss,pending);
+   for(const p of local.values())if(p.map==='meadow'&&inStomp(p,area))strike(p,boss,pending,area.kind);
    for(const apply of pending)apply();
  }
  function special(local,now,strike){
@@ -90,9 +93,11 @@ export function createMeadow(){
    }
    if(!inView(p,area))return;
    const {id,x,y,radius,at}=area;
-   if(warning)return {bossWarning:{id,x,y,radius,duration:swingMs,left:Math.max(0,at-now),inside:inStomp(p,area)}};
+   const ring={id,x,y,radius};
+   if(area.kind==='moon'){ring.kind='moon';ring.inner=area.inner}
+   if(warning)return {bossWarning:{...ring,duration:swingMs,left:Math.max(0,at-now),inside:inStomp(p,area)}};
    const age=now-at;
-   if(age>=0&&age<impactMs)return {bossImpact:{id,x,y,radius,age}};
+   if(age>=0&&age<impactMs)return {bossImpact:{...ring,age}};
  }
  for(const m of mobs)m.life=1;
  function inView(p,m){
@@ -187,11 +192,18 @@ export function createMeadow(){
        if(q)m.enemy=q.id;
      }
      if(q){
-       // Only the first pursuit following a stomp can turn into a charge.
-       if(m.boss&&canCharge){
+       // Wait for the first landing to finish, then re-check the leash.
+       // The second ring has its own full warning and the same center.
+       if(m.boss&&followUp==='moon'){
+         followUp=null;
+         warning={id:++serial,kind:'moon',x:Math.round(m.x),y:Math.round(m.y),
+           inner:stompRadius,radius:moonRadius,at:now+swingMs};
+         continue;
+       }
+       if(m.boss&&followUp==='charge'){
          const lane=aimCharge(m,q,serial+1,now+swingMs);
          if(lane){
-           serial=lane.id;canCharge=false;warning=lane;
+           serial=lane.id;followUp=null;warning=lane;
            m.x=lane.x;m.y=lane.y;
            continue;
          }
@@ -201,10 +213,13 @@ export function createMeadow(){
          m.nextHit=now+swingMs;
          // A rolled-back hit cannot advance the sequence or start a warning.
          const committed=strike(q,m)!==false;
-         if(m.boss&&committed)canCharge=false;
+         if(m.boss&&committed)followUp=null;
          if(m.boss&&committed&&++swings===2){
            swings=0;
-           warning={id:++serial,x:Math.round(m.x),y:Math.round(m.y),radius:stompRadius,at:m.nextHit};
+           // Commit the sequence at windup. Crossing half HP later must
+           // never change a move that players already started to dodge.
+           warning={id:++serial,x:Math.round(m.x),y:Math.round(m.y),radius:stompRadius,
+             at:m.nextHit,echo:m.hp*2<=m.maxHP};
          }
        }
      }else{

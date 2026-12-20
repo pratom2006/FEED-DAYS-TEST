@@ -99,3 +99,44 @@ test('invalid, cancelled and hidden stagger cues cannot keep the boss crouched',
    assert.equal(b.active(),false);
  }
 });
+
+test('the phase follows current HP and can never invent the second warning on its own',()=>{
+ const b=bossMotion(),world={...state.world,species:[null,null,null,{hp:600}]};
+ for(const hp of [600,301,300,299,1,0,600]){
+   b.sync({...state,world,bossState:[910,438,hp,0]},false,0);
+   assert.equal(b.phase2(),hp>0&&hp<=300);
+   assert.equal(b.active(),false);
+   assert.equal(b.label(0),'');
+   assert.equal(b.moon(),false);
+ }
+});
+test('moon keeps both escape routes, boundary radii and clock visible with effects off',()=>{
+ const b=bossMotion(),ring={id:10,kind:'moon',x:910,y:438,radius:168,inner:76};
+ const warning={...ring,duration:1400,left:1400,inside:true};
+ b.sync({...state,bossWarning:warning},false,0,200);
+ assert.equal(b.stance(0),-1300);
+ assert.ok(b.moon());
+ assert.equal(b.dash(),null);
+ assert.match(b.label(0),/เข้ากลางหรือถอยไกล.*1\.3/);
+ const ops=draw(b,100,'off');
+ assert.deepEqual(ops.find(([op])=>op==='translate'),['translate',910,452]);
+ const edges=ops.filter(([k,x,y,r])=>k==='ellipse'&&(r===76||r===168));
+ assert.deepEqual([...new Set(edges.map(o=>o[3]))],[76,168]);
+ assert.ok(ops.some(([k,x])=>k==='lineTo'&&x===82));
+ assert.ok(ops.some(([k,x])=>k==='lineTo'&&x===162));
+ assert.notDeepEqual(draw(b,500,'off'),ops);
+ b.sync({...state,bossWarning:{...warning,inside:false}},false,600);
+ assert.match(b.label(600),/พ้นวงแหวน.*0\.7/);
+ draw(b,1400);
+ assert.ok(!b.active()&&b.stance(1400)<0);
+ b.sync({...state,bossImpact:{...ring,age:80}},false,1500);
+ assert.equal(b.stance(1500),80);
+ assert.deepEqual(draw(b,1500,'off'),[]);
+ assert.ok(draw(b,1500).length>draw(b,1500,'light').length);
+ assert.deepEqual(draw(b,1740),[]);
+ assert.equal(b.active(),false);
+ for(const inner of [0,-1,168,169,undefined,'76',NaN]){
+   b.sync({...state,bossWarning:{...warning,inner}},false,2010);
+   assert.ok(!b.active());
+ }
+});

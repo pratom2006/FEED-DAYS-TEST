@@ -117,9 +117,10 @@ test('two lethal hits move both players to town without a stale stomp or subsequ
  }
  tick();assert.equal(read().progress.hp,100);
 });
-function patrol(){
+function patrol(hp=600){
  const m=createMeadow(),p={x:960,y:440,id:'one',map:'meadow',lastSeen:0};
  const players=new Map([[p.id,p]]),boss=m.pick(p),hits=[];
+ boss.hp=hp;
  function tick(at){
    for(const player of players.values())player.lastSeen=at;
    m.tick(players,at,.05,(target,monster)=>{
@@ -194,4 +195,80 @@ test('one hundred co-located heroes get the correct personal strike and HP even 
   assert.equal(own.length,j%2);
   assert.equal(s.fx.filter(r=>r[5]==='hurt').length,j%2);
  });
+});
+
+test('the moon ring only hits the marked band, including both rims, using positions at landing',()=>{
+ const {m,p,boss,players,tick,hits}=patrol(300);
+ const first=m.view(p,1400).bossWarning;
+ p.x+=110;tick(2800);tick(3120);
+ const {x,y}=first;
+ const add=(id,d)=>{const q={...p,id,x:x+d};players.set(id,q);return q};
+ const edge=add('inner',76),near=add('near',75.999),rim=add('outer',168);
+ const far=add('far',168.001),late=add('late',65),gone=add('gone',120);
+ const hidden=add('hidden',820);hidden.y=1160;
+ const ring=m.view(p,3120).bossWarning;
+ assert.equal(ring.kind,'moon');
+ assert.deepEqual([ring.x,ring.y],[x,y]);
+ assert.ok(!m.view(hidden,3120).bossWarning);
+ for(const q of [edge,rim,gone,p])assert.ok(m.view(q,3120).bossWarning.inside);
+ for(const q of [near,far,late])assert.equal(m.view(q,3120).bossWarning.inside,false);
+ m.hit(boss,far);tick(4519);
+ assert.deepEqual(m.view(p,4519).bossWarning,{...ring,left:1});
+ p.x=x;late.x+=20;gone.map='town';
+ tick(4520);tick(4520);tick(4600);
+ assert.deepEqual(hits,['one','one','inner','outer','late']);
+ assert.ok(!m.view(hidden,4600).bossImpact);
+ assert.equal(m.view(near,4600).bossImpact.age,80);
+});
+
+test('death cancels either landing and a new life starts with the single stomp sequence',()=>{
+ for(const at of [2799,3119,4519]){
+   const {m,p,boss,tick,hits}=patrol(300);
+   p.x+=120;
+   if(at>2800)tick(2800);
+   if(at>3120)tick(3120);
+   boss.hp=0;boss.reviveAt=65000;m.hit(boss,p);tick(at);tick(4520);
+   const s=m.view(p,4520);
+   assert.ok(!s.bossWarning&&!s.bossImpact);
+   assert.deepEqual(hits,['one','one']);
+   p.x=960;tick(65000);tick(65050);tick(66450);
+   assert.equal(m.view(p,66450).bossState[2],600);
+   p.x+=120;tick(67850);tick(68170);
+   assert.equal(m.view(p,68170).bossWarning.kind,'charge');
+ }
+});
+
+test('a lost target cannot start the follow-up ring, and a late tick leaves the full second warning',()=>{
+ for(const abandon of [true,false]){
+   const {m,p,players,tick}=patrol(299);
+   p.x+=125;tick(2800);
+   const watcher={...p,id:'watcher',x:1200};
+   players.set(watcher.id,watcher);
+   if(abandon)p.map='town';
+   tick(4000);
+   const s=m.view(watcher,4000);
+   if(abandon)assert.ok(!s.bossWarning);
+   else{
+     assert.equal(s.bossWarning.kind,'moon');
+     assert.equal(s.bossWarning.left,1400);
+   }
+ }
+});
+
+test('one hundred heroes see a shared moon ring and independent exposure at both edges',()=>{
+ const {m,p,players,tick,hits}=patrol(300);
+ p.x+=110;tick(2800);tick(3120);
+ const ring=m.view(p,3120).bossWarning;
+ const heroes=Array.from({length:100},(_,i)=>{
+   const q={...p,id:'hero'+i,x:ring.x+[65,76,168,184][i%4]};
+   players.set(q.id,q);
+   return q;
+ });
+ p.x=ring.x;
+ for(const [i,q] of heroes.entries()){
+   const inside=[1,2].includes(i%4);
+   assert.deepEqual(m.view(q,4400).bossWarning,{...ring,left:120,inside});
+ }
+ tick(4520);tick(4521);
+ assert.deepEqual(hits.slice(2),heroes.filter((_,i)=>[1,2].includes(i%4)).map(q=>q.id));
 });

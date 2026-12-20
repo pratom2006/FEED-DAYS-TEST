@@ -84,3 +84,67 @@ export function paintBossImpact(g,x,y,r,phase,mode='auto'){
  }
  g.restore();
 }
+
+// The second stomp has two escape routes. A single wide stroke covers the
+// dangerous band exactly and leaves both the center and the far side open.
+function moonBand(g,inner,outer,color){
+ circle(g,(inner+outer)/2);stroke(g,color,outer-inner);
+}
+function exits(g,inner,outer){
+ g.save();g.rotate(Math.PI/8);
+ for(let i=0;i<8;i++){
+  g.beginPath();
+  for(const dir of [-1,1]){
+   const edge=dir<0?inner:outer;
+   for(let j=0;j<2;j++){
+    const x=edge-dir*(6+j*6);
+    g.moveTo(x-5*dir,-6);g.lineTo(x,0);g.lineTo(x-5*dir,6);
+   }
+  }
+  stroke(g,ink,4.5);stroke(g,cream,2.4);
+  g.rotate(Math.PI/4);
+ }
+ g.restore();
+}
+export function paintMoonWarning(g,x,y,inner,outer,t,inside,mode='auto'){
+ if(!(inner>0&&inner<outer&&Number.isFinite(outer)&&t>=0&&t<=1))return;
+ g.save();g.translate(x,y);g.lineCap=g.lineJoin='round';
+ moonBand(g,inner,outer,inside?'#bd174598':'#bd214a73');
+ circle(g,inner);fill(g,'#58fadc23');
+ const mid=(inner+outer)/2;
+ // Four arcs fill clockwise without moving either damage boundary.
+ for(let i=0;i<4;i++){
+  const start=(i-1)*tau/4;
+  g.beginPath();g.ellipse(0,0,mid,mid,0,start,start+tau/4);
+  stroke(g,'#521c49aa',6);
+  if(t>0){
+   g.beginPath();g.ellipse(0,0,mid,mid,0,start,start+t*tau/4);
+   stroke(g,t>.8?cream:gold,3.6);
+  }
+ }
+ for(const r of [inner,outer]){
+  circle(g,r);stroke(g,ink,5.5);stroke(g,coral,3);
+ }
+ if(detailed(mode))moons(g,mid+6);
+ if(outer-inner>=44)exits(g,inner,outer);
+ g.restore();
+}
+export function paintMoonImpact(g,x,y,inner,outer,t,mode='auto'){
+ if(mode==='off'||!(inner>0&&inner<outer&&Number.isFinite(outer)&&t>=0&&t<1))return;
+ g.save();g.translate(x,y);g.globalAlpha*=1-t*t;
+ const mid=(inner+outer)/2,delta=(outer-inner)/2*(1-(1-t)**3);
+ moonBand(g,inner,outer,'#ff975da1');
+ for(const r of [mid-delta,mid+delta]){
+  circle(g,r);stroke(g,'#c43b59',7-3*t);stroke(g,cream,4-3*t);
+ }
+ if(detailed(mode)){
+  g.rotate(t*.2);
+  for(let i=0;i<16;i++){
+   g.rotate(tau/16);
+   const x=mid+(i%2?1:-1)*delta*.7,k=4+5*Math.sin(t*Math.PI);
+   g.beginPath();g.moveTo(x-k,0);g.lineTo(x,-4);g.lineTo(x+k,0);g.lineTo(x,4);
+   g.closePath();stroke(g,ink,2);fill(g,i%2?gold:cream);
+  }
+ }
+ g.restore();
+}

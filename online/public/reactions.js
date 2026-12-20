@@ -1,7 +1,7 @@
-import {bossMotion} from './boss-motion.js?v=4.38.0';
-import {paintCreature} from './creatures.js?v=4.38.0';
-import {guardMotion} from './hero-guard.js?v=4.38.0';
-import {herdMotion} from './herd-motion.js?v=4.38.0';
+import {bossMotion} from './boss-motion.js?v=4.39.0';
+import {paintCreature} from './creatures.js?v=4.39.0';
+import {guardMotion} from './hero-guard.js?v=4.39.0';
+import {herdMotion} from './herd-motion.js?v=4.39.0';
 
 // Recoil and outgoing strikes have independent lifetimes. Death poses are
 // short-lived drawings, never targets. Only the display uses eased positions.
@@ -128,6 +128,7 @@ export function creatureRenderer(make){
  function draw(g,id,kind,x,y,now,mode){
   const e=playing.get(id),age=e?now-e.start:-1;
   const p=motion.point(id),a=attacks.get(id);
+  const phase2=kind===3&&boss.phase2();
   const charge=kind===3?boss.charge(now):undefined;
   const stagger=kind===3?boss.stagger(now):undefined;
   const step=!charge&&p?.moving&&mode!=='off'?p.step:undefined;
@@ -138,7 +139,8 @@ export function creatureRenderer(make){
    // creatures and directions. Light mode reuses every other pose.
    const skip=mode==='light'?2:1;
    const index=step===undefined?0:1+(Math.round(step*6/Math.PI/skip)*skip)%12;
-   const key=kind*16+index;
+   // A separate set of tiles keeps crystal antlers out of the next life.
+   const key=(phase2?6:kind)*16+index;
    let tile=idle.get(key);
    if(!tile){
     tile=make();
@@ -146,7 +148,7 @@ export function creatureRenderer(make){
     tile.height=kind===3?120:88;
     const ctx=tile.getContext('2d');
     ctx.translate(tile.width/2,tile.height-30);
-    paintCreature(ctx,kind,-1,0,0,false,2,index?{step:(index-1)*Math.PI/6}:null);
+    paintCreature(ctx,kind,-1,0,0,false,2,{phase2,step:index?(index-1)*Math.PI/6:undefined});
     idle.set(key,tile);
    }
    g.drawImage(tile,x-tile.width/2,y-tile.height+30);
@@ -154,7 +156,8 @@ export function creatureRenderer(make){
   }
   const detail=mode==='off'?0:mode==='light'||mode==='auto'&&playing.size+attacks.size>6?1:2;
   g.save();g.translate(x,y);
-  paintCreature(g,kind,age,e?.dir,e?.power,!!e?.dead,detail,{step,attack,charge,stagger,stomp:attack?undefined:wave});
+  paintCreature(g,kind,age,e?.dir,e?.power,!!e?.dead,detail,{step,attack,charge,stagger,
+    phase2,moon:phase2&&boss.moon(),stomp:attack?undefined:wave});
   g.restore();
  }
  return {sync,frame,compose,draw,clear,pause,boss,point:motion.point,contactFor,strikeFor,guardFor:guards.pose,

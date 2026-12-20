@@ -6,6 +6,40 @@ function creatureEase(x){
  const t=creatureClamp(x);
  return t*t*(3-2*t);
 }
+// The crystal branches share the normal antler pivot. Keep the inner
+// tine low enough for the gold stagger stars between the antlers.
+function crystalAntler(g,side,charge){
+ g.save();g.scale(side,1);
+ g.beginPath();g.moveTo(10,-34);
+ g.lineTo(23,-48);g.lineTo(20,-56);g.lineTo(23,-61);
+ g.lineTo(28,-56);g.lineTo(29,-51);g.lineTo(34,-56);
+ g.lineTo(31,-70);g.lineTo(36,-75);g.lineTo(41,-70);
+ g.lineTo(40,-62);g.lineTo(48,-68);g.lineTo(55,-68);
+ g.lineTo(52,-61);g.lineTo(41,-55);g.lineTo(40,-51);
+ g.lineTo(15,-34);g.closePath();
+ // Outline and a translucent rim instead of a blur pass on every frame.
+ g.strokeStyle='#63edff4a';g.lineWidth=6+charge*2;g.stroke();
+ g.strokeStyle='#26224c';g.lineWidth=3.25;g.stroke();
+ g.fillStyle='#68efff';g.fill();
+ g.beginPath();g.moveTo(36,-73);g.lineTo(36,-68);
+ g.lineTo(38,-54);g.lineTo(21,-40);g.lineTo(40,-52);
+ g.lineTo(40,-55);g.lineTo(51,-62);g.lineTo(54,-67);
+ g.lineTo(39,-58);g.lineTo(40,-70);g.closePath();
+ g.moveTo(23,-60);g.lineTo(25,-49);g.lineTo(29,-51);g.lineTo(27,-56);g.closePath();
+ g.fillStyle='#379cf3';g.fill();
+ g.beginPath();g.moveTo(36,-73);g.lineTo(35,-69);
+ g.lineTo(37,-55);g.lineTo(32,-70);g.closePath();
+ g.moveTo(41,-60);g.lineTo(47,-66);g.lineTo(53,-67);g.closePath();
+ g.moveTo(22,-45);g.lineTo(35,-56);g.lineTo(33,-52);g.closePath();
+ g.fillStyle='#f6ffff';g.fill();
+ const r=4+3*charge;
+ g.beginPath();g.moveTo(37,-54-r*1.45);
+ g.quadraticCurveTo(37,-54,37+r,-54);g.quadraticCurveTo(37,-54,37,-54+r*1.45);
+ g.quadraticCurveTo(37,-54,37-r,-54);g.quadraticCurveTo(37,-54,37,-54-r*1.45);
+ g.strokeStyle='#2365b4';g.lineWidth=1.9;g.stroke();
+ g.fillStyle='#fff';g.fill();
+ g.restore();
+}
 // step is a gait phase in radians. Attack time is relative to contact, so
 // the windup, strike and recovery can share a clock with the damage label.
 export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,pose=null){
@@ -188,7 +222,7 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
   g.restore();
  }
  function moonKing(){
-  const lilac='#c6beff';
+  const lilac='#c6beff',crystal=!dead&&pose?.phase2===true;
   // Crouch, rise on the hind legs, then drive both forehooves down.
   // Zero belongs to the confirmed hit, never the end of a local timer.
   let raised=0,brace=0,land=0;
@@ -284,7 +318,8 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
     // Pivot each antler at its root, folding the far one as the head turns.
     g.save();g.translate(s*12,-36);g.rotate(.15*fore+s*(.21*lean+.12*depth));g.translate(-s*12,36);
    }
-   for(const b of [6.9,3.7]){
+   if(crystal)crystalAntler(g,s,pose.moon?raised:0);
+   else for(const b of [6.9,3.7]){
     const c=b>4?ink:gold;
     stroke(s*12,-36,s*38,-54,b,c);
     stroke(s*38,-54,s*36,-72,b,c);
@@ -292,22 +327,22 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
     stroke(s*38,-58,s*49,-66,b,c);
    }
    if(lean||kneel){
-    oval(s*36,-72,1.9,1.9,snow);
+    if(!crystal)oval(s*36,-72,1.9,1.9,snow);
     if(lean&&detail===2){
      const q=lean*(4+Math.sin(c.t*.018));
-     stroke(s*49-q,-66,s*49+q,-66,1.8,gold);
+     stroke(s*49-q,-66,s*49+q,-66,1.8,crystal?'#97ffff':gold);
      stroke(s*49,-66-q,s*49,-66+q,1.8,snow);
     }
     g.restore();
    }
    oval(28*s,-30,13,7,'#8374c0',2.1,-s*(.45-.42*bend));
    oval(29*s,-30,9,3.8,'#f2bdbc',0,-s*(.45-.42*bend));
-   if(!lean&&!kneel)oval(s*36,-72,1.9,1.9,snow);
+   if(!crystal&&!lean&&!kneel)oval(s*36,-72,1.9,1.9,snow);
 
    if(raised&&detail===2){
     const r=raised*(5+Math.sin(stomp*.019));
     const u=s*49;
-    stroke(u-r,-66,u+r,-66,2,gold);
+    stroke(u-r,-66,u+r,-66,2,crystal?'#97ffff':gold);
     stroke(u,-66-r*1.4,u,-66+r*1.4,2,snow);
    }
   }
@@ -328,7 +363,12 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
    oval(s*19,-19,3.5,1.7,'#e89fba');
    for(let i=0;i<2;i++)oval(s*(12+i*5),-39+i*3,1.7,1.7,snow);
   }
-  moon(0,-38,6.2,lilac);
+  if(crystal){
+   oval(0,-38,6.4,6.4,'#203c7e',1);
+   oval(0,-38,5.8,5.8,'#a2fcff');
+   oval(2.15,-40.2,4.2,4.2,'#3974b7');
+   contour('#fff',0,2,-43.9,2.3,-40.3,5,-40,2.3,-39.7,2,-36.1,1.7,-39.7,-1,-40,1.7,-40.3,2,-43.9);
+  }else moon(0,-38,6.2,lilac);
   g.restore();
   if(stomp!==null&&stomp>=0&&stomp<210){
    const q=stomp/210;

@@ -688,7 +688,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const base=guard?m.spec.damage*.75:m.spec.damage;
     const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
     const hit=incomingHit(p,now,damage);
-    const label=(guard?'เกราะทีม · ':'')+m.spec.name+(kind==='charge'?' พุ่งชน':wave?' กระทืบพื้น':' โจมตี');
+    const label=(guard?'เกราะทีม · ':'')+m.spec.name+(kind==='charge'?' พุ่งชน':kind==='moon'?' วงแหวนจันทรา':wave?' กระทืบพื้น':' โจมตี');
     function apply(){
       const before=checkpoint(p,m);
       receiveHit(p,now,hit,stats.maxHP,label);
@@ -756,7 +756,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.38.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.39.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
