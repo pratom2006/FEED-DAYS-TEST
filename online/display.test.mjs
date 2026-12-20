@@ -1,7 +1,7 @@
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
-import {derived} from './public/stats.js';
+import {derived,supportRange} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {receiver} from './public/wire.js';
 import {walkRelay} from './public/walk.js';
@@ -46,7 +46,7 @@ function screen(saved,root='public',solo){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...fresh(),gold:40}});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){

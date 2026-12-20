@@ -683,11 +683,26 @@ body:has(#game:not([hidden])){overflow:hidden}
 /* The alert stays above a scrolling team list. HP, MP and shields keep their own colors. */
 #socialHud #partyHud:has(.partyAlarm){border-color:#ff977d;min-height:78px;display:block}
 #partyHud .partyAlarm~.partyLine{margin-top:4px}
-#partyHud .partyAlarm{position:sticky;top:-6px;z-index:1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 6px;align-items:center;margin:0 -4px;padding:4px 7px;border:1px solid #ff9e78;border-radius:10px;background:linear-gradient(115deg,#8d243f,#591c34);color:#fff5ef;text-align:left;font-size:12px;line-height:1.45;box-shadow:0 2px 5px #260c2280}
-.partyAlarm strong{color:#ffe3a3;white-space:nowrap}
-.partyAlarm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#partyHud .partyAlarm:has(b+b){grid-template-columns:repeat(2,minmax(0,1fr))}
-.partyAlarm:has(b+b) strong{grid-column:1/-1}
+#partyHud .partyAlarm{position:sticky;top:-6px;z-index:1;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0 -4px;padding:4px 6px;border:1px solid #ff9e78;border-radius:10px;background:linear-gradient(115deg,#8d243f,#591c34);color:#fff5ef;text-align:left;font-size:12px;line-height:1.4;box-shadow:0 2px 5px #260c2280}
+.partyAlarmHeading,.partyAtRisk{display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap}
+.partyAlarmHeading{font-size:11px;font-weight:600;color:#ffdfda;font-variant-numeric:tabular-nums}
+.partyAlarmHeading strong{color:#ffe3a3}
+.partyAtRisk b{overflow:hidden;text-overflow:ellipsis}
+.supportReach{display:inline-block;flex:none;color:#e1e8ed;background:#423e50;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:700;line-height:1.45;font-style:normal;white-space:nowrap}
+.supportReach[data-reach=near]{color:#b6ffe2;background:#114839}
+.supportReach[data-reach=far]{color:#ffecb5;background:#643d12}
+@media(min-height:401px){
+ #socialHud #partyHud:has(.partyAtRisk:nth-child(4)){min-height:120px}
+}
+@media(max-height:400px) and (orientation:landscape){
+ #socialHud #partyHud:has(.partyAlarm){min-height:min(78px,calc(100dvh - 270px))}
+ /* Keep all names pinned in two columns above the stick on short screens. */
+ #partyHud .partyAlarm:has(.partyAtRisk:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr));padding:2px 4px;gap:1px 5px}
+ #partyHud .partyAlarmHeading{grid-column:1/-1}
+ #partyHud .partyAlarm:has(.partyAtRisk:nth-child(4)) .partyAtRisk{font-size:11px;gap:2px}
+ #partyHud .partyAlarm:has(.partyAtRisk:nth-child(4)) .supportReach{font-size:0;padding:0 3px}
+ #partyHud .partyAlarm:has(.partyAtRisk:nth-child(4)) .supportReach:before{content:attr(data-short);font-size:11px}
+}
 .partyLine[data-danger]{background:linear-gradient(90deg,#91213b9c,#61283d66);box-shadow:inset 3px 0 #ff976f;border-radius:5px;padding-inline:6px;color:#fff0de}
 .partyLine .partyDanger{grid-column:1/-1;justify-self:start;color:#ffe3a3;background:#802039;border:1px solid #ff9e78;border-radius:8px;padding:1px 6px;font-weight:700}
 #partyHud .partyDanger{display:none}

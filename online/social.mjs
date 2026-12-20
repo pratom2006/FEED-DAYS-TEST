@@ -1,4 +1,4 @@
-import {derived} from './public/stats.js';
+import {derived,supportRange} from './public/stats.js';
 import {activeAilments} from './ailments.mjs';
 import {randomUUID} from 'node:crypto';
 
@@ -248,7 +248,7 @@ export function community(notice,store){
       if(q===p||!activeNow(q,now)||p.map!==q.map)return -1;
       const x=q.x-p.x,y=q.y-p.y,d=Math.hypot(x,y);
       if(d<=75)return 0;
-      return (d<=250?1:9)+(Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8;
+      return (d<=supportRange?1:9)+(Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8;
     });
   }
   return {join,leave,check,action,view,recipients,vitals,canRally,compass,partyOf,teammate,huntRange,supportTeam};

@@ -1,6 +1,6 @@
 import {advance,practiceBar,teamCard,teamKeys} from './skills.mjs';
 import {activeAilments,ailmentLabels,inflict} from './ailments.mjs';
-import {derived} from './public/stats.js';
+import {derived,supportRange} from './public/stats.js';
 
 // Party spells never consult or change the current monster target. Resolve all
 // targets, amounts and timers from the same server tick, then commit once.
@@ -98,8 +98,8 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
     if(cmd.type==='drill'){
       if(p.map!=='field'||!p.practice||g.ids.length<2)
         return reject('เปิดชุดทดลองกับเพื่อนที่ลานฝึกก่อน');
-      const nearby=social.supportTeam(p,now,250);
-      if(nearby.length<2||!nearby.includes(p))return reject('เข้าใกล้เพื่อนในทีมอีกนิด · ระยะ 250');
+      const nearby=social.supportTeam(p,now,supportRange);
+      if(nearby.length<2||!nearby.includes(p))return reject('เข้าใกล้เพื่อนในทีมอีกนิด · ระยะ '+supportRange);
       // A drill is voluntary. Never use a client-supplied target, power or duration.
       if(!inflict(p,cmd.status,now))return reject('สถานะนี้ยังทำงานอยู่หรือใช้ฝึกไม่ได้');
       notice(p,now,'ทดลองรับสถานะ · '+ailmentLabels[cmd.status]);

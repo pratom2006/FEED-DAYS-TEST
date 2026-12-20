@@ -1,4 +1,5 @@
 import {combat} from './gear.mjs';
+import {supportRange} from './public/stats.js';
 
 // Training values. Each entry owns its own weapon, reach, mana and cooldown rules.
 const catalog={
@@ -11,15 +12,15 @@ const catalog={
   quake:['ทุบพื้น','กายภาพ',9,4200,80,27],
   dew:['หยดน้ำค้าง','รักษา',4,2900,0,10],
   ray:['ลำแสง','เวท',10,5100,205,25],
-  mend:['แสงเยียวยา','สนับสนุน',6,4000,250,26],
-  bloom:['สวนฟื้นใจ','สนับสนุน',10,8000,250,18],
-  rally:['ใจนักสู้','สนับสนุน',8,20000,250,5],
-  ward:['ม่านพิทักษ์','สนับสนุน',8,20000,250,4],
-  flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10],
-  renew:['สายลมเยียวยา','สนับสนุน',12,20000,250,5],
-  spring:['ธารพลังเวท','สนับสนุน',12,20000,250,2],
-  shield:['โล่แสงดาว','สนับสนุน',10,20000,250,18],
-  cleanse:['ชำระล้าง','สนับสนุน',8,12000,250,0]
+  mend:['แสงเยียวยา','สนับสนุน',6,4000,supportRange,26],
+  bloom:['สวนฟื้นใจ','สนับสนุน',10,8000,supportRange,18],
+  rally:['ใจนักสู้','สนับสนุน',8,20000,supportRange,5],
+  ward:['ม่านพิทักษ์','สนับสนุน',8,20000,supportRange,4],
+  flow:['ส่งพลังเวท','สนับสนุน',10,8000,supportRange,10],
+  renew:['สายลมเยียวยา','สนับสนุน',12,20000,supportRange,5],
+  spring:['ธารพลังเวท','สนับสนุน',12,20000,supportRange,2],
+  shield:['โล่แสงดาว','สนับสนุน',10,20000,supportRange,18],
+  cleanse:['ชำระล้าง','สนับสนุน',8,12000,supportRange,0]
 };
 // Only ordinary scrolls belong in catalog. The unique spell can enter a book
 // solely through the server's award or inheritance transaction.

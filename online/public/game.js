@@ -1,13 +1,13 @@
-import {derived} from './stats.js';
+import {derived,supportRange} from './stats.js?v=4.42.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.41.0';
-import {walkRelay} from './walk.js?v=4.41.0';
-import {installPing} from './ping.js?v=4.41.0';
-import {motionView} from './motion.js?v=4.41.0';
-import {heroRenderer} from './hero.js?v=4.41.0';
-import {creatureRenderer} from './reactions.js?v=4.41.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.41.0';
+import {receiver} from './wire.js?v=4.42.0';
+import {walkRelay} from './walk.js?v=4.42.0';
+import {installPing} from './ping.js?v=4.42.0';
+import {motionView} from './motion.js?v=4.42.0';
+import {heroRenderer} from './hero.js?v=4.42.0';
+import {creatureRenderer} from './reactions.js?v=4.42.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.42.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -109,12 +109,14 @@ function updatePicker(s,party){
     party.members.map(m=>m.id).join('/')!==roster)return stopPicking();
  const list=$('supportList'),mana=cmd.key==='flow';
  let count=0,best=null,lowest=1;
- party.members.forEach((member,i)=>{
+ party.members.forEach(member=>{
    if(member.id===s.self)return;
-   const v=s.partyVitals?.find(q=>q.id===member.id);
-   const code=s.compass?.[i],near=code>=0&&code<=8;
+   const slot=s.partyVitals?.findIndex(q=>q.id===member.id);
+   const v=s.partyVitals?.[slot],code=s.compass?.[slot];
+   const reach=teamReach(code);
    const value=mana?v?.mp:v?.hp,max=mana?v?.maxMP:v?.maxHP;
-   const reason=!v||v.map!==map?'ต่างแผนที่':!near?'อยู่นอกระยะ':v.hp<=0?'หมดสติ':
+   const reason=!v||v.map!==map?'ต่างแผนที่':v.hp<=0?'หมดสติ':
+      reach==='unknown'?'ไม่ทราบระยะ':reach==='far'?partyArrow(code)+' อยู่นอกระยะ':
       !(value<max)?(mana?'MP เต็ม':'HP เต็ม'):'';
    let b=list.children[count++];
    if(!b){
@@ -1973,9 +1975,27 @@ function socialTab(page){
 // Direction is relative to the viewer. It is not a promise of shared EXP,
 // which depends on the final distance to the defeated monster.
 const partyArrows=['→','↘','↓','↙','←','↖','↑','↗'];
+// The server uses unrounded coordinates. Never infer reach from the camera
+// or interpolated positions. Being nearby does not imply a spell is ready.
+function teamReach(code){
+ if(!Number.isInteger(code)||code<0||code>16)return 'unknown';
+ return code<=8?'near':'far';
+}
+function partyArrow(code){return partyArrows[(code-1)%8]}
 function bearingLabel(code){
  if(code===0)return 'อยู่ใกล้กัน';
- return code>0&&code<=16?partyArrows[(code-1)%8]+' '+(code<=8?'ใกล้':'ไกล'):'';
+ const reach=teamReach(code);
+ return reach==='unknown'?'':partyArrow(code)+' '+(reach==='near'?'ใกล้':'ไกล');
+}
+function reachBadge(code){
+ const reach=teamReach(code);
+ const badge=document.createElement('em');
+ badge.className='supportReach';
+ badge.setAttribute('data-reach',reach);
+ badge.textContent=reach==='near'?'ในระยะ':reach==='far'?partyArrow(code)+' ไกลเกิน':'ไม่ทราบระยะ';
+ badge.setAttribute('data-short',reach==='near'?'ถึง':reach==='far'?partyArrow(code)+' ไกล':'?');
+ badge.setAttribute('aria-label',badge.textContent);
+ return badge;
 }
 function rallyGoal(s,party){
  if(!party||party.leader===s.self)return null;
@@ -2030,18 +2050,18 @@ function drawParty(s,d,now=renderTime()){
  hud.hidden=true;
  if(!d.party)return;
  let alarm;
- for(const [index,p] of d.party.members.entries()){
+ for(const p of d.party.members){
    const slot=s.partyVitals?.findIndex(x=>x.id===p.id);
    const v=s.partyVitals?.[slot];
    if(!v)continue;
    const row=document.createElement('span');
    row.className='partyLine';
    const name=document.createElement('b'),hp=document.createElement('span'),detail=document.createElement('small');
-   const code=s.compass?.[index],direction=bearingLabel(code);
+   const code=s.compass?.[slot],direction=bearingLabel(code);
    name.textContent=(d.party.leader===p.id?'★ ':'')+p.name;
    if(direction){
      const pointer=document.createElement('i');
-     pointer.textContent=code===0?'●':partyArrows[(code-1)%8];
+     pointer.textContent=code===0?'●':partyArrow(code);
      pointer.className='partyPointer'+(code>8?' far':'');
      pointer.setAttribute('aria-label',direction);
      name.prepend(pointer);
@@ -2059,20 +2079,30 @@ function drawParty(s,d,now=renderTime()){
    row.append(name,hp);
    if((risk&(1<<slot))&&p.id!==s.self&&v.map==='meadow'&&v.hp>0){
      row.setAttribute('data-danger','on');
-     const badge=document.createElement('span');
-     badge.className='partyDanger';badge.textContent='⚠ '+danger;
+     const badge=document.createElement('span'),range=reachBadge(code);
+     const attackLabel='⚠ '+danger,caption='ฮีล/โล่ '+supportRange;
+     badge.className='partyDanger';
+     badge.textContent=attackLabel+' · '+caption+' ';
+     badge.append(range);
      row.append(badge);
      // Keep endangered names visible even when the party list is scrolled.
      if(!alarm){
        alarm=document.createElement('span');
        alarm.className='partyAlarm';
-       const title=document.createElement('strong');
-       title.textContent=badge.textContent;
-       alarm.append(title);
+       const heading=document.createElement('span');
+       heading.className='partyAlarmHeading';
+       const title=document.createElement('strong'),limit=document.createElement('span');
+       title.textContent=attackLabel;
+       limit.textContent=caption;
+       heading.append(title,limit);
+       alarm.append(heading);
        hud.prepend(alarm);
      }
-     const who=document.createElement('b');
-     who.textContent=p.name;alarm.append(who);
+     const line=document.createElement('span'),who=document.createElement('b');
+     line.className='partyAtRisk';
+     who.textContent=p.name;
+     line.append(who,range.cloneNode(true));
+     alarm.append(line);
    }
    // Small screens hide the extra details, so keep remaining protection visible separately.
    const status=ailmentLine(v.ailments);
@@ -3190,14 +3220,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.41.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.42.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.41.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.41.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.41.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.42.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.42.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.42.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

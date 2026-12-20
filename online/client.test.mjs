@@ -1,7 +1,7 @@
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
-import {derived} from './public/stats.js';
+import {derived,supportRange} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
 import {receiver} from './public/wire.js';
@@ -35,7 +35,7 @@ function client(base,inspect,solo){
     requestAnimationFrame(){return 1},cancelAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.buddyRenderer=buddyRenderer;context.buddyKinds=buddyKinds;
-  context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
+  context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
   context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
@@ -2022,6 +2022,20 @@ test('support hints track eligible HP percentages without moving rows, casting o
  // Archer has more HP than Lead but a lower percentage. Guest is out of range.
  recommended('Archer');
  assert.equal(rows[2].disabled,true);
+ assert.equal(rows[2].children[1].textContent,'→ อยู่นอกระยะ');
+ // A compass-only update can enable the same target without auto-casting.
+ const guest=rows[2];
+ ctx.state.compass[3]=1;
+ run('renderSupport(snapshot,socialData)');
+ assert.equal(rows[2],guest);
+ assert.equal(guest.disabled,false);
+ recommended('Guest');
+ ctx.state.compass[3]=null;
+ run('renderSupport(snapshot,socialData)');
+ assert.equal(guest.children[1].textContent,'ไม่ทราบระยะ');
+ assert.equal(guest.disabled,true);
+ recommended('Archer');
+ ctx.state.compass[3]=9;
  const firstRow=rows[0];
  vitals[2].hp=160;
  run('renderSupport(snapshot,socialData)');
@@ -2061,8 +2075,9 @@ function dangerHud(){
  }
  const hud=ui.partyHud,panel=ui.partyMembers;
  const alarm=()=>hud.children.find(v=>v.className==='partyAlarm');
- const labels=()=>alarm()?.children.map(e=>e.textContent);
- return {run,sync,hud,panel,alarm,labels,s,warning,vitals};
+ const labels=()=>alarm()?.children.map(e=>e.children[0].textContent);
+ const ranges=()=>alarm()?.children.slice(1).map(e=>e.children[1].textContent);
+ return {run,sync,hud,panel,alarm,labels,ranges,s,warning,vitals};
 }
 
 test('the pinned party alarm lists only exposed friends, preserving HP, shield and negative timers',()=>{
@@ -2076,7 +2091,7 @@ test('the pinned party alarm lists only exposed friends, preserving HP, shield a
  assert.match(friend.children.find(e=>e.className==='partyShield').textContent,/18/);
  assert.match(friend.children.find(e=>e.className==='partyAilments').textContent,/สโลว์/);
  assert.equal(panel.children[0]['data-danger'],undefined);
- assert.equal(panel.children[1].children.find(e=>e.className==='partyDanger').textContent,labels()[0]);
+ assert.equal(panel.children[1].children.find(e=>e.className==='partyDanger').textContent.trim(),labels()[0]+' · ฮีล/โล่ 250');
  s.bossWarning={...warning,left:1100,inside:true};sync(300);
  assert.equal(alert,alarm());
  assert.equal(friend,hud.children[1]);
@@ -2139,4 +2154,49 @@ test('a real charge stream clears a friend’s red strip while their gold lock r
  assert.equal(s.bossWarning.inside,true);
  assert.equal(labels(),undefined);
  assert.equal(panel.children[0]['data-danger'],undefined);
+});
+
+test('each exposed ally gets their own range and far arrow in both party views',()=>{
+ const {s,sync,alarm,panel,ranges,labels,vitals,run}=dangerHud();
+ s.partyDanger=30;
+ s.compass=[-1,0,8,9,16];
+ sync();
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ปุย','ดาว','เมฆ','ฝน']);
+ assert.equal(alarm().children[0].children[1].textContent,'ฮีล/โล่ 250');
+ assert.deepEqual(ranges(),['ในระยะ','ในระยะ','→ ไกลเกิน','↗ ไกลเกิน']);
+ const rows=()=>panel.children.slice(1).map(row=>row.children.find(n=>n.className==='partyDanger').children[0]);
+ assert.deepEqual(rows().map(v=>v['data-reach']),['near','near','far','far']);
+ assert.deepEqual(rows().map(v=>v.textContent),ranges());
+ // The slot index belongs to vitals, not to the independently cached social labels.
+ [vitals[1],vitals[4]]=[vitals[4],vitals[1]];
+ s.partyDanger=2;sync(50);
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ฝน']);
+ assert.deepEqual(ranges(),['ในระยะ']);
+ // Only compass changes. No spell is equipped or activated by a distance cue.
+ s.compass[1]=13;sync(100);
+ assert.deepEqual(ranges(),['← ไกลเกิน']);
+ assert.equal(run('pendingSkill'),null);
+ s.partyDanger=null;sync(150);
+ assert.equal(alarm(),undefined);
+ assert.ok(panel.children.every(row=>!row.children.some(n=>n.className==='partyDanger')));
+});
+
+test('unknown bearings cannot imply reach, and cooldown or MP updates cannot change distance',()=>{
+ const {s,sync,alarm,ranges}=dangerHud();
+ for(const invalid of [undefined,null,-1,17,'1',false,1.2]){
+   s.compass=[-1,invalid];sync();
+   assert.deepEqual(ranges(),['ไม่ทราบระยะ']);
+ }
+ for(const [i,arrow] of [...'→↘↓↙←↖↑↗'].entries()){
+   s.compass[1]=i+9;sync();
+   assert.deepEqual(ranges(),[arrow+' ไกลเกิน']);
+   s.compass[1]=i+1;sync();
+   assert.deepEqual(ranges(),['ในระยะ']);
+ }
+ const original=alarm();
+ s.skills={known:[{key:'shield',mp:10,wait:19000}]};
+ s.progress={mp:0,ailments:{silence:2}};
+ sync(150);
+ assert.equal(alarm(),original);
+ assert.deepEqual(ranges(),['ในระยะ']);
 });
