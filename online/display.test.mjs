@@ -3,6 +3,7 @@ import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {receiver} from './public/wire.js';
+import {motionView} from './public/motion.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
 import {createWorld} from './server.mjs';
@@ -52,9 +53,11 @@ function screen(saved,root='public',solo){
    }});
  ctx.normalizePetName=normalizePetName;
  ctx.comparisonFor=comparisonFor;
+ ctx.motionView=motionView;
+ ctx.performance={now:()=>clock};
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -406,6 +409,50 @@ function controls(){
  return h;
 }
 const touch=(pointerId,clientX=84,clientY=50,type='pointerdown')=>({pointerId,clientX,clientY,type,button:0});
+test('manual input wakes the online canvas before polling without moving the wire position',async()=>{
+ const h=controls(),{stick}=h.nodes;
+ await h.start();h.step(3);
+ const x=h.run('snapshot.players[0].x'),seen=[];
+ const render=h.run('player');
+ h.run('globalThis').record=p=>seen.push(p.x);
+ h.run('globalThis').paint=render;
+ h.run('player=(p,now)=>{record(p);paint(p,now)}');
+ stick.onpointerdown(touch(1));h.step(4);
+ assert.ok(seen.at(-1)>x);
+ assert.equal(h.run('snapshot.players[0].x'),x);
+ assert.equal(h.stats.requests,1);
+ h.run('refreshScene(snapshot,{base:0})');h.step(4);
+ assert.ok(seen.at(-1)>x);
+ await h.poll();
+ assert.equal(h.run('sent.at(-1).x'),1);
+ assert.equal(h.run('sent.at(-1).destination'),undefined);
+ stick.onpointerup(touch(1));await h.poll();h.step(20);
+ assert.equal(seen.at(-1),x);
+ assert.equal(h.queue.size,0);
+ h.listeners.keydown({key:'a',preventDefault(){}});
+ h.step(4);
+ assert.ok(seen.at(-1)<x);
+ h.hide(true);
+ assert.equal(h.run('poses.active()'),false);
+ assert.equal(h.queue.size,0);
+ h.hide(false);await new Promise(resolve=>setImmediate(resolve));h.step(4);
+ assert.equal(seen.at(-1),x);
+ assert.ok(h.run('!sent.at(-1).x&&!sent.at(-1).y'));
+});
+
+test('camera follows the drawn hero and a reconnect forgets temporary coordinates',async()=>{
+ const h=controls();
+ await h.start();h.nodes.meadow.onclick();await h.poll();
+ h.run('snapshot.players[0].x=800;refreshScene(snapshot,{base:0})');h.step(5);
+ assert.equal(h.run('camX'),320);
+ h.nodes.stick.onpointerdown(touch(1));h.step(4);
+ assert.ok(h.run('camX>320&&camX===Math.round(poses.actor(snapshot.players[0]).x-480)'));
+ assert.equal(h.run('snapshot.players[0].x'),800);
+ h.run('disconnected()');
+ assert.equal(h.run('poses.active()'),false);
+ assert.equal(h.queue.size,0);
+});
+
 test('two fingers hold walk and attack, releasing each independently with no synthetic repeat',async()=>{
  const h=controls();await h.start();
  const {stick,attack}=h.nodes;

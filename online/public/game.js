@@ -1,13 +1,16 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.19.0';
+import {receiver} from './wire.js?v=4.20.0';
+import {motionView} from './motion.js?v=4.20.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
 const stream=receiver();
 const solo=window.feedDaysSolo;
+const poses=motionView();
+const renderTime=()=>typeof performance==='undefined'?0:performance.now();
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),attack=false,loopTimer=null,epoch=0;let pointer=null;
 let pendingSkill=null,chosen=null,skillSignature='';
 function sendSkill(command){
@@ -2224,12 +2227,13 @@ function frame(now){
  // Keep fractional deadlines for 45 FPS on a 60 Hz display. Skip missed frames.
  due=due===null||now-due>=step?now+step:due+step;
  draw(now);
- if(animated||heroes.active(now)||creatures.active()||floating.length)invalidate();
+ if(animated||poses.active()||heroes.active(now)||creatures.active()||floating.length)invalidate();
 }
 function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
+ poses.reset();
  creatures.pause();
  floating=[];
  if(frameId!==null)cancelAnimationFrame(frameId);
@@ -2237,7 +2241,17 @@ function suspend(){
  releaseField();
 }
 let mapPetName='';
-function refreshScene(s,packet){
+function refreshScene(s,packet,roundTrip=0){
+ const now=renderTime();
+ if(!solo){
+   const drawing=poses.active();
+   poses.sync(s,now,!packet.base,roundTrip);
+   // A full frame clears old offsets. Use only controls still held locally.
+   // Disconnect, map changes and backgrounding already clear those controls.
+   const {x,y}=movementAxes();
+   if(!travel&&!away&&!failures)poses.input(x,y,now);
+   if(drawing||poses.active())invalidate();
+ }
  creatures.sync(s,document.hidden);
  // The owner's private roster may change while all actors are stationary.
  // Resolve the label only on team changes, never on every frame or for peers.
@@ -2253,7 +2267,7 @@ function refreshScene(s,packet){
    actors.push({id,kind,x,y,hp,alert,spec:s.world.species[kind]});
  if(s.monster?.hp>0)actors.push(s.monster);
  actors.sort((a,b)=>a.y-b.y);
- heroes.sync(s.players,typeof performance==='undefined'?0:performance.now(),s.self);
+ heroes.sync(s.players,now,s.self);
  animated=s.players.some(p=>p.moving);
  if(field&&field.zone!==s.world.map)releaseField();
  invalidate();
@@ -2333,13 +2347,24 @@ window.addEventListener('online',()=>{
    clearTimeout(loopTimer);poll(epoch);
  }
 });
+function movementAxes(){
+ const x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+ const y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
+ return {x,y};
+}
+// Wake a sleeping canvas immediately. The network loop remains single-flight.
+function steer(){
+ if(solo||!snapshot||failures||away||document.hidden||travel)return;
+ const {x,y}=movementAxes();
+ poses.input(x,y,renderTime());
+ if(poses.active())invalidate();
+}
 async function poll(run,refresh=false){
  const t=token;
  if(!t||run!==epoch||away||document.hidden||polling===run)return;
  polling=run;
  try{
-   const x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
-   const y=stick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
+   const {x,y}=movementAxes();
    if(x||y)cancelWalk();
    const pet=pending;
    // An explicit null recalls a pet. Empty optional actions can be omitted.
@@ -2370,6 +2395,7 @@ async function poll(run,refresh=false){
    const query=failures||refresh?'?frame=0&bag=-1&market=-1&social=-1'+exchangeQuery():
      '?frame='+stream.ack+'&bag='+revision+'&market='+(market?.revision??-1)+
      exchangeQuery()+'&social='+(socialData?.rev??-1);
+   const sentAt=renderTime();
    const packet=await sync(query+'&dropDelta=1&motionDelta=1',command);
    if(run!==epoch)return;
    const s=stream.read(packet);
@@ -2382,7 +2408,7 @@ async function poll(run,refresh=false){
    if(snapshot&&snapshot.world.map!==s.world.map){reset();aim=undefined}
    if(go&&command.destination===go&&s.walking!==go.id)cancelWalk();
    snapshot=s;
-   refreshScene(s,packet);
+   refreshScene(s,packet,renderTime()-sentAt);
    receiveEffects(s);
    const changed=packet.set??s;
    if(changed.skills||changed.progress||changed.world)renderSkills(s);
@@ -2478,6 +2504,8 @@ function reset(){
  joystick.setAttribute('data-down','false');
  strike.setAttribute('data-down','false');
  cancelWalk();
+ poses.input(0,0,renderTime());
+ if(poses.active())invalidate();
 }
 function move(e){
  const r=joystick.getBoundingClientRect(),radius=r.width*.31;
@@ -2485,6 +2513,7 @@ function move(e){
  const length=Math.hypot(x,y),n=Math.max(1,length);
  stick=length<.12?{x:0,y:0}:{x:x/n,y:y/n};
  joystick.firstElementChild.style.transform='translate('+stick.x*radius+'px,'+stick.y*radius+'px)';
+ steer();
 }
 function capture(el,e){
  e.preventDefault?.();
@@ -2500,6 +2529,7 @@ joystick.onpointerup=joystick.onpointercancel=joystick.onlostpointercapture=e=>{
  if(e.pointerId!==pointer)return;
  pointer=null;stick={x:0,y:0};joystick.firstElementChild.style.transform='';
  joystick.setAttribute('data-down','false');
+ steer();
 };
 strike.onpointerdown=e=>{
  if(strike.disabled||held!==null||!token||failures||e.button>0)return;
@@ -2534,10 +2564,10 @@ window.addEventListener('keydown',e=>{
  if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){
    e.preventDefault();keys.add(k);
    if(k==='e'){if(!e.repeat)toggleGear()}
-   else if(k!==' ')cancelWalk();
+   else if(k!==' '){cancelWalk();steer()}
  }
 });
-window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('keyup',e=>{if(keys.delete(e.key.toLowerCase()))steer()});
 window.addEventListener('blur',reset);
 window.addEventListener('orientationchange',reset);
 $('menuJump').onclick=()=>{reset();$('menus').scrollIntoView?.({block:'start'})};
@@ -2581,8 +2611,11 @@ function player(p,now){let {x,y,dx,dy}=p;if(snapshot.world.map==='town')y+=15;if
  text((leader?'★ ':'')+'Lv.'+p.level+' '+p.name,x,y-45,
    leader?'#ffdf91':p.id===snapshot.self?'#c5ffff':teammate?'#9affc4':'#fff');
 }
-function draw(now){if(!snapshot)return;const me=snapshot.players.find(p=>p.id===snapshot.self);
-if(!me)return;
+function draw(now){if(!snapshot)return;
+const owner=snapshot.players.find(p=>p.id===snapshot.self);
+if(!owner)return;
+poses.frame(now);
+const me=poses.actor(owner);
 g.save();
 camX=Math.round(Math.max(0,Math.min(snapshot.world.width-c.width,me.x-c.width/2)));
 camY=Math.round(Math.max(0,Math.min(snapshot.world.height-c.height,me.y-c.height/2)));
@@ -2619,7 +2652,10 @@ if(go&&go.map===snapshot.world.map){
  ellipse(x,foot,7,3,'#216358');
 }
 creatures.frame(now);
-for(const actor of creatures.compose(actors)){
+// Depth, labels, mounts and the camera use the same visual coordinates.
+// Keep the authoritative actor array and monster references untouched.
+const visible=poses.active()?actors.map(a=>a.spec||a===snapshot.monster?a:poses.actor(a)).sort((a,b)=>a.y-b.y):actors;
+for(const actor of creatures.compose(visible)){
  if(actor.fall){
    const {id,kind,x,y}=actor.fall;
    creatures.draw(g,id,kind,x,y,now,effectsMode);
@@ -2891,14 +2927,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.19.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.20.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.19.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.19.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.19.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.20.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.20.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.20.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

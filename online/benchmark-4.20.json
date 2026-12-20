@@ -1,0 +1,309 @@
+{
+  "pressMs": 17,
+  "releaseMs": 2517,
+  "endMs": 4800,
+  "pollDelayMs": 80,
+  "retryDelayMs": 250,
+  "tickMs": 50,
+  "inputTimeoutMs": 450,
+  "runs": [
+    {
+      "name": "normal",
+      "rttMs": [
+        40
+      ],
+      "hz": 30,
+      "stopMs": 2517,
+      "resyncMs": null,
+      "timeoutTicks": 0,
+      "old": {
+        "firstMotionMs": 250,
+        "selfMaxStep": 20.25,
+        "selfBacktrack": 0,
+        "peerFrames": 68,
+        "peerStillPct": 72.06,
+        "peerMaxStep": 20.25,
+        "maxSelfOffset": 0,
+        "maxLead": 0,
+        "maxPeerOffset": 0,
+        "settledMs": 150,
+        "finalError": 0
+      },
+      "current": {
+        "firstMotionMs": 16,
+        "selfMaxStep": 4.9,
+        "selfBacktrack": 0,
+        "peerFrames": 68,
+        "peerStillPct": 0,
+        "peerMaxStep": 5.74,
+        "maxSelfOffset": 18.23,
+        "maxLead": 18.23,
+        "maxPeerOffset": 16.88,
+        "settledMs": 250,
+        "finalError": 0
+      }
+    },
+    {
+      "name": "jitter",
+      "rttMs": [
+        100,
+        200,
+        120,
+        180,
+        150
+      ],
+      "hz": 30,
+      "stopMs": 2517,
+      "resyncMs": null,
+      "timeoutTicks": 0,
+      "old": {
+        "firstMotionMs": 450,
+        "selfMaxStep": 33.75,
+        "selfBacktrack": 0,
+        "peerFrames": 62,
+        "peerStillPct": 83.87,
+        "peerMaxStep": 33.75,
+        "maxSelfOffset": 0,
+        "maxLead": 0,
+        "maxPeerOffset": 0,
+        "settledMs": 250,
+        "finalError": 0
+      },
+      "current": {
+        "firstMotionMs": 16,
+        "selfMaxStep": 9.56,
+        "selfBacktrack": 0,
+        "peerFrames": 62,
+        "peerStillPct": 14.52,
+        "peerMaxStep": 6.75,
+        "maxSelfOffset": 31.78,
+        "maxLead": 20.25,
+        "maxPeerOffset": 33.75,
+        "settledMs": 416,
+        "finalError": 0
+      }
+    },
+    {
+      "name": "slow",
+      "rttMs": [
+        600
+      ],
+      "hz": 30,
+      "stopMs": 2517,
+      "resyncMs": null,
+      "timeoutTicks": 14,
+      "old": {
+        "firstMotionMs": 1350,
+        "selfMaxStep": 60.75,
+        "selfBacktrack": 0,
+        "peerFrames": 35,
+        "peerStillPct": 94.29,
+        "peerMaxStep": 60.75,
+        "maxSelfOffset": 0,
+        "maxLead": 0,
+        "maxPeerOffset": 0,
+        "settledMs": 883,
+        "finalError": 0
+      },
+      "current": {
+        "firstMotionMs": 16,
+        "selfMaxStep": 17.21,
+        "selfBacktrack": 0,
+        "peerFrames": 35,
+        "peerStillPct": 65.71,
+        "peerMaxStep": 12.15,
+        "maxSelfOffset": 60.75,
+        "maxLead": 6.75,
+        "maxPeerOffset": 60.75,
+        "settledMs": 1083,
+        "finalError": 0
+      }
+    },
+    {
+      "name": "lost",
+      "rttMs": [
+        150
+      ],
+      "lostReply": 5,
+      "hz": 30,
+      "stopMs": 1150,
+      "resyncMs": 400,
+      "timeoutTicks": 0,
+      "old": {
+        "firstMotionMs": 450,
+        "selfMaxStep": 87.75,
+        "selfBacktrack": 0,
+        "peerFrames": 21,
+        "peerStillPct": 85.71,
+        "peerMaxStep": 33.75,
+        "maxSelfOffset": 0,
+        "maxLead": 0,
+        "maxPeerOffset": 0,
+        "settledMs": 650,
+        "finalError": 0
+      },
+      "current": {
+        "firstMotionMs": 16,
+        "selfMaxStep": 67.5,
+        "selfBacktrack": 0,
+        "peerFrames": 21,
+        "peerStillPct": 14.29,
+        "peerMaxStep": 6.75,
+        "maxSelfOffset": 20.25,
+        "maxLead": 20.25,
+        "maxPeerOffset": 31.76,
+        "settledMs": 817,
+        "finalError": 0
+      }
+    },
+    {
+      "name": "normal",
+      "rttMs": [
+        40
+      ],
+      "hz": 60,
+      "stopMs": 2517,
+      "resyncMs": null,
+      "timeoutTicks": 0,
+      "old": {
+        "firstMotionMs": 233,
+        "selfMaxStep": 20.25,
+        "selfBacktrack": 0,
+        "peerFrames": 136,
+        "peerStillPct": 86.03,
+        "peerMaxStep": 20.25,
+        "maxSelfOffset": 0,
+        "maxLead": 0,
+        "maxPeerOffset": 0,
+        "settledMs": 133,
+        "finalError": 0
+      },
+      "current": {
+        "firstMotionMs": 16,
+        "selfMaxStep": 2.49,
+        "selfBacktrack": 0,
+        "peerFrames": 136,
+        "peerStillPct": 0,
+        "peerMaxStep": 2.87,
+        "maxSelfOffset": 18.23,
+        "maxLead": 18.23,
+        "maxPeerOffset": 19.74,
+        "settledMs": 250,
+        "finalError": 0
+      }
+    },
+    {
+      "name": "jitter",
+      "rttMs": [
+        100,
+        200,
+        120,
+        180,
+        150
+      ],
+      "hz": 60,
+      "stopMs": 2517,
+      "resyncMs": null,
+      "timeoutTicks": 0,
+      "old": {
+        "firstMotionMs": 450,
+        "selfMaxStep": 33.75,
+        "selfBacktrack": 0,
+        "peerFrames": 123,
+        "peerStillPct": 91.87,
+        "peerMaxStep": 33.75,
+        "maxSelfOffset": 0,
+        "maxLead": 0,
+        "maxPeerOffset": 0,
+        "settledMs": 250,
+        "finalError": 0
+      },
+      "current": {
+        "firstMotionMs": 16,
+        "selfMaxStep": 4.78,
+        "selfBacktrack": 0,
+        "peerFrames": 123,
+        "peerStillPct": 19.51,
+        "peerMaxStep": 3.38,
+        "maxSelfOffset": 31.78,
+        "maxLead": 20.25,
+        "maxPeerOffset": 33.75,
+        "settledMs": 416,
+        "finalError": 0
+      }
+    },
+    {
+      "name": "slow",
+      "rttMs": [
+        600
+      ],
+      "hz": 60,
+      "stopMs": 2517,
+      "resyncMs": null,
+      "timeoutTicks": 14,
+      "old": {
+        "firstMotionMs": 1350,
+        "selfMaxStep": 60.75,
+        "selfBacktrack": 0,
+        "peerFrames": 69,
+        "peerStillPct": 97.1,
+        "peerMaxStep": 60.75,
+        "maxSelfOffset": 0,
+        "maxLead": 0,
+        "maxPeerOffset": 0,
+        "settledMs": 883,
+        "finalError": 0
+      },
+      "current": {
+        "firstMotionMs": 16,
+        "selfMaxStep": 8.61,
+        "selfBacktrack": 0,
+        "peerFrames": 69,
+        "peerStillPct": 68.12,
+        "peerMaxStep": 6.08,
+        "maxSelfOffset": 60.75,
+        "maxLead": 6.75,
+        "maxPeerOffset": 60.75,
+        "settledMs": 1066,
+        "finalError": 0
+      }
+    },
+    {
+      "name": "lost",
+      "rttMs": [
+        150
+      ],
+      "lostReply": 5,
+      "hz": 60,
+      "stopMs": 1150,
+      "resyncMs": 400,
+      "timeoutTicks": 0,
+      "old": {
+        "firstMotionMs": 450,
+        "selfMaxStep": 87.75,
+        "selfBacktrack": 0,
+        "peerFrames": 41,
+        "peerStillPct": 92.68,
+        "peerMaxStep": 33.75,
+        "maxSelfOffset": 0,
+        "maxLead": 0,
+        "maxPeerOffset": 0,
+        "settledMs": 633,
+        "finalError": 0
+      },
+      "current": {
+        "firstMotionMs": 16,
+        "selfMaxStep": 67.5,
+        "selfBacktrack": 0,
+        "peerFrames": 41,
+        "peerStillPct": 19.51,
+        "peerMaxStep": 3.38,
+        "maxSelfOffset": 20.25,
+        "maxLead": 20.25,
+        "maxPeerOffset": 31.76,
+        "settledMs": 800,
+        "finalError": 0
+      }
+    }
+  ]
+}
