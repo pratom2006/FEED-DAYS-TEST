@@ -1,6 +1,7 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
-import {receiver} from './wire.js?v=4.14.0';
+import {comparisonFor} from './petprofile.js';
+import {receiver} from './wire.js?v=4.15.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -452,13 +453,20 @@ function preparePortraits(){
  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 preparePortraits();
-function petTab(eggs){
- $('companions').setAttribute('aria-pressed',String(!eggs));
- $('nursery').setAttribute('aria-pressed',String(eggs));
- $('rosterPane').hidden=eggs;$('eggPane').hidden=!eggs;
+const petPanes={companions:'rosterPane',petCompare:'comparePane',nursery:'eggPane'};
+let petPage='companions';
+function petTab(page){
+ petPage=page;
+ for(const [id,pane] of Object.entries(petPanes)){
+   $(id).setAttribute('aria-pressed',String(id===page));
+   setHidden(pane,id!==page);
+ }
+ if(page==='petCompare')renderComparison(snapshot?.team??[]);
 }
-$('companions').onclick=()=>petTab(false);
-$('nursery').onclick=()=>petTab(true);
+for(const id of Object.keys(petPanes)){
+ $(id).onclick=()=>petTab(id);
+ $(id).onkeydown=e=>{if(e.key===' ')e.stopPropagation()};
+}
 const companionRoles={wolf:'โจมตีเดี่ยว',fox:'รักษาเจ้าของ',horse:'สัตว์ขี่ · ป้องกัน',dragon:'โจมตีหมู่'};
 const companionBonuses={wolf:'ดาเมจ +1',fox:'ฟื้น HP เพิ่ม 1 หน่วย',horse:'เกราะรับดาเมจเพิ่ม 1 หน่วย',dragon:'ดาเมจเป้าหมายหลัก +1'};
 function renderMastery(skill){
@@ -1584,6 +1592,96 @@ $('make').onsubmit=async e=>{
 };
 $('back').onclick=()=>{api('/api/logout',{session}).catch(()=>{});session=null;lobby()};
 const petTitle=pet=>pet.nickname?pet.nickname+' · '+pet.name:pet.name;
+// Comparison is a local view of the whole roster. Never use a visible slot
+// or the current summon as a substitute for an animal the player picked.
+const picks=[$('compareLeft'),$('compareRight')];
+let pair=[],compareOptions='';
+function clearComparison(){
+ pair=[];compareOptions='';
+ for(const select of picks)select.replaceChildren();
+ $('compareRows').replaceChildren();
+ for(const side of ['Left','Right']){
+   updateText('compareName'+side,'');updateText('compareStatus'+side,'');
+   $('compareArt'+side).setAttribute('href','#shell');
+ }
+ setHidden('compareBody',true);
+}
+function renderComparison(team){
+ setHidden('compareEmpty',team.length>=2);
+ if(team.length<2){clearComparison();return}
+ if(compareOptions!==namesKey){
+   compareOptions=namesKey;
+   for(const select of picks){
+     select.replaceChildren();
+     team.forEach((pet,i)=>{
+       const option=document.createElement('option');
+       option.value=pet.id;option.textContent=(i+1)+' · '+petTitle(pet);
+       select.appendChild(option);
+     });
+   }
+ }
+ const preferred=exclude=>team.find(p=>p!==exclude&&p.favorite)||team.find(p=>p!==exclude);
+ let [left,right]=pair.map(id=>team.find(p=>p.id===id));
+ left??=team.find(p=>p!==right&&p.active)??team.find(p=>p!==right);
+ if(!right||right===left)right=preferred(left);
+ const pets=[left,right];
+ pair=pets.map(p=>p.id);
+ pets.forEach((pet,i)=>{
+   if(picks[i].value!==pet.id)picks[i].value=pet.id;
+   const side=i?'Right':'Left';
+   $('compareArt'+side).setAttribute('href',faceOf(pet.name));
+   updateText('compareName'+side,(pet.favorite?'★ ':'')+petTitle(pet));
+   updateText('compareStatus'+side,pet.wait?'พัก '+Math.floor(pet.wait/60)+':'+String(pet.wait%60).padStart(2,'0'):
+     pet.active?'เรียกอยู่':'พร้อมเรียก');
+ });
+ const cards=pets.map(p=>({...p,...comparisonFor(p)}));
+ const rows=$('compareRows');
+ let index=0;
+ function row(label,value,stat){
+   let line=rows.children[index++];
+   if(!line){
+     line=rows.appendChild(document.createElement('tr'));
+     line.appendChild(document.createElement('td'));
+     const heading=line.appendChild(document.createElement('th'));
+     heading.setAttribute('scope','row');heading.textContent=label;
+     line.appendChild(document.createElement('td'));
+   }
+   cards.forEach((pet,i)=>{
+     const cell=line.children[i*2],text=String(value(pet));
+     if(cell.textContent!==text)cell.textContent=text;
+     if(!stat)return;
+     const diff=pet[stat]-cards[1-i][stat];
+     const faster=stat==='interval',better=faster?diff<0:diff>0;
+     cell.setAttribute('data-better',String(better));
+     cell.setAttribute('data-diff',better?(faster?'−'+(-diff/1000):'+'+diff):'');
+   });
+ }
+ row('ประเภท',p=>p.mount?'สัตว์ขี่':'สัตว์เลี้ยง');
+ row('ความหายาก',p=>rarity[p.tier]||'—');
+ row('พรสวรรค์',p=>p.talent||'—');
+ row('เลเวล',p=>p.level,'level');
+ row('HP ปัจจุบัน',p=>p.hp);
+ row('HP สูงสุด',p=>p.maxHP,'maxHP');
+ row('โจมตี',p=>p.attack,'attack');
+ row('ป้องกัน',p=>p.defense,'defense');
+ row('รอบโจมตี',p=>p.interval/1000+' วิ','interval');
+ row('สกิล',p=>p.skill?p.skill.name+'\nLv. '+p.skill.level:'—');
+ row('ฝึกสกิล',p=>p.skill?p.skill.xp+'/'+p.skill.goal+' ครั้ง':'—');
+ row('คูลดาวน์',p=>p.skill?p.skill.cooldown+' วิ':'—');
+ row('ความผูกพัน',p=>p.bond.rank+' · '+p.bond.name+'\n'+p.bond.points+' แต้ม');
+ row('โบนัสผูกพัน',p=>bondBonus(p.bond.maxHP,p.bond.attack)||'—');
+ row('อุปกรณ์',p=>Object.keys(petLabels).map(slot=>p.gear?.[slot]).filter(Boolean).join('\n')||'—');
+ setHidden('compareBody',false);
+}
+function changeComparison(i,id){
+ if(petPage!=='petCompare'||pair.length!==2||!snapshot)return;
+ if(id===pair[1-i])pair.reverse();
+ else if(snapshot.team.some(p=>p.id===id))pair[i]=id;
+ renderComparison(snapshot.team);
+}
+picks.forEach((select,i)=>{select.onchange=()=>changeComparison(i,select.value)});
+$('compareSwap').onclick=()=>changeComparison(0,pair[1]);
+$('comparePane').onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
 const nameTarget=$('nameTarget'),nickname=$('petNickname'),saveName=$('saveName'),restoreName=$('restoreName');
 let namesKey='',editingName=null,savingName=null;
 function nameFeedback(text,error=false){
@@ -1714,6 +1812,7 @@ function renderTeam(team){
  teamKey=key;
  renderNames(team);
  renderSpecies(team);
+ if(petPage==='petCompare'&&(!desktop||desktop.isOpen('pets')))renderComparison(team);
  const host=$('team');
  while(host.children.length>team.length)host.lastChild.remove();
  team.forEach((pet,i)=>{
@@ -2266,7 +2365,7 @@ function exit(send=true){
  $('petNames').open=false;nameTarget.replaceChildren();
  huntOrder=null;huntUI?.off();meeting?.close();
  if(solo){++epoch;token=null;clearTimeout(loopTimer);suspend();solo.close();location.replace('../');return}
- petListKey='';petTab(false);renderCompanion(null);
+ petListKey='';petTab('companions');clearComparison();renderCompanion(null);
  for(const id of ['eggItems','petItems'])$(id).replaceChildren();
  $('eggTime').hidden=true;$('petInfo').hidden=false;
  $('eggArt').setAttribute('href','#shell');$('nursery').textContent='ห้องฟักไข่';
@@ -2654,6 +2753,7 @@ function mountWindows(){
  }
  function show(id){
    if(id==='outfit'&&snapshot&&!$('panel').hidden)renderStats(snapshot.progress);
+   if(id==='pets'&&petPage==='petCompare'&&snapshot)renderComparison(snapshot.team);
    const {box,key,node}=windows.get(id);
    if(node.tagName==='DETAILS')node.open=true;
    box.hidden=false;key.setAttribute('aria-expanded','true');front(box);
@@ -2737,14 +2837,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.14.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.15.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.14.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.14.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.14.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.15.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.15.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.15.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

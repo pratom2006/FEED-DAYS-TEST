@@ -2,6 +2,7 @@
 import * as $public_hero from '../online/public/hero.js';
 import * as $public_stats from '../online/public/stats.js';
 import * as $public_wire from '../online/public/wire.js';
+import * as $public_petprofile from '../online/public/petprofile.js';
 import * as $public_petnames from '../online/public/petnames.js';
 const randomUUID=()=>globalThis.crypto.randomUUID();
 function isDeepStrictEqual(a,b){
@@ -1320,51 +1321,8 @@ function trading(players,notice,savePair,selling=()=>false){
 }
 return {trading};
 })();
-const $bond=(()=>{
-// Save just the points. These bonuses are totals, so loading, switching or
-// equipping a companion never applies the same milestone a second time.
-const ranks=[
-  {points:0,name:'เริ่มรู้จัก',maxHP:0,attack:0},
-  {points:5,name:'คุ้นเคย',maxHP:2,attack:0},
-  {points:20,name:'ไว้ใจ',maxHP:2,attack:1},
-  {points:50,name:'สนิทสนม',maxHP:5,attack:1},
-  {points:100,name:'คู่ใจ',maxHP:5,attack:2}
-].map(Object.freeze);
-const cap=ranks.at(-1).points;
-const validBond=n=>Number.isInteger(n)&&n>=0&&n<=cap;
-const pointsOf=pet=>validBond(pet.bond)?pet.bond:0;
-function indexOfRank(points){
-  let i=0;
-  while(i+1<ranks.length&&points>=ranks[i+1].points)i++;
-  return i;
-}
-
-const bondBonus=pet=>ranks[indexOfRank(pointsOf(pet))];
-
-function bondView(pet){
-  const points=pointsOf(pet),i=indexOfRank(points);
-  return {...ranks[i],points,rank:i+1,next:ranks[i+1]??null};
-}
-
-// Prepare one detached team per eligible owner after training and potion use.
-// Increasing maximum HP preserves the wound, including on a simultaneous
-// level-up. No other party member needs a rollback if the group write fails.
-function bondReward(owner,gain){
-  const pet=owner.active;
-  if(!pet?.hp||!Number.isSafeInteger(gain)||gain<=0)return;
-  const prior=pointsOf(pet);
-  if(prior===cap)return;
-  const bond=Math.min(cap,prior+gain);
-  const from=ranks[indexOfRank(prior)],to=ranks[indexOfRank(bond)];
-  const active={...pet,bond,hp:pet.hp+(to.maxHP-from.maxHP)};
-  const team=owner.team.map(c=>c===pet?active:c);
-  const promotion=from!==to?(pet.nickname??pet.name)+' · ความผูกพันระดับ'+to.name:'';
-  return {changes:{active,team},promotion};
-}
-return {validBond,bondBonus,bondView,bondReward};
-})();
 const $pets=(()=>{
-const {bondBonus}=$bond;
+const {bondBonus,bondPoints,skillUsesOf}=$public_petprofile;
 const {normalizePetName}=$public_petnames;
 
 const species=['หมาป่า','จิ้งจอก','มังกร'];
@@ -1405,9 +1363,10 @@ function train(pet,boss){
 }
 function petView(p,now){
  return p.team.map(c=>{
-   const a=attributes(c);
+   const a=attributes(c),bond=bondPoints(c),skillUses=skillUsesOf(c);
    const wait=Math.max(0,Math.ceil((c.readyAt-now)/1000));
    return {...a,id:c.id,name:c.name,...(c.nickname?{nickname:c.nickname}:{}),...(c.favorite===true?{favorite:true}:{}),
+     ...(c.mount===true?{mount:true}:{}),...(bond?{bond}:{}),...(skillUses?{skillUses}:{}),
      active:c===p.active,wait,hp:wait?0:c.hp||a.maxHP,
      xp:c.xp??0,points:c.points??0,tier:c.tier??1,talent:c.talent??'สัตว์ทดสอบ',
      gear:Object.fromEntries(Object.entries(c.gear??{}).map(([k,v])=>[k,v.name]))};
@@ -1700,19 +1659,11 @@ const {attributes}=$pets;
 const {derived}=$progress;
 const {fight}=$stable;
 const {careView,validPetThreshold}=$care;
-const {bondView}=$bond;
+const {abilityOf,mastery,bondView}=$public_petprofile;
 
 // This is a separate auto-attack ability, never a player spell or scroll.
 // The preference and absolute ready time live on the individual pet. A
 // temporary guard belongs to the current ride and must not survive a trip.
-const abilities=new Map([
-  ['หมาป่า',{key:'wolf',name:'เขี้ยวคู่',cooldown:8,description:n=>'กัดเป้าหมายเดียวแรง 2 เท่าของพลังโจมตีสัตว์'+extra(n)}],
-  ['จิ้งจอก',{key:'fox',name:'แสงหิ่งห้อย',cooldown:10,description:n=>'เมื่อเจ้าของบาดเจ็บ ฟื้น HP ให้ '+(10+n)+' บวกพลังโจมตีสัตว์'}],
-  ['ม้า',{key:'horse',name:'เกราะอาชา',cooldown:14,description:n=>'สร้างเกราะรับดาเมจให้ผู้ขี่ '+(12+n)+' หน่วย นาน 8 วิ เกราะหายเมื่อลงจากม้าหรือย้ายแผนที่'}],
-  ['มังกร',{key:'dragon',name:'ลมหายใจเพลิง',cooldown:12,description:(n,mode)=>'โจมตีเป้าหมายหลัก 150%'+extra(n)+
-    (mode==='auto'?' และศัตรูใกล้เคียงอีกสูงสุด 2 ตัวในรัศมี 120 หน่วย ตัวละ 100%':' เฉพาะตัวเดียว')}]
-]);
-const extra=n=>n?' บวกอีก '+n+' หน่วย':'';
 const seconds=ms=>Math.max(0,Math.ceil(ms/1000));
 const modes=new Map([['auto','อัตโนมัติ'],['assist','ช่วยโจมตี'],['guard','ป้องกัน'],['gather','เน้นเก็บของ']]);
 const validPetMode=mode=>modes.has(mode);
@@ -1736,17 +1687,8 @@ function companionTarget(p,now,meadow,training){
   return focus.monster;
 }
 
-// Only the lifetime count is saved. Levels require 3, 5, 7, ... successful
-// casts, so the first cast count for level L is L² - 1.
-function mastery(pet){
-  const uses=Number.isSafeInteger(pet.skillUses)&&pet.skillUses>0?pet.skillUses:0;
-  let level=Math.floor(Math.sqrt(uses+1));
-  if(level*level>uses+1)level--; // Rounding near a large perfect square.
-  return {uses,level,xp:uses+1-level*level,goal:2*level+1};
-}
-
 function companionView(p,now){
-  const pet=p.active,skill=abilities.get(pet?.name);
+  const pet=p.active,skill=abilityOf(pet);
   if(!skill)return null;
   const guard=p.mountGuard;
   const remaining=guard?.id===pet.id?seconds(guard.until-now):0;
@@ -1759,7 +1701,7 @@ function companionView(p,now){
 
 function setCompanionOption(p,cmd,save){
   const pet=p.active;
-  if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name))
+  if(!pet||pet.id!==cmd.petId||!abilityOf(pet))
     return 'ตรวจสอบสัตว์ที่เรียกอยู่';
   let active,message;
   if(cmd.type==='petCare'){
@@ -1776,7 +1718,7 @@ function setCompanionOption(p,cmd,save){
     if(modeOf(pet)==='gather')return 'เปลี่ยนเป็นโหมดต่อสู้ก่อนตั้งค่าสกิล';
     if((pet.autoSkill===true)===cmd.enabled)return;
     active={...pet,autoSkill:cmd.enabled};
-    message=(cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilities.get(pet.name).name;
+    message=(cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilityOf(pet).name;
   }else return 'ตรวจสอบสัตว์ที่เรียกอยู่';
   const team=p.team.map(c=>c===pet?active:c);
   try{save({...p,active,team,operation:cmd.type})}
@@ -1789,7 +1731,7 @@ function setCompanionOption(p,cmd,save){
 // damage, healing, protection and visuals, after all rewards are committed.
 function companionAttack(p,m,now,meadow,before){
   const pet=p.active;
-  const skill=pet.autoSkill===true&&now>=(pet.skillReady??0)?abilities.get(pet.name):null;
+  const skill=pet.autoSkill===true&&now>=(pet.skillReady??0)?abilityOf(pet):null;
   const power=skill?attributes(pet).attack:0;
   const progress=skill?mastery(pet):null;
   const trained=progress?progress.level-1:0;
@@ -1833,6 +1775,27 @@ function companionAttack(p,m,now,meadow,before){
   return result;
 }
 return {validPetMode,rememberOpponent,companionTarget,companionView,setCompanionOption,companionAttack};
+})();
+const $bond=(()=>{
+const {bondView,bondBonus,bondPoints,bondCap,validBond}=$public_petprofile;
+
+
+// Prepare one detached team per eligible owner after training and potion use.
+// Increasing maximum HP preserves the wound, including on a simultaneous
+// level-up. No other party member needs a rollback if the group write fails.
+function bondReward(owner,gain){
+  const pet=owner.active;
+  if(!pet?.hp||!Number.isSafeInteger(gain)||gain<=0)return;
+  const prior=bondPoints(pet);
+  if(prior===bondCap)return;
+  const bond=Math.min(bondCap,prior+gain);
+  const from=bondBonus(pet),to=bondBonus({bond});
+  const active={...pet,bond,hp:pet.hp+(to.maxHP-from.maxHP)};
+  const team=owner.team.map(c=>c===pet?active:c);
+  const promotion=from!==to?(pet.nickname??pet.name)+' · ความผูกพันระดับ'+to.name:'';
+  return {changes:{active,team},promotion};
+}
+return {bondReward,validBond,bondBonus,bondView};
 })();
 const $skills=(()=>{
 const {combat}=$gear;

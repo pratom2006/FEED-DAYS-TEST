@@ -2,6 +2,7 @@ import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
+import {comparisonFor} from './public/petprofile.js';
 import {receiver} from './public/wire.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +12,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {createServer} from './server.mjs';
 import {study} from './skills.mjs';
 import {petPotion} from './commerce.mjs';
+import {petView} from './pets.mjs';
 
 // Minimal DOM harness, using the unmodified client and real HTTP handlers.
 function client(base,inspect,solo){
@@ -29,7 +31,8 @@ function client(base,inspect,solo){
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
   context.normalizePetName=normalizePetName;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  context.comparisonFor=comparisonFor;
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;
@@ -325,6 +328,13 @@ test('solo starring and un-starring a filtered mount keeps the wolf summoned and
  assert.deepEqual(JSON.parse(data).hero.team.map(p=>!!p.favorite),[false,false,true]);
  ui.petFavorites.onclick();
  assert.deepEqual(ui.team.children.map(card=>card.hidden),[true,true,false]);
+ const beforeCompare=data;
+ ui.petCompare.onclick();
+ assert.deepEqual([ui.compareLeft.value,ui.compareRight.value],[ids[0],ids[2]]);
+ ui.compareSwap.onclick();
+ assert.equal(ui.compareStatusRight.textContent,'เรียกอยู่');
+ ui.companions.onclick();
+ assert.equal(data,beforeCompare);
  favoriteButton(ui,2).onclick();
  await waitFor(()=>ui.petEmpty.hidden===false);
  assert.equal(ui.companionName.textContent,'เขี้ยวคู่');
@@ -332,6 +342,79 @@ test('solo starring and un-starring a filtered mount keeps the wolf summoned and
  const team=JSON.parse(data).hero.team;
  assert.deepEqual(team.map(p=>p.id),ids);
  assert.ok(team.every(p=>!p.favorite));
+});
+
+test('comparison reads the active and resting twins by ID, independently of the roster filter and rename draft',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c),run=src=>vm.runInContext(src,ctx);
+ const active={id:'a',name:'หมาป่า',nickname:'ดาว',hp:20,readyAt:0,talent:'เขี้ยวคม'};
+ const twin={id:'b',name:'หมาป่า',nickname:'ดาว',hp:0,readyAt:120000,favorite:true,tier:5,
+   talent:'พลังชีวิต',bond:50,skillUses:8,gear:{charm:{name:'เครื่องรางสัตว์'}}};
+ ctx.state={team:petView({active,team:[{id:'m',name:'ม้า',mount:true,readyAt:0},active,twin]},0)};
+ const original=structuredClone(ctx.state);
+ run("token='local';snapshot=state;renderTeam(snapshot.team)");
+ ui.petSearch.value='ม้า';ui.petSearch.oninput();
+ ui.petNames.open=true;ui.petNames.ontoggle();ui.petNickname.value='กำลังพิมพ์';
+ ui.petCompare.onclick();
+ assert.ok(ui.rosterPane.hidden&&ui.eggPane.hidden&&!ui.comparePane.hidden);
+ const pair=()=>[ui.compareLeft.value,ui.compareRight.value];
+ assert.deepEqual(pair(),['a','b']);
+ assert.deepEqual(ui.compareLeft.children.map(c=>c.value),['m','a','b']);
+ assert.match(ui.compareRight.children[2].textContent,/3.*ดาว.*หมาป่า/);
+ const values=(label,key='textContent')=>{
+   const row=ui.compareRows.children.find(r=>r.children[1].textContent===label);
+   assert.ok(row,label);
+   return [row.children[0][key],row.children[2][key]];
+ };
+ assert.deepEqual(values('HP สูงสุด').map(Number),[30,45]);
+ assert.deepEqual(values('HP สูงสุด','data-diff'),['','+15']);
+ assert.deepEqual(values('โจมตี','data-better'),['true','false']);
+ assert.deepEqual(values('ป้องกัน','data-better'),['false','false']);
+ assert.deepEqual(values('รอบโจมตี','data-better'),['false','true']);
+ assert.deepEqual(values('รอบโจมตี','data-diff'),['','−0.2']);
+ assert.match(values('สกิล')[1],/เขี้ยวคู่\s+Lv\. 3/);
+ assert.match(values('ความหายาก')[1],/ตำนาน/);
+ assert.match(values('พรสวรรค์')[1],/พลังชีวิต/);
+ assert.match(values('ความผูกพัน')[1],/สนิทสนม/);
+ ui.compareRight.value='a';ui.compareRight.onchange();
+ assert.deepEqual(pair(),['b','a']);
+ ui.compareSwap.onclick();assert.deepEqual(pair(),['a','b']);
+ ui.compareLeft.value='m';ui.compareLeft.onchange();
+ assert.deepEqual(pair(),['m','b']);
+ assert.deepEqual(values('ประเภท'),['สัตว์ขี่','สัตว์เลี้ยง']);
+ assert.match(values('สกิล')[0],/เกราะอาชา/);
+ assert.deepEqual(ctx.state,original);
+ assert.ok(run('pending===undefined&&pendingSkill===null&&order===null'));
+ ctx.state.team[2].bond=100;
+ ctx.state.team[2].wait--;
+ run('renderTeam(snapshot.team)');
+ assert.match(ui.compareStatusRight.textContent,/1:59/);
+ assert.match(values('ความผูกพัน')[1],/คู่ใจ/);
+ ui.nursery.onclick();assert.ok(ui.comparePane.hidden&&!ui.eggPane.hidden);
+ ui.companions.onclick();assert.ok(!ui.rosterPane.hidden&&ui.comparePane.hidden);
+ assert.equal(ui.petNickname.value,'กำลังพิมพ์');
+ assert.deepEqual(ui.team.children.map(c=>c.hidden),[false,true,true]);
+ ctx.state.team.reverse();
+ run('renderTeam(snapshot.team)');
+ ui.petCompare.onclick();
+ assert.deepEqual(pair(),['m','b']);
+ assert.match(values('สกิล')[0],/เกราะอาชา/);
+});
+
+test('comparison shows an empty state until a second pet hatches',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c),run=src=>vm.runInContext(src,ctx);
+ const team=[{id:'a',name:'จิ้งจอก',readyAt:0}];
+ ctx.state={team:petView({team},0)};
+ run("token='local';snapshot=state;renderTeam(snapshot.team)");
+ ui.petCompare.onclick();
+ assert.equal(ui.compareEmpty.hidden,false);
+ assert.equal(ui.compareBody.hidden,true);
+ team.push({id:'b',name:'มังกร',readyAt:0});
+ ctx.state.team=petView({team},0);
+ run('renderTeam(snapshot.team)');
+ assert.ok(ui.compareEmpty.hidden&&!ui.compareBody.hidden);
+ assert.deepEqual([ui.compareLeft.value,ui.compareRight.value],['a','b']);
 });
 
 test('HTTP naming an inactive mount and restoring its species preserves the original skill and animal',async t=>{
@@ -362,6 +445,12 @@ test('HTTP naming an inactive mount and restoring its species preserves the orig
  assert.equal(ui.nameTarget.value,horse);
  assert.equal(ui.petNickname.value,'ม้า น้ำ');
  assert.match(summonButton(ui,2).textContent,/ม้า น้ำ\nม้า Lv/);
+ ui.petCompare.onclick();
+ ui.compareRight.value=horse;ui.compareRight.onchange();
+ assert.equal(ui.compareNameRight.textContent,'ม้า น้ำ · ม้า');
+ assert.equal(ui.compareStatusLeft.textContent,'เรียกอยู่');
+ assert.equal(ui.companionName.textContent,'เขี้ยวคู่');
+ ui.companions.onclick();
  assert.equal(ui.restoreName.disabled,false);
  summonButton(ui,2).onclick();
  await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
@@ -373,6 +462,10 @@ test('HTTP naming an inactive mount and restoring its species preserves the orig
  assert.equal(ui.companionName.textContent,'เกราะอาชา');
  assert.doesNotMatch(ui.petInfo.textContent,/ม้า น้ำ/);
  assert.ok(ui.restoreName.disabled);
+ ui.petCompare.onclick();
+ assert.equal(ui.compareRight.value,horse);
+ assert.equal(ui.compareNameRight.textContent,'ม้า');
+ assert.equal(ui.compareStatusRight.textContent,'เรียกอยู่');
 });
 
 test('name editor preserves Thai drafts, distinguishes resting duplicates and pins a retry to the original ID',()=>{

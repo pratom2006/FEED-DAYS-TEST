@@ -4,6 +4,7 @@ import {derived} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {receiver} from './public/wire.js';
 import {normalizePetName} from './public/petnames.js';
+import {comparisonFor} from './public/petprofile.js';
 import {createWorld} from './server.mjs';
 import {createSolo} from '../play/solo.js';
 import {readFileSync} from 'node:fs';
@@ -50,9 +51,10 @@ function screen(saved,root='public',solo){
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
  ctx.normalizePetName=normalizePetName;
+ ctx.comparisonFor=comparisonFor;
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);

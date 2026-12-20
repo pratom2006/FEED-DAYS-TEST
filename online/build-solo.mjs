@@ -49,7 +49,7 @@ export function buildSolo(){
   const code=source(name).replace(/^import \{([\w, ]+)\} from '([^']+)';$/gm,(_,bindings,path)=>{
    if(path==='node:crypto'&&bindings==='randomUUID')return '';
    if(path==='node:util'&&bindings==='isDeepStrictEqual')return '';
-   const shared=path.match(/^\.\/public\/(hero|stats|wire|petnames)\.js$/);
+   const shared=path.match(/^\.\/public\/(hero|stats|wire|petnames|petprofile)\.js$/);
    let dep;
    if(shared){
     dep='public_'+shared[1];

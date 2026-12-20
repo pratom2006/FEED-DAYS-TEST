@@ -2,19 +2,11 @@ import {attributes} from './pets.mjs';
 import {derived} from './progress.mjs';
 import {fight} from './stable.mjs';
 import {careView,validPetThreshold} from './care.mjs';
-import {bondView} from './bond.mjs';
+import {abilityOf,mastery,bondView} from './public/petprofile.js';
 
 // This is a separate auto-attack ability, never a player spell or scroll.
 // The preference and absolute ready time live on the individual pet. A
 // temporary guard belongs to the current ride and must not survive a trip.
-const abilities=new Map([
-  ['หมาป่า',{key:'wolf',name:'เขี้ยวคู่',cooldown:8,description:n=>'กัดเป้าหมายเดียวแรง 2 เท่าของพลังโจมตีสัตว์'+extra(n)}],
-  ['จิ้งจอก',{key:'fox',name:'แสงหิ่งห้อย',cooldown:10,description:n=>'เมื่อเจ้าของบาดเจ็บ ฟื้น HP ให้ '+(10+n)+' บวกพลังโจมตีสัตว์'}],
-  ['ม้า',{key:'horse',name:'เกราะอาชา',cooldown:14,description:n=>'สร้างเกราะรับดาเมจให้ผู้ขี่ '+(12+n)+' หน่วย นาน 8 วิ เกราะหายเมื่อลงจากม้าหรือย้ายแผนที่'}],
-  ['มังกร',{key:'dragon',name:'ลมหายใจเพลิง',cooldown:12,description:(n,mode)=>'โจมตีเป้าหมายหลัก 150%'+extra(n)+
-    (mode==='auto'?' และศัตรูใกล้เคียงอีกสูงสุด 2 ตัวในรัศมี 120 หน่วย ตัวละ 100%':' เฉพาะตัวเดียว')}]
-]);
-const extra=n=>n?' บวกอีก '+n+' หน่วย':'';
 const seconds=ms=>Math.max(0,Math.ceil(ms/1000));
 const modes=new Map([['auto','อัตโนมัติ'],['assist','ช่วยโจมตี'],['guard','ป้องกัน'],['gather','เน้นเก็บของ']]);
 export const validPetMode=mode=>modes.has(mode);
@@ -38,17 +30,8 @@ export function companionTarget(p,now,meadow,training){
   return focus.monster;
 }
 
-// Only the lifetime count is saved. Levels require 3, 5, 7, ... successful
-// casts, so the first cast count for level L is L² - 1.
-function mastery(pet){
-  const uses=Number.isSafeInteger(pet.skillUses)&&pet.skillUses>0?pet.skillUses:0;
-  let level=Math.floor(Math.sqrt(uses+1));
-  if(level*level>uses+1)level--; // Rounding near a large perfect square.
-  return {uses,level,xp:uses+1-level*level,goal:2*level+1};
-}
-
 export function companionView(p,now){
-  const pet=p.active,skill=abilities.get(pet?.name);
+  const pet=p.active,skill=abilityOf(pet);
   if(!skill)return null;
   const guard=p.mountGuard;
   const remaining=guard?.id===pet.id?seconds(guard.until-now):0;
@@ -61,7 +44,7 @@ export function companionView(p,now){
 
 export function setCompanionOption(p,cmd,save){
   const pet=p.active;
-  if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name))
+  if(!pet||pet.id!==cmd.petId||!abilityOf(pet))
     return 'ตรวจสอบสัตว์ที่เรียกอยู่';
   let active,message;
   if(cmd.type==='petCare'){
@@ -78,7 +61,7 @@ export function setCompanionOption(p,cmd,save){
     if(modeOf(pet)==='gather')return 'เปลี่ยนเป็นโหมดต่อสู้ก่อนตั้งค่าสกิล';
     if((pet.autoSkill===true)===cmd.enabled)return;
     active={...pet,autoSkill:cmd.enabled};
-    message=(cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilities.get(pet.name).name;
+    message=(cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilityOf(pet).name;
   }else return 'ตรวจสอบสัตว์ที่เรียกอยู่';
   const team=p.team.map(c=>c===pet?active:c);
   try{save({...p,active,team,operation:cmd.type})}
@@ -91,7 +74,7 @@ export function setCompanionOption(p,cmd,save){
 // damage, healing, protection and visuals, after all rewards are committed.
 export function companionAttack(p,m,now,meadow,before){
   const pet=p.active;
-  const skill=pet.autoSkill===true&&now>=(pet.skillReady??0)?abilities.get(pet.name):null;
+  const skill=pet.autoSkill===true&&now>=(pet.skillReady??0)?abilityOf(pet):null;
   const power=skill?attributes(pet).attack:0;
   const progress=skill?mastery(pet):null;
   const trained=progress?progress.level-1:0;

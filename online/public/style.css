@@ -354,7 +354,30 @@ body:has(#game:not([hidden])){overflow:hidden}
 #pets .petTabs,#pets .petStats,#pets .train,#pets #petGear{display:flex;gap:6px;align-items:center}
 #pets button{background:#21454f;border:1px solid #a4e3db42;font-size:13px;border-radius:12px;padding:5px}
 #pets .petTabs button,#pets .train>*{flex:1}
+#pets .petTabs button{min-width:0;min-height:44px;line-height:1.3}
+#pets #petCompare{flex:1.12}
 #pets .petTabs button[aria-pressed=true],#pets #claim{background:#acebd5;color:#123a3c;font-weight:700}
+#pets .petTabs :focus-visible,#comparePane :focus-visible{outline:2px solid #ffcf83;outline-offset:1px}
+#comparePane{--mint:#a6f3d7;--lake:#112e38;font-variant-numeric:tabular-nums}
+.comparePicks{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:6px;align-items:center;position:sticky;top:-12px;padding:10px 0 8px;background:#193c44;z-index:1}
+.comparePicks select{width:100%;min-width:0;height:44px;text-overflow:ellipsis;padding:6px 4px;border:1px solid #679a9f;background:var(--lake);color:#f1fffb;font-size:16px;border-radius:12px}
+#pets #compareSwap{border-radius:50%;width:44px;height:44px;color:var(--mint);background:#24515a}
+#compareSwap svg{display:block;margin:auto;width:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#comparePane table{width:100%;table-layout:fixed;border-spacing:0;text-align:center;overflow:hidden;border:1px solid #85c3c14d;border-radius:15px;background:var(--lake);color:#f0faf8;font-size:13px;line-height:1.45}
+#comparePane .compareLabel{width:27%}
+#comparePane :is(th,td){overflow-wrap:anywhere;white-space:pre-line;padding:6px 3px}
+#comparePane thead{background:linear-gradient(180deg,#235450,#15373c)}
+#comparePane thead th{padding-block:9px}
+#comparePane .animal{margin:0 auto 4px;width:52px;height:52px}
+#comparePane thead small{display:block;font-weight:500;color:#b1ddd8;margin-top:2px}
+#compareHint,#compareRows th{font-size:12px;font-weight:500;color:#b2cfce;background:#041a242e}
+#compareHint span{color:var(--mint);font-weight:700}
+#compareRows tr:nth-child(even){background:#65979612}
+#compareRows :is(th,td){border-top:1px solid #83c8c527}
+#compareRows td[data-better=true]{color:var(--mint);font-weight:700;background:#1f5048}
+#compareRows td[data-better=true]::after{content:attr(data-diff);display:inline-block;margin-left:4px;padding:1px 5px;border-radius:7px;font-size:11px;color:#113b32;background:var(--mint)}
+#comparePane .compareNote,#compareEmpty{color:#bfdbdd;font-size:12px;line-height:1.6;margin:9px 2px 3px}
+@media(max-width:360px){#pets .petTabs button{padding:4px 2px;font-size:12px}#comparePane table{font-size:12px}#compareHint,#compareRows th{font-size:11px}}
 #petFilters{display:grid;grid-template-columns:1.25fr 1fr;gap:6px;margin-top:10px}
 #petFilters :is(input,select){min-width:0;width:100%;height:44px;padding:6px 8px;border:1px solid #609496;border-radius:12px;background:#102731;color:#f1fffb;font-size:16px}
 #petSearch::placeholder{color:#a5bdc5}

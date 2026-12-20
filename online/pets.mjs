@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {bondBonus} from './bond.mjs';
+import {bondBonus,bondPoints,skillUsesOf} from './public/petprofile.js';
 import {normalizePetName} from './public/petnames.js';
 
 const species=['หมาป่า','จิ้งจอก','มังกร'];
@@ -40,9 +40,10 @@ export function train(pet,boss){
 }
 export function petView(p,now){
  return p.team.map(c=>{
-   const a=attributes(c);
+   const a=attributes(c),bond=bondPoints(c),skillUses=skillUsesOf(c);
    const wait=Math.max(0,Math.ceil((c.readyAt-now)/1000));
    return {...a,id:c.id,name:c.name,...(c.nickname?{nickname:c.nickname}:{}),...(c.favorite===true?{favorite:true}:{}),
+     ...(c.mount===true?{mount:true}:{}),...(bond?{bond}:{}),...(skillUses?{skillUses}:{}),
      active:c===p.active,wait,hp:wait?0:c.hp||a.maxHP,
      xp:c.xp??0,points:c.points??0,tier:c.tier??1,talent:c.talent??'สัตว์ทดสอบ',
      gear:Object.fromEntries(Object.entries(c.gear??{}).map(([k,v])=>[k,v.name]))};
