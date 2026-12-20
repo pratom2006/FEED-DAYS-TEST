@@ -33,7 +33,7 @@ export function sender(){
     if(!base||skill?.petId!==companion?.petId){
       out.set.companion=skill;
     }else if(skill){
-      for(const k of ['enabled','wait','guard','guardSeconds','level','xp','goal','description']){
+      for(const k of ['mode','enabled','wait','guard','guardSeconds','level','xp','goal','description']){
         if(skill[k]!==companion[k])(out.set.companion??={})[k]=skill[k];
       }
     }

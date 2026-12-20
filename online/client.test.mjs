@@ -284,6 +284,130 @@ test('pet auto skills use the active pet, wait for HTTP confirmation and preserv
  assert.equal(c.companionName.textContent,'');
 });
 
+test('pet modes await the server and changing the pickup filter never switches a pet or skill',async t=>{
+ const server=createServer();
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let ctx;
+ const ui=client('http://127.0.0.1:'+server.address().port,context=>ctx=context);
+ const run=src=>vm.runInContext(src,ctx);
+ t.after(async()=>{ui.exit.onclick();await new Promise(r=>server.close(r))});
+ ui.login.value='modeui';ui.pass.value='demo-only';
+ await ui.join.onsubmit({preventDefault(){},submitter:{value:'register'}});
+ await ui.grid.children[0].onclick();
+ ui.hero.value='Keeper';ui.gender.value='หญิง';
+ await ui.make.onsubmit({preventDefault(){}});
+ await ui.grid.children[0].onclick();
+ await waitFor(()=>ui.team.children.length===3);
+ assert.equal(ui.petModes.hidden,true);
+ const mode=name=>ui['petMode-'+name];
+ const selected=name=>mode(name)['aria-pressed']==='true';
+ ui.team.children[0].onclick();
+ await waitFor(()=>selected('auto'));
+ assert.equal(ui.petModes.hidden,false);
+ mode('auto').onclick();
+ assert.equal(run('pendingSkill'),null);
+ mode('assist').onclick();
+ mode('guard').onclick();
+ ui.petAuto.onclick();
+ assert.equal(selected('auto'),true);
+ assert.deepEqual(structuredClone(run('pendingSkill')),
+   {type:'petMode',petId:run('snapshot.team[0].id'),mode:'assist'});
+ await waitFor(()=>selected('assist'));
+ assert.match(ui.petModeHint.textContent,/เป้าหมายหลัก.*6/);
+ ui.petAuto.onclick();
+ await waitFor(()=>ui.petAuto['aria-checked']==='true');
+ mode('gather').onclick();
+ await waitFor(()=>selected('gather'));
+ assert.equal(ui.petAuto.disabled,true);
+ assert.equal(ui.petAuto['aria-checked'],'true');
+ assert.equal(ui.companionStatus.textContent,'พักอยู่');
+ assert.match(ui.petFilterHint.textContent,/เลือกระดับ/);
+ assert.equal(ui.petFilter.value,'0');
+ ui.petFilter.value='3';ui.petFilter.onchange();
+ await waitFor(()=>ui.petFilterHint.textContent==='');
+ assert.equal(run('bag.petMin'),3);
+ ui.auto.checked=true;ui.auto.onchange();
+ await waitFor(()=>ui.petFilterHint.textContent.includes('ทุกระดับ'));
+ assert.equal(selected('gather'),true);
+ assert.equal(ui.petFilter.value,'3');
+ mode('guard').onclick();
+ await waitFor(()=>selected('guard'));
+ assert.equal(ui.petAuto.disabled,false);
+ assert.equal(ui.petAuto['aria-checked'],'true');
+ ui.team.children[0].onclick();
+ await waitFor(()=>ui.petModes.hidden);
+ assert.equal(mode('guard').onclick,null);
+});
+
+test('a stale pet mode press cannot affect another pet and retries keep the original choice only',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c);
+ const run=src=>vm.runInContext(src,ctx);
+ const active=id=>{
+   ctx.state={team:[{id,active:true}],companion:{petId:id,key:'fox',mode:'auto',enabled:true,cooldown:10,wait:3}};
+   run("token='local';snapshot=state;renderCompanion(snapshot)");
+ };
+ active('a');
+ const button=ui['petMode-guard'],old=button.onclick;
+ button.onpointerdown();
+ active('b');
+ old();
+ button.onclick({detail:1});
+ assert.equal(run('pendingSkill'),null);
+ button.onclick();
+ const expected={type:'petMode',petId:'b',mode:'guard'};
+ assert.deepEqual(structuredClone(run('pendingSkill')),expected);
+ run("retry={command:durable({seq:9,skill:pendingSkill,attack:true})};pendingSkill=null");
+ assert.deepEqual(structuredClone(run('retry.command.skill')),expected);
+ assert.equal(run('retry.command.attack'),undefined);
+ ui['petMode-assist'].onclick();
+ ui.petAuto.onclick();
+ assert.equal(run('pendingSkill'),null);
+ run('retry=null;renderTeam(state.team)');
+ button.onclick();
+ ui.team.children[0].onclick();
+ assert.equal(run('pendingSkill'),null);
+ button.onclick();
+ assert.equal(run('pendingSkill'),null);
+});
+
+test('solo companion mode selection persists for its mount and restores after another summon',async t=>{
+ const {createSolo}=await import('../play/solo.js');
+ let data=null;
+ const solo=createSolo({getItem:()=>data,setItem:(_,value)=>{data=value}});
+ const ui=client('',null,solo);
+ t.after(()=>ui.exit.onclick());
+ await waitFor(()=>ui.team.children.length===3);
+ ui.team.children[2].onclick();
+ await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
+ ui['petMode-gather'].onclick();
+ await waitFor(()=>ui['petMode-gather']['aria-pressed']==='true');
+ assert.deepEqual(JSON.parse(data).hero.team.map(p=>p.mode??'auto'),['auto','auto','gather']);
+ assert.match(ui.petFilterHint.textContent,/ทุกระดับ/);
+ ui.team.children[1].onclick();
+ await waitFor(()=>ui['petMode-auto']['aria-pressed']==='true');
+ assert.equal(ui['petMode-gather']['aria-pressed'],'false');
+ ui.team.children[2].onclick();
+ await waitFor(()=>ui['petMode-gather']['aria-pressed']==='true');
+ assert.equal(ui.petAuto.disabled,true);
+});
+
+test('dragon role follows target restrictions while a countdown keeps the same mode buttons',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c);
+ const skill={petId:'d',key:'dragon',mode:'auto',enabled:true,cooldown:12,wait:10};
+ ctx.state={team:[{id:'d',active:true}],companion:skill};
+ const render=()=>vm.runInContext('snapshot=state;renderCompanion(state)',ctx);
+ for(const [mode,role] of [['auto','โจมตีหมู่'],['guard','โจมตีเดี่ยว'],['assist','โจมตีเดี่ยว'],['gather','พักสกิล']]){
+   skill.mode=mode;render();
+   assert.equal(ui.companionRole.textContent,role);
+   const choice=ui['petMode-guard'].onclick;
+   skill.wait--;render();
+   assert.equal(ui['petMode-guard'].onclick,choice);
+ }
+ assert.equal(ui.companionStatus.textContent,'พักอยู่ · เหลือ 6 วิ');
+});
+
 test('solo companion switch saves the selected mount preference in the local character',async t=>{
  const {createSolo}=await import('../play/solo.js');
  let data=null;

@@ -428,7 +428,7 @@ function sender(){
     if(!base||skill?.petId!==companion?.petId){
       out.set.companion=skill;
     }else if(skill){
-      for(const k of ['enabled','wait','guard','guardSeconds','level','xp','goal','description']){
+      for(const k of ['mode','enabled','wait','guard','guardSeconds','level','xp','goal','description']){
         if(skill[k]!==companion[k])(out.set.companion??={})[k]=skill[k];
       }
     }
@@ -1461,10 +1461,32 @@ const abilities=new Map([
   ['หมาป่า',{key:'wolf',name:'เขี้ยวคู่',cooldown:8,description:n=>'กัดเป้าหมายเดียวแรง 2 เท่าของพลังโจมตีสัตว์'+extra(n)}],
   ['จิ้งจอก',{key:'fox',name:'แสงหิ่งห้อย',cooldown:10,description:n=>'เมื่อเจ้าของบาดเจ็บ ฟื้น HP ให้ '+(10+n)+' บวกพลังโจมตีสัตว์'}],
   ['ม้า',{key:'horse',name:'เกราะอาชา',cooldown:14,description:n=>'สร้างเกราะรับดาเมจให้ผู้ขี่ '+(12+n)+' หน่วย นาน 8 วิ เกราะหายเมื่อลงจากม้าหรือย้ายแผนที่'}],
-  ['มังกร',{key:'dragon',name:'ลมหายใจเพลิง',cooldown:12,description:n=>'โจมตีเป้าหมายหลัก 150%'+extra(n)+' และศัตรูใกล้เคียงอีกสูงสุด 2 ตัวในรัศมี 120 หน่วย ตัวละ 100%'}]
+  ['มังกร',{key:'dragon',name:'ลมหายใจเพลิง',cooldown:12,description:(n,mode)=>'โจมตีเป้าหมายหลัก 150%'+extra(n)+
+    (mode==='auto'?' และศัตรูใกล้เคียงอีกสูงสุด 2 ตัวในรัศมี 120 หน่วย ตัวละ 100%':' เฉพาะตัวเดียว')}]
 ]);
 const extra=n=>n?' บวกอีก '+n+' หน่วย':'';
 const seconds=ms=>Math.max(0,Math.ceil(ms/1000));
+const modes=new Map([['auto','อัตโนมัติ'],['assist','ช่วยโจมตี'],['guard','ป้องกัน'],['gather','เน้นเก็บของ']]);
+const validPetMode=mode=>modes.has(mode);
+const modeOf=pet=>validPetMode(pet.mode)?pet.mode:'auto';
+
+// Transient owner combat history. Record only confirmed attacks, never a
+// client-supplied target, a pet's own hit, or a damage-over-time tick.
+function rememberOpponent(p,mode,monster,now){
+  if(p.map==='town')return;
+  const key=mode==='assist'?'assistFocus':'guardFocus';
+  p[key]=monster.hp>0?{monster,life:monster.life,until:now+6000}:null;
+}
+
+function companionTarget(p,now,meadow,training){
+  const mode=modeOf(p.active);
+  if(mode==='gather')return null;
+  if(mode==='auto')return p.map==='meadow'?meadow.pick(p):training;
+  const focus=mode==='assist'?p.assistFocus:p.guardFocus;
+  // A respawn reuses the monster object. Never retaliate against a new life.
+  if(!focus||now>=focus.until||focus.life!==focus.monster.life||!focus.monster.hp)return null;
+  return focus.monster;
+}
 
 // Only the lifetime count is saved. Levels require 3, 5, 7, ... successful
 // casts, so the first cast count for level L is L² - 1.
@@ -1481,21 +1503,33 @@ function companionView(p,now){
   const guard=p.mountGuard;
   const remaining=guard?.id===pet.id?seconds(guard.until-now):0;
   const {level,xp,goal}=mastery(pet);
-  return {...skill,description:skill.description(level-1),level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
+  const mode=modeOf(pet);
+  const description=mode==='gather'?'สัตว์จะใช้สกิลได้อีกครั้งเมื่อกลับไปใช้โหมดต่อสู้':skill.description(level-1,mode);
+  return {...skill,description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
     wait:seconds((pet.skillReady??0)-now),guard:remaining?guard.amount:0,guardSeconds:remaining};
 }
 
-function setCompanionAuto(p,cmd,save){
+function setCompanionOption(p,cmd,save){
   const pet=p.active;
-  if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name)||typeof cmd.enabled!=='boolean')
+  if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name))
     return 'ตรวจสอบสัตว์ที่เรียกอยู่';
-  if((pet.autoSkill===true)===cmd.enabled)return;
-  const active={...pet,autoSkill:cmd.enabled};
+  let active,message;
+  if(cmd.type==='petMode'){
+    if(!validPetMode(cmd.mode))return 'เลือกโหมดสัตว์อีกครั้ง';
+    if(modeOf(pet)===cmd.mode)return;
+    active={...pet,mode:cmd.mode};
+    message=pet.name+' · โหมด'+modes.get(cmd.mode);
+  }else if(cmd.type==='petAuto'&&typeof cmd.enabled==='boolean'){
+    if(modeOf(pet)==='gather')return 'เปลี่ยนเป็นโหมดต่อสู้ก่อนตั้งค่าสกิล';
+    if((pet.autoSkill===true)===cmd.enabled)return;
+    active={...pet,autoSkill:cmd.enabled};
+    message=(cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilities.get(pet.name).name;
+  }else return 'ตรวจสอบสัตว์ที่เรียกอยู่';
   const team=p.team.map(c=>c===pet?active:c);
-  try{save({...p,active,team,operation:'petAuto'})}
+  try{save({...p,active,team,operation:cmd.type})}
   catch{return 'บันทึกการตั้งค่าสัตว์ไม่ได้ ลองอีกครั้ง'}
   p.team=team;p.active=active;
-  return (cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilities.get(pet.name).name;
+  return message;
 }
 
 // Apply to the same draft as the basic hit. Only the caller can publish the
@@ -1529,7 +1563,7 @@ function companionAttack(p,m,now,meadow,before){
       break;
     case 'dragon':
       result.kind='breath';
-      if(!m.spec)break;
+      if(!m.spec||modeOf(pet)!=='auto')break;
       result.radius=120;
       before.extra=[];
       for(const other of meadow.nearby(m,result.radius).slice(0,2)){
@@ -1545,7 +1579,7 @@ function companionAttack(p,m,now,meadow,before){
   if(progress.xp+1===progress.goal)result.levelUp=skill.name+' ขึ้นเป็น Lv. '+(progress.level+1);
   return result;
 }
-return {companionView,setCompanionAuto,companionAttack};
+return {validPetMode,rememberOpponent,companionTarget,companionView,setCompanionOption,companionAttack};
 })();
 const $skills=(()=>{
 const {combat}=$gear;
@@ -2192,7 +2226,7 @@ const {partyHunts}=$hunt;
 const {rewardBatch}=$rewards;
 const {stalls}=$stalls;
 const {trading}=$trade;
-const {companionView,setCompanionAuto,companionAttack}=$companion;
+const {companionView,setCompanionOption,companionAttack,companionTarget,rememberOpponent}=$companion;
 const {train,petView}=$pets;
 const {bind,cast,skillView,teamKeys}=$skills;
 const {partySupport}=$support;
@@ -2207,7 +2241,7 @@ function place(p,map,players,reactionFloor){
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
- Object.assign(p,{map,reactionFloor,mountGuard:null,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
+ Object.assign(p,{map,reactionFloor,mountGuard:null,assistFocus:null,guardFocus:null,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
    route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
 }
 const {selectPet,canFight,demoTeam}=$stable;
@@ -2224,7 +2258,7 @@ function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=f
  const meadow=createMeadow();
  const hunts=partyHunts(social,meadow);
  const support=partySupport(social,notice,effect,save,db,hunts.assist);
- const players=new Map(); const training={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
+ const players=new Map(); const training={life:1,count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
  function leave(token){
@@ -2241,7 +2275,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={mountGuard:p.mountGuard,buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
+   const hero={mountGuard:p.mountGuard,assistFocus:p.assistFocus,guardFocus:p.guardFocus,
+     buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
      route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
@@ -2440,9 +2475,13 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
-  if(cmd.skill?.type==='petAuto'){
-    const msg=setCompanionAuto(p,cmd.skill,save);
+  if(cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'){
+    // A tap on a monster and a pet option can share one sync frame. Keep
+    // the owner's lock independent of the pet's confirmed combat targets.
+    const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target);
+    const msg=setCompanionOption(p,cmd.skill,save);
     if(msg)notice(p,now,msg);
+    else if(invalidTarget)notice(p,now,'เลือกเป้าหมายใหม่');
     return true;
   }
   if(cmd.skill?.type==='lineage'){
@@ -2499,6 +2538,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
         const dead=hits.filter(([m])=>!m.hp).map(([m])=>m);
         const ok=dead.length?finish(p,now,before,dead):persist(p,now,before);
         if(ok){
+          rememberOpponent(p,'assist',monster,now);
           if(!dead.length)notice(p,now,result.message+(hits.length>1?' · '+hits.length+' เป้าหมาย':''));
           for(const [m,amount] of hits){
             hunts.hit(p,m,amount,now);
@@ -2595,6 +2635,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     monster.hp-=damage;
     if(!monster.hp){
       if(finish(p,now,before)){
+        rememberOpponent(p,'assist',monster,now);
         hunts.hit(p,monster,damage,now);
         react(monster,now,p,{code:hitCode,heavy:critical});
         effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
@@ -2608,6 +2649,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
       counter=receiveHit(p,now,stats.counter,stats.maxHP,(critical?'คริติคอล! ':'')+'โจมตี '+damage);
     }
     if(persist(p,now,before)){
+      rememberOpponent(p,'assist',monster,now);
+      if(counter)rememberOpponent(p,'guard',monster,now);
       hunts.hit(p,monster,damage,now);
       react(monster,now,before.hero,{code:hitCode,heavy:critical});
       if(p.map!=='town'){
@@ -2648,8 +2691,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      const msg=loot.action(p,{type:'take',byPet:!p.bag.auto},now);
      if(msg&&msg!=='ไม่มีของที่เก็บได้ในระยะ'&&!(p.message?.until>now))notice(p,now,msg);
    }
-   if(!p.active||now<p.nextHit)continue;
-   const monster=p.map==='meadow'?meadow.pick(p):training;
+   if(!p.active||now<p.nextHit||now-p.inputAt>CONFIG.inputTimeout)continue;
+   const monster=companionTarget(p,now,meadow,training);
    if(monster&&canFight(p,monster,now)){
      const before=checkpoint(p,monster);
      const action=companionAttack(p,monster,now,meadow,before);
@@ -2675,6 +2718,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
     const hit=receiveHit(p,now,damage,stats.maxHP,(guard?'เกราะทีม · ':'')+m.spec.name+' โจมตี');
     if(!persist(p,now,before))return;
+    rememberOpponent(p,'guard',m,now);
     confirmHit(p,now,hit);
     if(!solo&&hit.loss){
       const key=meadowAilment(p,m,now);
@@ -2685,6 +2729,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   support.tick(now);
   const monster=training;
   if(monster.hp===0&&now>=monster.reviveAt){
+    monster.life++;
     monster.boss=monster.count>=4;
     monster.maxHP=CONFIG.monsterHP*(monster.boss?3:1);
     monster.hp=monster.maxHP;monster.reviveAt=0;
@@ -2708,4 +2753,4 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
 }
 return {CONFIG,createWorld};
 })();
-export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable;
+export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable, {validPetMode}=$companion;

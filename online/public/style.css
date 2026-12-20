@@ -358,6 +358,17 @@ body:has(#game:not([hidden])){overflow:hidden}
 #pets #team{margin:10px 0;grid-template-columns:repeat(3,minmax(0,1fr));max-height:196px;gap:6px;overscroll-behavior:contain}
 #pets #team button{display:grid;place-items:center;white-space:pre-line;font-size:11px;line-height:1.45;min-height:90px;padding:4px}
 #pets #team button[aria-pressed=true]{background:#245955;border-color:#94f1d4;color:#dafff0}
+#petModes{background:#0e2a35;border:1px solid #a4e3db42;border-radius:14px;padding:5px}
+#pets .petModeGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#pets .petModeGrid button{font-size:12px;line-height:1.5;min-height:44px;padding:4px 1px;border-radius:9px;overflow-wrap:anywhere}
+#pets .petModeGrid button[aria-pressed=true]{background:#acebd5;color:#123a3c;border-color:#d6fff5;font-weight:700}
+#pets .petModeGrid button:focus-visible,#pets #petFilter:focus-visible{outline:3px solid #ffcf83;outline-offset:1px}
+#petModeHint{font-size:13px;line-height:1.5;color:#d0f4ed;margin:6px 5px 2px}
+#pets .petPickup{margin:7px 0 10px}
+#pets .petPickup label{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;font-size:13px}
+#pets #petFilter{max-width:100%}
+#petFilterHint:not(:empty){display:block;line-height:1.5;margin-top:4px;color:#ffdb97}
+@media(max-width:360px){#pets .petModeGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #pets .animal{display:block;fill:none;stroke:#192b41;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;width:46px;height:46px}
 #pets #petTools{display:block}
 #pets .petProfile{display:grid;grid-template-columns:34% 1fr;align-items:center;padding:8px 12px 8px 4px;border-radius:18px;background:radial-gradient(circle at 18% 48%,#4a877c,#112f39 40%)}

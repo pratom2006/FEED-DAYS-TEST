@@ -108,13 +108,14 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
  const brokenBook=structuredClone(saved),brokenTeam=structuredClone(saved);
  brokenBook.hero.info.book.known=null;
  brokenTeam.hero.team[0]=null;
- const invalidUses=[-1,1.5,'3',null,Number.MAX_SAFE_INTEGER+1].map(value=>{
+ const invalidPets=[...[-1,1.5,'3',null,Number.MAX_SAFE_INTEGER+1].map(skillUses=>({skillUses})),
+   ...['invalid','constructor',['guard'],null].map(mode=>({mode}))].map(values=>{
   const bad=structuredClone(saved);
-  bad.hero.team[0].skillUses=value;
+  Object.assign(bad.hero.team[0],values);
   return JSON.stringify(bad);
  });
  saved.hero.bag.slots.pop();
- for(const raw of ['{','null','{}',future,JSON.stringify(online),JSON.stringify(saved),JSON.stringify(brokenBook),JSON.stringify(brokenTeam),...invalidUses]){
+ for(const raw of ['{','null','{}',future,JSON.stringify(online),JSON.stringify(saved),JSON.stringify(brokenBook),JSON.stringify(brokenTeam),...invalidPets]){
   const store=memory(raw),a=play(store);
   assert.equal(a.warnings.length,1);
   assert.equal(a.equip('bow').players[0].weapon,'bow');

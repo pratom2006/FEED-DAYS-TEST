@@ -10,7 +10,7 @@ import {partyHunts} from './hunt.mjs';
 import {rewardBatch} from './rewards.mjs';
 import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
-import {companionView,setCompanionAuto,companionAttack} from './companion.mjs';
+import {companionView,setCompanionOption,companionAttack,companionTarget,rememberOpponent} from './companion.mjs';
 import {train,petView} from './pets.mjs';
 import {bind,cast,skillView,teamKeys} from './skills.mjs';
 import {partySupport} from './support.mjs';
@@ -25,7 +25,7 @@ function place(p,map,players,reactionFloor){
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
- Object.assign(p,{map,reactionFloor,mountGuard:null,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
+ Object.assign(p,{map,reactionFloor,mountGuard:null,assistFocus:null,guardFocus:null,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
    route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
 }
 import {storage,selectPet,canFight,demoTeam} from './stable.mjs';
@@ -46,7 +46,7 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  const meadow=createMeadow();
  const hunts=partyHunts(social,meadow);
  const support=partySupport(social,notice,effect,save,db,hunts.assist);
- const players=new Map(); const training={count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
+ const players=new Map(); const training={life:1,count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
  function leave(token){
@@ -63,7 +63,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={mountGuard:p.mountGuard,buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
+   const hero={mountGuard:p.mountGuard,assistFocus:p.assistFocus,guardFocus:p.guardFocus,
+     buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
      route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
@@ -262,9 +263,13 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
-  if(cmd.skill?.type==='petAuto'){
-    const msg=setCompanionAuto(p,cmd.skill,save);
+  if(cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'){
+    // A tap on a monster and a pet option can share one sync frame. Keep
+    // the owner's lock independent of the pet's confirmed combat targets.
+    const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target);
+    const msg=setCompanionOption(p,cmd.skill,save);
     if(msg)notice(p,now,msg);
+    else if(invalidTarget)notice(p,now,'เลือกเป้าหมายใหม่');
     return true;
   }
   if(cmd.skill?.type==='lineage'){
@@ -321,6 +326,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
         const dead=hits.filter(([m])=>!m.hp).map(([m])=>m);
         const ok=dead.length?finish(p,now,before,dead):persist(p,now,before);
         if(ok){
+          rememberOpponent(p,'assist',monster,now);
           if(!dead.length)notice(p,now,result.message+(hits.length>1?' · '+hits.length+' เป้าหมาย':''));
           for(const [m,amount] of hits){
             hunts.hit(p,m,amount,now);
@@ -417,6 +423,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     monster.hp-=damage;
     if(!monster.hp){
       if(finish(p,now,before)){
+        rememberOpponent(p,'assist',monster,now);
         hunts.hit(p,monster,damage,now);
         react(monster,now,p,{code:hitCode,heavy:critical});
         effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
@@ -430,6 +437,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
       counter=receiveHit(p,now,stats.counter,stats.maxHP,(critical?'คริติคอล! ':'')+'โจมตี '+damage);
     }
     if(persist(p,now,before)){
+      rememberOpponent(p,'assist',monster,now);
+      if(counter)rememberOpponent(p,'guard',monster,now);
       hunts.hit(p,monster,damage,now);
       react(monster,now,before.hero,{code:hitCode,heavy:critical});
       if(p.map!=='town'){
@@ -470,8 +479,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      const msg=loot.action(p,{type:'take',byPet:!p.bag.auto},now);
      if(msg&&msg!=='ไม่มีของที่เก็บได้ในระยะ'&&!(p.message?.until>now))notice(p,now,msg);
    }
-   if(!p.active||now<p.nextHit)continue;
-   const monster=p.map==='meadow'?meadow.pick(p):training;
+   if(!p.active||now<p.nextHit||now-p.inputAt>CONFIG.inputTimeout)continue;
+   const monster=companionTarget(p,now,meadow,training);
    if(monster&&canFight(p,monster,now)){
      const before=checkpoint(p,monster);
      const action=companionAttack(p,monster,now,meadow,before);
@@ -497,6 +506,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
     const hit=receiveHit(p,now,damage,stats.maxHP,(guard?'เกราะทีม · ':'')+m.spec.name+' โจมตี');
     if(!persist(p,now,before))return;
+    rememberOpponent(p,'guard',m,now);
     confirmHit(p,now,hit);
     if(!solo&&hit.loss){
       const key=meadowAilment(p,m,now);
@@ -507,6 +517,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   support.tick(now);
   const monster=training;
   if(monster.hp===0&&now>=monster.reviveAt){
+    monster.life++;
     monster.boss=monster.count>=4;
     monster.maxHP=CONFIG.monsterHP*(monster.boss?3:1);
     monster.hp=monster.maxHP;monster.reviveAt=0;
@@ -549,7 +560,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.9.1',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.10.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

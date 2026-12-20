@@ -9,10 +9,32 @@ const abilities=new Map([
   ['หมาป่า',{key:'wolf',name:'เขี้ยวคู่',cooldown:8,description:n=>'กัดเป้าหมายเดียวแรง 2 เท่าของพลังโจมตีสัตว์'+extra(n)}],
   ['จิ้งจอก',{key:'fox',name:'แสงหิ่งห้อย',cooldown:10,description:n=>'เมื่อเจ้าของบาดเจ็บ ฟื้น HP ให้ '+(10+n)+' บวกพลังโจมตีสัตว์'}],
   ['ม้า',{key:'horse',name:'เกราะอาชา',cooldown:14,description:n=>'สร้างเกราะรับดาเมจให้ผู้ขี่ '+(12+n)+' หน่วย นาน 8 วิ เกราะหายเมื่อลงจากม้าหรือย้ายแผนที่'}],
-  ['มังกร',{key:'dragon',name:'ลมหายใจเพลิง',cooldown:12,description:n=>'โจมตีเป้าหมายหลัก 150%'+extra(n)+' และศัตรูใกล้เคียงอีกสูงสุด 2 ตัวในรัศมี 120 หน่วย ตัวละ 100%'}]
+  ['มังกร',{key:'dragon',name:'ลมหายใจเพลิง',cooldown:12,description:(n,mode)=>'โจมตีเป้าหมายหลัก 150%'+extra(n)+
+    (mode==='auto'?' และศัตรูใกล้เคียงอีกสูงสุด 2 ตัวในรัศมี 120 หน่วย ตัวละ 100%':' เฉพาะตัวเดียว')}]
 ]);
 const extra=n=>n?' บวกอีก '+n+' หน่วย':'';
 const seconds=ms=>Math.max(0,Math.ceil(ms/1000));
+const modes=new Map([['auto','อัตโนมัติ'],['assist','ช่วยโจมตี'],['guard','ป้องกัน'],['gather','เน้นเก็บของ']]);
+export const validPetMode=mode=>modes.has(mode);
+const modeOf=pet=>validPetMode(pet.mode)?pet.mode:'auto';
+
+// Transient owner combat history. Record only confirmed attacks, never a
+// client-supplied target, a pet's own hit, or a damage-over-time tick.
+export function rememberOpponent(p,mode,monster,now){
+  if(p.map==='town')return;
+  const key=mode==='assist'?'assistFocus':'guardFocus';
+  p[key]=monster.hp>0?{monster,life:monster.life,until:now+6000}:null;
+}
+
+export function companionTarget(p,now,meadow,training){
+  const mode=modeOf(p.active);
+  if(mode==='gather')return null;
+  if(mode==='auto')return p.map==='meadow'?meadow.pick(p):training;
+  const focus=mode==='assist'?p.assistFocus:p.guardFocus;
+  // A respawn reuses the monster object. Never retaliate against a new life.
+  if(!focus||now>=focus.until||focus.life!==focus.monster.life||!focus.monster.hp)return null;
+  return focus.monster;
+}
 
 // Only the lifetime count is saved. Levels require 3, 5, 7, ... successful
 // casts, so the first cast count for level L is L² - 1.
@@ -29,21 +51,33 @@ export function companionView(p,now){
   const guard=p.mountGuard;
   const remaining=guard?.id===pet.id?seconds(guard.until-now):0;
   const {level,xp,goal}=mastery(pet);
-  return {...skill,description:skill.description(level-1),level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
+  const mode=modeOf(pet);
+  const description=mode==='gather'?'สัตว์จะใช้สกิลได้อีกครั้งเมื่อกลับไปใช้โหมดต่อสู้':skill.description(level-1,mode);
+  return {...skill,description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
     wait:seconds((pet.skillReady??0)-now),guard:remaining?guard.amount:0,guardSeconds:remaining};
 }
 
-export function setCompanionAuto(p,cmd,save){
+export function setCompanionOption(p,cmd,save){
   const pet=p.active;
-  if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name)||typeof cmd.enabled!=='boolean')
+  if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name))
     return 'ตรวจสอบสัตว์ที่เรียกอยู่';
-  if((pet.autoSkill===true)===cmd.enabled)return;
-  const active={...pet,autoSkill:cmd.enabled};
+  let active,message;
+  if(cmd.type==='petMode'){
+    if(!validPetMode(cmd.mode))return 'เลือกโหมดสัตว์อีกครั้ง';
+    if(modeOf(pet)===cmd.mode)return;
+    active={...pet,mode:cmd.mode};
+    message=pet.name+' · โหมด'+modes.get(cmd.mode);
+  }else if(cmd.type==='petAuto'&&typeof cmd.enabled==='boolean'){
+    if(modeOf(pet)==='gather')return 'เปลี่ยนเป็นโหมดต่อสู้ก่อนตั้งค่าสกิล';
+    if((pet.autoSkill===true)===cmd.enabled)return;
+    active={...pet,autoSkill:cmd.enabled};
+    message=(cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilities.get(pet.name).name;
+  }else return 'ตรวจสอบสัตว์ที่เรียกอยู่';
   const team=p.team.map(c=>c===pet?active:c);
-  try{save({...p,active,team,operation:'petAuto'})}
+  try{save({...p,active,team,operation:cmd.type})}
   catch{return 'บันทึกการตั้งค่าสัตว์ไม่ได้ ลองอีกครั้ง'}
   p.team=team;p.active=active;
-  return (cmd.enabled?'เปิด':'ปิด')+'สกิลอัตโนมัติ · '+abilities.get(pet.name).name;
+  return message;
 }
 
 // Apply to the same draft as the basic hit. Only the caller can publish the
@@ -77,7 +111,7 @@ export function companionAttack(p,m,now,meadow,before){
       break;
     case 'dragon':
       result.kind='breath';
-      if(!m.spec)break;
+      if(!m.spec||modeOf(pet)!=='auto')break;
       result.radius=120;
       before.extra=[];
       for(const other of meadow.nearby(m,result.radius).slice(0,2)){

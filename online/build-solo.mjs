@@ -79,7 +79,7 @@ export function buildSolo(){
   'const randomUUID=()=>globalThis.crypto.randomUUID();',
   isDeepStrictEqual.toString(),
   ...modules.values(),
-  'export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable;',
+  'export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable, {validPetMode}=$companion;',
   ''
  ].join('\n');
 }
