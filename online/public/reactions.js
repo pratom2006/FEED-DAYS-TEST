@@ -1,19 +1,22 @@
-import {paintCreature} from './creatures.js?v=4.35.0';
-import {guardMotion} from './hero-guard.js?v=4.35.0';
-import {herdMotion} from './herd-motion.js?v=4.35.0';
+import {bossMotion} from './boss-motion.js?v=4.36.0';
+import {paintCreature} from './creatures.js?v=4.36.0';
+import {guardMotion} from './hero-guard.js?v=4.36.0';
+import {herdMotion} from './herd-motion.js?v=4.36.0';
 
 // Recoil and outgoing strikes have independent lifetimes. Death poses are
 // short-lived drawings, never targets. Only the display uses eased positions.
 export function creatureRenderer(make){
  const seen=new Map(),playing=new Map(),idle=new Map();
+ const stomp=bossMotion();
  const guards=guardMotion(),motion=herdMotion(),struck=new Map(),attacks=new Map();
  let zone=null,owner;
- function pause(){guards.clear();playing.clear();attacks.clear();motion.reset()}
+ function pause(){stomp.clear();guards.clear();playing.clear();attacks.clear();motion.reset()}
  function clear(){pause();seen.clear();struck.clear();idle.clear();zone=null;owner=undefined}
- function sync(s,hidden=false,now=0,fresh=false){
+ function sync(s,hidden=false,now=0,fresh=false,roundTrip=0){
   if(zone!==s.world.map||owner!==s.self){clear();zone=s.world.map;owner=s.self}
   if(hidden)pause();
   guards.sync(s);
+  stomp.sync(s,hidden,now,roundTrip);
   for(const [id,event] of playing){
    const life=id===0?s.monster?.life:s.lives?.[id];
    if(!event.dead&&(life??1)!==event.life)playing.delete(id);
@@ -126,8 +129,9 @@ export function creatureRenderer(make){
   const e=playing.get(id),age=e?now-e.start:-1;
   const p=motion.point(id),a=attacks.get(id);
   const step=p?.moving&&mode!=='off'?p.step:undefined;
-  const attack=a&&now>=a.contact-a.windup?{dir:a.dir,t:now-a.contact,windup:a.windup}:null;
-  if(age<0&&!attack){
+  const wave=kind===3?stomp.stance(now):undefined;
+  const attack=a&&a.delay!==0&&now>=a.contact-a.windup?{dir:a.dir,t:now-a.contact,windup:a.windup}:null;
+  if(age<0&&!attack&&wave===undefined){
    // Twelve distance-based poses per meadow species, shared by all
    // creatures and directions. Light mode reuses every other pose.
    const skip=mode==='light'?2:1;
@@ -148,9 +152,9 @@ export function creatureRenderer(make){
   }
   const detail=mode==='off'?0:mode==='light'||mode==='auto'&&playing.size+attacks.size>6?1:2;
   g.save();g.translate(x,y);
-  paintCreature(g,kind,age,e?.dir,e?.power,!!e?.dead,detail,{step,attack});
+  paintCreature(g,kind,age,e?.dir,e?.power,!!e?.dead,detail,{step,attack,stomp:attack?undefined:wave});
   g.restore();
  }
- return {sync,frame,compose,draw,clear,pause,point:motion.point,contactFor,strikeFor,guardFor:guards.pose,
-   active:()=>guards.active()||playing.size>0||attacks.size>0||motion.active()};
+ return {sync,frame,compose,draw,clear,pause,stomp,point:motion.point,contactFor,strikeFor,guardFor:guards.pose,
+   active:()=>stomp.active()||guards.active()||playing.size>0||attacks.size>0||motion.active()};
 }

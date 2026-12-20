@@ -42,7 +42,9 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
     .13*Math.max(0,1-Math.abs(t-(hard?243:151))/49)-hop*.006);
  const tilt=side*motion*(recoil*(boss?.075:.19)+sag*(stag?.28:jelly?.035:.78))+
     ax*reach*(boss?.065:.14)+swing*(stag?.018:jelly?.045:.036);
- const wink=t>0&&(dead||phase<.62);
+ const stomp=stag&&!dead&&!attack&&detail>0&&Number.isFinite(pose?.stomp)&&
+    pose.stomp>=-1400&&pose.stomp<320?pose.stomp:null;
+ const wink=t>0&&(dead||phase<.62)||stomp!==null&&stomp>=0&&stomp<95;
  const feet=boss?18:14;
  const ink=stag?'#292444':'#2e2b3b',gold='#ffd472',snow='#fff9e3';
  function finish(c,w){
@@ -158,16 +160,39 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
  }
  function moonKing(){
   const lilac='#c6beff';
+  // Crouch, rise on the hind legs, then drive both forehooves down.
+  // Zero belongs to the confirmed hit, never the end of a local timer.
+  let raised=0,brace=0,land=0;
+  if(stomp!==null){
+   const ease=creatureEase;
+   brace=ease((stomp+1400)/340)*(1-ease((stomp+1040)/400));
+   raised=ease((stomp+1100)/840)*(1-ease((stomp+156)/156));
+   land=ease((stomp+80)/120)*(1-ease((stomp-40)/280));
+  }
+  const chest=2*brace-8*raised+2.5*land;
   for(const s of creatureSides){
    const x=17*s;
    const hoof=x+2*s+s*trail*1.8,lift=Math.max(0,s*swing)*5+load*2;
-   stroke(x,-8,hoof,14-lift,11,ink);
-   stroke(x,-9,hoof,11-lift,6.6,'#877acf');
-   stroke(hoof-s,10-lift,hoof+s,10-lift,3.7,gold);
+   if(raised){
+    // The rear hooves remain planted as the chest rises.
+    const back=s*(18-7*raised),knee=s*(17+11*raised);
+    const toe=hoof+15*s*raised,base=14-lift-18*raised;
+    stroke(back,-4,back,13,10,ink);
+    stroke(back,-4,back,10,6,'#7767bc');
+    stroke(x,-8+chest,knee,-13*raised,11,ink);
+    stroke(knee,-13*raised,toe,base,11,ink);
+    stroke(x,-8+chest,knee,-13*raised,6.6,'#877acf');
+    stroke(knee,-13*raised,toe-2*s*raised,base-3,6.6,'#877acf');
+    stroke(toe-s*3,base-3,toe+s,base-5,3.7,gold);
+   }else{
+    stroke(x,-8,hoof,14-lift,11,ink);
+    stroke(x,-9,hoof,11-lift,6.6,'#877acf');
+    stroke(hoof-s,10-lift,hoof+s,10-lift,3.7,gold);
+   }
   }
-  oval(0,-6,29,21,'#7767bc',2.5);
-  oval(0,-3,17,16,'#a391de');
-  g.save();g.translate(-side*3*bend+ax*reach*3,6*bend+9*sag+thrust*(4+3*ay)-2*load);
+  oval(0,-6+chest,29,21,'#7767bc',2.5);
+  oval(0,-3+chest,17,16,'#a391de');
+  g.save();g.translate(-side*3*bend+ax*reach*3,6*bend+9*sag+thrust*(4+3*ay)-2*load+5*brace-10*raised+9*land);
   g.rotate(-side*bend*.16-.035*trail+ax*reach*.065);
   for(const s of creatureSides){
    for(const b of [6.9,3.7]){
@@ -180,6 +205,12 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
    oval(28*s,-30,13,7,'#8374c0',2.1,-s*(.45-.42*bend));
    oval(29*s,-30,9,3.8,'#f2bdbc',0,-s*(.45-.42*bend));
    oval(s*36,-72,1.9,1.9,snow);
+   if(raised&&detail===2){
+    const r=raised*(5+Math.sin(stomp*.019));
+    const u=s*49;
+    stroke(u-r,-66,u+r,-66,2,gold);
+    stroke(u,-66-r*1.4,u,-66+r*1.4,2,snow);
+   }
   }
   oval(0,-24,27,23.5,'#8981ce',2.5);
   oval(0,-26,25.5,20.7,lilac);
@@ -191,6 +222,19 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,po
   }
   moon(0,-38,6.2,lilac);
   g.restore();
+  if(stomp!==null&&stomp>=0&&stomp<210){
+   const q=stomp/210;
+   g.save();g.globalAlpha*=1-q;
+   for(const s of creatureSides){
+    const x=s*(24+19*q);
+    stroke(x,16,x+s*10,10-10*q,2.5,gold);
+    if(detail===2){
+     stroke(x,18,x+s*14,19,2,snow);
+     oval(x+s*4,11-36*q*(1-q),2.4,2.4,gold,1);
+    }
+   }
+   g.restore();
+  }
  }
  g.save();g.lineCap=g.lineJoin='round';
  g.translate(dx*travel,dy*travel*.60);

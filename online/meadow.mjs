@@ -7,6 +7,8 @@ export const meadowMap={map:'meadow',width:1920,height:1280,species:[
  {name:'ราชันกวางจันทรา',mood:'บอส',hp:600,xp:240,gold:50,speed:72,damage:12,delay:60000}
 ]};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const swingMs=1400,stompRadius=76,impactMs=320;
+const inStomp=(p,area)=>distance(p,area)<=area.radius;
 const patrol=[[26,0],[12,23],[-25,10],[-10,-21]];
 function move(m,x,y,step){
  const d=Math.hypot(x-m.x,y-m.y);
@@ -28,6 +30,33 @@ export function createMeadow(){
  const boss={id:mobs.length+1,boss:true,kind:3,home,...home,spec,maxHP:spec.hp,hp:spec.hp,
    reviveAt:0,enemy:null,nextHit:0,leg:0,returning:false};
  mobs.push(boss);
+ // The third attack replaces a regular hit. The center and deadline
+ // cannot follow a new target or move after the ring is announced.
+ let swings=0,serial=0,warning=null,impact=null;
+ function resetStomp(){
+   swings=0;warning=impact=null;
+ }
+ function stomp(local,now,strike){
+   if(now<warning.at)return;
+   const area=warning;
+   warning=null;
+   impact={...area,at:now};
+   boss.nextHit=now+swingMs;
+   // Strike through the usual mitigation, persistence and feedback path.
+   // A player that died to a wolf earlier in this tick may be in town.
+   // Evaluate everyone's mitigation before any lethal hit disbands a guard.
+   const pending=[];
+   for(const p of local.values())if(p.map==='meadow'&&inStomp(p,area))strike(p,boss,pending);
+   for(const apply of pending)apply();
+ }
+ function attackView(p,now){
+   const area=warning??impact;
+   if(!area||!boss.hp||!inView(p,area))return;
+   const {id,x,y,radius,at}=area;
+   if(warning)return {bossWarning:{id,x,y,radius,duration:swingMs,left:Math.max(0,at-now),inside:inStomp(p,area)}};
+   const age=now-at;
+   if(age>=0&&age<impactMs)return {bossImpact:{id,x,y,radius,age}};
+ }
  for(const m of mobs)m.life=1;
  function inView(p,m){
    const x=Math.max(0,Math.min(960,p.x-480)),y=Math.max(0,Math.min(640,p.y-320));
@@ -82,6 +111,7 @@ export function createMeadow(){
    return best;
  }
  function hit(m,p){
+   if(m.boss&&!m.hp)resetStomp();
    if(m.kind===1){
      for(const ally of mobs)if(ally.kind===1&&ally.hp&&distance(m,ally)<=235){
        ally.enemy=p.id;ally.returning=false;
@@ -93,12 +123,21 @@ export function createMeadow(){
    for(const p of players.values())if(p.map==='meadow'&&now-p.lastSeen<=3000)local.set(p.id,p);
    for(const m of mobs){
      if(!m.hp){
+       if(m.boss)resetStomp();
        if(now>=m.reviveAt)Object.assign(m,m.home,{life:m.life+1,hp:m.maxHP,enemy:null,returning:false,reviveAt:0,nextHit:0});
        continue;
      }
-     if(!local.size){m.enemy=null;m.returning=true;continue}
+     if(!local.size){
+       if(m.boss)resetStomp();
+       m.enemy=null;m.returning=true;continue;
+     }
+     if(m.boss){
+       if(warning){stomp(local,now,strike);continue}
+       if(impact&&now-impact.at>=impactMs)impact=null;
+     }
      let q=local.get(m.enemy);
      if(m.enemy&&(!q||q.map!=='meadow'||distance(q,m.home)>320)){
+       if(m.boss)swings=0;
        q=null;m.enemy=null;m.returning=true;
      }
      if(m.returning){
@@ -115,7 +154,15 @@ export function createMeadow(){
      }
      if(q){
        if(distance(m,q)>46)move(m,q.x,q.y,m.spec.speed*seconds);
-       else if(now>=m.nextHit){m.nextHit=now+1400;strike(q,m)}
+       else if(now>=m.nextHit){
+         m.nextHit=now+swingMs;
+         // A rolled-back hit cannot advance the sequence or start a warning.
+         const committed=strike(q,m)!==false;
+         if(m.boss&&committed&&++swings===2){
+           swings=0;
+           warning={id:++serial,x:Math.round(m.x),y:Math.round(m.y),radius:stompRadius,at:m.nextHit};
+         }
+       }
      }else{
        const [dx,dy]=patrol[m.leg];
        if(move(m,m.home.x+dx,m.home.y+dy,seconds*24))m.leg=(m.leg+1)%patrol.length;
@@ -134,7 +181,7 @@ export function createMeadow(){
    if(p.target&&!herd.some(a=>a[0]===p.target))p.target=null;
    // Use exact world coordinates; the display rows are rounded to whole units.
    const targetInRange=p.target!=null&&distance(p,mobs[p.target-1])<=attackRange(p.bag?.equipped?.weapon?.weapon);
-   return {herd,lives,targetInRange,bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
+   return {herd,lives,targetInRange,...attackView(p,now),bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
      Math.max(0,Math.ceil((boss.reviveAt-now)/1000))],target:p.target??null};
  }
  return {select,pick,hit,tick,view,nearby,inView,markable,approachStep};

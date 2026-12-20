@@ -1192,3 +1192,44 @@ test('a stationary teammate loses buff counters when hidden, off-map or no longe
    h.step(50);assert.equal(h.queue.size,0);
  }
 });
+
+test('a warning-only update wakes a still screen, updates personal guidance and clears after the wave',async()=>{
+ const h=screen('60');await h.start();h.step(50);
+ const ui=h.nodes;
+ h.run(`
+   effectsMode='off';
+   const ring={id:1,x:425,y:310,radius:76,duration:1400,left:1400,inside:true};
+   const waves=[];
+   const ellipseFn=g.ellipse;
+   g.ellipse=(x,y,a,b,...rest)=>{
+     if(x===0&&y===0&&a===76&&b===76)waves.push(a);
+     ellipseFn(x,y,a,b,...rest);
+   };
+   snapshot={...snapshot,world:{map:'meadow',width:1920,height:1280,
+    species:[null,null,null,{name:'ราชันกวางจันทรา',hp:600}]},
+    social:undefined,bossState:[425,310,500,0],monster:null,herd:[[37,3,425,310,500,true]],lives:{}};
+   const updateStomp=(set,base=1)=>{
+     snapshot={...snapshot,...set};refreshScene(snapshot,{base,set});area(snapshot);
+   };
+   updateStomp({},0);
+ `);
+ h.step(5);assert.equal(h.queue.size,0);
+ assert.match(ui.bossInfo.textContent,/500\/600/);
+ h.run('updateStomp({bossWarning:ring})');
+ assert.match(ui.bossInfo.textContent,/ออกจากวง.*1\.4/);
+ assert.equal(ui.bossPanel['data-stomp'],'inside');
+ h.step(31);
+ assert.ok(h.run('waves.length')>20);
+ assert.match(ui.bossInfo.textContent,/0\.9/);
+ h.run('updateStomp({bossWarning:{...ring,left:800,inside:false}})');
+ assert.match(ui.bossInfo.textContent,/นอกวง/);
+ assert.equal(ui.bossPanel['data-stomp'],'outside');
+ h.step(54);assert.equal(h.queue.size,0);
+ const before=h.stats.draw;
+ h.run('updateStomp({bossWarning:null,bossImpact:{id:1,x:425,y:310,radius:76,age:40}})');
+ h.step(23);
+ assert.ok(h.stats.draw>before);
+ assert.equal(h.queue.size,0);
+ assert.equal(ui.bossPanel['data-stomp'],'');
+ assert.match(ui.bossInfo.textContent,/500\/600/);
+});

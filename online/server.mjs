@@ -533,7 +533,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  // points. Only actual absorption by the party shield counts as support.
  // Buff objects are also used by the recovery schedules and the checkpoint.
  // Spend a shield only after a successful save, without replacing p.buffs.
- function receiveHit(p,now,damage,maxHP,label,nonlethal=false){
+ function incomingHit(p,now,damage,nonlethal=false){
     const guard=p.mountGuard;
     const protectedHP=guard?.until>now&&guard.id===p.active?.id?Math.min(damage,guard.amount):0;
     damage-=protectedHP;
@@ -541,6 +541,10 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const blocked=shield?.until>now?Math.min(damage,shield.amount):0;
     const credit=blocked?hunts.protection(p,shield.source,blocked,now):null;
     const loss=nonlethal?Math.min(damage-blocked,Math.max(0,p.info.hp-1)):damage-blocked;
+    return {protectedHP,blocked,loss,credit};
+ }
+ function receiveHit(p,now,hit,maxHP,label){
+    const {protectedHP,blocked,loss}=hit;
     p.info.hp-=loss;
     if(p.info.hp<=0){
       place(p,'town',players,reactionSeq,now);
@@ -550,7 +554,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
       const absorbed=(protectedHP?' · เกราะอาชารับ '+protectedHP:'')+(blocked?' · โล่รับ '+blocked:'');
       notice(p,now,label+absorbed+(loss?' · เสีย '+loss+' HP':''));
     }
-    return {protectedHP,blocked,loss,credit};
+    return hit;
  }
  function confirmHit(p,now,{protectedHP,blocked,loss,credit}){
     credit?.();
@@ -584,7 +588,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     if(monster.spec&&monster.kind!==0){
       notice(p,now,'โจมตี '+monster.spec.name+' '+damage);
     }else{
-      counter=receiveHit(p,now,stats.counter,stats.maxHP,(critical?'คริติคอล! ':'')+'โจมตี '+damage);
+      counter=receiveHit(p,now,incomingHit(p,now,stats.counter),stats.maxHP,(critical?'คริติคอล! ':'')+'โจมตี '+damage);
     }
     if(persist(p,now,before)){
       rememberOpponent(p,'assist',monster,now);
@@ -600,7 +604,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  }
  function poisonDamage(p,now,damage){
    const before=checkpoint(p,null);
-   const hit=receiveHit(p,now,damage,combat(p,now).maxHP,'พิษ',p.map==='field');
+   const hit=receiveHit(p,now,incomingHit(p,now,damage,p.map==='field'),combat(p,now).maxHP,'พิษ');
    if(!persist(p,now,before))return false;
    confirmHit(p,now,hit);
    return true;
@@ -678,19 +682,26 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      if(action.petHeal)effect(p,p,now,action.petHeal,'petHeal');
    }
   }
-  meadow.tick(players,now,CONFIG.tickMs/1000,(p,m)=>{
-    const before=checkpoint(p,m),stats=combat(p,now);
+  meadow.tick(players,now,CONFIG.tickMs/1000,(p,m,wave)=>{
+    const stats=combat(p,now);
     const guard=m.boss&&hunts.guard(p,m,now);
     const base=guard?m.spec.damage*.75:m.spec.damage;
     const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
-    const hit=receiveHit(p,now,damage,stats.maxHP,(guard?'เกราะทีม · ':'')+m.spec.name+' โจมตี');
-    if(!persist(p,now,before))return;
-    rememberOpponent(p,'guard',m,now);
-    confirmStrike(p,m,now,hit,before.hero,m.boss?160:110);
-    if(!solo&&hit.loss){
-      const key=meadowAilment(p,m,now);
-      if(key)notice(p,now,p.message.text+' · ติด'+ailmentLabels[key]);
+    const hit=incomingHit(p,now,damage);
+    const label=(guard?'เกราะทีม · ':'')+m.spec.name+(wave?' กระทืบพื้น':' โจมตี');
+    function apply(){
+      const before=checkpoint(p,m);
+      receiveHit(p,now,hit,stats.maxHP,label);
+      if(!persist(p,now,before))return false;
+      rememberOpponent(p,'guard',m,now);
+      confirmStrike(p,m,now,hit,before.hero,wave?0:m.boss?160:110);
+      if(!solo&&hit.loss){
+        const key=meadowAilment(p,m,now);
+        if(key)notice(p,now,p.message.text+' · ติด'+ailmentLabels[key]);
+      }
     }
+    if(wave)wave.push(apply);
+    else return apply();
   });
   lineage?.check(now);
   support.tick(now);
@@ -745,7 +756,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.35.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.36.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -836,7 +847,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','support-art','support-motion','ailment-art','ailment-motion','buff-art','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','support-art','support-motion','ailment-art','ailment-motion','buff-art','boss-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

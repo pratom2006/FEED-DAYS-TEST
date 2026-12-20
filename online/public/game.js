@@ -1,13 +1,13 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.35.0';
-import {walkRelay} from './walk.js?v=4.35.0';
-import {installPing} from './ping.js?v=4.35.0';
-import {motionView} from './motion.js?v=4.35.0';
-import {heroRenderer} from './hero.js?v=4.35.0';
-import {creatureRenderer} from './reactions.js?v=4.35.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.35.0';
+import {receiver} from './wire.js?v=4.36.0';
+import {walkRelay} from './walk.js?v=4.36.0';
+import {installPing} from './ping.js?v=4.36.0';
+import {motionView} from './motion.js?v=4.36.0';
+import {heroRenderer} from './hero.js?v=4.36.0';
+import {creatureRenderer} from './reactions.js?v=4.36.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.36.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -1510,7 +1510,10 @@ function area(s){
    const compass=['→','↘','↓','↙','←','↖','↑','↗'];
    const arrow=compass[(Math.round(Math.atan2(by-me.y,bx-me.x)*4/Math.PI)+8)%8];
    updateText('bossName','♛ '+boss.name);
-   updateText('bossInfo',hp?arrow+' '+Math.round(Math.hypot(bx-me.x,by-me.y))+' หน่วย · HP '+hp+'/'+boss.hp:'เกิดใหม่ใน '+wait+' วินาที');
+   updateText('bossInfo',creatures.stomp.label(renderTime())||(hp?arrow+' '+Math.round(Math.hypot(bx-me.x,by-me.y))+' หน่วย · HP '+hp+'/'+boss.hp:'เกิดใหม่ใน '+wait+' วินาที'));
+   const warning=s.bossWarning;
+   const cue=warning?(warning.inside?'inside':'outside'):'';
+   if(cue!==bossCue){$('bossPanel').setAttribute('data-stomp',cue);bossCue=cue}
    const meter=$('bossHealth');
    if(meter.max!==boss.hp)meter.max=boss.hp;
    if(meter.value!==hp)meter.value=hp;
@@ -2252,7 +2255,7 @@ function suspend(){
  frameId=due=null;
  releaseField();
 }
-let mapPetName='';
+let mapPetName='',bossCue='';
 function refreshScene(s,packet,roundTrip=0,action){
  const now=renderTime();
  if(!solo){
@@ -2269,7 +2272,7 @@ function refreshScene(s,packet,roundTrip=0,action){
  const peerCast=heroes.spells.sync(s,document.hidden);
  if(pendingSpell||heroes.spells.active())invalidate();
  const movingHerd=creatures.active()||buddies.active();
- creatures.sync(s,document.hidden,now,!packet.base);
+ creatures.sync(s,document.hidden,now,!packet.base,roundTrip);
  buddies.sync(s,document.hidden,now,!packet.base);
  // The owner's private roster may change while all actors are stationary.
  // Resolve the label only on team changes, never on every frame or for peers.
@@ -2277,7 +2280,7 @@ function refreshScene(s,packet,roundTrip=0,action){
    const name=s.team?.find(c=>c.active)?.nickname??'';
    if(name!==mapPetName){mapPetName=name;invalidate()}
  }
- if(movingHerd||creatures.active()||buddies.active()||packet.set&&'hunt' in packet.set||s.social)invalidate();
+ if(movingHerd||creatures.active()||buddies.active()||packet.set&&('hunt' in packet.set||'bossWarning' in packet.set||'bossImpact' in packet.set)||s.social)invalidate();
  if(!action&&!peerCast&&packet.base&&!packet.move&&!packet.meta&&!packet.hide&&!packet.remove&&
     !('herd' in packet.set)&&!('lives' in packet.set)&&!('target' in packet.set)&&!('monster' in packet.set)&&!('world' in packet.set)&&!('drops' in packet.set))return;
  actors=s.players.slice();
@@ -2788,6 +2791,11 @@ if(go&&go.map===snapshot.world.map){
 }
 heroes.frame(now);creatures.frame(now);buddies.frame(now);
 heroes.spells.draw(g,now,me,effectsMode,'ground');
+creatures.stomp.ground(g,now,effectsMode);
+if(snapshot.bossWarning){
+ const label=creatures.stomp.label(now);
+ if(label)updateText('bossInfo',label);
+}
 heroes.support.frame(floating,now,snapshot.self,effectsMode);
 // Depth, labels, mounts and the camera use the same visual coordinates.
 // Keep the authoritative actor array and monster references untouched.
@@ -3140,14 +3148,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.35.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.36.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.35.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.35.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.35.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.36.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.36.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.36.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
