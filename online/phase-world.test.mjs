@@ -62,6 +62,7 @@ function moon({circle,tick,read,team}){
  const ring={id:warning.id,kind:'moon',x:circle.x,y:circle.y,inner:76,radius:168};
  for(const p of team){
    const s=read(p);
+   assert.equal(s.bossTarget,'front');
    assert.ok(!s.bossImpact);
    assert.deepEqual(s.bossWarning,{...ring,duration:1400,left:1400,inside:true});
  }

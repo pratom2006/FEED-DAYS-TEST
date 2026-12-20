@@ -8,7 +8,7 @@ export const meadowMap={map:'meadow',width:1920,height:1280,species:[
  {name:'ราชันกวางจันทรา',mood:'บอส',hp:600,xp:240,gold:50,speed:72,damage:12,delay:60000}
 ]};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const swingMs=1400,stompRadius=76,moonRadius=168,impactMs=320,staggerMs=2000;
+const swingMs=1400,stompRadius=76,moonRadius=168,impactMs=320,staggerMs=2000,activeMs=3000;
 function inStomp(p,area){
  const d=distance(p,area);
  return d<=area.radius&&d>=(area.inner??0);
@@ -104,6 +104,17 @@ export function createMeadow(){
    const x=Math.max(0,Math.min(960,p.x-480)),y=Math.max(0,Math.min(640,p.y-320));
    return m.x>=x-70&&m.x<=x+1030&&m.y>=y-70&&m.y<=y+710;
  }
+ // Only identify the intended hero to nearby party members. The lane
+ // itself stays public and can still hit anyone who crosses it.
+ function bossTarget(p,now,teammate){
+   const action=warning??impact;
+   if(!boss.hp||boss.returning||action?.kind==='stagger'||!inView(p,boss))return;
+   const locked=action?.kind==='charge';
+   const id=locked?action.aim:boss.enemy;
+   if(!id)return;
+   const q=teammate(p,id,now);
+   if(q&&now-q.lastSeen<=activeMs&&inView(p,q)&&(locked||distance(q,boss.home)<=320))return id;
+ }
  function markable(p,target){
    if(target==='boss')return boss.hp?boss:null;
    const m=Number.isInteger(target)&&target===p.target&&mobs[target-1];
@@ -162,7 +173,7 @@ export function createMeadow(){
  }
  function tick(players,now,seconds,strike){
    const local=new Map();
-   for(const p of players.values())if(p.map==='meadow'&&now-p.lastSeen<=3000)local.set(p.id,p);
+   for(const p of players.values())if(p.map==='meadow'&&now-p.lastSeen<=activeMs)local.set(p.id,p);
    for(const m of mobs){
      if(!m.hp){
        if(m.boss)resetBoss();
@@ -203,6 +214,7 @@ export function createMeadow(){
        if(m.boss&&followUp==='charge'){
          const lane=aimCharge(m,q,serial+1,now+swingMs);
          if(lane){
+           lane.aim=q.id;
            serial=lane.id;followUp=null;warning=lane;
            m.x=lane.x;m.y=lane.y;
            continue;
@@ -243,5 +255,5 @@ export function createMeadow(){
    return {herd,lives,targetInRange,...attackView(p,now),bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
      Math.max(0,Math.ceil((boss.reviveAt-now)/1000))],target:p.target??null};
  }
- return {select,pick,hit,tick,view,nearby,inView,markable,approachStep};
+ return {select,pick,hit,tick,view,nearby,inView,markable,approachStep,bossTarget};
 }

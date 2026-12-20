@@ -17,7 +17,7 @@ function paint(r,now,mode='full',players=[self,friend]){
  const body=marks.length;
  r.counters(g,0,0,960,640);
  assert.equal(stack.length,0);
- return {digits,body};
+ return {digits,body,marks};
 }
 test('the authoritative clock wins, never restarts on a smaller value or expires from elapsed browser time',()=>{
  const r=ailmentMotion(),s=scene({poison:6});
@@ -116,4 +116,58 @@ test('invalid amounts, expired entries and cross-map party buffs never become ic
  Object.assign(s.partyVitals[1],{map:'meadow',ward:[4,10]});
  r.sync(s);
  assert.deepEqual(paint(r,100).digits,[]);
+});
+function markedMeadow(){
+ const s=scene(undefined,undefined,'meadow');
+ s.players=[self,{...friend,name:'ฟ้า'}];
+ s.partyVitals[1].hp=90;
+ return {...s,bossState:[410,310,500,0],bossTarget:'B'};
+}
+test('target follows the rendered rider, settles once and stays locked through the dash',()=>{
+ const r=ailmentMotion(),s=markedMeadow();
+ assert.ok(r.sync(s));assert.equal(r.targetLabel(),'เล็ง ฟ้า');
+ const rider={...friend,x:423,y:301,pet:'ม้า'};
+ assert.deepEqual(paint(r,50,'full',[self,rider]).marks,[[423,223]]);
+ assert.ok(r.active());
+ s.partyVitals[1].hp=80;
+ assert.equal(r.sync(s),false);
+ assert.deepEqual(paint(r,410,'full',[self,{...rider,x:452}]).marks,[[452,223]]);
+ assert.equal(r.active(),false);
+ assert.ok(r.sync({...s,bossWarning:{kind:'charge'}}));
+ assert.equal(r.targetLabel(),'ล็อก ฟ้า');
+ assert.equal(r.sync({...s,bossImpact:{kind:'charge'}}),false);
+ assert.deepEqual(paint(r,420,'off').marks,[[270,152]]);
+ assert.equal(r.active(),false);
+ assert.ok(r.sync({...s,bossStagger:{left:2000}}));
+ assert.equal(r.targetLabel(),'');
+ assert.deepEqual(paint(r,450).marks,[]);
+});
+test('hidden screens, lost party membership, lost vision and a dead boss each remove the reticle',()=>{
+ const s=markedMeadow(),r=ailmentMotion();
+ for(const delta of [{partyVitals:null},{players:[self]},{bossState:[410,310,0,60]},
+   {bossTarget:null},{world:{map:'town'}},{partyVitals:[{...s.partyVitals[1],hp:0}]}]){
+   assert.ok(r.sync(s));
+   assert.ok(r.sync({...s,...delta}));
+   assert.deepEqual(paint(r,200).marks,[]);
+   assert.equal(r.targetLabel(),'');
+ }
+ r.sync(s);assert.ok(r.sync(s,true));
+ assert.equal(r.targetLabel(),'');
+ assert.ok(r.sync({...s,partyVitals:null,bossTarget:self.id}));
+ assert.equal(r.targetLabel(),'เล็งคุณ');
+});
+test('the static marker stays on screen, with space for timers and damage text',()=>{
+ const r=ailmentMotion(),s=markedMeadow();
+ s.bossTarget=self.id;s.progress.ailments={poison:5};
+ s.partyVitals[0].shield=[18,12];
+ r.sync(s);
+ for(const x of [8,370,951])for(const y of [12,97,98,240,626]){
+   const {digits,marks}=paint(r,10,'off',[{...self,x,y}]);
+   const [cx,cy]=marks[0];
+   assert.ok(cx>=20&&cx<=940&&cy>=20&&cy<=620);
+   assert.equal(digits.length,3);
+   for(const d of digits)assert.ok(Math.abs(d.y-5-cy)>=25||Math.abs(d.x-cx)>26);
+   assert.ok(Math.abs(r.avoid(cx,cy+6,0,20)-6-cy)>=23);
+   assert.equal(r.active(),false);
+ }
 });

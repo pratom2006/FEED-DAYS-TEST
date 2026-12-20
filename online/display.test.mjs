@@ -1306,3 +1306,30 @@ test('a half-health stag changes cached tiles and HUD without a warning, then re
  assert.equal(h.run('tileLog.at(-1)'),normal);
  assert.equal(h.queue.size,0);
 });
+
+test('a target-only delta redraws a stationary scene and keeps phase and HP on the HUD',async()=>{
+ const h=screen('60');await h.start();h.step(50);
+ h.run(`
+   effectsMode='off';
+   const patchFocus=set=>{
+     snapshot={...snapshot,...set};refreshScene(snapshot,{base:1,set});area(snapshot);
+   };
+   patchFocus({world:{map:'meadow',width:1920,height:1280,
+     species:[null,null,null,{name:'ราชันกวางจันทรา',hp:600}]},
+     social:undefined,bossState:[425,310,300,0],monster:null,
+     herd:[[37,3,425,310,300,true]],lives:{37:1}});
+ `);
+ h.step(8);assert.equal(h.queue.size,0);
+ h.run('patchFocus({bossTarget:snapshot.self})');
+ assert.equal(h.queue.size,1);
+ assert.match(h.nodes.bossName.textContent,/เฟส 2 · เล็งคุณ/);
+ assert.match(h.nodes.bossInfo.textContent,/300\/600/);
+ assert.equal(h.nodes.bossPanel['data-focus'],'on');
+ h.step(6);assert.equal(h.queue.size,0);
+ h.run('patchFocus({bossTarget:null})');
+ assert.equal(h.queue.size,1);
+ assert.doesNotMatch(h.nodes.bossName.textContent,/เล็ง/);
+ assert.match(h.nodes.bossName.textContent,/เฟส 2/);
+ assert.equal(h.nodes.bossPanel['data-focus'],'');
+ h.step(6);assert.equal(h.queue.size,0);
+});

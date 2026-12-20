@@ -195,6 +195,11 @@ export function community(notice,store){
         ...(g.leader===p.id?{pending:[...g.pending]}:{})}:null});
   }
   const partyOf=p=>groups.get(p.id);
+  function teammate(p,id,now){
+    if(id!==p.id&&!partyOf(p)?.seats.has(id))return;
+    const q=online.get(id);
+    if(activeNow(q,now)&&q.map===p.map&&q.info.hp>0)return q;
+  }
   function eligible(q,monster,now){
     return q.info.hp>0&&now-q.lastSeen<=idle&&Math.hypot(q.x-monster.x,q.y-monster.y)<=250;
   }
@@ -246,5 +251,5 @@ export function community(notice,store){
       return (d<=250?1:9)+(Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8;
     });
   }
-  return {join,leave,check,action,view,recipients,vitals,canRally,compass,partyOf,huntRange,supportTeam};
+  return {join,leave,check,action,view,recipients,vitals,canRally,compass,partyOf,teammate,huntRange,supportTeam};
 }

@@ -55,7 +55,7 @@ export function encounter({solo=false,save=()=>{},frontHP=100,friendHP=100}={}){
    }
    return warning;
  }
- return {a,b,send,read,tick,shield,warn,stream};
+ return {a,b,send,read,tick,shield,warn,stream,leave:p=>w.leave(p)};
 }
 
 export function crowd(){

@@ -1,5 +1,6 @@
-import {paintBuff} from './buff-art.js?v=4.39.0';
-import {paintAilment,paintAilmentIcon} from './ailment-art.js?v=4.39.0';
+import {paintBuff} from './buff-art.js?v=4.40.0';
+import {paintBossTarget} from './target-art.js?v=4.40.0';
+import {paintAilment,paintAilmentIcon} from './ailment-art.js?v=4.40.0';
 
 // Keep control loss first. Every active condition gets its own counter,
 // but only one body effect competes with the current attack and hit pose.
@@ -30,13 +31,28 @@ function seconds(v,key){
 }
 export function ailmentMotion(){
  const tracks=new Map(),positioned=[],actors=[];
- let self,map,moving=false;
+ let self,map,moving=false,target=null;
  function pause(){
-  positioned.length=actors.length=0;moving=false;
+  positioned.length=actors.length=0;moving=false;target=null;
   for(const t of tracks.values())t.start=-Infinity;
  }
  function clear(){pause();tracks.clear();self=map=undefined}
  function sync(s,hidden=false){
+  const previous=target;
+  const changed=syncTimers(s,hidden);
+  const id=s.bossTarget;
+  const hero=!hidden&&map==='meadow'&&s.bossState?.[2]>0&&!s.bossStagger&&id&&
+    (id===self||s.partyVitals?.some(v=>v.id===id&&v.map===map&&v.hp>0))&&
+    s.players.find(q=>q.id===id);
+  const locked=s.bossWarning?.kind==='charge'||s.bossImpact?.kind==='charge';
+  if(!hero)target=null;
+  else if(target?.id!==id||target.locked!==locked){
+    target={id,locked,half:18,start:null,placed:false,
+      label:(locked?'ล็อก':'เล็ง')+(id===self?'คุณ':' '+hero.name)};
+  }
+  return changed||target!==previous;
+ }
+ function syncTimers(s,hidden){
   const zone=s.world.map;
   let changed=false;
   if(self!==s.self||map!==zone){
@@ -49,7 +65,7 @@ export function ailmentMotion(){
   // Never infer conditions from damage, nearby characters, or local clocks.
   if(map==='town'||(!s.progress?.ailments&&!party?.length)){
    changed=changed||tracks.size>0;
-   if(tracks.size){pause();tracks.clear()}
+   tracks.clear();
    return changed;
   }
   for(const t of tracks.values())t.live=false;
@@ -82,6 +98,11 @@ export function ailmentMotion(){
  }
  function frame(now){
   positioned.length=actors.length=0;moving=false;
+  if(target){
+   target.placed=false;
+   target.start??=now;
+   target.phase=Math.min(1,Math.max(0,(now-target.start)/360));
+  }
   for(const t of tracks.values()){
    t.start??=now;
    t.phase=Math.max(0,Math.min(1,(now-t.start)/700));
@@ -89,10 +110,15 @@ export function ailmentMotion(){
   }
  }
  function body(g,p,x,y,mode){
+  if(target&&target.id===p.id){
+   target.x=x;target.y=y;target.placed=true;
+   if(mode==='off')target.phase=1;
+   if(target.phase<1)moving=true;
+  }
   if(!tracks.size)return;
   const t=tracks.get(p.id);
   // Protect faces and names when the party stands in a vertical line.
-  if(t||p.id===self)actors.push({x,y});
+  if(t||p.id===self||p.id===target?.id)actors.push({x,y});
   if(!t)return;
   t.x=x;t.y=y;t.placed=true;
   // A mount or pet name needs extra space under the rider.
@@ -145,6 +171,17 @@ export function ailmentMotion(){
   }
  }
  function counters(g,left,top,w,h){
+  // Reserve this marker before arranging condition timers and combat text.
+  // Use the rider's rendered position, not the raw movement snapshot.
+  if(target?.placed&&target.x>=left&&target.x<=left+w&&target.y>=top&&target.y<=top+h){
+   const side=target.y-top<98;
+   const dx=side?(target.x-left<w/2?42:-42):0;
+   const angle=side?Math.sign(dx)*Math.PI/2:0;
+   target.cx=Math.max(left+20,Math.min(left+w-20,target.x+dx));
+   target.cy=Math.max(top+20,target.y-(side?14:78));
+   paintBossTarget(g,target.cx,target.cy,angle,target.phase,target.locked);
+   positioned.push(target);
+  }
   if(!tracks.size)return;
   g.save();g.font='bold 15px system-ui';g.textAlign='center';
   for(const positive of [false,true]){
@@ -167,5 +204,5 @@ export function ailmentMotion(){
   }
   return y;
  }
- return {sync,frame,body,counters,avoid,clear,pause,active:()=>moving};
+ return {sync,frame,body,counters,avoid,clear,pause,active:()=>moving,targetLabel:()=>target?.label??''};
 }

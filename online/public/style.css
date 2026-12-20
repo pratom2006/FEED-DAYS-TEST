@@ -285,6 +285,8 @@ body:has(#game:not([hidden])){overflow:hidden}
 #play #bossPanel[data-phase="2"] #bossName{color:#baf7ff}
 #play #bossPanel[data-phase="2"] #bossHealth{flex:1 1 60px;accent-color:#93f4ff}
 #play #bossPanel[data-phase="2"] #bossHealth::-webkit-progress-value{background:linear-gradient(90deg,#5294ee,#97ffff)}
+#play #bossPanel[data-focus="on"] #bossName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:calc(100% - 48px)}
+#play #bossPanel[data-focus="on"] #bossHealth{flex:1 0 42px}
 #play #tracking:not([hidden]){flex-basis:100%;background:#102e38bb}
 #play #tracking:not([hidden]) #nearest:disabled{display:none}
 #play #tracking:not([hidden]):has(#nearest:disabled){pointer-events:none;justify-content:center;padding:4px 7px}
