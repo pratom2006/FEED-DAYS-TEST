@@ -377,6 +377,15 @@ body:has(#game:not([hidden])){overflow:hidden}
 .petBar{--color:#bc526e;background:linear-gradient(to right,var(--color) var(--value),#081e2a var(--value));font-size:11px;padding:1px 9px;border-radius:12px;margin-top:5px;color:white;text-shadow:0 1px 3px #173442}
 #petXP{--color:#318a78}
 #pets .petStats{justify-content:space-around;padding:9px 0;font-size:13px;color:#cbf7ee}
+#petCare{border:1px solid #84ccbd70;background:#102e37;border-radius:14px;padding:9px 12px;margin-bottom:10px;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
+#petCare .careLine{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+#petCare small{display:block;font-size:12px;color:#bad6dc}
+#pets #autoPotion,#pets #petPotion{min-height:44px;padding:6px 10px;min-width:82px;border:1px solid #84ccbd88}
+#pets #autoPotion{background:#102731;color:#e5f4f4;font-size:16px}
+#pets #petPotion:enabled{color:#123a3c;background:#acebd5;font-weight:700}
+#pets #petPotion:disabled{color:#cbdfdd;opacity:1}
+#petCare :focus-visible{outline:3px solid #ffcf83;outline-offset:1px}
+#petRest{border-top:1px solid #84ccbd40;color:#a3efcf;padding-top:5px;margin-top:5px}
 #companionCard{--skill:#9fe3ff;background:linear-gradient(135deg,#163942,#0c232e);border:1px solid #69999c;border-left:4px solid var(--skill);border-radius:14px;padding:10px 12px;margin-bottom:12px;line-height:1.5;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #companionCard[data-pet=fox]{--skill:#aeefb1}
 #companionCard[data-pet=horse]{--skill:#ffe099}

@@ -12,6 +12,7 @@ import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
 import {companionView,setCompanionOption,companionAttack,companionTarget,rememberOpponent} from './companion.mjs';
 import {train,petView} from './pets.mjs';
+import {startRest,restPet,afterPetHit} from './care.mjs';
 import {bind,cast,skillView,teamKeys} from './skills.mjs';
 import {partySupport} from './support.mjs';
 import {activeAilments,afflicted,immobilized,meadowAilment,tickAilments,ailmentLabels} from './ailments.mjs';
@@ -20,13 +21,14 @@ import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
 import {rules,fresh,spend,spendPlan,reward} from './progress.mjs';
 import {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide} from './town.mjs';
-function place(p,map,players,reactionFloor){
+function place(p,map,players,reactionFloor,now){
  const offsets=[0,-52,52,-26,26];
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
  Object.assign(p,{map,reactionFloor,mountGuard:null,assistFocus:null,guardFocus:null,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
    route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
+ startRest(p,now);
 }
 import {storage,selectPet,canFight,demoTeam} from './stable.mjs';
 import http from 'node:http';
@@ -58,12 +60,12 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  }
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
-const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq);players.set(token,p);social.join(p);return {token,id:p.id};}
+const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq,p.lastSeen);players.set(token,p);social.join(p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={mountGuard:p.mountGuard,assistFocus:p.assistFocus,guardFocus:p.guardFocus,
+   const hero={restAt:p.restAt,mountGuard:p.mountGuard,assistFocus:p.assistFocus,guardFocus:p.guardFocus,
      buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
      route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
@@ -75,8 +77,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    for(const [m,hp] of before.extra??[])m.hp=hp;
    notice(p,now,'บันทึกไม่ได้ · คืนค่าก่อนทำรายการแล้ว');
  }
- function persist(p,now,before){
-   try{save(p);return true}
+ function persist(p,now,before,operation){
+   try{save(operation?{...p,operation}:p);return true}
    catch{rollback(p,now,before);return false}
  }
  // Short per-player queue. Sequence survives map changes, effects do not.
@@ -114,7 +116,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    return result;
  }
  // Accumulate each monster's eligible party shares, then save each hero once.
- function finish(p,now,before,dead=[before.monster]){
+ function finish(p,now,before,dead=[before.monster],petAction){
    const batch=rewardBatch(social.partyOf(p),loot,random);
    const {grants}=batch;
    let report,winner;
@@ -129,6 +131,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    }
    const drafts=[];
    for(const [q,g] of grants){
+     if(petAction&&q===p)g.bag=afterPetHit(p,now,before,petAction,g.bag);
      const info={...q.info};
      reward(info,g.xp,g.gold);
      g.levels=info.level-q.info.level;
@@ -206,7 +209,9 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     releaseArrow(p,now);
     const priorWeapon=p.bag.equipped?.weapon;
     const before=p.bagVersion;
-    const msg=loot.action(p,cmd.inventory,now);
+    const potion=cmd.inventory.type==='petPotion',hp=p.active?.hp;
+    const msg=potion&&trades.check(p,now)?'จบการแลกเปลี่ยนก่อนใช้ยาให้สัตว์':loot.action(p,cmd.inventory,now);
+    if(potion&&p.bagVersion!==before)effect(p,p,now,p.active.hp-hp,'petHeal');
     if(priorWeapon?.id!==p.bag.equipped?.weapon?.id){
       if(p.pendingShot&&!p.pendingShot.view[5])p.pendingShot=null;
       p.attackAim=null;p.swingUntil=0;
@@ -221,6 +226,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     if(batch&&!spent)notice(p,now,'แต้มไม่พอหรือข้อมูลเปลี่ยนแล้ว');
     const selected=Object.hasOwn(cmd,'pet')&&selectPet(p,cmd.pet,now);
     if(selected&&p.mountGuard?.id!==p.active?.id)p.mountGuard=null;
+    if(selected&&before.hero.active?.id!==p.active?.id)startRest(p,now);
     if((spent||selected)&&!persist(p,now,before))return true;
   }
   // Rally is one deliberate map change. Revalidate the displayed destination
@@ -241,7 +247,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     trades.close(p,now);
     market.close(p);
     lineage?.clear(p);
-    place(p,targetMap,players,reactionSeq);
+    place(p,targetMap,players,reactionSeq,now);
     return true;
   }
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
@@ -263,7 +269,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
-  if(cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'){
+  if(cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'||cmd.skill?.type==='petCare'){
     // A tap on a monster and a pet option can share one sync frame. Keep
     // the owner's lock independent of the pet's confirmed combat targets.
     const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target);
@@ -393,7 +399,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const loss=nonlethal?Math.min(damage-blocked,Math.max(0,p.info.hp-1)):damage-blocked;
     p.info.hp-=loss;
     if(p.info.hp<=0){
-      place(p,'town',players,reactionSeq);
+      place(p,'town',players,reactionSeq,now);
       p.info.hp=maxHP;
       notice(p,now,'พ่ายแพ้ · กลับเมืองโดยไม่เสีย EXP');
     }else{
@@ -473,7 +479,16 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      p.y=clamp(p.y+p.vy*step,22,bounds.height-22);
    }
    if(p.pendingShot)resolveArrow(p,now);
-   if(p.map==='town')continue;
+   if(p.map==='town'){
+     if(p.restAt&&now>=p.restAt){
+       if(now-p.inputAt>CONFIG.inputTimeout)startRest(p,now);
+       else{
+         const msg=restPet(p,now,save);
+         if(msg)notice(p,now,msg);
+       }
+     }
+     continue;
+   }
    if((p.bag.auto||(p.active&&p.bag.petMin))&&now>=p.nextCollect&&now-p.inputAt<=CONFIG.inputTimeout){
      p.nextCollect=now+700;
      const msg=loot.action(p,{type:'take',byPet:!p.bag.auto},now);
@@ -486,8 +501,17 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      const action=companionAttack(p,monster,now,meadow,before);
      if(!action)continue;
      const dead=action.hits.filter(([m])=>!m.hp).map(([m])=>m);
-     const ok=dead.length?finish(p,now,before,dead):persist(p,now,before);
-     if(!ok)continue;
+     if(dead.length){
+       if(!finish(p,now,before,dead,action))continue;
+     }else{
+       const bag=afterPetHit(p,now,before,action,p.bag);
+       if(bag!==p.bag){
+         before.hero.bag=p.bag;
+         p.bag=bag;
+       }
+       if(!persist(p,now,before,action.petHeal?'petPotion':undefined))continue;
+       if(action.petHeal)p.bagVersion++;
+     }
      if(action.levelUp)notice(p,now,action.levelUp+(dead.length?' · '+p.message.text:''));
      for(const [m,amount] of action.hits){
        if(m.hp&&m.spec)meadow.hit(m,p);
@@ -496,6 +520,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
        effect(p,m,now,amount,action.kind,m===monster?action.radius:0);
      }
      if(action.heal)effect(p,p,now,action.heal,'foxHeal');
+     if(action.petHeal)effect(p,p,now,action.petHeal,'petHeal');
      if(action.guard)effect(p,p,now,action.guard,'horseGuard');
    }
   }
@@ -560,7 +585,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.10.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.11.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

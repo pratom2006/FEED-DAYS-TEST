@@ -109,6 +109,8 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
  brokenBook.hero.info.book.known=null;
  brokenTeam.hero.team[0]=null;
  const invalidPets=[...[-1,1.5,'3',null,Number.MAX_SAFE_INTEGER+1].map(skillUses=>({skillUses})),
+   ...[-1,1.5,15,100,'50',null].map(autoPotion=>({autoPotion})),
+   ...[-1,123.5,'0',null].map(potionReady=>({potionReady})),
    ...['invalid','constructor',['guard'],null].map(mode=>({mode}))].map(values=>{
   const bad=structuredClone(saved);
   Object.assign(bad.hero.team[0],values);
@@ -124,6 +126,38 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
   assert.deepEqual(store.written,[]);
   untouched(store);
  }
+});
+
+test('an old solo save can buy, auto-dose, rest in town and resume without spending twice',()=>{
+ const store=memory(),a=play(store);
+ const start=a.sync({travel:'town'}),pet=start.team[0].id;
+ const bought=a.sync({inventory:{type:'buy',sku:'petPotion',price:8,version:start.bagVersion}},50);
+ assert.equal(bought.progress.gold,start.progress.gold-8);
+ assert.equal(bought.bag.slots.filter(i=>i?.petHeal).length,1);
+ const summoned=a.sync({pet},100);
+ assert.equal(summoned.companion.autoPotion,0);
+ a.sync({skill:{type:'petCare',petId:pet,threshold:90}},150);
+ a.sync({travel:'meadow'},200);
+ a.sync({target:1},250);
+ a.tick(300);
+ const used=a.sync({},300);
+ assert.equal(used.bag.slots.filter(i=>i?.petHeal).length,0);
+ assert.deepEqual([used.team[0].hp,used.companion.autoPotion,used.companion.potionWait],[30,90,5]);
+ a.sync({},1500);a.tick(1500);
+ const returned=a.sync({travel:'town'},1550);
+ assert.deepEqual([returned.team[0].hp,returned.companion.restWait],[25,5]);
+ a.sync({},6550);a.tick(6550);
+ assert.equal(a.sync({},6550).team[0].hp,28);
+ const saved=JSON.parse(store.data.get(slotKey)).hero;
+ assert.equal(saved.team[0].hp,28);
+ assert.ok(saved.team[0].potionReady>0);
+ assert.ok(!Object.hasOwn(saved.team[0],'restAt'));
+ a.solo.close();
+ const b=play(store),resumed=b.sync({pet},7000);
+ assert.deepEqual(b.warnings,[]);
+ assert.deepEqual([resumed.team[0].hp,resumed.companion.autoPotion,resumed.companion.potionWait],[28,90,0]);
+ assert.ok(!resumed.bag.slots.some(i=>i?.petHeal));
+ untouched(store);b.solo.close();
 });
 
 test('a stale tab switches to temporary play when a different tab has saved',()=>{

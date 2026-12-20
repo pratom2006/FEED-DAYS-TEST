@@ -1,6 +1,6 @@
 // Local-only, single-player Foundation. No account credentials and no requests
 // to the multiplayer API. Fantasy Realm's database is never read or changed.
-import {createWorld,fresh,emptyBag,makeGear,study,demoTeam,validPetMode} from './engine.js?v=4.10.0';
+import {createWorld,fresh,emptyBag,makeGear,study,demoTeam,validPetMode,validPetThreshold} from './engine.js?v=4.11.0';
 export const slotKey='feed-days.foundation.solo.v1';
 const copy=value=>JSON.parse(JSON.stringify(value));
 function newHero(){
@@ -26,6 +26,8 @@ function checkHero(data){
     !Object.values(bag.equipped).every(item)||
     (bag.vault!=null&&(!Array.isArray(bag.vault)||!bag.vault.every(item)))||
     !Array.isArray(h.team)||!h.team.every(pet=>named(pet)&&(pet.mode===undefined||validPetMode(pet.mode))&&
+      (pet.autoPotion===undefined||validPetThreshold(pet.autoPotion))&&
+      (pet.potionReady===undefined||positive(pet.potionReady))&&
       (pet.skillUses===undefined||positive(pet.skillUses)))||!record(book?.known)||
     Object.hasOwn(book.known,'lunar')||book.lunarScroll||
     !Array.isArray(book.bar)||book.bar.length!==8||

@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {makeGear} from './gear.mjs';
 
 export const potion={name:'ยาฟื้น HP',icon:'🧪',tier:1,heal:25};
+export const petPotion={name:'ยาฟื้น HP สัตว์',icon:'🍼',tier:1,petHeal:20};
 const stock=[
   {sku:'potion',price:10,item:potion},
   {sku:'sword',price:50,item:makeGear(0,1)},
@@ -11,13 +12,15 @@ const stock=[
   {sku:'dual',price:50,item:makeGear(12,1)},
   {sku:'greatsword',price:50,item:makeGear(13,1)},
   {sku:'spear',price:50,item:makeGear(14,1)},
-  {sku:'bow',price:50,item:makeGear(15,1)}
+  {sku:'bow',price:50,item:makeGear(15,1)},
+  {sku:'petPotion',price:8,item:petPotion}
 ];
 const capacity=80;
 function price(item){
   if(!item||item.egg||item.skill||item.petSlot||item.special)return null;
   if(item.slot)return 5*item.tier+2*((item.plus??0)+(item.stars??0));
   if(item.name===potion.name)return 3;
+  if(item.name===petPotion.name&&item.petHeal===petPotion.petHeal)return 2;
   if(item.name==='วุ้นสไลม์')return 2;
   return null;
 }

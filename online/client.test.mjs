@@ -9,6 +9,7 @@ import {readFileSync} from 'node:fs';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {createServer} from './server.mjs';
 import {study} from './skills.mjs';
+import {petPotion} from './commerce.mjs';
 
 // Minimal DOM harness, using the unmodified client and real HTTP handlers.
 function client(base,inspect,solo){
@@ -369,6 +370,109 @@ test('a stale pet mode press cannot affect another pet and retries keep the orig
  assert.equal(run('pendingSkill'),null);
  button.onclick();
  assert.equal(run('pendingSkill'),null);
+});
+
+test('pet care controls use a real bottle from the team or bag and the confirmed threshold follows the mount',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fd-care-')),path=join(dir,'world.sqlite');
+ const db=storage(path);
+ await db.auth({login:'petcare',password:'demo-only'},true);
+ db.create('petcare',{slot:0,gender:'หญิง',name:'Caretaker'});
+ const hero=db.load('petcare',0);
+ hero.team[0].hp=hero.team[2].hp=4;
+ hero.bag.slots[0]={...petPotion,id:'first'};
+ hero.bag.slots[6]={...petPotion,id:'second'};
+ db.save(hero);db.close();
+ const server=createServer(path);
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let ctx;
+ const ui=client('http://127.0.0.1:'+server.address().port,c=>ctx=c);
+ const run=src=>vm.runInContext(src,ctx);
+ t.after(async()=>{ui.exit.onclick();await new Promise(r=>server.close(r));rmSync(dir,{recursive:true})});
+ ui.login.value='petcare';ui.pass.value='demo-only';
+ await ui.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
+ await ui.grid.children[0].onclick();
+ await waitFor(()=>ui.team.children.length===3);
+ assert.equal(ui.petCare.hidden,true);
+ assert.ok(ui.stock.children.some(b=>/ยาฟื้น HP สัตว์.*20 HP.*8 Gold/.test(b.textContent)));
+ ui.bagSlots.children[6].onclick();
+ assert.equal(ui.use.disabled,true);
+ ui.team.children[2].onclick();
+ await waitFor(()=>ui.petCare.hidden===false);
+ assert.match(ui.petStock.textContent,/2 ขวด/);
+ assert.match(ui.petRest.textContent,/พักฟื้น.*3 HP/);
+ assert.equal(ui.autoPotion.value,'0');
+ ui.autoPotion.value='40';ui.autoPotion.onchange();
+ assert.equal(ui.autoPotion.value,'0');
+ assert.deepEqual(structuredClone(run('pendingSkill')),{type:'petCare',threshold:40,petId:hero.team[2].id});
+ await waitFor(()=>ui.autoPotion.value==='40');
+ ui.petPotion.onclick();
+ assert.deepEqual(structuredClone(run('order')),{type:'petPotion',from:0,id:'first',version:run('revision'),petId:hero.team[2].id});
+ await waitFor(()=>ui.petStock.textContent.includes('1 ขวด'));
+ assert.equal(run('snapshot.team[2].hp'),24);
+ assert.equal(ui.petPotion.disabled,true);
+ assert.match(ui.use.textContent,/รอ .* วิ/);
+ ui.team.children[0].onclick();
+ await waitFor(()=>ui.autoPotion.value==='0'&&!ui.use.disabled);
+ assert.match(ui.use.textContent,/หมาป่า/);
+ ui.use.onclick();
+ assert.deepEqual(structuredClone(run('order')),{type:'petPotion',from:6,id:'second',version:run('revision'),petId:hero.team[0].id});
+ await waitFor(()=>ui.petStock.textContent.includes('0 ขวด'));
+ assert.equal(run('snapshot.team[0].hp'),24);
+ assert.equal(ui.use.hidden,true);
+ assert.match(ui.petMedicine.textContent,/ร้าน NPC/);
+ ui.team.children[2].onclick();
+ await waitFor(()=>ui.autoPotion.value==='40');
+ ui.team.children[2].onclick();
+ await waitFor(()=>ui.petCare.hidden);
+ assert.equal(ui.autoPotion.disabled,true);
+ assert.equal(ui.autoPotion.onchange,null);
+ assert.equal(ui.petStock.textContent,'');
+});
+
+test('pet care does not redirect stale taps, replay a new preference or consume a listed bottle',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c);
+ const run=src=>vm.runInContext(src,ctx);
+ ctx.bottles=[{...petPotion,id:'listed'},{...petPotion,id:'free'}];
+ run(`token='local';bag={slots:bottles};selected=0;revision=8;
+   market={stores:[{seller:'self',items:[{item:bottles[0]}]}]}`);
+ function activate(id){
+   ctx.state={self:'self',world:{map:'town'},team:[{id,active:true,hp:5,maxHP:35}],
+     companion:{petId:id,key:'wolf',mode:'gather',wait:0,cooldown:8,autoPotion:30,restWait:4}};
+   run('snapshot=state;renderCompanion(snapshot)');
+ }
+ activate('a');
+ assert.match(ui.petStock.textContent,/1 ขวด/);
+ assert.match(ui.petRest.textContent,/4 วิ.*4 HP/);
+ assert.equal(ui.use.disabled,true);
+ assert.equal(ui.autoPotion.disabled,false);
+ const stale=ui.autoPotion.onchange;
+ ui.autoPotion.onpointerdown();ui.petPotion.onpointerdown();
+ activate('b');
+ ui.autoPotion.value='60';stale();ui.autoPotion.onchange();
+ ui.petPotion.onclick({detail:1});
+ assert.equal(run('pendingSkill'),null);
+ assert.equal(run('order'),null);
+ assert.equal(ui.autoPotion.value,'30');
+ ui.autoPotion.value='0';ui.autoPotion.onchange();
+ run('retry={command:durable({skill:pendingSkill})};pendingSkill=null');
+ assert.deepEqual(structuredClone(run('retry.command.skill')),{type:'petCare',petId:'b',threshold:0});
+ ui.autoPotion.value='90';ui.autoPotion.onchange();
+ assert.equal(run('pendingSkill'),null);
+ run('retry=null;state.trade={};renderCompanion(state)');
+ assert.equal(ui.petPotion.disabled,true);
+ run('state.trade=null;renderCompanion(state)');
+ ui.petPotion.onpointerdown();
+ run('revision++;renderCompanion(state)');
+ ui.petPotion.onclick({detail:1});
+ assert.equal(run('order'),null);
+ ui.petPotion.onclick();
+ assert.deepEqual(structuredClone(run('order')),{type:'petPotion',from:1,id:'free',petId:'b',version:9});
+ run('renderTeam(state.team)');
+ ui.team.children[0].onclick();
+ assert.equal(run('order'),null);
+ ui.petPotion.onclick();
+ assert.equal(run('order'),null);
 });
 
 test('solo companion mode selection persists for its mount and restores after another summon',async t=>{
@@ -1311,6 +1415,8 @@ test('companion effects name each attack once and keep damage readable with ligh
  }
  assert.deepEqual(show('full',['fang',12]),['เขี้ยวคู่ −12']);
  assert.deepEqual(show('full',['foxHeal',9]),['แสงหิ่งห้อย +9 HP']);
+ assert.deepEqual(show('full',['foxHeal',9],['petHeal',15]),['แสงหิ่งห้อย +9 HP','ยาสัตว์ +15 HP']);
+ assert.ok(Math.abs(labels[0].y-labels[1].y)>=22);
  assert.deepEqual(show('full',['horseGuard',12]),['เกราะอาชา +12']);
  assert.deepEqual(show('full',['horseBlock',4],['absorb',2],['hurt',1]),['เกราะอาชารับ 4','โล่รับ 2','−1']);
  assert.equal(new Set(labels.map(e=>e.y)).size,3);

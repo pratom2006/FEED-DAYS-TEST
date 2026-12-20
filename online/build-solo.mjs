@@ -5,7 +5,7 @@ import {basename,dirname,resolve} from 'node:path';
 
 const root=import.meta.dirname;
 export const output=resolve(root,'../play/engine.js');
-const allow=new Set('server navigation town meadow guard actors stream social hunt rewards support ailments stalls trade pets companion skills gear progress loot commerce forge stable'.split(' '));
+const allow=new Set('server navigation town meadow guard actors stream social hunt rewards support ailments stalls trade pets companion care skills gear progress loot commerce forge stable'.split(' '));
 function cut(s,from,to){
  const start=s.indexOf(from),end=s.indexOf(to,start+1);
  if(start<0||end<0)throw Error('Review solo build boundary '+from+' / '+to);
@@ -79,7 +79,7 @@ export function buildSolo(){
   'const randomUUID=()=>globalThis.crypto.randomUUID();',
   isDeepStrictEqual.toString(),
   ...modules.values(),
-  'export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable, {validPetMode}=$companion;',
+  'export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable, {validPetMode}=$companion, {validPetThreshold}=$care;',
   ''
  ].join('\n');
 }

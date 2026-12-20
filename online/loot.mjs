@@ -1,5 +1,6 @@
 import {potion,shopView,transact} from './commerce.mjs';
 import {egg,petGear,petAction} from './pets.mjs';
+import {givePetPotion} from './care.mjs';
 import {scroll,study} from './skills.mjs';
 import {forge,offers} from './forge.mjs';
 import {rollGear,gearStats} from './gear.mjs';
@@ -65,6 +66,7 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
   }
   function action(p,cmd,now){
     if(!cmd||typeof cmd!=='object')return;
+    if(cmd.type==='petPotion')return givePetPotion(p,cmd,now,save,market);
     if(['incubate','claim','filter','petStat','petEquip','petRemove'].includes(cmd.type))
       return petAction(p,cmd,now,save,random);
     if(cmd.type==='take'&&!ground.size)return 'ไม่มีของที่เก็บได้ในระยะ';

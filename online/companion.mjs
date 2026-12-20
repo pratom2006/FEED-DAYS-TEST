@@ -1,6 +1,7 @@
 import {attributes} from './pets.mjs';
 import {derived} from './progress.mjs';
 import {fight} from './stable.mjs';
+import {careView,validPetThreshold} from './care.mjs';
 
 // This is a separate auto-attack ability, never a player spell or scroll.
 // The preference and absolute ready time live on the individual pet. A
@@ -53,7 +54,7 @@ export function companionView(p,now){
   const {level,xp,goal}=mastery(pet);
   const mode=modeOf(pet);
   const description=mode==='gather'?'สัตว์จะใช้สกิลได้อีกครั้งเมื่อกลับไปใช้โหมดต่อสู้':skill.description(level-1,mode);
-  return {...skill,description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
+  return {...skill,...careView(p,now),description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
     wait:seconds((pet.skillReady??0)-now),guard:remaining?guard.amount:0,guardSeconds:remaining};
 }
 
@@ -62,7 +63,12 @@ export function setCompanionOption(p,cmd,save){
   if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name))
     return 'ตรวจสอบสัตว์ที่เรียกอยู่';
   let active,message;
-  if(cmd.type==='petMode'){
+  if(cmd.type==='petCare'){
+    if(!validPetThreshold(cmd.threshold))return 'เลือกเปอร์เซ็นต์ HP อีกครั้ง';
+    if((pet.autoPotion??0)===cmd.threshold)return;
+    active={...pet,autoPotion:cmd.threshold};
+    message=pet.name+(cmd.threshold?' · ใช้ยาเมื่อ HP เหลือไม่เกิน '+cmd.threshold+'%':' · ปิดการใช้ยาอัตโนมัติ');
+  }else if(cmd.type==='petMode'){
     if(!validPetMode(cmd.mode))return 'เลือกโหมดสัตว์อีกครั้ง';
     if(modeOf(pet)===cmd.mode)return;
     active={...pet,mode:cmd.mode};

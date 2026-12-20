@@ -428,7 +428,7 @@ function sender(){
     if(!base||skill?.petId!==companion?.petId){
       out.set.companion=skill;
     }else if(skill){
-      for(const k of ['mode','enabled','wait','guard','guardSeconds','level','xp','goal','description']){
+      for(const k of ['mode','enabled','wait','guard','guardSeconds','level','xp','goal','description','autoPotion','potionWait','restWait']){
         if(skill[k]!==companion[k])(out.set.companion??={})[k]=skill[k];
       }
     }
@@ -1449,10 +1449,174 @@ function fight(p,m,now,bonus=0){
 }
 return {RECOVERY,demoTeam,selectPet,canFight,fight};
 })();
+const $commerce=(()=>{
+const {makeGear}=$gear;
+
+const potion={name:'ยาฟื้น HP',icon:'🧪',tier:1,heal:25};
+const petPotion={name:'ยาฟื้น HP สัตว์',icon:'🍼',tier:1,petHeal:20};
+const stock=[
+  {sku:'potion',price:10,item:potion},
+  {sku:'sword',price:50,item:makeGear(0,1)},
+  {sku:'staff',price:50,item:makeGear(1,1)},
+  {sku:'armor',price:35,item:makeGear(3,1)},
+  {sku:'dagger',price:50,item:makeGear(11,1)},
+  {sku:'dual',price:50,item:makeGear(12,1)},
+  {sku:'greatsword',price:50,item:makeGear(13,1)},
+  {sku:'spear',price:50,item:makeGear(14,1)},
+  {sku:'bow',price:50,item:makeGear(15,1)},
+  {sku:'petPotion',price:8,item:petPotion}
+];
+const capacity=80;
+function price(item){
+  if(!item||item.egg||item.skill||item.petSlot||item.special)return null;
+  if(item.slot)return 5*item.tier+2*((item.plus??0)+(item.stars??0));
+  if(item.name===potion.name)return 3;
+  if(item.name===petPotion.name&&item.petHeal===petPotion.petHeal)return 2;
+  if(item.name==='วุ้นสไลม์')return 2;
+  return null;
+}
+function shopView(slots){
+  return {capacity,stock:structuredClone(stock),prices:slots.map(price)};
+}
+
+// Work on detached arrays only. The caller commits the entire hero once.
+function transact(slots,storage,info,cmd){
+  const vault=storage?.slice()??[];
+  let delta=0,message;
+  const free=slots.indexOf(null);
+  if(cmd.type==='buy'){
+    const product=stock.find(x=>x.sku===cmd.sku);
+    if(!product||cmd.price!==product.price)return {error:'ตรวจสอบราคาซื้ออีกครั้ง'};
+    if(free<0)return {error:'กระเป๋าเต็ม'};
+    delta=-product.price;
+    slots[free]={...product.item,id:randomUUID()};
+    message='ซื้อ '+product.item.name+' · '+delta+' Gold';
+  }else{
+    const source=cmd.type==='withdraw'?vault:slots;
+    const item=Number.isInteger(cmd.from)&&cmd.from>=0?source[cmd.from]:null;
+    if(!item||item.id!==cmd.id)return {error:'เลือกของใหม่อีกครั้ง'};
+    if(cmd.type==='withdraw'){
+      if(free<0)return {error:'กระเป๋าเต็ม'};
+      slots[free]=item;
+      vault.splice(cmd.from,1);
+      message='ถอน '+item.name+' เข้าช่อง '+(free+1);
+    }else if(cmd.type==='deposit'){
+      if(vault.length>=capacity)return {error:'คลังเต็ม'};
+      vault.push(item);
+      slots[cmd.from]=null;
+      message='ฝาก '+item.name+' แล้ว';
+    }else if(cmd.type==='sell'){
+      delta=price(item);
+      if(delta===null)return {error:'ร้านไม่รับซื้อของชิ้นนี้'};
+      if(cmd.price!==delta||cmd.confirm!==true)return {error:'กรุณายืนยันราคาขาย'};
+      slots[cmd.from]=null;
+      message='ขาย '+item.name+' · +'+delta+' Gold';
+    }else return {error:'รายการไม่ถูกต้อง'};
+  }
+  const gold=info.gold+delta;
+  if(!Number.isSafeInteger(gold)||gold<0)return {error:'ตรวจสอบยอด Gold'};
+  return {info:{...info,gold},vault,message};
+}
+return {potion,petPotion,shopView,transact};
+})();
+const $care=(()=>{
+const {attributes}=$pets;
+const {petPotion}=$commerce;
+
+const cooldown=5000,restInterval=5000;
+const validPetThreshold=n=>Number.isInteger(n)&&n>=0&&n<=90&&n%10===0;
+const threshold=pet=>validPetThreshold(pet.autoPotion)?pet.autoPotion:0;
+const bottle=item=>item?.name===petPotion.name&&item.petHeal===petPotion.petHeal;
+const seconds=ms=>Math.max(0,Math.ceil(ms/1000));
+
+function careView(p,now){
+  const pet=p.active;
+  return {autoPotion:threshold(pet),potionWait:seconds((pet.potionReady??0)-now),
+    restWait:p.restAt&&pet.hp<attributes(pet).maxHP?seconds(p.restAt-now):0};
+}
+
+// A new visit or summon always starts a fresh rest interval. This timer is
+// session-only. Only the resulting HP and the separate potion cooldown persist.
+function startRest(p,now){
+  const pet=p.active;
+  p.restAt=p.map==='town'&&pet?.hp>0&&pet.hp<attributes(pet).maxHP?now+restInterval:0;
+}
+
+function withPet(p,changes){
+  const active={...p.active,...changes};
+  return {active,team:p.team.map(c=>c===p.active?active:c)};
+}
+
+function restPet(p,now,save){
+  if(!p.restAt||now<p.restAt)return;
+  const pet=p.active;
+  if(!pet?.hp||p.map!=='town'){p.restAt=0;return}
+  const {maxHP}=attributes(pet);
+  if(pet.hp>=maxHP){p.restAt=0;return}
+  const hp=Math.min(maxHP,pet.hp+Math.ceil(maxHP/10));
+  const draft=withPet(p,{hp});
+  p.restAt=now+restInterval;
+  try{save({...p,...draft,operation:'petRest'})}
+  catch{return 'บันทึกการพักฟื้นไม่ได้ จะลองใหม่ใน 5 วินาที'}
+  Object.assign(p,draft);
+  if(hp===maxHP)p.restAt=0;
+}
+
+// Both paths use the actual inventory and the same per-animal cooldown.
+// Never modify an existing bag. A reward batch may already own a new one.
+function dose(p,bag,from,now){
+  const pet=p.active;
+  if(!pet?.hp||pet.readyAt>now||pet.potionReady>now)return;
+  const amount=Math.min(petPotion.petHeal,attributes(pet).maxHP-pet.hp);
+  if(amount<=0)return;
+  const slots=bag.slots.slice();
+  slots[from]=null;
+  return {amount,changes:{...withPet(p,{hp:pet.hp+amount,potionReady:now+cooldown}),bag:{...bag,slots}}};
+}
+
+function givePetPotion(p,cmd,now,save,market){
+  if(cmd.version!==p.bagVersion)return 'กระเป๋าเปลี่ยนแล้ว ลองอีกครั้ง';
+  const pet=p.active;
+  if(!pet?.hp||pet.id!==cmd.petId||pet.readyAt>now)return 'ตรวจสอบสัตว์ที่เรียกอยู่';
+  const item=Number.isInteger(cmd.from)?p.bag.slots[cmd.from]:null;
+  if(!bottle(item)||item.id!==cmd.id)return 'เลือกยาฟื้น HP สัตว์อีกครั้ง';
+  if(market?.reserved(p,item.id))return 'ถอนสินค้าจากร้านก่อนใช้ของชิ้นนี้';
+  if(pet.potionReady>now)return 'รอยาอีก '+seconds(pet.potionReady-now)+' วิ';
+  const result=dose(p,p.bag,cmd.from,now);
+  if(!result)return 'HP สัตว์เต็มแล้ว';
+  const {amount,changes}=result;
+  try{save({...p,...changes,operation:'petPotion'})}
+  catch{return 'บันทึกไม่ได้ ลองอีกครั้ง'}
+  Object.assign(p,changes);
+  p.bagVersion++;
+  if(p.active.hp===attributes(p.active).maxHP)p.restAt=0;
+  return pet.name+' ฟื้น '+amount+' HP';
+}
+
+// Called only inside the pet's combat transaction, after all level-up heals.
+// Both stalls and trades are town-only. The caller rolls back team and bag
+// together on failure and publishes the potion effect only after commit.
+function afterPetHit(p,now,before,action,bag){
+  const pet=p.active;
+  if(!pet?.hp||pet.hp>=before.hero.active.hp||p.map==='town'||pet.potionReady>now)return bag;
+  const percent=threshold(pet);
+  if(!percent||pet.hp*100>percent*attributes(pet).maxHP)return bag;
+  const from=bag.slots.findIndex(bottle);
+  if(from<0)return bag;
+  const result=dose(p,bag,from,now);
+  if(!result)return bag;
+  const {active,team}=result.changes;
+  p.active=active;p.team=team;
+  action.petHeal=result.amount;
+  return result.changes.bag;
+}
+return {validPetThreshold,careView,startRest,restPet,givePetPotion,afterPetHit};
+})();
 const $companion=(()=>{
 const {attributes}=$pets;
 const {derived}=$progress;
 const {fight}=$stable;
+const {careView,validPetThreshold}=$care;
 
 // This is a separate auto-attack ability, never a player spell or scroll.
 // The preference and absolute ready time live on the individual pet. A
@@ -1505,7 +1669,7 @@ function companionView(p,now){
   const {level,xp,goal}=mastery(pet);
   const mode=modeOf(pet);
   const description=mode==='gather'?'สัตว์จะใช้สกิลได้อีกครั้งเมื่อกลับไปใช้โหมดต่อสู้':skill.description(level-1,mode);
-  return {...skill,description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
+  return {...skill,...careView(p,now),description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
     wait:seconds((pet.skillReady??0)-now),guard:remaining?guard.amount:0,guardSeconds:remaining};
 }
 
@@ -1514,7 +1678,12 @@ function setCompanionOption(p,cmd,save){
   if(!pet||pet.id!==cmd.petId||!abilities.has(pet.name))
     return 'ตรวจสอบสัตว์ที่เรียกอยู่';
   let active,message;
-  if(cmd.type==='petMode'){
+  if(cmd.type==='petCare'){
+    if(!validPetThreshold(cmd.threshold))return 'เลือกเปอร์เซ็นต์ HP อีกครั้ง';
+    if((pet.autoPotion??0)===cmd.threshold)return;
+    active={...pet,autoPotion:cmd.threshold};
+    message=pet.name+(cmd.threshold?' · ใช้ยาเมื่อ HP เหลือไม่เกิน '+cmd.threshold+'%':' · ปิดการใช้ยาอัตโนมัติ');
+  }else if(cmd.type==='petMode'){
     if(!validPetMode(cmd.mode))return 'เลือกโหมดสัตว์อีกครั้ง';
     if(modeOf(pet)===cmd.mode)return;
     active={...pet,mode:cmd.mode};
@@ -1941,73 +2110,6 @@ function partySupport(social,notice,effect,save,db,recordAssist){
 }
 return {partySupport};
 })();
-const $commerce=(()=>{
-const {makeGear}=$gear;
-
-const potion={name:'ยาฟื้น HP',icon:'🧪',tier:1,heal:25};
-const stock=[
-  {sku:'potion',price:10,item:potion},
-  {sku:'sword',price:50,item:makeGear(0,1)},
-  {sku:'staff',price:50,item:makeGear(1,1)},
-  {sku:'armor',price:35,item:makeGear(3,1)},
-  {sku:'dagger',price:50,item:makeGear(11,1)},
-  {sku:'dual',price:50,item:makeGear(12,1)},
-  {sku:'greatsword',price:50,item:makeGear(13,1)},
-  {sku:'spear',price:50,item:makeGear(14,1)},
-  {sku:'bow',price:50,item:makeGear(15,1)}
-];
-const capacity=80;
-function price(item){
-  if(!item||item.egg||item.skill||item.petSlot||item.special)return null;
-  if(item.slot)return 5*item.tier+2*((item.plus??0)+(item.stars??0));
-  if(item.name===potion.name)return 3;
-  if(item.name==='วุ้นสไลม์')return 2;
-  return null;
-}
-function shopView(slots){
-  return {capacity,stock:structuredClone(stock),prices:slots.map(price)};
-}
-
-// Work on detached arrays only. The caller commits the entire hero once.
-function transact(slots,storage,info,cmd){
-  const vault=storage?.slice()??[];
-  let delta=0,message;
-  const free=slots.indexOf(null);
-  if(cmd.type==='buy'){
-    const product=stock.find(x=>x.sku===cmd.sku);
-    if(!product||cmd.price!==product.price)return {error:'ตรวจสอบราคาซื้ออีกครั้ง'};
-    if(free<0)return {error:'กระเป๋าเต็ม'};
-    delta=-product.price;
-    slots[free]={...product.item,id:randomUUID()};
-    message='ซื้อ '+product.item.name+' · '+delta+' Gold';
-  }else{
-    const source=cmd.type==='withdraw'?vault:slots;
-    const item=Number.isInteger(cmd.from)&&cmd.from>=0?source[cmd.from]:null;
-    if(!item||item.id!==cmd.id)return {error:'เลือกของใหม่อีกครั้ง'};
-    if(cmd.type==='withdraw'){
-      if(free<0)return {error:'กระเป๋าเต็ม'};
-      slots[free]=item;
-      vault.splice(cmd.from,1);
-      message='ถอน '+item.name+' เข้าช่อง '+(free+1);
-    }else if(cmd.type==='deposit'){
-      if(vault.length>=capacity)return {error:'คลังเต็ม'};
-      vault.push(item);
-      slots[cmd.from]=null;
-      message='ฝาก '+item.name+' แล้ว';
-    }else if(cmd.type==='sell'){
-      delta=price(item);
-      if(delta===null)return {error:'ร้านไม่รับซื้อของชิ้นนี้'};
-      if(cmd.price!==delta||cmd.confirm!==true)return {error:'กรุณายืนยันราคาขาย'};
-      slots[cmd.from]=null;
-      message='ขาย '+item.name+' · +'+delta+' Gold';
-    }else return {error:'รายการไม่ถูกต้อง'};
-  }
-  const gold=info.gold+delta;
-  if(!Number.isSafeInteger(gold)||gold<0)return {error:'ตรวจสอบยอด Gold'};
-  return {info:{...info,gold},vault,message};
-}
-return {potion,shopView,transact};
-})();
 const $forge=(()=>{
 // Quotes and execution use the same provisional balance.
 const crystal='ผลึกน้ำค้าง';
@@ -2063,6 +2165,7 @@ return {crystal,offers,forge};
 const $loot=(()=>{
 const {potion,shopView,transact}=$commerce;
 const {egg,petGear,petAction}=$pets;
+const {givePetPotion}=$care;
 const {scroll,study}=$skills;
 const {forge,offers}=$forge;
 const {rollGear,gearStats}=$gear;
@@ -2128,6 +2231,7 @@ function createLoot(save,random=Math.random,market,withTeam=true){
   }
   function action(p,cmd,now){
     if(!cmd||typeof cmd!=='object')return;
+    if(cmd.type==='petPotion')return givePetPotion(p,cmd,now,save,market);
     if(['incubate','claim','filter','petStat','petEquip','petRemove'].includes(cmd.type))
       return petAction(p,cmd,now,save,random);
     if(cmd.type==='take'&&!ground.size)return 'ไม่มีของที่เก็บได้ในระยะ';
@@ -2228,6 +2332,7 @@ const {stalls}=$stalls;
 const {trading}=$trade;
 const {companionView,setCompanionOption,companionAttack,companionTarget,rememberOpponent}=$companion;
 const {train,petView}=$pets;
+const {startRest,restPet,afterPetHit}=$care;
 const {bind,cast,skillView,teamKeys}=$skills;
 const {partySupport}=$support;
 const {activeAilments,afflicted,immobilized,meadowAilment,tickAilments,ailmentLabels}=$ailments;
@@ -2236,13 +2341,14 @@ const {combat}=$gear;
 const {createLoot,emptyBag}=$loot;
 const {rules,fresh,spend,spendPlan,reward}=$progress;
 const {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide}=$town;
-function place(p,map,players,reactionFloor){
+function place(p,map,players,reactionFloor,now){
  const offsets=[0,-52,52,-26,26];
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
  Object.assign(p,{map,reactionFloor,mountGuard:null,assistFocus:null,guardFocus:null,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
    route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
+ startRest(p,now);
 }
 const {selectPet,canFight,demoTeam}=$stable;
 
@@ -2270,12 +2376,12 @@ function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=f
  }
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
-const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq);players.set(token,p);social.join(p);return {token,id:p.id};}
+const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq,p.lastSeen);players.set(token,p);social.join(p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={mountGuard:p.mountGuard,assistFocus:p.assistFocus,guardFocus:p.guardFocus,
+   const hero={restAt:p.restAt,mountGuard:p.mountGuard,assistFocus:p.assistFocus,guardFocus:p.guardFocus,
      buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
      route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
@@ -2287,8 +2393,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    for(const [m,hp] of before.extra??[])m.hp=hp;
    notice(p,now,'บันทึกไม่ได้ · คืนค่าก่อนทำรายการแล้ว');
  }
- function persist(p,now,before){
-   try{save(p);return true}
+ function persist(p,now,before,operation){
+   try{save(operation?{...p,operation}:p);return true}
    catch{rollback(p,now,before);return false}
  }
  // Short per-player queue. Sequence survives map changes, effects do not.
@@ -2326,7 +2432,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    return result;
  }
  // Accumulate each monster's eligible party shares, then save each hero once.
- function finish(p,now,before,dead=[before.monster]){
+ function finish(p,now,before,dead=[before.monster],petAction){
    const batch=rewardBatch(social.partyOf(p),loot,random);
    const {grants}=batch;
    let report,winner;
@@ -2341,6 +2447,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    }
    const drafts=[];
    for(const [q,g] of grants){
+     if(petAction&&q===p)g.bag=afterPetHit(p,now,before,petAction,g.bag);
      const info={...q.info};
      reward(info,g.xp,g.gold);
      g.levels=info.level-q.info.level;
@@ -2418,7 +2525,9 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     releaseArrow(p,now);
     const priorWeapon=p.bag.equipped?.weapon;
     const before=p.bagVersion;
-    const msg=loot.action(p,cmd.inventory,now);
+    const potion=cmd.inventory.type==='petPotion',hp=p.active?.hp;
+    const msg=potion&&trades.check(p,now)?'จบการแลกเปลี่ยนก่อนใช้ยาให้สัตว์':loot.action(p,cmd.inventory,now);
+    if(potion&&p.bagVersion!==before)effect(p,p,now,p.active.hp-hp,'petHeal');
     if(priorWeapon?.id!==p.bag.equipped?.weapon?.id){
       if(p.pendingShot&&!p.pendingShot.view[5])p.pendingShot=null;
       p.attackAim=null;p.swingUntil=0;
@@ -2433,6 +2542,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     if(batch&&!spent)notice(p,now,'แต้มไม่พอหรือข้อมูลเปลี่ยนแล้ว');
     const selected=Object.hasOwn(cmd,'pet')&&selectPet(p,cmd.pet,now);
     if(selected&&p.mountGuard?.id!==p.active?.id)p.mountGuard=null;
+    if(selected&&before.hero.active?.id!==p.active?.id)startRest(p,now);
     if((spent||selected)&&!persist(p,now,before))return true;
   }
   // Rally is one deliberate map change. Revalidate the displayed destination
@@ -2453,7 +2563,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     trades.close(p,now);
     market.close(p);
     lineage?.clear(p);
-    place(p,targetMap,players,reactionSeq);
+    place(p,targetMap,players,reactionSeq,now);
     return true;
   }
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
@@ -2475,7 +2585,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
-  if(cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'){
+  if(cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'||cmd.skill?.type==='petCare'){
     // A tap on a monster and a pet option can share one sync frame. Keep
     // the owner's lock independent of the pet's confirmed combat targets.
     const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target);
@@ -2605,7 +2715,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const loss=nonlethal?Math.min(damage-blocked,Math.max(0,p.info.hp-1)):damage-blocked;
     p.info.hp-=loss;
     if(p.info.hp<=0){
-      place(p,'town',players,reactionSeq);
+      place(p,'town',players,reactionSeq,now);
       p.info.hp=maxHP;
       notice(p,now,'พ่ายแพ้ · กลับเมืองโดยไม่เสีย EXP');
     }else{
@@ -2685,7 +2795,16 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      p.y=clamp(p.y+p.vy*step,22,bounds.height-22);
    }
    if(p.pendingShot)resolveArrow(p,now);
-   if(p.map==='town')continue;
+   if(p.map==='town'){
+     if(p.restAt&&now>=p.restAt){
+       if(now-p.inputAt>CONFIG.inputTimeout)startRest(p,now);
+       else{
+         const msg=restPet(p,now,save);
+         if(msg)notice(p,now,msg);
+       }
+     }
+     continue;
+   }
    if((p.bag.auto||(p.active&&p.bag.petMin))&&now>=p.nextCollect&&now-p.inputAt<=CONFIG.inputTimeout){
      p.nextCollect=now+700;
      const msg=loot.action(p,{type:'take',byPet:!p.bag.auto},now);
@@ -2698,8 +2817,17 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      const action=companionAttack(p,monster,now,meadow,before);
      if(!action)continue;
      const dead=action.hits.filter(([m])=>!m.hp).map(([m])=>m);
-     const ok=dead.length?finish(p,now,before,dead):persist(p,now,before);
-     if(!ok)continue;
+     if(dead.length){
+       if(!finish(p,now,before,dead,action))continue;
+     }else{
+       const bag=afterPetHit(p,now,before,action,p.bag);
+       if(bag!==p.bag){
+         before.hero.bag=p.bag;
+         p.bag=bag;
+       }
+       if(!persist(p,now,before,action.petHeal?'petPotion':undefined))continue;
+       if(action.petHeal)p.bagVersion++;
+     }
      if(action.levelUp)notice(p,now,action.levelUp+(dead.length?' · '+p.message.text:''));
      for(const [m,amount] of action.hits){
        if(m.hp&&m.spec)meadow.hit(m,p);
@@ -2708,6 +2836,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
        effect(p,m,now,amount,action.kind,m===monster?action.radius:0);
      }
      if(action.heal)effect(p,p,now,action.heal,'foxHeal');
+     if(action.petHeal)effect(p,p,now,action.petHeal,'petHeal');
      if(action.guard)effect(p,p,now,action.guard,'horseGuard');
    }
   }
@@ -2753,4 +2882,4 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
 }
 return {CONFIG,createWorld};
 })();
-export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable, {validPetMode}=$companion;
+export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable, {validPetMode}=$companion, {validPetThreshold}=$care;
