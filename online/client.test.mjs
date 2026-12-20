@@ -2322,6 +2322,68 @@ function mendShield(row,label=''){
  if(label)assert.equal(badge.textContent.replace(/\s+/g,' '),label);
 }
 
+function mendPoison(row,label=''){
+ const badge=row.children.find(el=>el.className==='healPoison');
+ assert.ok(badge);
+ assert.equal(badge.hidden,!label);
+ assert.equal(badge.textContent.replace(/\s+/g,' '),label);
+}
+
+test('Mend shows poison by ally ID even at full HP with a shield and danger',()=>{
+ const {s,rows,run,vitals,update}=healPicker(0,s=>{
+   s.partyVitals[4].hp=100;
+   s.partyVitals[4].ailments={poison:6};
+   s.partyVitals[2].ailments={poison:4,root:2};
+   s.partyVitals[2].shield=[18,12];
+   s.partyDanger=20;
+ });
+ const [first,low,third,last]=rows;
+ mendPoison(first,'พิษ 6 วิ');
+ mendShield(first,'โล่ 18 (8 วิ)');
+ mendWarning(first,'⚠ วงกระทืบ');
+ assert.equal(first.disabled,true);
+ assert.equal(first.children[1].textContent,'HP เต็ม');
+ mendPoison(low,'พิษ 4 วิ');
+ mendPoison(third);mendPoison(last);
+ assert.equal(low['data-recommended'],'true');
+
+ // A poison tick is absorbed: the badge remains while the HP bar stays full.
+ vitals[4].shield=[15,6];vitals[4].ailments={poison:4};update(2000);
+ mendPoison(first,'พิษ 4 วิ');mendShield(first,'โล่ 15 (6 วิ)');
+ assert.equal(first.children[2].value,100);
+ // A cleanse removes poison while leaving the shield and existing selection.
+ delete vitals[4].ailments;update(2100);
+ mendPoison(first);mendShield(first,'โล่ 15 (6 วิ)');
+ // Natural expiry removes only poison even if a different ailment remains.
+ vitals[2].ailments={poison:1,root:2};update(3000);mendPoison(low,'พิษ 1 วิ');
+ vitals[2].ailments={root:1};update(4000);mendPoison(low);
+ assert.equal(low['data-recommended'],'true');
+ rows.forEach((row,i)=>assert.equal(run("$('supportList').children")[i],row));
+ assert.equal(run('pendingSkill'),null);
+ low.onclick();assert.equal(run('pendingSkill.ally'),'p2');
+});
+
+test('Mend poison stays visible out of range, clears on death or map change and never enters Flow',()=>{
+ const {s,vitals,rows,run,update}=healPicker(0,s=>{
+   s.world.map='field';
+   s.skills.practice=true;
+   for(const v of s.partyVitals)v.map='field';
+ });
+ const friend=vitals[4],row=rows[0];
+ friend.ailments={poison:6};s.compass[4]=9;update(100);
+ mendPoison(row,'พิษ 6 วิ');assert.equal(row.disabled,true);
+ friend.hp=0;update(200);mendPoison(row);
+ friend.hp=50;friend.map='town';update(300);mendPoison(row);
+ friend.map='field';update(400);mendPoison(row,'พิษ 6 วิ');
+ for(const poison of [0,-1,NaN,Infinity,'3',undefined]){
+   friend.ailments={poison};update(500);mendPoison(row);
+ }
+ friend.ailments={poison:2};update(600);mendPoison(row,'พิษ 2 วิ');
+ run("$('supportClose').onclick();useSlot(1)");
+ assert.ok(run("$('supportList').children").every(b=>!b.children.some(el=>el.className==='healPoison')));
+ assert.equal(run('pendingSkill'),null);
+});
+
 test('Mend tracks each shield by ally ID through absorption and break without changing HP or targeting',()=>{
  const {rows,run,vitals,update}=healPicker(0,s=>{
    s.partyVitals[2].shield=[18,12];

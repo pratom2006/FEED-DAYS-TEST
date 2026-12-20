@@ -969,10 +969,10 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 @media(max-width:380px){
  #supportSelf{padding:5px 7px;font-size:12px}
 }
-/* Keep the name and recommendation on their own line. Only the second
-   line shares space between HP, remaining shield and the boss warning. */
+/* Keep HP and poison on the second line, shield and boss warning on the
+   third. Reserve both lines even when badges are hidden so taps never move. */
 #supportList button:has(.healDanger){
- grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:minmax(24px,auto) 22px 6px;
+ grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(24px,auto) 22px 22px 6px;
  gap:3px 6px;padding-block:8px 10px;
 }
 #supportList button:has(.healDanger) strong{grid-area:1/1/2/-1;max-width:calc(100% - 124px)}
@@ -981,16 +981,20 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  grid-area:2/1;justify-self:start;color:inherit;font-family:system-ui,"Apple Symbols","Segoe UI Symbol","DejaVu Sans",sans-serif;
  min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;
 }
-#supportList button:has(.healDanger) progress{grid-area:3/1/4/-1;height:6px}
-#supportList :is(.healShield,.healDanger){
- grid-row:2;justify-self:end;border-radius:10px;padding:1px 8px;
+#supportList button:has(.healDanger) progress{grid-area:4/1/5/-1;height:6px}
+#supportList :is(.healShield,.healDanger,.healPoison){
+ grid-row:3;justify-self:end;border-radius:10px;padding:1px 8px;
  font-size:12px;font-weight:700;line-height:20px;
  white-space:nowrap;pointer-events:none;
 }
-#supportList .healDanger{grid-column:3;color:#fff8ef;background:#a12a3e}
+#supportList .healDanger{grid-column:2;color:#fff8ef;background:#a12a3e}
 #supportList .healShield{
- grid-column:2;display:flex;align-items:center;gap:4px;color:#624009;background:#ffedb2;
+ grid-column:1;justify-self:start;display:flex;align-items:center;gap:4px;color:#624009;background:#ffedb2;
  box-shadow:inset 0 0 0 1px #dbb555;
+}
+#supportList .healPoison{
+ grid-area:2/2;justify-self:end;color:#472564;background:#eddcfb;
+ box-shadow:inset 0 0 0 1px #b99bd9;
 }
 #supportList .healShield::before{
  content:'';width:10px;height:12px;background:linear-gradient(90deg,#966214 50%,#c58a23 50%);
@@ -1000,7 +1004,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  #supportBox[data-skill=mend]{max-width:calc(100vw - 16px);padding-inline:12px}
  #supportList button:has(.healDanger){column-gap:4px}
  #supportList button:has(.healDanger) small{font-size:12px}
- #supportList :is(.healShield,.healDanger){padding-inline:5px;font-size:11px}
+ #supportList :is(.healShield,.healDanger,.healPoison){padding-inline:5px;font-size:11px}
 }
 @media(max-width:355px){
  #supportBox[data-skill=mend]{padding-inline:8px}
@@ -1026,9 +1030,29 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 }
 @media(orientation:landscape) and (max-height:368px){
  #supportList:has(.healDanger){gap:3px}
- #supportList button:has(.healDanger){grid-template-rows:minmax(22px,auto) 21px 4px;padding-block:2px;row-gap:0}
+ #supportList button:has(.healDanger){grid-template-rows:minmax(22px,auto) 19px 19px 4px;padding-block:2px;row-gap:0}
  #supportList button:has(.healDanger) progress{height:4px}
- #supportList button:has(.healDanger) :is(.healShield,.healDanger,em){line-height:18px;font-size:11px}
+ #supportList button:has(.healDanger) :is(.healShield,.healDanger,.healPoison,em){line-height:18px;font-size:11px}
+}
+/* On a wide, short screen keep all four allies visible without stacking
+   the status chips. Fixed grid rows are identical whether statuses exist. */
+@media(orientation:landscape) and (max-height:540px) and (min-width:550px){
+ #supportBox[data-skill=mend]{width:min(550px,94vw)}
+ #supportList button:has(.healDanger){
+   grid-template-columns:minmax(0,1fr) auto auto auto;
+   grid-template-rows:minmax(22px,auto) 22px 5px;
+   padding-block:4px;row-gap:1px;
+ }
+ #supportList button:has(.healDanger) progress{grid-area:3/1/4/-1;height:5px}
+ #supportList .healPoison{grid-area:2/2}
+ #supportList .healShield{grid-area:2/3;justify-self:end}
+ #supportList .healDanger{grid-area:2/4}
+}
+@media(orientation:landscape) and (max-height:368px) and (min-width:550px){
+ #supportList button:has(.healDanger){
+   grid-template-rows:minmax(22px,auto) 20px 4px;padding-block:2px;row-gap:0;
+ }
+ #supportList button:has(.healDanger) progress{height:4px}
 }
 @media(orientation:portrait) and (max-height:600px){
  #supportBox:has(.healDanger) #supportHint{font-size:12px;margin:4px 0 8px}

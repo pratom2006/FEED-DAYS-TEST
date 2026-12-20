@@ -126,10 +126,14 @@ test('poison spends only the affected shield, and cleansing preserves buffs and 
   tick(2000);
   assert.equal(read(b).progress.hp,100);
   assert.deepEqual(fx(b,'absorb'),[3]);
+  assert.deepEqual(read(a).partyVitals[1].ailments,{poison:4,root:2});
+  assert.deepEqual(read(a).partyVitals[1].shield,[15,10]);
   cast(a);
   assert.equal(status(a),undefined);
   assert.equal(status(b),undefined);
   assert.deepEqual(fx(b,'cleanse'),[2]);
+  assert.equal(read(a).partyVitals[1].ailments,undefined);
+  assert.deepEqual(read(a).partyVitals[1].shield,[15,10]);
   assert.equal(read(a).progress.mp,32);
   assert.equal(read(a).skills.known.find(s=>s.key==='cleanse').wait,12);
   tick(4000);

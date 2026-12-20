@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.46.0';
-import {derived,supportRange} from './stats.js?v=4.46.0';
+import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.47.0';
+import {derived,supportRange} from './stats.js?v=4.47.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.46.0';
-import {walkRelay} from './walk.js?v=4.46.0';
-import {installPing} from './ping.js?v=4.46.0';
-import {motionView} from './motion.js?v=4.46.0';
-import {heroRenderer} from './hero.js?v=4.46.0';
-import {creatureRenderer} from './reactions.js?v=4.46.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.46.0';
+import {receiver} from './wire.js?v=4.47.0';
+import {walkRelay} from './walk.js?v=4.47.0';
+import {installPing} from './ping.js?v=4.47.0';
+import {motionView} from './motion.js?v=4.47.0';
+import {heroRenderer} from './hero.js?v=4.47.0';
+import {creatureRenderer} from './reactions.js?v=4.47.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.47.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -143,6 +143,17 @@ function showHealShield(button,v,map){
  badge.textContent=label;
  badge.hidden=!label;
 }
+function showHealPoison(button,v,map){
+ // Poison and shield are independent; a shield can absorb every tick at full HP.
+ // Use server-reported remaining seconds, not a prediction from HP or a local timer.
+ const badge=button.children[6];
+ const seconds=v?.ailments?.poison;
+ const label=v?.map===map&&v.hp>0&&Number.isFinite(seconds)&&seconds>0?
+   'พิษ '+seconds+'\u202fวิ':'';
+ if(badge.textContent===label&&badge.hidden===!label)return;
+ badge.textContent=label;
+ badge.hidden=!label;
+}
 function clearHealDanger(){
  if(!pickAlly?.risk)return;
  pickAlly.risk=0;
@@ -178,6 +189,7 @@ function updatePicker(s,party){
      if(heal){
        b.appendChild(document.createElement('span')).className='healDanger';
        b.appendChild(document.createElement('span')).className='healShield';
+       b.appendChild(document.createElement('span')).className='healPoison';
      }
      b.onclick=()=>{
        if(b.disabled||pickAlly?.cmd!==cmd||!token||pendingSkill||failures||away)return;
@@ -198,6 +210,7 @@ function updatePicker(s,party){
    if(heal){
      showHealDanger(b,exposedAlly(s,pickAlly.risk,slot)?danger:'');
      showHealShield(b,v,map);
+     showHealPoison(b,v,map);
    }
    if(!reason&&value/max<lowest){best=b;lowest=value/max}
  });
@@ -3297,14 +3310,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.46.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.47.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.46.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.46.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.46.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.47.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.47.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.47.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
