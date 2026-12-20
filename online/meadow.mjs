@@ -1,3 +1,4 @@
+import {aimCharge,inLane,startCharge,advanceCharge} from './charge.mjs';
 import {attackRange} from './public/stats.js';
 // Coordinates in world units. Patrol and chase speeds are units per second.
 export const meadowMap={map:'meadow',width:1920,height:1280,species:[
@@ -32,15 +33,16 @@ export function createMeadow(){
  mobs.push(boss);
  // The third attack replaces a regular hit. The center and deadline
  // cannot follow a new target or move after the ring is announced.
- let swings=0,serial=0,warning=null,impact=null;
- function resetStomp(){
-   swings=0;warning=impact=null;
+ let swings=0,serial=0,warning=null,impact=null,canCharge=false;
+ function resetBoss(){
+   swings=0;warning=impact=null;canCharge=false;
  }
  function stomp(local,now,strike){
    if(now<warning.at)return;
    const area=warning;
    warning=null;
    impact={...area,at:now};
+   canCharge=true;
    boss.nextHit=now+swingMs;
    // Strike through the usual mitigation, persistence and feedback path.
    // A player that died to a wolf earlier in this tick may be in town.
@@ -49,9 +51,36 @@ export function createMeadow(){
    for(const p of local.values())if(p.map==='meadow'&&inStomp(p,area))strike(p,boss,pending);
    for(const apply of pending)apply();
  }
+ function special(local,now,strike){
+   if(warning){
+     if(warning.kind!=='charge'){stomp(local,now,strike);return true}
+     if(now<warning.at)return true;
+     impact=startCharge(warning);
+     warning=null;
+   }
+   if(impact?.kind==='charge'){
+     if(advanceCharge(impact,boss,local,now,strike)){
+       impact=null;
+       boss.nextHit=now+swingMs;
+     }
+     return true;
+   }
+   if(impact&&now-impact.at<impactMs)return true;
+   impact=null;
+   return false;
+ }
  function attackView(p,now){
    const area=warning??impact;
-   if(!area||!boss.hp||!inView(p,area))return;
+   if(!area||!boss.hp)return;
+   if(area.kind==='charge'){
+     const {id,kind,x,y,tx,ty,radius,at}=area;
+     if(!inView(p,area)&&!inView(p,{x:tx,y:ty})&&!inView(p,boss))return;
+     // Keep victim identities and previous positions private.
+     const lane={id,kind,x,y,tx,ty,radius};
+     if(warning)return {bossWarning:{...lane,duration:swingMs,left:Math.max(0,at-now),inside:inLane(p,area)}};
+     return {bossImpact:{...lane,age:area.age,duration:area.duration}};
+   }
+   if(!inView(p,area))return;
    const {id,x,y,radius,at}=area;
    if(warning)return {bossWarning:{id,x,y,radius,duration:swingMs,left:Math.max(0,at-now),inside:inStomp(p,area)}};
    const age=now-at;
@@ -111,7 +140,7 @@ export function createMeadow(){
    return best;
  }
  function hit(m,p){
-   if(m.boss&&!m.hp)resetStomp();
+   if(m.boss&&!m.hp)resetBoss();
    if(m.kind===1){
      for(const ally of mobs)if(ally.kind===1&&ally.hp&&distance(m,ally)<=235){
        ally.enemy=p.id;ally.returning=false;
@@ -123,21 +152,18 @@ export function createMeadow(){
    for(const p of players.values())if(p.map==='meadow'&&now-p.lastSeen<=3000)local.set(p.id,p);
    for(const m of mobs){
      if(!m.hp){
-       if(m.boss)resetStomp();
+       if(m.boss)resetBoss();
        if(now>=m.reviveAt)Object.assign(m,m.home,{life:m.life+1,hp:m.maxHP,enemy:null,returning:false,reviveAt:0,nextHit:0});
        continue;
      }
      if(!local.size){
-       if(m.boss)resetStomp();
+       if(m.boss)resetBoss();
        m.enemy=null;m.returning=true;continue;
      }
-     if(m.boss){
-       if(warning){stomp(local,now,strike);continue}
-       if(impact&&now-impact.at>=impactMs)impact=null;
-     }
+     if(m.boss&&special(local,now,strike))continue;
      let q=local.get(m.enemy);
      if(m.enemy&&(!q||q.map!=='meadow'||distance(q,m.home)>320)){
-       if(m.boss)swings=0;
+       if(m.boss)resetBoss();
        q=null;m.enemy=null;m.returning=true;
      }
      if(m.returning){
@@ -153,11 +179,21 @@ export function createMeadow(){
        if(q)m.enemy=q.id;
      }
      if(q){
+       // Only the first pursuit following a stomp can turn into a charge.
+       if(m.boss&&canCharge){
+         const lane=aimCharge(m,q,serial+1,now+swingMs);
+         if(lane){
+           serial=lane.id;canCharge=false;warning=lane;
+           m.x=lane.x;m.y=lane.y;
+           continue;
+         }
+       }
        if(distance(m,q)>46)move(m,q.x,q.y,m.spec.speed*seconds);
        else if(now>=m.nextHit){
          m.nextHit=now+swingMs;
          // A rolled-back hit cannot advance the sequence or start a warning.
          const committed=strike(q,m)!==false;
+         if(m.boss&&committed)canCharge=false;
          if(m.boss&&committed&&++swings===2){
            swings=0;
            warning={id:++serial,x:Math.round(m.x),y:Math.round(m.y),radius:stompRadius,at:m.nextHit};

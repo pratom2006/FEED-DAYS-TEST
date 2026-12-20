@@ -24,7 +24,7 @@ export function herdMotion(){
      else moving=true;
    }
  }
- function sync(s,now,fresh=false){
+ function sync(s,now,fresh=false,dash=null){
    if(s.world.map!=='meadow'||!s.herd?.length){reset();return}
    if(fresh||owner!==s.self||now<last||now-last>maxGap)reset();
    if(last!==undefined){
@@ -38,7 +38,16 @@ export function herdMotion(){
      if(!hp)continue;
      const life=s.lives?.[id]??1;
      let t=tracks.get(id);
-     if(!t||t.kind!==kind||t.life!==life||Math.hypot(t.toX-x,t.toY-y)>maxTravel){
+     if(kind===3&&dash){
+       // The complete segment comes from the server. Use the exact same
+       // clock as the gold trail, even on a late full baseline.
+       if(!t||t.life!==life||t.dash!==dash.id){
+         t={x,y,kind,life,step:0,dash:dash.id,fromX:dash.x,fromY:dash.y,
+           toX:dash.tx,toY:dash.ty,duration:dash.duration};
+         tracks.set(id,t);
+       }
+       t.start=dash.at;t.moving=true;
+     }else if(!t||t.dash||t.kind!==kind||t.life!==life||Math.hypot(t.toX-x,t.toY-y)>maxTravel){
        t={x,y,toX:x,toY:y,kind,life,moving:false,step:id*2.4%(2*Math.PI)};
        tracks.set(id,t);
      }else if(x!==t.toX||y!==t.toY){
@@ -54,7 +63,7 @@ export function herdMotion(){
  // A confirmed melee contact should not leave the attacker running behind it.
  function arriveBy(id,now,ms){
    const t=tracks.get(id);
-   if(!t?.moving||t.start+t.duration<=now+ms)return;
+   if(!t?.moving||t.dash||t.start+t.duration<=now+ms)return;
    t.fromX=t.x;t.fromY=t.y;t.start=now;t.duration=Math.max(1,ms);
  }
  return {sync,frame,reset,arriveBy,active:()=>moving,point:id=>tracks.get(id)};

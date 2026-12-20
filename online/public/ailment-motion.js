@@ -1,5 +1,5 @@
-import {paintBuff} from './buff-art.js?v=4.36.0';
-import {paintAilment,paintAilmentIcon} from './ailment-art.js?v=4.36.0';
+import {paintBuff} from './buff-art.js?v=4.37.0';
+import {paintAilment,paintAilmentIcon} from './ailment-art.js?v=4.37.0';
 
 // Keep control loss first. Every active condition gets its own counter,
 // but only one body effect competes with the current attack and hit pose.

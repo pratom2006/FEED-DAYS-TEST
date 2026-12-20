@@ -682,13 +682,13 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      if(action.petHeal)effect(p,p,now,action.petHeal,'petHeal');
    }
   }
-  meadow.tick(players,now,CONFIG.tickMs/1000,(p,m,wave)=>{
+  meadow.tick(players,now,CONFIG.tickMs/1000,(p,m,wave,kind)=>{
     const stats=combat(p,now);
     const guard=m.boss&&hunts.guard(p,m,now);
     const base=guard?m.spec.damage*.75:m.spec.damage;
     const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
     const hit=incomingHit(p,now,damage);
-    const label=(guard?'เกราะทีม · ':'')+m.spec.name+(wave?' กระทืบพื้น':' โจมตี');
+    const label=(guard?'เกราะทีม · ':'')+m.spec.name+(kind==='charge'?' พุ่งชน':wave?' กระทืบพื้น':' โจมตี');
     function apply(){
       const before=checkpoint(p,m);
       receiveHit(p,now,hit,stats.maxHP,label);
@@ -756,7 +756,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.36.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.37.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -847,7 +847,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','support-art','support-motion','ailment-art','ailment-motion','buff-art','boss-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','support-art','support-motion','ailment-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();
