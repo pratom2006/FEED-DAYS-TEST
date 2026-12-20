@@ -303,6 +303,14 @@ body:has(#game:not([hidden])){overflow:hidden}
  #play #bossPanel:not([hidden]),#play .feedback{left:51%;width:39vw}
  #play .hud span{font-size:10px;padding:3px}
 }
+/* Leave room for the vitals on the left and keep boss HP above the countdown. */
+@media (max-height:360px) and (orientation:landscape) and (min-width:501px) and (max-width:568px){
+ #play #bossPanel:not([hidden]){
+   width:max(212px,39vw);
+   left:max(51%,calc(var(--pad) + 165px + max(106px,19.5vw)));
+   padding-inline:4px;
+ }
+}
 @media(max-width:355px){
  #play .fightPad{--size:35px}
  #play #stick{width:72px}
@@ -696,7 +704,9 @@ body:has(#game:not([hidden])){overflow:hidden}
  color:#ffe399;font-weight:750;
 }
 .partyAtRisk[data-immobile] b,.partyLine[data-immobile] .partyDanger{color:#ffe399}
-.partyAtRisk[data-immobile] b:before,.partyLine[data-immobile] .partyDanger:before{
+.partyAtRisk[data-immobile] b:before,.partyLine[data-immobile] .partyDanger:before,
+#bossPanel:is([data-immobile="root"],[data-immobile="stun"]) #bossInfo:before,
+#supportSelf:is([data-immobile="root"],[data-immobile="stun"]):before{
  content:'';display:inline-block;width:1em;height:1em;vertical-align:-.1em;margin-right:2px;
  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Cpath fill='none' stroke='%23ffe399' stroke-width='2.3' d='M4 9V6a4 4 0 0 1 8 0v3'/%3E%3Crect fill='%23ffe399' x='1' y='7' width='14' height='10' rx='2'/%3E%3Cpath stroke='%23721d34' stroke-linecap='round' stroke-width='2.1' d='M8 11v2'/%3E%3C/svg%3E");
 }
@@ -982,7 +992,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  font-variant-numeric:tabular-nums;box-shadow:inset 3px 0 #ffbd62;
 }
 #supportSelf[hidden],#supportSelf:not([hidden])+small{display:none}
-#supportAlert{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#supportAlert,#bossAlert{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #supportClose{flex:none}
 @media(max-width:380px){
  #supportSelf{padding:5px 7px;font-size:12px}
@@ -1168,6 +1178,9 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #play #bossPanel[data-stomp="stagger"] #bossInfo{color:#ffea97;font-weight:700;font-size:13px}
 #play #bossPanel[data-stomp="stagger"]::after{content:"";position:absolute;bottom:0;left:6%;width:88%;height:3px;border-radius:3px;background:#ffdf74;transform:scaleX(var(--counter,1));transform-origin:left}
 #play #bossPanel[data-stomp="inside"] #bossInfo,#play #bossPanel[data-stomp="outside"] #bossInfo{font-weight:700;color:#fff8dc;font-size:13px}
+
+#play #bossPanel[data-stomp="inside"]:is([data-immobile="root"],[data-immobile="stun"]) #bossInfo,
+#supportSelf:is([data-immobile="root"],[data-immobile="stun"]){color:#ffe399}
 
 /* Party readiness is read-only. Leave all eight buttons and attack in place. */
 #play #supportStack{

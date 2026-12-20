@@ -2083,6 +2083,91 @@ function dangerHud(){
  return {run,sync,hud,panel,alarm,labels,ranges,s,warning,vitals};
 }
 
+test('the personal boss cue shares the attack clock through root, stun and release without a party or target',()=>{
+ const {s,sync,run,warning}=dangerHud();
+ s.social.party=s.partyVitals=s.partyDanger=null;
+ s.progress={hp:85,ailments:{root:1}};
+ warning.inside=true;
+ const panel=run("$('bossPanel')"),info=run("$('bossInfo')");
+ const check=(now,status,text)=>{
+   run('bossStatus(snapshot,'+now+')');
+   assert.equal(panel['data-immobile']||'',status);
+   assert.equal(info.textContent,text);
+   const alert=run("$('bossAlert').textContent");
+   if(status){
+     assert.match(alert,/เดินไม่ได้/);
+     assert.ok(alert.includes(status==='stun'?'สตัน':'ตรึงร่าง'));
+     assert.doesNotMatch(alert,/\d/);
+   }else assert.equal(alert,'');
+ };
+ sync();check(0,'root','ตรึงร่าง · วงกระทืบ 1.4 วิ');
+ s.progress.ailments.stun=99;
+ check(10,'stun','สตัน · วงกระทืบ 1.4 วิ');
+ delete s.progress.ailments.stun;
+ check(20,'root','ตรึงร่าง · วงกระทืบ 1.4 วิ');
+ delete s.progress.ailments;
+ check(30,'','⚠ ออกจากวง · 1.4 วิ');
+ s.progress.ailments={root:2};
+ check(50,'root','ตรึงร่าง · วงกระทืบ 1.3 วิ');
+ const announcement=run("$('bossAlert').textContent");
+ check(1349,'root','ตรึงร่าง · วงกระทืบ 0.1 วิ');
+ assert.equal(run("$('bossAlert').textContent"),announcement);
+ check(1350,'','⚠ ออกจากวง · ระวังกระทืบ');
+ sync(1450);check(1450,'','⚠ ออกจากวง · ระวังกระทืบ');
+ s.bossWarning={...warning,id:8,kind:'moon',inner:76,radius:168};
+ sync(1500);check(1500,'root','ตรึงร่าง · วงแหวน 1.4 วิ');
+ s.bossWarning={...warning,id:9,kind:'charge',radius:32,tx:1080,ty:438};
+ s.progress.ailments.stun=2;
+ sync(1600);check(1600,'stun','สตัน · แนวพุ่ง 1.4 วิ');
+ s.progress.ailments={slow:1,silence:3,poison:2};
+ check(1650,'','⚠ หลบด้านข้าง · 1.3 วิ');
+ assert.equal(run('pendingSkill'),null);
+});
+
+test('the personal boss cue rejects invalid timers, stale attacks, dead or outside heroes and suspension',()=>{
+ const {s,sync,run,warning,vitals}=dangerHud();
+ const panel=run("$('bossPanel')"),info=run("$('bossInfo')");
+ const check=(status='')=>{
+   run('bossStatus(snapshot,0)');
+   assert.equal(panel['data-immobile']||'',status);
+   if(!status)assert.doesNotMatch(info.textContent,/ตรึงร่าง|สตัน/);
+ };
+ s.bossTarget=s.self;
+ s.partyDanger=3;
+ vitals[0].ailments={stun:2};
+ s.progress={hp:50,ailments:{root:2}};
+ sync();check();
+ assert.equal(info.textContent,'อยู่นอกวง · 1.4 วิ');
+ assert.ok(!run("$('bossAlert').textContent"));
+ warning.inside=true;sync();check('root');
+ warning.inside=false;sync();check();
+ assert.equal(run("$('bossAlert').textContent"),'');
+ warning.inside=true;sync();check('root');
+ for(const seconds of [0,-1,1.1,100,'2',true,NaN,Infinity,null]){
+   s.progress.ailments={root:seconds,stun:seconds};check();
+   assert.equal(info.textContent,'⚠ ออกจากวง · 1.4 วิ');
+ }
+ s.progress.ailments={root:99,stun:0};check('root');
+ s.progress.hp=0;check();
+ s.progress.hp=50;s.bossState[2]=0;check();
+ s.bossState[2]=450;s.world.map='field';check();
+ s.world.map='meadow';check('root');
+ run('document.hidden=true');check();
+ run('document.hidden=false;failures=1');check();
+ run('failures=0');check('root');
+ // An incoming snapshot must not borrow an older attack's active clock.
+ for(const change of [{id:8},{kind:'moon'},{inside:false}]){
+   s.bossWarning={...warning,...change};check();
+ }
+ s.bossWarning=null;check();
+ s.bossWarning={...warning,inside:1};sync();check();
+ s.bossWarning=warning;sync();check('root');
+ run('pauseGame()');
+ assert.ok(!panel['data-immobile']);
+ assert.equal(run("$('bossAlert').textContent"),'');
+ assert.doesNotMatch(info.textContent,/ตรึงร่าง|สตัน/);
+});
+
 test('the pinned party alarm lists only exposed friends, preserving HP, shield and negative timers',()=>{
  const {s,sync,hud,panel,alarm,labels,warning}=dangerHud();
  sync();
@@ -3036,6 +3121,36 @@ test('Mend opens with a personal stomp warning and counts down without ally flag
  selfWarning(run);
  update(1450); // A late duplicate of the same warning cannot restart it.
  selfWarning(run);
+ assert.equal(run('pendingSkill'),null);
+});
+
+test('Mend updates the rooted healer warning within a tenth, then closes on stun',()=>{
+ const {run,s,box,rows,update}=healPicker(0,s=>{
+   s.progress.hp=85;
+   s.progress.ailments={root:3};
+   s.bossWarning.inside=true;
+ });
+ const alert=run("$('supportAlert')"),note=run("$('supportSelf')");
+ selfWarning(run,'ตรึงร่าง · วงกระทืบ 1.4 วิ');
+ assert.equal(note['data-immobile'],'root');
+ assert.match(alert.textContent,/เดินไม่ได้/);
+ delete s.progress.ailments;update(10);
+ selfWarning(run,'⚠ คุณอยู่ในวงกระทืบ · 1.4 วิ');
+ assert.ok(!note['data-immobile']);
+ assert.doesNotMatch(alert.textContent,/เดินไม่ได้/);
+ assert.match(alert.textContent,/คุณอยู่ในวงกระทืบ/);
+ s.progress.ailments={root:2};update(25);
+ selfWarning(run,'ตรึงร่าง · วงกระทืบ 1.4 วิ');
+ run('ms=50;bossStatus(snapshot,ms)');
+ selfWarning(run,'ตรึงร่าง · วงกระทืบ 1.3 วิ');
+ assert.equal(box.open,true);
+ assert.equal(run("$('supportList').children[1]"),rows[1]);
+ mendWarning(rows[3],'⚠ วงกระทืบ');
+ s.progress.ailments.stun=1;update(60);
+ assert.equal(box.open,false);
+ selfWarning(run);
+ assert.ok(!note['data-immobile']);
+ assert.equal(alert.textContent,'');
  assert.equal(run('pendingSkill'),null);
 });
 
