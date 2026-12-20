@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.49.0';
-import {derived,supportRange} from './stats.js?v=4.49.0';
+import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.50.0';
+import {derived,supportRange} from './stats.js?v=4.50.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.49.0';
-import {walkRelay} from './walk.js?v=4.49.0';
-import {installPing} from './ping.js?v=4.49.0';
-import {motionView} from './motion.js?v=4.49.0';
-import {heroRenderer} from './hero.js?v=4.49.0';
-import {creatureRenderer} from './reactions.js?v=4.49.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.49.0';
+import {receiver} from './wire.js?v=4.50.0';
+import {walkRelay} from './walk.js?v=4.50.0';
+import {installPing} from './ping.js?v=4.50.0';
+import {motionView} from './motion.js?v=4.50.0';
+import {heroRenderer} from './hero.js?v=4.50.0';
+import {creatureRenderer} from './reactions.js?v=4.50.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.50.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -51,7 +51,10 @@ const conditions={
 function ailmentLine(active){
  if(!active)return '';
  const labels=[];
- for(const key in conditions)if(active[key])labels.push(conditions[key][0]+'\u202f'+active[key]+'\u202fวิ');
+ for(const key in conditions){
+   const seconds=active[key];
+   if(Number.isInteger(seconds)&&seconds>0)labels.push(conditions[key][0]+'\u202f'+seconds+'\u202fวิ');
+ }
  return labels.join(' · ');
 }
 function shieldText(v){
@@ -2141,7 +2144,11 @@ function drawParty(s,d,now=renderTime()){
  // Reuse the compensated boss clock. A shorter timer alone never rebuilds rows.
  const risk=d.party?activePartyRisk(s,now):0;
  const danger=risk?'⚠ '+attackName(s.bossWarning):'';
- const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id,risk,danger]):'';
+ // Range is independent of the cooldown and MP shown above the hotbar.
+ // Invalidate the rows on a kit swap, not on every tenth of a second.
+ const cleanse=!!(d.party&&!solo&&(s.world.map==='field'||s.world.map==='meadow')&&
+   s.skills?.bar?.includes('cleanse')&&s.skills.known?.some(k=>k.key==='cleanse'));
+ const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id,risk,danger,cleanse,s.world.map]):'';
  if(key===partyKey)return;
  partyKey=key;partyRisk=risk;
  jump.onclick=goal?()=>rally(goal):null;
@@ -2209,6 +2216,12 @@ function drawParty(s,d,now=renderTime()){
    if(status){
      const badge=document.createElement('span');
      badge.className='partyAilments';badge.textContent=status;
+     if(cleanse&&v.id!==s.self&&v.hp>0&&v.map===s.world.map){
+       const range=reachBadge(code);
+       range.setAttribute('data-skill','cleanse');
+       range.setAttribute('aria-label','ระยะชำระล้าง '+supportRange+' หน่วย · '+range.textContent);
+       badge.prepend(range);
+     }
      row.append(badge);
    }
    if(v.shield){
@@ -3323,14 +3336,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.49.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.50.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.49.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.49.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.49.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.50.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.50.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.50.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

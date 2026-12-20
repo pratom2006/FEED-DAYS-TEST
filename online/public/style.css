@@ -222,7 +222,8 @@ body:has(#game:not([hidden])){overflow:hidden}
 .movePad span{display:none}
 /* The transformed map follows the joystick in the DOM. Keep the round
    control above it so a drag after cancelling a heal reaches the stick. */
-#play #stick{z-index:1;width:clamp(92px,14vw,146px);border-color:#f1fffd94;background:#fff2}
+#play{--stick-size:clamp(92px,14vw,146px)}
+#play #stick{z-index:1;width:var(--stick-size);border-color:#f1fffd94;background:#fff2}
 #stick i{background:#effffda6}
 #play .fightPad{right:var(--right);--size:clamp(44px,5vw,60px)}
 #play #hotbar{width:auto;grid-template-columns:repeat(4,var(--size));gap:6px}
@@ -693,11 +694,12 @@ body:has(#game:not([hidden])){overflow:hidden}
 .supportReach{display:inline-block;flex:none;color:#e1e8ed;background:#423e50;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:700;line-height:1.45;font-style:normal;white-space:nowrap}
 .supportReach[data-reach=near]{color:#b6ffe2;background:#114839}
 .supportReach[data-reach=far]{color:#ffecb5;background:#643d12}
-@media(min-height:401px){
+@media(min-height:451px) and (orientation:landscape),(min-height:641px) and (orientation:portrait){
  #socialHud #partyHud:has(.partyAtRisk:nth-child(4)){min-height:120px}
 }
-@media(max-height:400px) and (orientation:landscape){
- #socialHud #partyHud:has(.partyAlarm){min-height:min(78px,calc(100dvh - 270px))}
+@media(max-height:450px) and (orientation:landscape),(max-height:640px) and (orientation:portrait){
+ #socialHud #partyHud:has(.partyAlarm){min-height:min(78px,var(--party-room,78px));padding-block:2px}
+ #partyHud .partyAlarm{top:-2px;padding-block:2px;gap:1px}
  /* Keep all names pinned in two columns above the stick on short screens. */
  #partyHud .partyAlarm:has(.partyAtRisk:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr));padding:2px 4px;gap:1px 5px}
  #partyHud .partyAlarmHeading{grid-column:1/-1}
@@ -728,8 +730,9 @@ body:has(#game:not([hidden])){overflow:hidden}
 #socialPanel #chatText{background:#102e37;border-color:#75d9be6b;min-height:44px}
 #socialNote,#audience{font-size:12px;line-height:1.55}
 @media(max-height:540px) and (orientation:landscape){
- #socialHud{top:108px;gap:3px}
- #socialHud #partyHud{max-height:max(36px,calc(100dvh - 282px))}
+ /* Leave four pixels between the scrollable list and the joystick. */
+ #socialHud{top:108px;gap:3px;--party-room:max(36px,calc(100dvh - 151px - var(--foot) - var(--stick-size)))}
+ #socialHud #partyHud{max-height:var(--party-room)}
  #partyHud small{display:none}
  #socialHud button{min-height:36px;padding:5px;font-size:12px}
  #socialHud #socialKey svg{width:16px}
@@ -745,7 +748,6 @@ body:has(#game:not([hidden])){overflow:hidden}
 #socialPanel #chatSend:disabled{opacity:.58}
 @media(max-height:400px) and (orientation:landscape){
  #socialHud{width:167px;top:105px}
- #socialHud #partyHud{max-height:calc(100dvh - 270px)}
  #socialHud #socialKey svg{display:none}
 }
 
@@ -841,6 +843,9 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #socialPanel #partyRally{margin-top:9px;width:100%;background:#b8f3dc;color:#173f3b;min-height:44px}
 .partyPointer{display:inline-block;min-width:1.15em;margin-right:3px;font:700 1.12em/1 system-ui;color:#9cffe3}
 .partyPointer.far{color:#ffdc9b}
+.partyPointer,.partyLine small,.supportReach{
+ font-family:system-ui,"Apple Symbols","Segoe UI Symbol","DejaVu Sans",sans-serif;
+}
 #socialHud #inviteAlert{font-variant-numeric:tabular-nums;line-height:1.2}
 @media(max-height:500px){
  #meetBox[open]{width:min(490px,94vw);padding:12px 16px;max-height:96dvh}
@@ -1087,6 +1092,12 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #play #ailmentReadout:not([hidden]),.partyLine .partyAilments{background:#482332;color:#ffdfcc;border:1px solid #ed9376aa;line-height:1.45;font-weight:650;font-variant-numeric:tabular-nums}
 #play #ailmentReadout:not([hidden]){padding:4px 9px;border-radius:14px;text-align:center;pointer-events:none}
 .partyLine .partyAilments{grid-column:1/-1;justify-self:start;padding:1px 6px;border-radius:9px}
+.partyAilments:has(.supportReach){padding-left:2px;max-width:100%;min-width:0}
+.partyAilments .supportReach{
+ margin-right:4px;padding:1px 5px 1px 19px;vertical-align:middle;
+ background-image:var(--mark);background-size:14px 14px;background-position:3px center;
+ background-repeat:no-repeat;box-shadow:inset 0 0 0 1px #ffffff40;
+}
 #socialPanel #tryCleanse{display:block;width:100%;margin-top:7px;min-height:44px;background:#144755;border-color:#68d9df;color:#c2fbff;font-size:14px;font-weight:700}
 #socialPanel #tryCleanse[hidden],#conditionDrill[hidden],#ailmentReadout[hidden]{display:none}
 #drillLabel{margin:13px 0 0;color:#ffc4a4;font-size:14px}

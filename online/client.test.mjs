@@ -2183,6 +2183,79 @@ test('each exposed ally gets their own range and far arrow in both party views',
  assert.ok(panel.children.every(row=>!row.children.some(n=>n.className==='partyDanger')));
 });
 
+function cleanseRanges({hud,panel},...expected){
+ const read=row=>{
+   const status=row.children.find(el=>el.className==='partyAilments');
+   const badge=status?.children.find(el=>el.className==='supportReach');
+   if(!badge)return null;
+   assert.equal(status.children[0],badge);
+   assert.equal(status.children.filter(el=>el.className==='supportReach').length,1);
+   assert.equal(badge['data-skill'],'cleanse');
+   assert.equal(badge['aria-label'],'ระยะชำระล้าง '+supportRange+' หน่วย · '+badge.textContent);
+   return [badge['data-reach'],badge.textContent];
+ };
+ assert.deepEqual(panel.children.map(read),[null,...expected]);
+ assert.deepEqual(hud.children.filter(el=>el.className==='partyLine').map(read),expected);
+}
+
+test('Cleanse range appears only when equipped and known, independently of cooldown, MP and boss warnings',()=>{
+ const view=dangerHud(),{s,sync,hud,panel,vitals,ranges,run}=view;
+ const card={key:'cleanse',mp:8,wait:0};
+ vitals[0].ailments={root:2};
+ vitals[1].ailments={slow:3,silence:2,poison:6};
+ vitals[1].hp=100;
+ s.compass=[-1,0,1,2,3];
+ s.skills={bar:[null,null,null,null,'flow'],known:[card]};
+ sync();cleanseRanges(view,null,null,null,null);
+ s.skills.bar[4]='cleanse';sync(50);
+ cleanseRanges(view,['near','ในระยะ'],null,null,null);
+ assert.deepEqual(ranges(),['ในระยะ']);
+ const first=panel.children[1],copy=hud.children[1];
+ assert.match(first.children.find(el=>el.className==='partyAilments').textContent,/พิษ.*ใบ้.*สโลว์/);
+ assert.match(first.children.find(el=>el.className==='partyShield').textContent,/18/);
+ card.wait=8.3;s.progress={mp:0,ailments:{silence:1}};
+ s.bossWarning.left=1300;sync(100);
+ assert.equal(panel.children[1],first);
+ assert.equal(hud.children[1],copy);
+ s.skills.bar[4]='flow';sync(150);
+ cleanseRanges(view,null,null,null,null);
+ assert.deepEqual(ranges(),['ในระยะ']);
+ s.skills.bar[4]='cleanse';s.skills.known=[];sync(200);
+ cleanseRanges(view,null,null,null,null);
+ s.skills.known.push(card);sync(250);
+ cleanseRanges(view,['near','ในระยะ'],null,null,null);
+ assert.equal(run('pendingSkill'),null);
+});
+
+test('Cleanse bearings use the vitals order on both party views and clear with invalid targets',()=>{
+ const view=dangerHud(),{s,sync,vitals,run}=view;
+ s.skills={bar:['cleanse'],known:[{key:'cleanse'}]};
+ s.world.map='field';
+ for(const v of vitals)v.map='field';
+ [vitals[1],vitals[4]]=[vitals[4],vitals[1]];
+ vitals[1].ailments={stun:1};
+ s.compass=[-1,8,2,3,16];
+ const near=['near','ในระยะ'];
+ for(const [i,arrow] of [...'→↘↓↙←↖↑↗'].entries()){
+   s.compass[4]=9+i;sync();
+   cleanseRanges(view,['far',arrow+' ไกลเกิน'],null,null,near);
+   s.compass[4]=1+i;sync();
+   cleanseRanges(view,near,null,null,near);
+ }
+ for(const code of [undefined,-1,null,17,'1',1.2]){
+   s.compass[4]=code;sync();
+   cleanseRanges(view,['unknown','ไม่ทราบระยะ'],null,null,near);
+ }
+ vitals[4].hp=0;sync();cleanseRanges(view,null,null,null,near);
+ vitals[4].hp=85;vitals[4].map='meadow';sync();cleanseRanges(view,null,null,null,near);
+ vitals[4].map='field';s.compass[4]=0;sync();cleanseRanges(view,near,null,null,near);
+ s.world.map='meadow';sync();cleanseRanges(view,null,null,null,null);
+ s.world.map='field';sync();cleanseRanges(view,near,null,null,near);
+ delete vitals[4].ailments;delete vitals[1].ailments;sync();
+ cleanseRanges(view,null,null,null,null);
+ assert.equal(run('pendingSkill'),null);
+});
+
 test('unknown bearings cannot imply reach, and cooldown or MP updates cannot change distance',()=>{
  const {s,sync,alarm,ranges}=dangerHud();
  for(const invalid of [undefined,null,-1,17,'1',false,1.2]){
