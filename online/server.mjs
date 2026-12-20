@@ -41,6 +41,11 @@ const townMap=Object.freeze({map:'town',width:FD_TOWN_W,height:FD_TOWN_H});
 export const CONFIG=Object.freeze({width:960,height:640,speed:135,tickMs:50,attackRange:attackRange(),monsterHP:60,respawnMs:5000,sessionMs:1800000,inputTimeout:450});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeAxis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
+function steerPlayer(p,cmd){
+ const x=safeAxis(cmd.x),y=safeAxis(cmd.y),n=Math.max(1,Math.hypot(x,y));
+ p.vx=x/n;p.vy=y/n;
+ face(p,p.vx,p.vy);
+}
 export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,{solo=false}={}){
  const social=community(notice,db?.contacts);
  const lineage=solo?null:db?.lineage?.(social,notice);
@@ -182,6 +187,32 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  function approach(p,goal,now){
    hunts.approach(p,goal,now,attackRange(p.bag.equipped?.weapon?.weapon));
  }
+ // Only a normal input can start a walk. A delayed confirmation must never
+ // restart one, spend an action sequence or extend the pet/loot activity clock.
+ function walk(token,{seq,pulse,x,y,route},now=Date.now()){
+   const p=get(token);
+   if(!p)return false;
+   if(!Number.isSafeInteger(seq)||seq<0||seq<=(p.walkStop??-1))return true;
+   if(pulse===0){
+     // A release can overtake its sync. Fence just the movement part so the
+     // original action (e.g. an inventory transaction) still executes once.
+     p.walkStop=seq;
+     if(seq>=(p.walkSeq??-1)){p.vx=p.vy=0;p.route=null}
+     return true;
+   }
+   if(seq!==p.lastSeq||seq!==p.walkSeq||(pulse!==1&&pulse!==2)||pulse<=p.walkPulse||
+     now-p.walkAt>CONFIG.inputTimeout||now<p.walkAt||now-p.inputAt>750||
+     immobilized(p,now)||p.info.hp<=0)return true;
+   if(p.route){
+     if(route!==p.route.id||x!==undefined||y!==undefined)return true;
+   }else{
+     if(!(p.vx||p.vy)||route!==undefined||!Number.isFinite(x)||!Number.isFinite(y)||
+       Math.abs(x)>2||Math.abs(y)>2||!(x||y))return true;
+     steerPlayer(p,{x,y});
+   }
+   p.walkPulse=pulse;p.walkAt=now;
+   return true;
+ }
  function input(token,cmd,now=Date.now()){
   const p=get(token); if(!p)return false; social.check(p,now,true);market.check(p,now);trades.check(p,now);p.lastSeen=now;
   if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
@@ -252,14 +283,12 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     place(p,targetMap,players,reactionSeq,now);
     return true;
   }
-  let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
-  p.inputAt=now;
-  if(immobilized(p,now)){
+  p.walkSeq=cmd.seq;p.walkPulse=0;p.walkAt=p.inputAt=now;
+  if(immobilized(p,now)||cmd.seq<=(p.walkStop??-1)){
     p.vx=p.vy=0;p.route=null;
   }else{
-    p.vx=x;p.vy=y;
-    face(p,x,y);
-    if(cmd.destination?.mark!==undefined&&!x&&!y)approach(p,cmd.destination,now);
+    steerPlayer(p,cmd);
+    if(cmd.destination?.mark!==undefined&&!p.vx&&!p.vy)approach(p,cmd.destination,now);
     else{
       const issue=destination(p,cmd.destination,p.map==='town'?townMap:p.map==='meadow'?meadowMap:CONFIG,now);
       if(issue)notice(p,now,issue);
@@ -467,8 +496,10 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  function tick(now=Date.now()){
   loot.expire(now);
   for(const [token,p] of players){social.check(p,now);market.check(p,now);trades.check(p,now);if(now-p.lastSeen>CONFIG.sessionMs){leave(token);continue;}
-   if(now-p.inputAt>CONFIG.inputTimeout){
-     if(p.route?.mark)p.lastGoal=undefined;
+   if(now-(p.walkAt??p.inputAt)>CONFIG.inputTimeout){
+     // A fresh full sync can still be following this interrupted tap.
+     // Completed and explicitly cancelled destinations stay deduplicated.
+     if(p.route)p.lastGoal=undefined;
      p.vx=0;p.vy=0;p.route=null;
    }
    if(p.ailments)tickAilments(p,now,poisonDamage);
@@ -565,7 +596,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    p.stream??=sender();
    return p.stream(result,params.get('frame'),params.get('dropDelta')==='1',params.get('motionDelta')==='1');
  }
- return {join,input,tick,state,leave};
+ return {join,input,walk,tick,state,leave};
 }
 export function createServer(path=':memory:',initialize,access){
  const db=storage(path),sessions=new Map(),limiter=authLimiter(!!access);
@@ -588,9 +619,9 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.20.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.21.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
-   if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
+   if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
       return json(415,{error:'expected JSON'});
     if(Number(req.headers['content-length'])>4096)return json(413,{error:'too large'});
@@ -637,6 +668,7 @@ export function createServer(path=':memory:',initialize,access){
      return json(200,joined);
    }
    if(url.pathname==='/api/leave')return json(200,{ok:world.leave(body.token)});
+   if(route==='/api/walk')return world.walk(body.token,body)?json(200,{ok:true}):json(401,{error:'session expired'});
    if(!world.input(body.token,body))return json(401,{error:'session expired'});
    if(route==='/api/sync'){
      const q=url.searchParams;
@@ -675,7 +707,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','walk'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

@@ -4,6 +4,7 @@ import {derived} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
 import {receiver} from './public/wire.js';
+import {walkRelay} from './public/walk.js';
 import {motionView} from './public/motion.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,8 +34,8 @@ function client(base,inspect,solo){
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
-  context.motionView=motionView;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  context.motionView=motionView;context.walkRelay=walkRelay;
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion|walk)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;

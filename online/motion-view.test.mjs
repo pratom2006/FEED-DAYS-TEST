@@ -157,3 +157,89 @@ test('teleports, newly visible actors and fresh scenes discard positions from th
     assert.equal(distance(at(poses,140,other),other),0,event);
   }
 });
+
+test('600 ms replies smooth full walking strides for both actors through the last stop',()=>{
+  const poses=motionView(),step=CONFIG.speed*CONFIG.tickMs/1000;
+  const samples=(ticks,moving=true)=>[me,peer].map(p=>hero(p.id,p.x+ticks*step,p.y,{moving}));
+  poses.sync(scene([me,peer]),0,true,600);
+  poses.input(1,0,17);
+  assert.equal(at(poses,200).x,me.x+step);
+  let confirmed=samples(0);
+  poses.sync(scene(confirmed),680,false,600);
+  assert.equal(at(poses,1200).x,me.x+step);
+  for(const [now,ticks,moving] of [[1360,14,true],[2040,27,true],[2720,41,false]]){
+    if(!moving)poses.input(0,0,now-200);
+    const players=samples(ticks,moving);
+    const previous=confirmed.map(p=>at(poses,now,p).x);
+    poses.sync(scene(players),now,false,600);
+    for(let t=0;t<=350;t+=25){
+      poses.frame(now+t);
+      for(const [i,p] of players.entries()){
+        const {x}=poses.actor(p);
+        if(!t)assert.equal(x,previous[i]);
+        assert.ok(x>=previous[i]&&x<=p.x&&x-previous[i]<=step+.001);
+        previous[i]=x;
+      }
+    }
+    assert.equal(poses.active(),false);
+    for(const p of players)assert.equal(poses.actor(p),p);
+    confirmed=players;
+  }
+});
+
+test('late samples still snap impossible jumps and never interpolate through a town lamp',()=>{
+  const a=hero('a',808,304),b=hero('b',808,304);
+  const town={map:'town',width:FD_TOWN_W,height:FD_TOWN_H};
+  for(const [world,dx,delay] of [[meadow,95,680],[meadow,94.5,200],[town,94.5,680]]){
+    const poses=start(scene([a,b],{},world));
+    const players=[a,b].map(p=>hero(p.id,p.x+dx,p.y,{moving:true}));
+    poses.sync(scene(players,{},world),delay,false,delay-80);
+    assert.equal(poses.active(),false);
+    for(const p of players)assert.equal(poses.actor(p),p);
+  }
+});
+
+test('swinging RTT neither retracts a confirmed first step nor snaps later strides on release',()=>{
+  for(const rtts of [[500,700,560,640],[700,500]]){
+    const poses=motionView(),step=CONFIG.speed*CONFIG.tickMs/1000;
+    const sample=ms=>Math.ceil(ms/CONFIG.tickMs);
+    const first=sample(80+rtts[0]/2),stop=2517+rtts[3%rtts.length]/2;
+    let now=0,players=[me,peer];
+    const previous=players.map(p=>p.x);
+    poses.sync(scene(players),0,true,rtts[0]);
+    poses.input(1,0,17);
+    function check(t){
+      poses.frame(t);
+      for(const [i,p] of players.entries()){
+        const {x}=poses.actor(p);
+        assert.ok(x>=previous[i]&&x-previous[i]<=3, `RTT ${rtts}, ${p.id} at ${t} ms: ${previous[i]} -> ${x}`);
+        previous[i]=x;
+      }
+    }
+    for(let i=0;i<5;i++){
+      const rtt=rtts[i%rtts.length],reply=now+80+rtt,server=reply-rtt/2;
+      // Match a rightward walk sampled before the server tick on a symmetric link.
+      const dx=(sample(Math.min(server,stop))-first)*step;
+      for(let t=now+10;t<reply;t+=10){
+        if(t===2520)poses.input(0,0,2517);
+        check(t);
+      }
+      players=[me,peer].map(p=>hero(p.id,p.x+dx,p.y,{moving:server<stop}));
+      poses.sync(scene(players),reply,false,rtt);
+      now=reply;
+      check(now);
+    }
+    for(let t=now+10;t<=now+350;t+=10)check(t);
+    assert.equal(poses.active(),false);
+    assert.deepEqual(previous,players.map(p=>p.x));
+  }
+});
+
+test('a confirmed first step on a silent slow link still expires within a second plus correction',()=>{
+  const poses=motionView(),walking=hero('a',me.x,me.y,{moving:true});
+  poses.sync(scene([walking]),0,true,950);
+  poses.input(1,0,17);
+  assert.equal(at(poses,950,walking).x,me.x+6.75);
+  assert.equal(at(poses,1100,walking).x,me.x);
+  assert.equal(poses.active(),false);
+});

@@ -3,6 +3,7 @@ import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {receiver} from './public/wire.js';
+import {walkRelay} from './public/walk.js';
 import {motionView} from './public/motion.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
@@ -18,7 +19,7 @@ import assert from 'node:assert/strict';
 function screen(saved,root='public',solo){
  const queue=new Map(),listeners={},timers=new Map(),nodes={},layers=[];
  let id=0,clock=0;
- const stats={draw:0,tiles:0,requests:0,monsters:0};
+ const stats={draw:0,tiles:0,requests:0,monsters:0,walks:[]};
  function node(){
    const ctx={globalAlpha:1,save(){},restore(){},fillRect(x,y,w,h){if(w===40&&h===40)stats.tiles++},
     rotate(){},scale(){},closePath(){},quadraticCurveTo(){},ellipse(){},beginPath(){},fill(){},moveTo(){},lineTo(){},stroke(){},drawImage(){},translate(){},
@@ -42,10 +43,14 @@ function screen(saved,root='public',solo){
  const w=createWorld(),a=w.join('A',{id:'A',info:{...fresh(),gold:40}});
  const ctx=vm.createContext({creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
-   setTimeout(fn){timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
+   setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
-    stats.requests++;
     const cmd=JSON.parse(options.body);
+    if(path==='/api/walk'){
+      stats.walks.push(cmd);
+      return {ok:true,json:async()=>({ok:w.walk(a.token,cmd)})};
+    }
+    stats.requests++;
     w.input(a.token,cmd);
     const q=new URL(path,'http://localhost').searchParams;
     const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
@@ -53,11 +58,11 @@ function screen(saved,root='public',solo){
    }});
  ctx.normalizePetName=normalizePetName;
  ctx.comparisonFor=comparisonFor;
- ctx.motionView=motionView;
+ ctx.motionView=motionView;ctx.walkRelay=walkRelay;
  ctx.performance={now:()=>clock};
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion|walk)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -207,6 +212,7 @@ for(const after of [false,true])test('page restore after lost '+(after?'response
  h.run(`
    sent.length=0;
    fetch=(url,opts)=>{
+     if(url==='/api/walk')return real(url,opts);
      sent.push(JSON.parse(opts.body));
      if(sent.length!==1)return real(url,opts);
      if(${after})real(url,opts);
@@ -220,6 +226,8 @@ for(const after of [false,true])test('page restore after lost '+(after?'response
  const old=h.poll();
  h.run("pendingSkill={type:'cast',key:'spark'};aim=1;go={id:1};socialOrder={type:'say'}");
  h.listeners.pagehide();h.listeners.pagehide();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(h.stats.walks,[{token:'test',seq:h.run('sent[0].seq'),pulse:0}]);
  h.run('town.onload()');
  assert.equal(h.timers.size+h.queue.size,0);
  assert.ok(h.run('oldSignal.aborted && !pointer && !held && !go && !pendingSkill'));
@@ -313,6 +321,7 @@ for(const after of [false,true])test('reconnect after lost '+(after?'response':'
    globalThis.sent=[];
    globalThis.real=fetch;
    fetch=async (url,opts)=>{
+     if(url==='/api/walk')return real(url,opts);
      sent.push(JSON.parse(opts.body));
      if(sent.length===1){
        if(${after})await real(url,opts);
@@ -326,6 +335,8 @@ for(const after of [false,true])test('reconnect after lost '+(after?'response':'
  await h.poll();
  assert.equal(h.nodes.game.inert,true);
  assert.equal(h.nodes.reconnect.hidden,false);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(h.stats.walks,[{token:'test',seq:h.run('sent[0].seq'),pulse:0}]);
  await h.poll();
  assert.equal(h.nodes.game.inert,false);
  assert.equal(h.run('sent[0].seq===sent[1].seq'),true);
@@ -558,4 +569,89 @@ test('confirmed fall animates after herd removal and goes idle without a targeti
   refreshScene(snapshot,{base:0})`);
  h.step(2);
  assert.equal(h.stats.monsters,before+1);assert.equal(h.queue.size,0);
+});
+
+// Hold a real sync reply at the client edge and drive its walk timers only.
+async function delayedWalk(){
+ const h=controls();
+ await h.start();
+ h.run(`
+   sent.length=0;
+   fetch=(path,opts)=>{
+     const cmd=JSON.parse(opts.body);
+     if(path==='/api/walk')return real(path,opts);
+     sent.push(cmd);
+     const reply=real(path,opts);
+     return new Promise(resolve=>globalThis.deliver=()=>resolve(reply));
+   };
+ `);
+ h.fire=async delay=>{
+   const task=[...h.timers].find(([,fn])=>Math.abs(fn.delay-delay)<1);
+   assert.ok(task,'no timer at '+delay+' ms');
+   h.timers.delete(task[0]);task[1]();
+   await new Promise(resolve=>setImmediate(resolve));
+ };
+ return h;
+}
+
+test('slow sync samples current manual direction twice and sends one release without actions or parallel syncs',async()=>{
+ const h=await delayedWalk();
+ const {stick,attack}=h.nodes;
+ stick.onpointerdown(touch(1));attack.onpointerdown(touch(2));
+ const reply=h.poll();
+ h.step(18);
+ await h.fire(300);
+ stick.onpointermove(touch(1,50,84,'pointermove'));
+ h.step(12,100);
+ await h.fire(120);
+ stick.onpointerup(touch(1));h.listeners.blur();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(h.run('sent.length===1 && sent[0].attack && sent[0].x===1'));
+ assert.deepEqual(h.stats.walks,[
+   {token:'test',seq:1,pulse:1,x:1,y:0},
+   {token:'test',seq:1,pulse:2,x:0,y:1},
+   {token:'test',seq:1,pulse:0}
+ ]);
+ h.step(18,100);
+ h.run('deliver()');await reply;
+ assert.equal(h.timers.size,1);
+ assert.equal(h.run('walkRequests.size'),0);
+ assert.equal(h.run('failures'),0);
+});
+
+test('slow tap confirms only its route, then pagehide cancels further timers even with a late response',async()=>{
+ const h=await delayedWalk();
+ h.nodes.map.onclick({clientX:310,clientY:220});
+ const reply=h.poll(),id=h.run('go.id');
+ h.step(18);
+ await h.fire(300);
+ h.hide(true);h.listeners.pagehide();
+ h.run('deliver()');await reply;
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(h.stats.walks,[
+   {token:'test',seq:1,pulse:1,route:id},
+   {token:'test',seq:1,pulse:0}
+ ]);
+ assert.equal(h.timers.size,0);
+ assert.equal(h.run('go'),null);
+ assert.equal(h.run('polling'),null);
+});
+
+test('a failed walk confirmation does not retry an attack or disrupt the delta stream',async()=>{
+ const h=await delayedWalk();
+ h.run(`
+   const delayed=fetch;
+   fetch=(path,opts)=>path==='/api/walk'?Promise.reject(Error('lost')):delayed(path,opts);
+ `);
+ h.listeners.keydown({key:'d',preventDefault(){}});
+ const reply=h.poll();
+ h.step(18);await h.fire(300);
+ h.step(18);h.run('deliver()');await reply;
+ assert.equal(h.run('stream.ack'),2);
+ assert.ok(h.run('!failures && !retry && !walkRequests.size && sent.length===1'));
+ assert.equal(h.timers.size,1);
+ h.listeners.keyup({key:'d'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.run('walkRequests.size'),0);
+ assert.equal(h.timers.size,1);
 });

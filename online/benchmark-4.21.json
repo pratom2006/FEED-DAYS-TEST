@@ -1,0 +1,405 @@
+{
+  "pressMs": 17,
+  "releaseMs": 2517,
+  "endMs": 5000,
+  "pollDelayMs": 80,
+  "tickMs": 50,
+  "inputTimeoutMs": 450,
+  "runs": [
+    {
+      "name": "normal",
+      "rttMs": [
+        40
+      ],
+      "old": {
+        "firstInputMs": 100,
+        "windowEndMs": 2517,
+        "heldTicks": 49,
+        "stillTicks": 0,
+        "distance": 330.75,
+        "lastMovingInputMs": 2500,
+        "lastMovingTickMs": 2600,
+        "stationaryTickMs": 2650,
+        "finalDistance": 344.25,
+        "syncs": 42,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 100,
+        "windowEndMs": 2517,
+        "heldTicks": 49,
+        "stillTicks": 0,
+        "distance": 330.75,
+        "lastMovingInputMs": 2500,
+        "lastMovingTickMs": 2600,
+        "stationaryTickMs": 2650,
+        "finalDistance": 344.25,
+        "syncs": 42,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      }
+    },
+    {
+      "name": "jitter",
+      "rttMs": [
+        100,
+        200,
+        120,
+        180,
+        150
+      ],
+      "old": {
+        "firstInputMs": 130,
+        "windowEndMs": 2517,
+        "heldTicks": 48,
+        "stillTicks": 0,
+        "distance": 324,
+        "lastMovingInputMs": 2430,
+        "lastMovingTickMs": 2650,
+        "stationaryTickMs": 2700,
+        "finalDistance": 344.25,
+        "syncs": 22,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 130,
+        "windowEndMs": 2517,
+        "heldTicks": 48,
+        "stillTicks": 0,
+        "distance": 324,
+        "lastMovingInputMs": 2430,
+        "lastMovingTickMs": 2650,
+        "stationaryTickMs": 2700,
+        "finalDistance": 344.25,
+        "syncs": 22,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      }
+    },
+    {
+      "name": "slow",
+      "rttMs": [
+        600
+      ],
+      "old": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 14,
+        "distance": 195.75,
+        "lastMovingInputMs": 2420,
+        "lastMovingTickMs": 2850,
+        "stationaryTickMs": 2900,
+        "finalDistance": 243,
+        "syncs": 8,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 0,
+        "distance": 290.25,
+        "lastMovingInputMs": 2720,
+        "lastMovingTickMs": 2800,
+        "stationaryTickMs": 2850,
+        "finalDistance": 330.75,
+        "syncs": 8,
+        "extraPosts": 8,
+        "extraDelivered": 8,
+        "extraRequestBytes": 612
+      }
+    },
+    {
+      "name": "slow-jitter",
+      "rttMs": [
+        500,
+        700,
+        560,
+        640
+      ],
+      "old": {
+        "firstInputMs": 330,
+        "windowEndMs": 2517,
+        "heldTicks": 44,
+        "stillTicks": 14,
+        "distance": 202.5,
+        "lastMovingInputMs": 2400,
+        "lastMovingTickMs": 2850,
+        "stationaryTickMs": 2900,
+        "finalDistance": 249.75,
+        "syncs": 8,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 330,
+        "windowEndMs": 2517,
+        "heldTicks": 44,
+        "stillTicks": 0,
+        "distance": 297,
+        "lastMovingInputMs": 2820,
+        "lastMovingTickMs": 2800,
+        "stationaryTickMs": 2850,
+        "finalDistance": 337.5,
+        "syncs": 8,
+        "extraPosts": 9,
+        "extraDelivered": 9,
+        "extraRequestBytes": 690
+      }
+    },
+    {
+      "name": "lost-first",
+      "rttMs": [
+        600
+      ],
+      "drop": {
+        "seq": 2,
+        "pulses": [
+          1
+        ]
+      },
+      "old": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 14,
+        "distance": 195.75,
+        "lastMovingInputMs": 2420,
+        "lastMovingTickMs": 2850,
+        "stationaryTickMs": 2900,
+        "finalDistance": 243,
+        "syncs": 8,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 0,
+        "distance": 290.25,
+        "lastMovingInputMs": 2720,
+        "lastMovingTickMs": 2800,
+        "stationaryTickMs": 2850,
+        "finalDistance": 330.75,
+        "syncs": 8,
+        "extraPosts": 8,
+        "extraDelivered": 7,
+        "extraRequestBytes": 612
+      }
+    },
+    {
+      "name": "lost-second",
+      "rttMs": [
+        600
+      ],
+      "drop": {
+        "seq": 2,
+        "pulses": [
+          2
+        ]
+      },
+      "old": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 14,
+        "distance": 195.75,
+        "lastMovingInputMs": 2420,
+        "lastMovingTickMs": 2850,
+        "stationaryTickMs": 2900,
+        "finalDistance": 243,
+        "syncs": 8,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 0,
+        "distance": 290.25,
+        "lastMovingInputMs": 2720,
+        "lastMovingTickMs": 2800,
+        "stationaryTickMs": 2850,
+        "finalDistance": 330.75,
+        "syncs": 8,
+        "extraPosts": 8,
+        "extraDelivered": 7,
+        "extraRequestBytes": 612
+      }
+    },
+    {
+      "name": "lost-both",
+      "rttMs": [
+        600
+      ],
+      "drop": {
+        "seq": 2,
+        "pulses": [
+          1,
+          2
+        ]
+      },
+      "old": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 14,
+        "distance": 195.75,
+        "lastMovingInputMs": 2420,
+        "lastMovingTickMs": 2850,
+        "stationaryTickMs": 2900,
+        "finalDistance": 243,
+        "syncs": 8,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 4,
+        "distance": 263.25,
+        "lastMovingInputMs": 2720,
+        "lastMovingTickMs": 2800,
+        "stationaryTickMs": 2850,
+        "finalDistance": 303.75,
+        "syncs": 8,
+        "extraPosts": 8,
+        "extraDelivered": 6,
+        "extraRequestBytes": 612
+      }
+    },
+    {
+      "name": "lost-stop",
+      "rttMs": [
+        600
+      ],
+      "drop": {
+        "seq": 4,
+        "pulses": [
+          0
+        ]
+      },
+      "old": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 14,
+        "distance": 195.75,
+        "lastMovingInputMs": 2420,
+        "lastMovingTickMs": 2850,
+        "stationaryTickMs": 2900,
+        "finalDistance": 243,
+        "syncs": 8,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 380,
+        "windowEndMs": 2517,
+        "heldTicks": 43,
+        "stillTicks": 0,
+        "distance": 290.25,
+        "lastMovingInputMs": 2720,
+        "lastMovingTickMs": 3050,
+        "stationaryTickMs": 3100,
+        "finalDistance": 364.5,
+        "syncs": 8,
+        "extraPosts": 8,
+        "extraDelivered": 7,
+        "extraRequestBytes": 612
+      }
+    },
+    {
+      "name": "disconnect",
+      "rttMs": [
+        600
+      ],
+      "cutMs": 800,
+      "old": {
+        "firstInputMs": 380,
+        "windowEndMs": 800,
+        "heldTicks": 8,
+        "stillTicks": 0,
+        "distance": 54,
+        "lastMovingInputMs": 380,
+        "lastMovingTickMs": 800,
+        "stationaryTickMs": 850,
+        "finalDistance": 60.75,
+        "syncs": 2,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 380,
+        "windowEndMs": 800,
+        "heldTicks": 8,
+        "stillTicks": 0,
+        "distance": 54,
+        "lastMovingInputMs": 680,
+        "lastMovingTickMs": 1100,
+        "stationaryTickMs": 1150,
+        "finalDistance": 101.25,
+        "syncs": 2,
+        "extraPosts": 5,
+        "extraDelivered": 1,
+        "extraRequestBytes": 378
+      }
+    },
+    {
+      "name": "no-replies",
+      "rttMs": [
+        600
+      ],
+      "cutMs": 800,
+      "uplinkOnly": true,
+      "old": {
+        "firstInputMs": 380,
+        "windowEndMs": 800,
+        "heldTicks": 8,
+        "stillTicks": 0,
+        "distance": 54,
+        "lastMovingInputMs": 1060,
+        "lastMovingTickMs": 1500,
+        "stationaryTickMs": 1550,
+        "finalDistance": 121.5,
+        "syncs": 2,
+        "extraPosts": 0,
+        "extraDelivered": 0,
+        "extraRequestBytes": 0
+      },
+      "current": {
+        "firstInputMs": 380,
+        "windowEndMs": 800,
+        "heldTicks": 8,
+        "stillTicks": 0,
+        "distance": 54,
+        "lastMovingInputMs": 1480,
+        "lastMovingTickMs": 1900,
+        "stationaryTickMs": 1950,
+        "finalDistance": 209.25,
+        "syncs": 2,
+        "extraPosts": 5,
+        "extraDelivered": 5,
+        "extraRequestBytes": 378
+      }
+    }
+  ]
+}

@@ -2,20 +2,25 @@ import {fdTownLineClear,fdTownSlide} from './town.js';
 
 // Render-only coordinates. Neither commands nor the wire baseline ever
 // reference a pose. Times use the same monotonic clock as requestAnimationFrame.
-const speed=135/1000,stale=450,maxLead=150,snap=88;
+const speed=135/1000,tickMs=50,stale=450,maxLead=150,snap=88;
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 
 export function motionView(){
   const tracks=new Map(),known=new Map();
   let state,last=0,interval=100,x=0,y=0,pressed=0,serial=0;
-  let slowLink=false,starting=false,grace=stale,release;
+  let slowLink=false,starting=false,previousRtt=0,release,snapDistance=snap;
   function reset(){
     state=undefined;last=x=y=pressed=serial=0;interval=100;
-    slowLink=starting=false;grace=stale;release=null;
+    slowLink=starting=false;previousRtt=0;release=null;snapDistance=snap;
     known.clear();tracks.clear();
   }
   function actor(raw){return tracks.get(raw.id)?.view??raw}
   function active(){return tracks.size>0}
+  function graceFor(raw){
+    // A confirmed walk can hold the same single predicted tick through a
+    // 200 ms RTT rise plus the 80 ms poll delay. Never add another tick.
+    return slowLink?clamp(previousRtt+(raw.moving?300:180),stale,1000):stale;
+  }
   function place(t,now){
     const mix=clamp((now-t.start)/t.duration,0,1);
     t.view.x=t.fromX+(t.toX-t.fromX)*mix;
@@ -29,10 +34,13 @@ export function motionView(){
       prior.view={...to,x:from.x,y:from.y};
       return;
     }
-    if((!distance&&!preview)||distance>snap||
+    if((!distance&&!preview)||distance>snapDistance||
       (state.world.map==='town'&&!fdTownLineClear(from,to))){
       tracks.delete(raw.id);return;
     }
+    // Spread a long confirmed stride over more frames, including its final
+    // stopped sample. Never extend a predicted step or wait another full RTT.
+    if(slowLink&&!preview)duration=Math.max(duration,Math.min(350,distance/(2*speed)));
     const view={...to,x:from.x,y:from.y};
     tracks.set(raw.id,{fromX:from.x,fromY:from.y,toX:to.x,toY:to.y,
       start:now+delay,duration:Math.max(1,duration),preview,view});
@@ -42,6 +50,7 @@ export function motionView(){
     if(effects?.stun||effects?.root||state.progress?.hp<=0){
       tracks.delete(raw.id);return;
     }
+    const grace=graceFor(raw);
     if(!(x||y)||(slowLink&&!starting)||now-last>=grace||(!raw.moving&&now-pressed>=grace)){
       // Do not pull back on a still-moving packet sent just before release.
       const wait=release&&raw.moving&&release.until>now&&
@@ -52,7 +61,7 @@ export function motionView(){
     const rate=speed*(effects?.slow ? 0.5 : 1);
     // On a known slow link show only one tick at the start. Hold it while
     // the first real displacement is in flight, never add it on each reply.
-    const lead=(slowLink?50:clamp(interval+15,85,maxLead))*rate;
+    const lead=(slowLink?tickMs:clamp(interval+15,85,maxLead))*rate;
     const goal={...raw,moving:true};
     if(state.world.map==='town')fdTownSlide(goal,x*lead,y*lead);
     else{
@@ -75,7 +84,7 @@ export function motionView(){
         if(done)tracks.delete(id);
       }else{
         const raw=known.get(id).raw;
-        const expires=Math.min(last+grace,raw.moving?Infinity:pressed+grace);
+        const expires=(raw.moving?last:Math.min(last,pressed))+graceFor(raw);
         if(now>=expires){
           target(raw,t.view,raw,expires,100);
           const correction=tracks.get(id);
@@ -102,17 +111,23 @@ export function motionView(){
     if(state){
       frame(now);
       interval=clamp(now-last,50,170);
+      // When RTT falls, replies can be closer together than the server
+      // samples. Estimate the reduction in return time on a symmetric link.
+      const saved=roundTrip>0?Math.max(0,previousRtt-roundTrip)/2:0;
+      const elapsed=Math.min(1000,now-last+saved);
+      // Allow whole ticks plus rounding at both endpoints on the 1/8 grid.
+      snapDistance=Math.max(snap,Math.ceil(elapsed/tickMs)*tickMs*speed+Math.SQRT2/8);
     }
     // When updates arrive beyond the server's input lifetime, projecting
     // another step on each response would cause repeated backwards motion.
-    slowLink=delayed;grace=slowLink?clamp(roundTrip+180,stale,1000):stale;
+    slowLink=delayed;previousRtt=roundTrip;
     last=now;state=next;serial++;
     for(const raw of next.players){
       const old=known.get(raw.id);
       if(old){
         const from=actor(old.raw);
         if(raw.id===state.self&&(raw.x!==old.raw.x||raw.y!==old.raw.y))starting=false;
-        if(Math.hypot(raw.x-old.raw.x,raw.y-old.raw.y)>snap)tracks.delete(raw.id);
+        if(Math.hypot(raw.x-old.raw.x,raw.y-old.raw.y)>snapDistance)tracks.delete(raw.id);
         else if(raw.id===state.self)local(raw,from,now);
         else if(raw!==old.raw)target(raw,from,raw,now,interval);
         old.raw=raw;old.seen=serial;

@@ -1,8 +1,9 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.20.0';
-import {motionView} from './motion.js?v=4.20.0';
+import {receiver} from './wire.js?v=4.21.0';
+import {walkRelay} from './walk.js?v=4.21.0';
+import {motionView} from './motion.js?v=4.21.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -1097,6 +1098,7 @@ function tapMap(e){
  if(m?.hp&&Math.hypot(x-m.x,y-m.y)<38)return;
  if(pointer!==null||stick.x||stick.y)return;
  const map=snapshot.world.map;
+ if(go)cancelWalk();
  go={map,id:++tapSerial,x,y:y-(map==='town'?30:12)};
  invalidate();
 }
@@ -2275,6 +2277,37 @@ function refreshScene(s,packet,roundTrip=0){
 town.onload=town.onerror=invalidate;
 let failures=0,retry=null,controller=null,syncTimer=null,recoveredUntil=0;
 const syncTimeout=4000,replayWindow=10000;
+// Confirmations are best effort. Only /sync may update the world, retry an
+// action or drive reconnection. Leave a slot for a release even on a slow link.
+const walkRequests=new Set();
+async function sendWalk(body){
+ const stop=body.pulse===0;
+ if(!stop&&walkRequests.size>=4)return;
+ if(stop&&walkRequests.size>=5){
+   const oldest=walkRequests.values().next().value;
+   walkRequests.delete(oldest);oldest.abort();
+ }
+ const request=new AbortController();
+ walkRequests.add(request);
+ const timeout=setTimeout(()=>request.abort(),1600);
+ try{
+   const reply=await fetch('/api/walk',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify(body),signal:request.signal,keepalive:stop});
+   await reply.json();
+ }catch{}finally{
+   clearTimeout(timeout);walkRequests.delete(request);
+ }
+}
+const walks=solo||typeof AbortController!=='function'?null:walkRelay({
+ send:sendWalk,now:renderTime,schedule:setTimeout,cancel:clearTimeout,
+ current:()=>token&&!away&&!document.hidden&&!failures&&!travel?
+   {...movementAxes(),route:go?.id}:null
+});
+function endWalk(){
+ // No next poll is guaranteed while the page is away or reconnecting.
+ walks?.stop(true);
+ walks?.reset();
+}
 function abortSync(){
  clearTimeout(syncTimer);syncTimer=null;
  controller?.abort();controller=null;
@@ -2304,6 +2337,7 @@ function durable(cmd){
    skill:skill?.type==='bind'||petProfileCommand(skill)||petCommand(skill)?skill:undefined};
 }
 function disconnected(){
+ endWalk();
  stopPicking();
  huntOrder=null;huntUI?.off();meeting?.close();
  reset();suspend();
@@ -2321,7 +2355,7 @@ let polling=null;
 function pauseGame(){
  stopPicking();
  if(away)return;
- away=true;
+ away=true;endWalk();
  // A frozen page can still receive an earlier response after it is restored.
  ++epoch;polling=null;clearTimeout(loopTimer);abortSync();
  reset();aim=undefined;socialOrder=huntOrder=null;huntUI?.off();suspend();
@@ -2356,6 +2390,7 @@ function movementAxes(){
 function steer(){
  if(solo||!snapshot||failures||away||document.hidden||travel)return;
  const {x,y}=movementAxes();
+ if(!x&&!y&&!go)walks?.stop();
  poses.input(x,y,renderTime());
  if(poses.active())invalidate();
 }
@@ -2396,8 +2431,10 @@ async function poll(run,refresh=false){
      '?frame='+stream.ack+'&bag='+revision+'&market='+(market?.revision??-1)+
      exchangeQuery()+'&social='+(socialData?.rev??-1);
    const sentAt=renderTime();
+   walks?.watch(command);
    const packet=await sync(query+'&dropDelta=1&motionDelta=1',command);
    if(run!==epoch)return;
+   walks?.ack(command.seq);
    const s=stream.read(packet);
    retry=null;
    if(failures){
@@ -2405,7 +2442,7 @@ async function poll(run,refresh=false){
      updateText('status','เชื่อมต่อแล้ว · ตรวจรายการล่าสุด');
      recoveredUntil=Date.now()+4000;
    }
-   if(snapshot&&snapshot.world.map!==s.world.map){reset();aim=undefined}
+   if(snapshot&&snapshot.world.map!==s.world.map){walks?.reset();reset();aim=undefined}
    if(go&&command.destination===go&&s.walking!==go.id)cancelWalk();
    snapshot=s;
    refreshScene(s,packet,renderTime()-sentAt);
@@ -2440,6 +2477,7 @@ async function poll(run,refresh=false){
  if(run===epoch&&!away&&!document.hidden)loopTimer=setTimeout(()=>poll(run),retryDelay());
 }
 function exit(send=true){
+ endWalk();
  savingName=null;namesKey='';mapPetName='';editName(null);
  clearFilters();setPetSort('');speciesKey='';petPress.clear();
  $('petNames').open=false;nameTarget.replaceChildren();
@@ -2495,9 +2533,10 @@ $('weapon').onclick=toggleGear;
 const joystick=$('stick'),strike=$('attack');
 let held=null,go=null,tapSerial=0,press=null,skillPress=null;
 function cancelWalk(){
- if(go){go=null;invalidate()}
+ if(go){walks?.stop();go=null;invalidate()}
 }
 function reset(){
+ walks?.stop();
  if(pendingSkill?.type==='cast')pendingSkill=null;
  keys.clear();pointer=null;held=null;press=null;skillPress=null;attack=false;
  stick={x:0,y:0};joystick.firstElementChild.style.transform='';
@@ -2927,14 +2966,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.20.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.21.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.20.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.20.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.20.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.21.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.21.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.21.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
