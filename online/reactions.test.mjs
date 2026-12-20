@@ -373,14 +373,14 @@ test('a stream of heavy attacks faster than the windup still shows recoil, then 
  r.frame(1760);assert.equal(r.active(),false);
 });
 
-test('the browser can load both creature modules and the 4.31.0 fitting room',async t=>{
+test('the browser can load both creature modules and the 4.32.0 fitting room',async t=>{
  const {once}=await import('node:events');
  const {createServer}=await import('./server.mjs');
  const server=createServer();
  server.listen(0,'127.0.0.1');await once(server,'listening');
  t.after(()=>server.close());
  const base='http://127.0.0.1:'+server.address().port;
- for(const [path,expected] of [['/',/FOUNDATION \/ 4\.31\.0/],['/fitting',/paintCreature/],
+ for(const [path,expected] of [['/',/FOUNDATION \/ 4\.32\.0/],['/fitting',/paintCreature/],
    ['/creatures.js',/export function paintCreature/],['/reactions.js',/export function creatureRenderer/]]){
   const res=await fetch(base+path);
   assert.equal(res.status,200);

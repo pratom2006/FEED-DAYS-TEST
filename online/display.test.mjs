@@ -963,3 +963,28 @@ test('concurrent blows have separate labels anchored on the original side while 
  h.run('numbers.length=0;camY=157;drawEffects(180,victim)');
  assert.ok(h.run('numbers.every((a,i)=>a.y>=179&&numbers.slice(i+1).every(b=>Math.abs(a.y-b.y)>=23))'));
 });
+
+test('a stationary spectator sees one ground circle and no private numbers, then rests',async()=>{
+ const h=screen('60');await h.start();h.nodes.meadow.onclick();await h.poll();h.step(40,60);
+ h.run(`
+   const rings=[],seenDamage=[],ellipseBefore=g.ellipse;
+   g.ellipse=(x,y,w,h,...a)=>{if(w===155&&h===155)rings.push(w);ellipseBefore(x,y,w,h,...a)};
+   g.fillText=t=>{if(String(t).startsWith('−'))seenDamage.push(t)};
+   const caster={...snapshot.players[0],id:'guest',x:300,y:260,name:'Guest'};
+   snapshot={...snapshot,players:[...snapshot.players,caster],fx:[]};
+   refreshScene(snapshot,{base:0});
+ `);
+ h.step(30,60);assert.equal(h.queue.size,0);
+ h.run(`
+   snapshot={...snapshot,spellCasts:[[3,'guest',5,300,260,310,235,155]]};
+   const publishSpell=()=>refreshScene(snapshot,{base:1,set:{},once:{spellCasts:snapshot.spellCasts}});
+   publishSpell();
+ `);
+ h.step(1,60);
+ assert.equal(h.run('rings.length'),2); // dark outline plus inner rim
+ assert.equal(h.run('seenDamage.length'),0);
+ h.step(40,60);assert.equal(h.queue.size,0);
+ h.run('rings.length=0;publishSpell()');h.step(2,60);
+ assert.equal(h.run('rings.length'),0);
+ assert.equal(h.queue.size,0);
+});

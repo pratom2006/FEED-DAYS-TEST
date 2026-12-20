@@ -165,6 +165,12 @@ export function sender(){
       const i=out.once.strikes.findIndex(row=>row.length===5&&row[0]===seq);
       if(i!==-1)(out.once.guardTargets??=[]).push([i,a.i,mask]);
     }
+    if(s.spellCasts)for(const row of s.spellCasts){
+      const [seq,id]=row,a=actors.get(id);
+      if(id===s.self||!a?.live||a.seen!==frame||seq<=(a.spellSeq??0))continue;
+      a.spellSeq=seq;
+      (out.once.spellCasts??=[]).push([seq,a.i,...row.slice(2)]);
+    }
     if(s.buddyStrikes)for(const row of s.buddyStrikes){
       const a=actors.get(row[0]);
       if(!a?.live||a.seen!==frame||!a.pet||row[1]<=(a.buddySeq??0))continue;

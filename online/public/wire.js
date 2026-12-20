@@ -1,3 +1,6 @@
+// Stable offensive skill codes. Append new attacks without reordering old ones.
+export const spellKeys=Object.freeze(['spark','rush','wave','frost','ray','quake','star','lunar']);
+
 // Shared by the browser and the local load generator. Coordinates use eighths
 // of a world unit. 16 bits per axis and five flags fit exactly in a JS number.
 const directions=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]
@@ -319,6 +322,20 @@ export function receiver(onMoves){
            seen.has(strike[0])||!Number.isInteger(mask)||mask<1||mask>7)throw Error('Invalid guard target');
         seen.add(strike[0]);
         return [strike[0],actor.id,mask];
+      });
+    }
+    if(result.spellCasts!==undefined){
+      const seen=new Set(),{width,height}=result.world;
+      if(Object.hasOwn(state,'spellCasts')||!Array.isArray(result.spellCasts)||
+         result.spellCasts.length>=actors.size)throw Error('Invalid spell casts');
+      result.spellCasts=result.spellCasts.map(row=>{
+        if(!Array.isArray(row)||row.length!==8||!row.every(Number.isSafeInteger))throw Error('Invalid spell cast');
+        const [seq,i,code,sx,sy,x,y,radius]=row,actor=actors.get(i);
+        if(seq<=0||i<0||!actor||actor.id===result.self||seen.has(i)||code<0||code>=spellKeys.length||
+           sx<0||sx>width||sy<0||sy>height||x<0||x>width||y<0||y>height||
+           radius<0||radius>Math.max(width,height))throw Error('Invalid spell cast');
+        seen.add(i);
+        return [seq,actor.id,code,sx,sy,x,y,radius];
       });
     }
     if(result.buddyStrikes)result.buddyStrikes=result.buddyStrikes.map(row=>{

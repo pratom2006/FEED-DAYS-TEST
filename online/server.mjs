@@ -1,3 +1,4 @@
+import {spellKeys} from './public/wire.js';
 import {weaponHitCode,direction,weaponContactDelay,buddyDelay} from './public/hero.js';
 import {face,destination,advance,prepareTown} from './navigation.mjs';
 import {createMeadow,meadowMap} from './meadow.mjs';
@@ -66,6 +67,7 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  const trades=trading(players,notice,savePair,market.open);
  function leave(token){
    for(const event of recentStrikes.values())if(event.target===players.get(token))event.target=undefined;
+   recentSpells.delete(players.get(token));
    recentBuddies.delete(players.get(token));
    lineage?.clear(players.get(token));
    social.leave(players.get(token));
@@ -129,6 +131,21 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      result.push(event.row);
    }
    return result;
+ }
+ // One public impact per caster, even for area damage. Both endpoints
+ // stay fixed at cast time. The owner already has personal effect rows.
+ const recentSpells=new Map();
+ function spellEvents(p,now,state,delta){
+   if(!recentSpells.size||p.map==='town')return;
+   for(const [caster,event] of recentSpells){
+     const {row}=event;
+     if(now-event.now>=850||row[0]<=caster.reactionFloor){
+       recentSpells.delete(caster);continue;
+     }
+     if(caster===p||caster.map!==p.map||row[0]<=p.reactionFloor)continue;
+     if(p.map==='meadow'&&(!meadow.inView(p,caster)||!meadow.inView(p,event.origin)||!meadow.inView(p,event)))continue;
+     if(delta||state.players.some(q=>q.id===caster.id))(state.spellCasts??=[]).push(row);
+   }
  }
  // Keep just the latest confirmed attack per character. Tie the cue to the
  // original companion even if its replacement looks identical to observers.
@@ -352,6 +369,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     trades.close(p,now);
     market.close(p);
     lineage?.clear(p);
+    recentSpells.delete(p);
     place(p,targetMap,players,reactionSeq,now);
     return true;
   }
@@ -453,11 +471,17 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
         if(ok){
           rememberOpponent(p,'assist',monster,now);
           if(!dead.length)notice(p,now,result.message+(hits.length>1?' · '+hits.length+' เป้าหมาย':''));
+          const code=spellKeys.indexOf(action.key);
           for(const [m,amount] of hits){
             hunts.hit(p,m,amount,now);
             if(m.hp&&m.spec)meadow.hit(m,p);
-            react(m,now,p,{heavy:!!result.radius});
-            effect(p,m,now,amount,'skill',m===monster?result.radius:0);
+            const seq=react(m,now,p,{heavy:!!result.radius});
+            const main=m===monster&&code>=0;
+            effect(p,m,now,amount,'skill',m===monster?result.radius:0,main?code:undefined);
+            if(main&&!solo){
+              const origin={x:Math.round(p.x),y:Math.round(p.y)},x=Math.round(m.x),y=Math.round(m.y);
+              recentSpells.set(p,{now,origin,x,y,row:[seq,p.id,code,origin.x,origin.y,x,y,result.radius]});
+            }
           }
         }
       }
@@ -685,6 +709,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    const ailments=activeAilments(p,now);
    if(ailments)result.progress.ailments=ailments;
    result.players=views(p.map,now,params?.has('frame'),result.population);
+   spellEvents(p,now,result,params?.has('frame'));
    const attacks=strikes(p,now,result,params?.has('frame'));
    if(attacks)result.strikes=attacks;
    if(!params?.has('frame'))return result;
@@ -716,7 +741,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.31.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.32.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -807,7 +832,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();
