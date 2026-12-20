@@ -109,6 +109,7 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
  brokenBook.hero.info.book.known=null;
  brokenTeam.hero.team[0]=null;
  const invalidPets=[...[-1,1.5,'3',null,Number.MAX_SAFE_INTEGER+1].map(skillUses=>({skillUses})),
+   ...[null,0,1,'true',{},[]].map(favorite=>({favorite})),
    ...[null,42,'','   ','บ้าน  ฟ้า','a'.repeat(17),'น้อง🐴','อา\nชา'].map(nickname=>({nickname})),
    ...[-1,1.5,101,'5',null,false,{}].map(bond=>({bond})),
    ...[-1,1.5,15,100,'50',null].map(autoPotion=>({autoPotion})),
@@ -129,6 +130,32 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
   assert.deepEqual(store.written,[]);
   untouched(store);
  }
+});
+
+test('legacy solo saves restore individual favorites and remove a star without changing pet progress',()=>{
+ const store=memory();
+ play(store).solo.close();
+ const old=JSON.parse(store.data.get(slotKey)),[wolf,twin,horse]=old.hero.team;
+ Object.assign(twin,{name:wolf.name,nickname:'หมอก',level:4,xp:20,bond:50,skillUses:9});
+ Object.assign(horse,{nickname:'อาชา',mode:'guard',autoPotion:40,potionReady:Date.now()+5000});
+ store.data.set(slotKey,JSON.stringify(old));
+ const a=play(store);
+ assert.deepEqual(a.sync().team.map(c=>c.favorite),[undefined,undefined,undefined]);
+ const star=(pet,enabled)=>({skill:{type:'petFavorite',petId:pet.id,enabled}});
+ a.sync(star(twin,true));
+ a.sync(star(horse,true));
+ a.solo.close();
+ const b=play(store),restored=b.sync();
+ assert.equal(restored.self,old.hero.id);
+ assert.deepEqual(restored.team.filter(c=>c.favorite).map(c=>c.id),[twin.id,horse.id]);
+ b.sync(star(twin,false));
+ b.solo.close();
+ horse.favorite=true;
+ assert.deepEqual(JSON.parse(store.data.get(slotKey)),old);
+ const c=play(store);
+ assert.deepEqual(c.sync().team.map(p=>p.favorite),[undefined,undefined,true]);
+ assert.deepEqual([...a.warnings,...b.warnings,...c.warnings],[]);
+ untouched(store);c.solo.close();
 });
 
 test('pre-nickname solo saves keep the mount skill and per-pet progress after rename and reset',()=>{

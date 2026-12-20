@@ -11,7 +11,7 @@ import {rewardBatch} from './rewards.mjs';
 import {stalls} from './stalls.mjs';
 import {trading} from './trade.mjs';
 import {companionView,setCompanionOption,companionAttack,companionTarget,rememberOpponent} from './companion.mjs';
-import {train,petView,renamePet} from './pets.mjs';
+import {train,petView,updatePetProfile} from './pets.mjs';
 import {startRest,restPet,afterPetHit} from './care.mjs';
 import {bondReward} from './bond.mjs';
 import {bind,cast,skillView,teamKeys} from './skills.mjs';
@@ -271,11 +271,12 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
-  if(cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'||cmd.skill?.type==='petCare'||cmd.skill?.type==='petName'){
+  const petProfile=cmd.skill?.type==='petName'||cmd.skill?.type==='petFavorite';
+  if(petProfile||cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'||cmd.skill?.type==='petCare'){
     // A tap on a monster and a pet option can share one sync frame. Keep
     // the owner's lock independent of the pet's confirmed combat targets.
     const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target);
-    const msg=cmd.skill.type==='petName'?renamePet(p,cmd.skill,save):setCompanionOption(p,cmd.skill,save);
+    const msg=petProfile?updatePetProfile(p,cmd.skill,save):setCompanionOption(p,cmd.skill,save);
     if(msg)notice(p,now,msg);
     else if(invalidTarget)notice(p,now,'เลือกเป้าหมายใหม่');
     return true;
@@ -587,7 +588,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.13.1',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.14.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

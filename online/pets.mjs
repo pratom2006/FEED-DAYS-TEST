@@ -42,28 +42,41 @@ export function petView(p,now){
  return p.team.map(c=>{
    const a=attributes(c);
    const wait=Math.max(0,Math.ceil((c.readyAt-now)/1000));
-   return {...a,id:c.id,name:c.name,...(c.nickname?{nickname:c.nickname}:{}),active:c===p.active,wait,hp:wait?0:c.hp||a.maxHP,
+   return {...a,id:c.id,name:c.name,...(c.nickname?{nickname:c.nickname}:{}),...(c.favorite===true?{favorite:true}:{}),
+     active:c===p.active,wait,hp:wait?0:c.hp||a.maxHP,
      xp:c.xp??0,points:c.points??0,tier:c.tier??1,talent:c.talent??'สัตว์ทดสอบ',
      gear:Object.fromEntries(Object.entries(c.gear??{}).map(([k,v])=>[k,v.name]))};
  });
 }
-// Names are owner-only metadata. Preserve the species used by combat, mounts
-// and portraits, and never summon or revive an animal as a side effect.
-export function renamePet(p,cmd,save){
+// Names and favorites belong to one owner's roster. Use a detached record
+// and preserve the active reference without summoning or reviving the pet.
+export function updatePetProfile(p,cmd,save){
  const pet=p.team.find(c=>c.id===cmd.petId);
- if(!pet||cmd.previous!==(pet.nickname??''))return 'ข้อมูลชื่อสัตว์เปลี่ยนแล้ว กรุณาเลือกอีกครั้ง';
- const nickname=cmd.nickname===null?null:normalizePetName(cmd.nickname);
- if(cmd.nickname!==null&&!nickname)return 'ใช้ชื่อ 1–16 ตัวอักษร ใส่ได้เฉพาะตัวอักษร ตัวเลข และเว้นวรรค';
- if(nickname===(pet.nickname??null))return;
+ if(!pet)return 'กรุณาเลือกสัตว์อีกครั้ง';
  const updated={...pet};
- if(nickname)updated.nickname=nickname;
- else delete updated.nickname;
+ let message;
+ if(cmd.type==='petFavorite'){
+   // Set a desired state instead of toggling it again on a replay.
+   if(typeof cmd.enabled!=='boolean')return 'ตรวจสอบการติดดาวอีกครั้ง';
+   if((pet.favorite===true)===cmd.enabled)return;
+   if(cmd.enabled)updated.favorite=true;
+   else delete updated.favorite;
+   message=(cmd.enabled?'ติดดาวให้':'เอาดาวออกจาก')+(pet.nickname??pet.name)+' แล้ว';
+ }else if(cmd.type==='petName'){
+   if(cmd.previous!==(pet.nickname??''))return 'ข้อมูลชื่อสัตว์เปลี่ยนแล้ว กรุณาเลือกอีกครั้ง';
+   const nickname=cmd.nickname===null?null:normalizePetName(cmd.nickname);
+   if(cmd.nickname!==null&&!nickname)return 'ใช้ชื่อ 1–16 ตัวอักษร ใส่ได้เฉพาะตัวอักษร ตัวเลข และเว้นวรรค';
+   if(nickname===(pet.nickname??null))return;
+   if(nickname)updated.nickname=nickname;
+   else delete updated.nickname;
+   message=nickname?'ตั้งชื่อ'+pet.name+'ว่า “'+nickname+'” แล้ว':'กลับไปใช้ชื่อสายพันธุ์ '+pet.name+' แล้ว';
+ }else return;
  const team=p.team.map(c=>c===pet?updated:c);
  const active=p.active===pet?updated:p.active;
- try{save({...p,team,active,operation:'petName'})}
- catch{return 'บันทึกชื่อสัตว์ไม่ได้ ลองอีกครั้ง'}
+ try{save({...p,team,active,operation:cmd.type})}
+ catch{return cmd.type==='petName'?'บันทึกชื่อสัตว์ไม่ได้ ลองอีกครั้ง':'บันทึกดาวไม่ได้ ลองอีกครั้ง'}
  p.team=team;p.active=active;
- return nickname?'ตั้งชื่อ'+pet.name+'ว่า “'+nickname+'” แล้ว':'กลับไปใช้ชื่อสายพันธุ์ '+pet.name+' แล้ว';
+ return message;
 }
 export function petAction(p,cmd,now,save,random){
  if(cmd.version!==p.bagVersion)return 'ข้อมูลเปลี่ยนแล้ว ลองอีกครั้ง';

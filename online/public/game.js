@@ -1,6 +1,6 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
-import {receiver} from './wire.js?v=4.13.1';
+import {receiver} from './wire.js?v=4.14.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -505,6 +505,7 @@ const petModes={
 };
 const petControls=Object.keys(petModes).map(mode=>[mode,$('petMode-'+mode)]);
 const petCommand=cmd=>cmd?.type==='petAuto'||cmd?.type==='petMode'||cmd?.type==='petCare';
+const petProfileCommand=cmd=>cmd?.type==='petName'||cmd?.type==='petFavorite';
 let companionBinding=null;
 const petPress=new Map();
 function petBusy(){
@@ -1661,17 +1662,79 @@ function finishName(s){
  nameControls();
  nameFeedback(accepted?'บันทึกแล้ว · '+petTitle(pet):'ยังไม่ได้เปลี่ยนชื่อ ตรวจสอบแล้วลองอีกครั้ง',!accepted);
 }
+const petSearch=$('petSearch'),petSpecies=$('petSpecies'),petFavorites=$('petFavorites');
+const searchText=value=>(value??'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+let favoritesOnly=false,speciesKey='';
+function renderSpecies(team){
+ const species=[...new Set(team.map(pet=>pet.name))];
+ const key=JSON.stringify(species);
+ if(key===speciesKey)return;
+ speciesKey=key;
+ const previous=petSpecies.value;
+ petSpecies.replaceChildren();
+ for(const name of ['',...species]){
+   const option=document.createElement('option');
+   option.value=name;option.textContent=name||'ทุกสายพันธุ์';
+   petSpecies.appendChild(option);
+ }
+ petSpecies.value=species.includes(previous)?previous:'';
+}
+function filterTeam(team,resetScroll=false){
+ const host=$('team'),query=searchText(petSearch.value),species=petSpecies.value;
+ let count=0;
+ team.forEach((pet,i)=>{
+   const match=(!favoritesOnly||pet.favorite===true)&&(!species||species===pet.name)&&
+     (!query||searchText(pet.nickname).includes(query)||searchText(pet.name).includes(query));
+   host.children[i].hidden=!match;
+   if(match)count++;
+ });
+ if(resetScroll)host.scrollTop=0;
+ petFavorites.setAttribute('aria-pressed',String(favoritesOnly));
+ setHidden('petFilters',!team.length);
+ setHidden('petClear',!query&&!species&&!favoritesOnly);
+ setHidden('team',!count);
+ setHidden('petEmpty',!!count||!team.length);
+ updateText('petCount',count+'/'+team.length+' ตัว');
+ if(!count)updateText('petEmpty',favoritesOnly&&!query&&!species?
+   'ยังไม่มีตัวโปรด ล้างตัวกรองแล้วแตะดาวบนรูปสัตว์':'ไม่พบสัตว์ที่ตรงกัน ลองเปลี่ยนคำค้นหรือล้างตัวกรอง');
+}
+function refilter(){if(snapshot)filterTeam(snapshot.team,true)}
+function clearFilters(){
+ petSearch.value=petSpecies.value='';
+ favoritesOnly=false;
+}
+petSearch.oninput=petSpecies.onchange=refilter;
+petSearch.onfocus=petSpecies.onfocus=reset;
+petFavorites.onclick=()=>{favoritesOnly=!favoritesOnly;refilter()};
+$('petClear').onclick=()=>{clearFilters();refilter()};
+$('petFilters').onkeydown=e=>{if(e.key!=='Escape'||e.isComposing)e.stopPropagation()};
 function renderTeam(team){
  const key=JSON.stringify(team);
  if(teamKey===key)return;
  teamKey=key;
  renderNames(team);
+ renderSpecies(team);
+ const host=$('team');
+ while(host.children.length>team.length)host.lastChild.remove();
  team.forEach((pet,i)=>{
-   const b=$('team').children[i]||$('team').appendChild(document.createElement('button'));
-   if(desktop&&!b.firstChild){
-     b.innerHTML='<svg class="animal" viewBox="0 0 100 100" aria-hidden="true"><use/></svg><span></span>';
-     b.querySelector('use').setAttribute('href',faceOf(pet.name));
+   let card=host.children[i];
+   if(!card){
+     card=host.appendChild(document.createElement('div'));
+     card.className='petTile';
+     const summon=card.appendChild(document.createElement('button'));
+     summon.className='petSummon';
+     if(desktop)summon.innerHTML='<svg class="animal" viewBox="0 0 100 100" aria-hidden="true"><use/></svg><span></span>';
+     const star=card.appendChild(document.createElement('button'));
+     star.className='petStar';
+     star.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.2 6.4 7.1 1-5.2 5 1.3 7.1-6.4-3.4-6.4 3.4 1.3-7.1-5.2-5 7.1-1Z"/></svg>';
+     for(const button of [summon,star]){
+       button.type='button';
+       button.onkeydown=e=>{if(e.key===' ')e.stopPropagation()};
+       button.onpointercancel=()=>petPress.delete(button);
+     }
    }
+   const [b,star]=card.children;
+   if(desktop)b.querySelector('use').setAttribute('href',faceOf(pet.name));
    const label=desktop?b.lastChild:b;
    const name=pet.nickname?pet.nickname+'\n'+pet.name:pet.name;
    label.textContent=(pet.wait?'':pet.active?'เก็บ ':'เรียก ')+name+' Lv.'+pet.level+'\n'+(pet.wait?'พัก '+Math.floor(pet.wait/60)+':'+String(pet.wait%60).padStart(2,'0'):pet.hp+'/'+pet.maxHP);
@@ -1679,12 +1742,33 @@ function renderTeam(team){
    b.setAttribute('aria-label',(i+1)+' · '+label.textContent);
    b.disabled=!!pet.wait;
    b.setAttribute('aria-pressed',String(pet.active));
-   b.onclick=()=>{
+   star.setAttribute('aria-label','ตัวโปรด '+(i+1)+' · '+petTitle(pet));
+   star.setAttribute('aria-pressed',String(pet.favorite===true));
+   // Preserve the intended action across HP ticks, but reject a stale press
+   // if the animal, summon state or star changed under the player's finger.
+   function bindTile(button,state,action){
+     const key=JSON.stringify([pet.id,!!pet[state]]);
+     button.onpointerdown=()=>petPress.set(button,key);
+     button.onclick=e=>{
+       const stale=e?.detail&&petPress.has(button)&&petPress.get(button)!==key;
+       petPress.delete(button);
+       const current=snapshot?.team[i];
+       if(!token||stale||button.disabled||card.hidden||host.children[i]!==card||
+         current?.id!==pet.id||!!current[state]!==!!pet[state])return;
+       action();
+     };
+   }
+   bindTile(b,'active',()=>{
      if(petCommand(pendingSkill))pendingSkill=null;
      if(order?.type==='petPotion')order=null;
      pending=pet.active?null:pet.id;
-   };
+   });
+   bindTile(star,'favorite',()=>{
+     if(pendingSkill||failures||away||retry?.command.skill?.type==='petFavorite')return;
+     sendSkill({type:'petFavorite',petId:pet.id,enabled:pet.favorite!==true});
+   });
  });
+ filterTeam(team);
 }
 
 let socialData=null,socialOrder=null,recipient=null,socialKey='',unread=0,lastChat='';
@@ -2050,7 +2134,7 @@ async function sync(query,command){
 function durable(cmd){
  const {token,seq,inventory,spend,pet,skill,travel,trade,stall}=cmd;
  return {token,seq,inventory,spend,pet,travel,trade,stall,
-   skill:skill?.type==='bind'||skill?.type==='petName'||petCommand(skill)?skill:undefined};
+   skill:skill?.type==='bind'||petProfileCommand(skill)||petCommand(skill)?skill:undefined};
 }
 function disconnected(){
  stopPicking();
@@ -2113,7 +2197,7 @@ async function poll(run,refresh=false){
    if(retry){
      // Never replay old movement, attacks, or chat after an outage.
      command=Date.now()<retry.until?retry.command:{token:t,seq:command.seq};
-   }else if(pendingSkill?.type==='petName'){
+   }else if(petProfileCommand(pendingSkill)){
      // Independent of the active animal. A pending trip or trade must not
      // swallow this command or redirect it to a newly summoned companion.
      command={token:t,seq:command.seq,skill:pendingSkill};
@@ -2178,6 +2262,7 @@ async function poll(run,refresh=false){
 }
 function exit(send=true){
  savingName=null;namesKey='';mapPetName='';editName(null);
+ clearFilters();speciesKey='';petPress.clear();
  $('petNames').open=false;nameTarget.replaceChildren();
  huntOrder=null;huntUI?.off();meeting?.close();
  if(solo){++epoch;token=null;clearTimeout(loopTimer);suspend();solo.close();location.replace('../');return}
@@ -2652,14 +2737,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.13.1').then(({installUpdates})=>{
+ import('./updates.js?v=4.14.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.13.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.13.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.13.1').then(({paintGarden})=>{
+   import('./hunt.js?v=4.14.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.14.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.14.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

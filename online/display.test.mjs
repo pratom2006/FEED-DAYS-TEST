@@ -91,7 +91,7 @@ test('owner map label refreshes on rename without movement and clears on reset o
  const h=screen(),labels=[];
  h.nodes.map.getContext().fillText=(label,x,y,width)=>{if(width===120)labels.push(label)};
  await h.start();h.step(10);
- h.nodes.team.children[0].onclick();await h.poll();h.step(10);
+ h.nodes.team.children[0].children[0].onclick();await h.poll();h.step(10);
  assert.deepEqual(labels,[]);
  const rename=async(previous,value)=>{
    h.run("sendSkill({type:'petName',petId:snapshot.team[0].id,previous:"+JSON.stringify(previous)+",nickname:"+JSON.stringify(value)+"})");
@@ -106,7 +106,7 @@ test('owner map label refreshes on rename without movement and clears on reset o
  await rename('ปุยฝ้าย',null);
  assert.equal(h.run('mapPetName'),'');
  await rename('','หมอก');
- h.nodes.team.children[0].onclick();await h.poll();h.step(10);
+ h.nodes.team.children[0].children[0].onclick();await h.poll();h.step(10);
  assert.equal(h.run('mapPetName'),'');
  assert.deepEqual(labels,['ปุยฝ้าย','หมอก']);
 });

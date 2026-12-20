@@ -15,7 +15,7 @@ import {petPotion} from './commerce.mjs';
 // Minimal DOM harness, using the unmodified client and real HTTP handlers.
 function client(base,inspect,solo){
   function element(){
-    return {style:{},children:[],append(b){this.children.push(b)},
+    return {style:{},children:[],value:'',append(b){this.children.push(b)},
       appendChild(b){this.append(b);return b},replaceChildren(){this.children=[]},
       setAttribute(k,v){this[k]=v},focus(){},getContext(){return {}}};
   }
@@ -34,6 +34,8 @@ function client(base,inspect,solo){
   inspect?.(context);
   return els;
 }
+const summonButton=(ui,i)=>ui.team.children[i].children[0];
+const favoriteButton=(ui,i)=>ui.team.children[i].children[1];
 async function waitFor(fn){
   for(let i=0;i<100;i++){if(fn())return;await sleep(20)}
   assert.fail('Timed out waiting for client state');
@@ -55,9 +57,9 @@ test('two simulated touch clients: register, create, enter, swap, exit and sign 
     await c.grid.children[0].onclick();
     await waitFor(()=>c.team.children.length===3);
     for(const i of [0,2]){
-      c.team.children[i].onclick();
-      await waitFor(()=>c.team.children[i]['aria-pressed']==='true');
-      assert.equal(c.team.children.filter(x=>x['aria-pressed']==='true').length,1);
+      summonButton(c,i).onclick();
+      await waitFor(()=>summonButton(c,i)['aria-pressed']==='true');
+      assert.equal(c.team.children.filter((_,i)=>summonButton(c,i)['aria-pressed']==='true').length,1);
     }
   }
   await waitFor(()=>a.count.textContent==='ผู้เล่น 2');
@@ -195,7 +197,7 @@ test('client learns a scroll, assigns slot eight, casts and reopens saved skills
  assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
 });
 
-test('claim a ready egg, summon dragon and equip pet weapon through client controls',async t=>{
+test('claim a ready egg, retry a lost favorite reply, summon dragon and equip pet weapon through client controls',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'fd-hatch-')),path=join(dir,'world.sqlite');
  const db=storage(path);
  await db.auth({login:'hatcher',password:'demo-only'},true);
@@ -206,7 +208,20 @@ test('claim a ready egg, summon dragon and equip pet weapon through client contr
  db.save(hero);db.close();
  const server=createServer(path);
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const c=client('http://127.0.0.1:'+server.address().port);
+ const attempts=[];
+ const c=client('http://127.0.0.1:'+server.address().port,ctx=>{
+   const request=ctx.fetch;
+   ctx.fetch=async(url,opts)=>{
+     const response=await request(url,opts);
+     if(url.startsWith('/api/sync')){
+       const cmd=JSON.parse(opts.body);
+       if(cmd.skill?.type==='petFavorite'&&attempts.push(cmd)===1){
+         await response.json();throw Error('lost reply');
+       }
+     }
+     return response;
+   };
+ });
  t.after(async()=>{c.exit.onclick();await new Promise(r=>server.close(r));rmSync(dir,{recursive:true})});
  c.login.value='hatcher';c.pass.value='demo-only';
  await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
@@ -215,7 +230,18 @@ test('claim a ready egg, summon dragon and equip pet weapon through client contr
  c.claim.onclick();
  await waitFor(()=>c.team.children.length===4);
  assert.ok(c.claim.hidden);
- c.team.children[3].onclick();
+ assert.ok(c.petSpecies.children.some(option=>option.value==='มังกร'));
+ c.petSpecies.value='มังกร';c.petSpecies.onchange();
+ assert.deepEqual(c.team.children.map(card=>card.hidden),[true,true,true,false]);
+ favoriteButton(c,3).onclick();
+ assert.equal(favoriteButton(c,3)['aria-pressed'],'false');
+ await waitFor(()=>favoriteButton(c,3)['aria-pressed']==='true');
+ assert.equal(attempts.length,2);
+ assert.deepEqual(attempts[1],attempts[0]);
+ assert.equal(c.petSpecies.value,'มังกร');
+ assert.equal(c.companionCard.hidden,true);
+ assert.equal(summonButton(c,3)['data-number'],'4');
+ summonButton(c,3).onclick();
  await waitFor(()=>c.petInfo.textContent.includes('มังกร'));
  assert.equal(c.companionName.textContent,'ลมหายใจเพลิง');
  assert.equal(c.bondPoints.textContent,'0/5 แต้ม');
@@ -227,6 +253,85 @@ test('claim a ready egg, summon dragon and equip pet weapon through client contr
  assert.equal(c.bagTitle.textContent,'กระเป๋า 0/80');
  c['pet-weapon'].onclick();
  await waitFor(()=>c.bagTitle.textContent==='กระเป๋า 1/80');
+});
+
+test('search, species and favorites combine without renumbering twins or accepting hidden clicks',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c),run=src=>vm.runInContext(src,ctx);
+ ctx.state={team:[
+   {id:'a',name:'หมาป่า',nickname:'หมอก ขาว',active:true},
+   {id:'b',name:'หมาป่า',nickname:'หมอก ขาว',favorite:true,wait:120},
+   {id:'c',name:'ม้า',nickname:'Café ขาว',favorite:true},
+   {id:'d',name:'หมาป่า',nickname:'ดำ',favorite:true}
+ ]};
+ run("token='local';snapshot=state;renderTeam(snapshot.team)");
+ const visible=()=>ui.team.children.flatMap((card,i)=>card.hidden?[]:[i]);
+ const search=value=>{ui.petSearch.value=value;ui.petSearch.oninput()};
+ const summon=summonButton(ui,0).onclick,star=favoriteButton(ui,0).onclick;
+ assert.equal(ui.petSpecies.children.filter(o=>o.value==='หมาป่า').length,1);
+ favoriteButton(ui,3).onpointerdown();
+ ctx.state.team[3]={...ctx.state.team[3],id:'replacement'};
+ run('renderTeam(snapshot.team)');
+ favoriteButton(ui,3).onclick({detail:1});
+ assert.equal(run('pendingSkill'),null);
+ search(' ขาว ');
+ assert.deepEqual(visible(),[0,1,2]);
+ ui.petSpecies.value='หมาป่า';ui.petSpecies.onchange();
+ assert.deepEqual(visible(),[0,1]);
+ ui.petFavorites.onclick();
+ assert.deepEqual(visible(),[1]);
+ assert.match(ui.petCount.textContent,/1\/4/);
+ summon();star();
+ assert.equal(run('pending'),undefined);
+ assert.equal(run('pendingSkill'),null);
+ assert.equal(summonButton(ui,1)['data-number'],'2');
+ assert.ok(summonButton(ui,1).disabled);
+ favoriteButton(ui,1).onpointerdown();
+ ctx.state.team[1].wait--;
+ run('renderTeam(snapshot.team)');
+ favoriteButton(ui,1).onclick({detail:1});
+ assert.deepEqual(structuredClone(run('pendingSkill')),
+   {type:'petFavorite',petId:'b',enabled:false});
+ assert.equal(run('pending'),undefined);
+ assert.equal(favoriteButton(ui,1)['aria-pressed'],'true');
+ search('มังกร');
+ assert.deepEqual(visible(),[]);
+ assert.equal(ui.petEmpty.hidden,false);
+ ui.petClear.onclick();
+ assert.deepEqual([ui.petSearch.value,ui.petSpecies.value,ui.petFavorites['aria-pressed']],['','','false']);
+ assert.deepEqual(visible(),[0,1,2,3]);
+ assert.ok(ui.petEmpty.hidden);
+ search('ป่า');
+ assert.deepEqual(visible(),[0,1,3]);
+ search('CAFE\u0301   ขา');
+ assert.deepEqual(visible(),[2]);
+ summonButton(ui,2).onclick();
+ assert.equal(run('pending'),'c');
+ assert.equal(run('pendingSkill.petId'),'b');
+});
+
+test('solo starring and un-starring a filtered mount keeps the wolf summoned and saved order intact',async t=>{
+ const {createSolo}=await import('../play/solo.js');
+ let data=null;
+ const store={getItem:()=>data,setItem:(_,value)=>{data=value}};
+ const ui=client('',null,createSolo(store,message=>assert.fail(message)));
+ t.after(()=>ui.exit.onclick());
+ await waitFor(()=>ui.team.children.length===3);
+ const ids=JSON.parse(data).hero.team.map(p=>p.id);
+ summonButton(ui,0).onclick();
+ await waitFor(()=>ui.companionName.textContent==='เขี้ยวคู่');
+ favoriteButton(ui,2).onclick();
+ await waitFor(()=>favoriteButton(ui,2)['aria-pressed']==='true');
+ assert.deepEqual(JSON.parse(data).hero.team.map(p=>!!p.favorite),[false,false,true]);
+ ui.petFavorites.onclick();
+ assert.deepEqual(ui.team.children.map(card=>card.hidden),[true,true,false]);
+ favoriteButton(ui,2).onclick();
+ await waitFor(()=>ui.petEmpty.hidden===false);
+ assert.equal(ui.companionName.textContent,'เขี้ยวคู่');
+ assert.equal(summonButton(ui,0)['aria-pressed'],'true');
+ const team=JSON.parse(data).hero.team;
+ assert.deepEqual(team.map(p=>p.id),ids);
+ assert.ok(team.every(p=>!p.favorite));
 });
 
 test('HTTP naming an inactive mount and restoring its species preserves the original skill and animal',async t=>{
@@ -250,15 +355,15 @@ test('HTTP naming an inactive mount and restoring its species preserves the orig
  ui.saveName.onclick();
  assert.ok(ui.saveName.disabled);
  assert.deepEqual(structuredClone(run('pendingSkill')),{type:'petName',nickname:'ม้า น้ำ',petId:horse,previous:''});
- assert.doesNotMatch(ui.team.children[2].textContent,/ม้า น้ำ/);
- ui.team.children[0].onclick();
+ assert.doesNotMatch(summonButton(ui,2).textContent,/ม้า น้ำ/);
+ summonButton(ui,0).onclick();
  await waitFor(()=>ui.companionName.textContent==='เขี้ยวคู่');
  assert.match(ui.nameTarget.children[2].textContent,/3 · ม้า น้ำ · ม้า/);
  assert.equal(ui.nameTarget.value,horse);
  assert.equal(ui.petNickname.value,'ม้า น้ำ');
- assert.match(ui.team.children[2].textContent,/ม้า น้ำ\nม้า Lv/);
+ assert.match(summonButton(ui,2).textContent,/ม้า น้ำ\nม้า Lv/);
  assert.equal(ui.restoreName.disabled,false);
- ui.team.children[2].onclick();
+ summonButton(ui,2).onclick();
  await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
  assert.match(ui.petInfo.textContent,/ม้า น้ำ · ม้า/);
  assert.match(ui.petPotion['aria-label'],/ม้า น้ำ/);
@@ -276,8 +381,8 @@ test('name editor preserves Thai drafts, distinguishes resting duplicates and pi
  ctx.state={team:[{id:'a',name:'หมาป่า',active:true},{id:'b',name:'หมาป่า',wait:180,nickname:'น้อง'}]};
  run("token='local';snapshot=state;renderTeam(snapshot.team)");
  assert.match(ui.nameTarget.children[0].textContent,/1 · หมาป่า/);
- assert.equal(ui.team.children[1]['data-number'],'2');
- assert.match(ui.team.children[1]['aria-label'],/^2 · น้อง/);
+ assert.equal(summonButton(ui,1)['data-number'],'2');
+ assert.match(summonButton(ui,1)['aria-label'],/^2 · น้อง/);
  ui.petNickname.value='ปุกปุย';
  ctx.state.team[1].wait--;
  run('renderTeam(snapshot.team)');
@@ -303,7 +408,7 @@ test('name editor preserves Thai drafts, distinguishes resting duplicates and pi
  assert.equal(ui.saveName.disabled,false);
  assert.match(ui.nameResult.textContent,/ลองอีกครั้ง/);
  assert.equal(ui.petNickname.value,'ปุกปุย');
- assert.match(ui.team.children[1].textContent,/น้อง/);
+ assert.match(summonButton(ui,1).textContent,/น้อง/);
 });
 
 test('pet auto skills use the active pet, wait for HTTP confirmation and preserve eight player slots',async t=>{
@@ -323,7 +428,7 @@ test('pet auto skills use the active pet, wait for HTTP confirmation and preserv
  assert.ok(c.companionCard.hidden);
  const before=c.hotbar.children.map(b=>b['data-skill']),mp=c.mana.textContent;
  assert.equal(before.length,8);
- c.team.children[0].onclick();
+ summonButton(c,0).onclick();
  await waitFor(()=>c.companionName.textContent==='เขี้ยวคู่');
  assert.equal(c.companionCard.hidden,false);
  assert.equal(c.companionCooldown.textContent,'คูลดาวน์ 8 วิ');
@@ -339,7 +444,7 @@ test('pet auto skills use the active pet, wait for HTTP confirmation and preserv
  assert.equal(c.petAuto.textContent,'ปิดสกิลอัตโนมัติ');
  stale();
  assert.equal(run('pendingSkill'),null);
- c.team.children[1].onclick();
+ summonButton(c,1).onclick();
  c.petAuto.onclick();
  assert.equal(run('pendingSkill'),null);
  c.petAuto.onpointerdown();
@@ -349,17 +454,17 @@ test('pet auto skills use the active pet, wait for HTTP confirmation and preserv
  assert.equal(run('pendingSkill'),null);
  stale();
  assert.equal(run('pendingSkill'),null);
- c.team.children[2].onclick();
+ summonButton(c,2).onclick();
  await waitFor(()=>c.companionName.textContent==='เกราะอาชา');
  assert.match(c.companionRole.textContent,/สัตว์ขี่/);
- c.team.children[0].onclick();
+ summonButton(c,0).onclick();
  await waitFor(()=>c.companionName.textContent==='เขี้ยวคู่');
  assert.equal(c.petAuto['aria-checked'],'true');
  c.petAuto.onclick();
  await waitFor(()=>c.petAuto['aria-checked']==='false');
  assert.deepEqual(c.hotbar.children.map(b=>b['data-skill']),before);
  assert.equal(c.mana.textContent,mp);
- c.team.children[0].onclick();
+ summonButton(c,0).onclick();
  await waitFor(()=>c.companionCard.hidden);
  assert.equal(c.petAuto.disabled,true);
  assert.equal(c.petAuto.onclick,null);
@@ -383,7 +488,7 @@ test('pet modes await the server and changing the pickup filter never switches a
  assert.equal(ui.petModes.hidden,true);
  const mode=name=>ui['petMode-'+name];
  const selected=name=>mode(name)['aria-pressed']==='true';
- ui.team.children[0].onclick();
+ summonButton(ui,0).onclick();
  await waitFor(()=>selected('auto'));
  assert.equal(ui.petModes.hidden,false);
  mode('auto').onclick();
@@ -416,7 +521,7 @@ test('pet modes await the server and changing the pickup filter never switches a
  await waitFor(()=>selected('guard'));
  assert.equal(ui.petAuto.disabled,false);
  assert.equal(ui.petAuto['aria-checked'],'true');
- ui.team.children[0].onclick();
+ summonButton(ui,0).onclick();
  await waitFor(()=>ui.petModes.hidden);
  assert.equal(mode('guard').onclick,null);
 });
@@ -447,7 +552,7 @@ test('a stale pet mode press cannot affect another pet and retries keep the orig
  assert.equal(run('pendingSkill'),null);
  run('retry=null;renderTeam(state.team)');
  button.onclick();
- ui.team.children[0].onclick();
+ summonButton(ui,0).onclick();
  assert.equal(run('pendingSkill'),null);
  button.onclick();
  assert.equal(run('pendingSkill'),null);
@@ -477,7 +582,7 @@ test('pet care controls use a real bottle from the team or bag and the confirmed
  assert.ok(ui.stock.children.some(b=>/ยาฟื้น HP สัตว์.*20 HP.*8 Gold/.test(b.textContent)));
  ui.bagSlots.children[6].onclick();
  assert.equal(ui.use.disabled,true);
- ui.team.children[2].onclick();
+ summonButton(ui,2).onclick();
  await waitFor(()=>ui.petCare.hidden===false);
  assert.match(ui.petStock.textContent,/2 ขวด/);
  assert.match(ui.petRest.textContent,/พักฟื้น.*3 HP/);
@@ -492,7 +597,7 @@ test('pet care controls use a real bottle from the team or bag and the confirmed
  assert.equal(run('snapshot.team[2].hp'),24);
  assert.equal(ui.petPotion.disabled,true);
  assert.match(ui.use.textContent,/รอ .* วิ/);
- ui.team.children[0].onclick();
+ summonButton(ui,0).onclick();
  await waitFor(()=>ui.autoPotion.value==='0'&&!ui.use.disabled);
  assert.match(ui.use.textContent,/หมาป่า/);
  ui.use.onclick();
@@ -501,9 +606,9 @@ test('pet care controls use a real bottle from the team or bag and the confirmed
  assert.equal(run('snapshot.team[0].hp'),24);
  assert.equal(ui.use.hidden,true);
  assert.match(ui.petMedicine.textContent,/ร้าน NPC/);
- ui.team.children[2].onclick();
+ summonButton(ui,2).onclick();
  await waitFor(()=>ui.autoPotion.value==='40');
- ui.team.children[2].onclick();
+ summonButton(ui,2).onclick();
  await waitFor(()=>ui.petCare.hidden);
  assert.equal(ui.autoPotion.disabled,true);
  assert.equal(ui.autoPotion.onchange,null);
@@ -550,7 +655,7 @@ test('pet care does not redirect stale taps, replay a new preference or consume 
  ui.petPotion.onclick();
  assert.deepEqual(structuredClone(run('order')),{type:'petPotion',from:1,id:'free',petId:'b',version:9});
  run('renderTeam(state.team)');
- ui.team.children[0].onclick();
+ summonButton(ui,0).onclick();
  assert.equal(run('order'),null);
  ui.petPotion.onclick();
  assert.equal(run('order'),null);
@@ -563,16 +668,16 @@ test('solo companion mode selection persists for its mount and restores after an
  const ui=client('',null,solo);
  t.after(()=>ui.exit.onclick());
  await waitFor(()=>ui.team.children.length===3);
- ui.team.children[2].onclick();
+ summonButton(ui,2).onclick();
  await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
  ui['petMode-gather'].onclick();
  await waitFor(()=>ui['petMode-gather']['aria-pressed']==='true');
  assert.deepEqual(JSON.parse(data).hero.team.map(p=>p.mode??'auto'),['auto','auto','gather']);
  assert.match(ui.petFilterHint.textContent,/ทุกระดับ/);
- ui.team.children[1].onclick();
+ summonButton(ui,1).onclick();
  await waitFor(()=>ui['petMode-auto']['aria-pressed']==='true');
  assert.equal(ui['petMode-gather']['aria-pressed'],'false');
- ui.team.children[2].onclick();
+ summonButton(ui,2).onclick();
  await waitFor(()=>ui['petMode-gather']['aria-pressed']==='true');
  assert.equal(ui.petAuto.disabled,true);
 });
@@ -601,7 +706,7 @@ test('solo companion switch saves the selected mount preference in the local cha
  const ui=client('',null,solo);
  t.after(()=>ui.exit.onclick());
  await waitFor(()=>ui.team.children.length===3);
- ui.team.children[2].onclick();
+ summonButton(ui,2).onclick();
  await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
  assert.equal(ui.petAuto['aria-checked'],'false');
  ui.petAuto.onclick();
@@ -621,18 +726,18 @@ test('solo shows the saved mount bond, next bonus only, and a fresh pet on switc
  t.after(()=>ui.exit.onclick());
  await waitFor(()=>ui.team.children.length===3);
  assert.equal(ui.petBond.hidden,true);
- ui.team.children[2].onclick();
+ summonButton(ui,2).onclick();
  await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
  assert.equal(ui.bondRank.textContent,'ความผูกพัน 3 · ไว้ใจ');
  assert.deepEqual([ui.bondProgress.value,ui.bondProgress.max],[49,50]);
  assert.match(ui.bondBonus.textContent,/HP สูงสุด \+2 · โจมตี \+1/);
  assert.match(ui.bondNext.textContent,/อีก 1 แต้ม.*สนิทสนม.*HP สูงสุด \+3$/);
- ui.team.children[0].onclick();
+ summonButton(ui,0).onclick();
  await waitFor(()=>ui.companionName.textContent==='เขี้ยวคู่');
  assert.equal(ui.bondRank.textContent,'ความผูกพัน 1 · เริ่มรู้จัก');
  assert.equal(ui.bondBonus.textContent,'');
  assert.deepEqual([ui.bondProgress.value,ui.bondProgress.max],[0,5]);
- ui.team.children[0].onclick();
+ summonButton(ui,0).onclick();
  await waitFor(()=>ui.petBond.hidden);
  assert.equal(ui.bondRank.textContent,'');
 });
