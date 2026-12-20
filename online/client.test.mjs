@@ -2322,12 +2322,84 @@ function mendShield(row,label=''){
  if(label)assert.equal(badge.textContent.replace(/\s+/g,' '),label);
 }
 
+function mendEffects(row){
+ const group=row.children.find(el=>el.className==='healEffects');
+ assert.ok(group);
+ assert.deepEqual(group.children.map(el=>el['data-condition']),['stun','root','silence','slow','poison']);
+ return group.children;
+}
+
+function hasMendEffects(el){
+ return ['healEffects','healPoison','healCondition'].includes(el.className)||el.children.some(hasMendEffects);
+}
+
 function mendPoison(row,label=''){
- const badge=row.children.find(el=>el.className==='healPoison');
+ const badge=mendEffects(row).find(el=>el.className==='healPoison');
  assert.ok(badge);
  assert.equal(badge.hidden,!label);
  assert.equal(badge.textContent.replace(/\s+/g,' '),label);
 }
+
+function mendConditions(row,expected={}){
+ const badges=mendEffects(row).filter(el=>el.className==='healCondition');
+ assert.equal(badges.length,4);
+ for(const key of ['stun','silence','root','slow']){
+   const badge=badges.find(el=>el['data-condition']===key);
+   assert.ok(badge,key);
+   assert.equal(badge.hidden,!expected[key],key);
+   assert.equal(badge.textContent.replace(/\s+/g,' '),expected[key]??'',key);
+ }
+}
+
+test('Mend tracks simultaneous conditions by ally ID and clears each timer independently',()=>{
+ const {rows,run,vitals,update}=healPicker(0,s=>{
+   s.partyVitals[4].ailments={slow:4,stun:1,root:3,poison:6,silence:2};
+   s.partyVitals[1].ailments={root:4};
+   s.partyDanger=16;
+ });
+ const [first,low,,last]=rows;
+ mendConditions(first,{stun:'สตัน 1 วิ',silence:'ใบ้ 2 วิ',root:'ตรึงร่าง 3 วิ',slow:'สโลว์ 4 วิ'});
+ mendConditions(last,{root:'ตรึงร่าง 4 วิ'});
+ mendConditions(low);
+ mendPoison(first,'พิษ 6 วิ');
+ mendShield(first,'โล่ 18 (8 วิ)');
+ mendWarning(first,'⚠ วงกระทืบ');
+ assert.equal(first.disabled,false);
+ assert.equal(first.children[1].textContent,'HP 85/100 · +15');
+ assert.equal(low['data-recommended'],'true');
+ vitals[4].ailments={silence:1,slow:3,poison:5,root:2};update(1000);
+ mendConditions(first,{silence:'ใบ้ 1 วิ',root:'ตรึงร่าง 2 วิ',slow:'สโลว์ 3 วิ'});
+ mendPoison(first,'พิษ 5 วิ');
+ delete vitals[4].ailments;update(1100);
+ mendConditions(first);mendPoison(first);
+ mendShield(first,'โล่ 18 (8 วิ)');mendWarning(first,'⚠ วงกระทืบ');
+ mendConditions(last,{root:'ตรึงร่าง 4 วิ'});
+ assert.equal(low['data-recommended'],'true');
+ assert.equal(run('pendingSkill'),null);
+ last.onclick();assert.equal(run('pendingSkill.ally'),'p4');
+});
+
+test('practice Mend keeps control badges separate from eligibility, death, travel and Flow',()=>{
+ const {s,vitals,rows,run,update}=healPicker(0,s=>{
+   s.world.map='field';
+   s.skills.practice=true;
+   for(const v of s.partyVitals)v.map='field';
+ });
+ const friend=vitals[4],row=rows[0];
+ const active={silence:'ใบ้ 3 วิ'};
+ friend.ailments={silence:3};friend.hp=100;update(100);
+ mendConditions(row,active);assert.equal(row.disabled,true);
+ friend.hp=50;s.compass[4]=9;update(200);
+ mendConditions(row,active);assert.equal(row.disabled,true);
+ friend.hp=0;update(300);mendConditions(row);
+ friend.hp=50;friend.map='town';update(400);mendConditions(row);
+ friend.map='field';friend.ailments={stun:-1,root:0,slow:Infinity,silence:'3'};update(500);
+ mendConditions(row);
+ friend.ailments={silence:3};update(600);mendConditions(row,active);
+ run("$('supportClose').onclick();useSlot(1)");
+ assert.ok(!run("$('supportList').children").some(hasMendEffects));
+ assert.equal(run('pendingSkill'),null);
+});
 
 test('Mend shows poison by ally ID even at full HP with a shield and danger',()=>{
  const {s,rows,run,vitals,update}=healPicker(0,s=>{
@@ -2380,7 +2452,7 @@ test('Mend poison stays visible out of range, clears on death or map change and 
  }
  friend.ailments={poison:2};update(600);mendPoison(row,'พิษ 2 วิ');
  run("$('supportClose').onclick();useSlot(1)");
- assert.ok(run("$('supportList').children").every(b=>!b.children.some(el=>el.className==='healPoison')));
+ assert.ok(!run("$('supportList').children").some(hasMendEffects));
  assert.equal(run('pendingSkill'),null);
 });
 

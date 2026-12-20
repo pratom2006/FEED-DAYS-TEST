@@ -140,6 +140,18 @@ test('poison spends only the affected shield, and cleansing preserves buffs and 
   assert.deepEqual(read(a).partyVitals.map(row=>row.shield),[[18,6],[15,6]]);
 });
 
+test('party vitals publish all five timers, omit expired stun and clear surviving conditions on cleanse',()=>{
+  const {a,b,read,drill,tick,cast}=field();
+  const ally=()=>read(a).partyVitals.find(v=>v.id===b.id);
+  for(const key of ['poison','slow','root','silence','stun'])drill(b,key);
+  assert.deepEqual(ally().ailments,{poison:6,slow:4,root:4,silence:4,stun:2});
+  tick(2000);
+  assert.deepEqual(ally().ailments,{poison:4,slow:2,root:2,silence:2});
+  cast(a);
+  assert.equal(ally().ailments,undefined);
+  assert.equal(ally().hp,97);
+});
+
 test('failed cleanse leaves every debuff, mana and cooldown intact until a committed retry',()=>{
   let fail=true;
   const {a,b,read,drill,cast,status,fx}=field({save:()=>{if(fail)throw Error('disk')}});
