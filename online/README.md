@@ -1,5 +1,5 @@
-# FEED DAYS Foundation 4.13.0
-## เซิร์ฟเวอร์ทดสอบ 4.13.0
+# FEED DAYS Foundation 4.13.1
+## เซิร์ฟเวอร์ทดสอบ 4.13.1
 
 [เปิดเซิร์ฟเวอร์ทดสอบ](https://feed-days-game-production.up.railway.app/) · [สถานะและเวอร์ชัน](https://feed-days-game-production.up.railway.app/health)
 

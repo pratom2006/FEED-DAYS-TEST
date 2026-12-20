@@ -1,6 +1,6 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
-import {receiver} from './wire.js?v=4.13.0';
+import {receiver} from './wire.js?v=4.13.1';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -431,6 +431,27 @@ $('petFilter').onchange=()=>enqueue({type:'filter',min:Number($('petFilter').val
 $('claim').onclick=()=>enqueue({type:'claim',id:snapshot?.hatch?.id});
 const faces={'หมาป่า':'wolf','จิ้งจอก':'fox','ม้า':'horse','มังกร':'dragon'};
 function faceOf(name){return '#'+(faces[name]||'shell')}
+// Some browsers have no animal emoji font. Rasterize the roster's static
+// portraits once for every actor. Player-entered names stay on the canvas.
+const portraitCells=new Map(Object.keys(faces).map((name,i)=>[name,i*100]));
+let portraits=null;
+function preparePortraits(){
+ const defs=$('petEyes')?.parentNode;
+ if(defs?.localName!=='defs')return;
+ const width=100*portraitCells.size;
+ const uses=Array.from(portraitCells,([name,x])=>'<use href="'+faceOf(name)+'" x="'+x+'"/>').join('');
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="100" fill="none" stroke="#192b41" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+defs.outerHTML+uses+'</svg>';
+ const image=document.createElement('img');
+ image.onload=()=>{
+   const sheet=document.createElement('canvas');
+   sheet.width=width;sheet.height=100;
+   sheet.getContext('2d').drawImage(image,0,0);
+   portraits=sheet;
+   invalidate();
+ };
+ image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+preparePortraits();
 function petTab(eggs){
  $('companions').setAttribute('aria-pressed',String(!eggs));
  $('nursery').setAttribute('aria-pressed',String(eggs));
@@ -2292,8 +2313,15 @@ function player(p,now){let {x,y,dx,dy}=p;if(snapshot.world.map==='town')y+=15;if
  const mount=p.pet==='ม้า';
  const px=mount?x:x>55?x-32:x+32;
  ellipse(px,y+17,16,5,'#18342540');
- g.font='28px system-ui';g.textAlign='center';
- g.fillText(mount?'🐎':p.pet==='หมาป่า'?'🐺':p.pet==='มังกร'?'🐉':'🦊',px,y+16);
+ const cell=portraitCells.get(p.pet);
+ g.textAlign='center';
+ if(portraits&&cell!==undefined){
+   const size=mount?42:36;
+   g.drawImage(portraits,cell,0,100,100,px-size/2,y+20-size,size,size);
+ }else{
+   g.font='28px system-ui';
+   g.fillText(mount?'🐎':p.pet==='หมาป่า'?'🐺':p.pet==='มังกร'?'🐉':'🦊',px,y+16);
+ }
  if(p.id===snapshot.self&&mapPetName){
    const tx=Math.max(camX+62,Math.min(camX+c.width-62,px));
    const ty=y+38>camY+c.height?y-(mount?78:22):y+33;
@@ -2624,14 +2652,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.13.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.13.1').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.13.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.13.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.13.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.13.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.13.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.13.1').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

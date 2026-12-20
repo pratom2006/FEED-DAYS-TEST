@@ -66,6 +66,27 @@ function screen(saved,root='public',solo){
  const poll=async()=>{assert.equal(timers.size,1);const fn=[...timers.values()][0];timers.clear();await fn()};
  return {listeners,nodes,stats,queue,timers,layers,step,run,start,poll,hide,saved:()=>saved};
 }
+test('one cached portrait sheet draws all four animal species without a system emoji font',async()=>{
+ const h=screen();
+ await h.start();h.step(10);
+ h.nodes.petEyes.parentNode={localName:'defs',outerHTML:'<defs></defs>'};
+ const makeImage=h.run('document.createElement'),img={};
+ h.run('document').createElement=tag=>tag==='img'?img:makeImage(tag);
+ h.run('preparePortraits()');
+ const source=decodeURIComponent(img.src);
+ for(const key of ['wolf','fox','horse','dragon'])assert.ok(source.includes('href="#'+key+'"'));
+ const layers=h.layers.length;
+ img.onload();h.step(10);
+ const sheet=h.run('portraits'),cells=[];
+ assert.deepEqual([sheet.width,sheet.height],[400,100]);
+ const ctx=h.nodes.map.getContext();
+ ctx.drawImage=(image,cell)=>{if(image===sheet)cells.push(cell)};
+ h.run("for(const pet of ['หมาป่า','จิ้งจอก','ม้า','มังกร','หมาป่า'])player({...snapshot.players[0],pet},0)");
+ assert.deepEqual(cells,[0,100,200,300,0]);
+ assert.equal(h.layers.length,layers+1);
+ assert.equal(h.queue.size,0);
+});
+
 test('owner map label refreshes on rename without movement and clears on reset or recall',async()=>{
  const h=screen(),labels=[];
  h.nodes.map.getContext().fillText=(label,x,y,width)=>{if(width===120)labels.push(label)};
