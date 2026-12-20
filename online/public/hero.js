@@ -1,7 +1,8 @@
-import {skillMotion} from './skill-motion.js?v=4.32.0';
-import {paintGuard} from './guard-art.js?v=4.32.0';
+import {supportMotion} from './support-motion.js?v=4.33.0';
+import {skillMotion} from './skill-motion.js?v=4.33.0';
+import {paintGuard} from './guard-art.js?v=4.33.0';
 import {paintWeaponFX,paintImpact} from './combat-fx.js';
-import {heroGait} from './hero-gait.js?v=4.32.0';
+import {heroGait} from './hero-gait.js?v=4.33.0';
 // Shared appearance bits. No item IDs or inventory data leave the server.
 export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
 export function appearance(gender,equipment){
@@ -429,15 +430,15 @@ export function weaponDetail(mode,rank){
 // Bounded cache shared across players with the same appearance and pose.
 export function heroRenderer(make){
  const cache=new Map(),parts=new Map(),swings=new Map(),flights=new Map();
- const gait=heroGait(),spells=skillMotion();
+ const gait=heroGait(),spells=skillMotion(),support=supportMotion();
  let layered=false,viewer;
  function pause(){
-  spells.pause();gait.clear();
+  support.clear();spells.pause();gait.clear();
   // Keep the identities until sync so a fast resume cannot replay the same strike.
   for(const s of swings.values()){s.start=-Infinity;s.pending=false}
   for(const f of flights.values())f.start=-Infinity;
  }
- function clear(){spells.clear();cache.clear();parts.clear();swings.clear();flights.clear();gait.clear();layered=false}
+ function clear(){support.clear();spells.clear();cache.clear();parts.clear();swings.clear();flights.clear();gait.clear();layered=false}
  // Reuse the oldest canvas on eviction. The two pools together hold at
  // most 128 × 112² + 192 × 48² RGBA pixels, regardless of session duration.
  function blit(g,key,large,paint,x=0,y=0){
@@ -582,5 +583,5 @@ export function heroRenderer(make){
   for(const {start,shot} of flights.values())if(now-start<160+shot[4])return true;
   return false;
  }
- return {draw,arrows,impact,spells,sync,frame,active,pause,clear,contactDelay:weaponContactDelay};
+ return {draw,arrows,impact,spells,support,sync,frame,active,pause,clear,contactDelay:weaponContactDelay};
 }

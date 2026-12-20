@@ -1,4 +1,4 @@
-import {spellKeys} from './public/wire.js';
+import {spellKeys,supportKeys} from './public/wire.js';
 import {weaponHitCode,direction,weaponContactDelay,buddyDelay} from './public/hero.js';
 import {face,destination,advance,prepareTown} from './navigation.mjs';
 import {createMeadow,meadowMap} from './meadow.mjs';
@@ -61,7 +61,7 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  const loot=createLoot(save,random,market,!solo);
  const meadow=createMeadow();
  const hunts=partyHunts(social,meadow);
- const support=partySupport(social,notice,effect,save,db,hunts.assist);
+ const support=partySupport(social,notice,supportEffect,save,db,hunts.assist);
  const players=new Map(); const training={life:1,count:0,boss:false,x:570,y:330,hp:CONFIG.monsterHP,maxHP:CONFIG.monsterHP,reviveAt:0};
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
@@ -99,10 +99,14 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    catch{rollback(p,now,before);return false}
  }
  // Short per-player queue. Sequence survives map changes, effects do not.
- function effect(p,at,now,amount,kind,radius=0,hitCode){
+ function supportEffect(p,recipient,now,amount,kind,key){
+   effect(p,recipient,now,amount,kind,0,supportKeys.indexOf(key),p===recipient?undefined:recipient.id);
+ }
+ function effect(p,at,now,amount,kind,radius=0,hitCode,recipient){
    p.effectId=(p.effectId??0)+1;
    const event=[p.effectId,now,Math.round(at.x),Math.round(at.y),amount,kind,radius];
    if(hitCode!==undefined)event.push(hitCode);
+   if(recipient!==undefined)event.push(recipient);
    p.effects.push(event);
    if(p.effects.length>12)p.effects.shift();
  }
@@ -456,7 +460,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
       const result=cast(p,monster,action,now);
       if(result.error)notice(p,now,result.error);
       else if(!result.power){
-        if(persist(p,now,before)){notice(p,now,result.message);effect(p,p,now,result.amount,'heal')}
+        if(persist(p,now,before)){notice(p,now,result.message);supportEffect(p,p,now,result.amount,'heal',action.key)}
       }else{
         aimAttack(p,monster,p.bag.equipped?.weapon?.weapon??'none');
         const hits=[[monster,result.amount]];
@@ -741,7 +745,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.32.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.33.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -832,7 +836,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','support-art','support-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

@@ -1,6 +1,10 @@
 // Stable offensive skill codes. Append new attacks without reordering old ones.
 export const spellKeys=Object.freeze(['spark','rush','wave','frost','ray','quake','star','lunar']);
 
+// Private support effects use the same optional code column as attacks.
+// A ninth column identifies an ally only in the caster's own copy.
+export const supportKeys=Object.freeze(['leaf','dew','mend','bloom','flow','renew','spring','rally','ward','shield','cleanse']);
+
 // Shared by the browser and the local load generator. Coordinates use eighths
 // of a world unit. 16 bits per axis and five flags fit exactly in a JS number.
 const directions=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]

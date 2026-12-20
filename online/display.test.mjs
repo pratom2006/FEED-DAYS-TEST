@@ -988,3 +988,28 @@ test('a stationary spectator sees one ground circle and no private numbers, then
  assert.equal(h.run('rings.length'),0);
  assert.equal(h.queue.size,0);
 });
+
+test('a moving support target keeps the right numbers even with effects off or a missed baseline',async()=>{
+ const h=screen('60');await h.start();h.nodes.meadow.onclick();await h.poll();
+ h.run(`
+  const grants=[];
+  g.fillText=(label,x,y)=>{if(String(label).startsWith('+'))grants.push({label,x,y})};
+  const target={...snapshot.players[0],id:'ally',name:'Ally',x:420,y:290};
+  const hpRow=[31,1000,420,290,7,'heal',0,2,'ally'];
+  const mpRow=[32,1000,420,290,8,'mana',0,4,'ally'];
+  const publishSupport=(x,visible=true)=>{
+   snapshot={...snapshot,players:[snapshot.players[0],...(visible?[{...target,x}]:[])],fx:[hpRow,mpRow]};
+   refreshScene(snapshot,{base:0,set:{}},0,receiveEffects(snapshot));
+  };
+  effectsMode='off';
+  publishSupport(420);draw(120);
+ `);
+ assert.equal(h.run("grants.map(g=>g.label).join('/')"),'+7 HP/+8 MP');
+ assert.ok(h.run('grants.every(g=>g.x===420)&&Math.abs(grants[0].y-grants[1].y)>=23'));
+ h.run("grants.length=0;effectsMode='auto';publishSupport(475);draw(185)");
+ assert.ok(h.run('grants.length===2&&grants.every(g=>g.x===475)&&floating.every(f=>f.start===120)'));
+ h.run('grants.length=0;publishSupport(475,false);draw(200);publishSupport(500);draw(250)');
+ assert.equal(h.run('grants.length'),0);
+ h.run('suspend();publishSupport(500);draw(300)');
+ assert.equal(h.run('floating.length'),0);
+});

@@ -21,11 +21,11 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
     const stats=derived(q.info);
     return mana?stats.maxMP-q.info.mp:stats.maxHP-q.info.hp;
   }
-  function publish(p,applied,now){
+  function publish(p,applied,now,key){
     if(p.map==='meadow')recordAssist?.(p,applied,now);
     for(const {q,kind,amount} of applied){
-      if(q!==p)effect(q,q,now,amount,kind);
-      effect(p,q,now,amount,kind);
+      if(q!==p)effect(q,q,now,amount,kind,key);
+      effect(p,q,now,amount,kind,key);
     }
   }
   function begin(p,s,targets,now){
@@ -75,7 +75,7 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
           notice(p,now,'บันทึกการฟื้นพลังไม่ได้ · หยุด '+s.name);
           continue;
         }
-        publish(p,applied,now);
+        publish(p,applied,now,s.key);
       }
       r.next+=due*s.interval;
       if(r.next>tag.until)stop(r);
@@ -181,7 +181,7 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
         }
         if(q!==p)notice(q,now,p.name+' ใช้ '+s.name+' · +'+amount+(mana?' MP':s.duration?' · '+s.duration/1000+' วิ':' HP'));
       }
-      publish(p,applied,now);
+      publish(p,applied,now,s.key);
     }
     const who=single?applied[0].q.name+' +'+applied[0].amount+(mana?' MP':' HP'):applied.length+' คน';
     const level=practice?0:info.book.known[key].level;
