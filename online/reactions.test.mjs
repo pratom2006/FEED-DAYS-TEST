@@ -154,14 +154,14 @@ test('area reactions cover each victim and classify lethal and surviving hits in
  }
 });
 
-test('healing does not trigger monster movement, whereas a pet hit is shared immediately',()=>{
+test('healing does not trigger monster movement, whereas a pet hit shares the companion contact delay',()=>{
  const {send,read,b,tick}=battle({skill:'leaf',hp:60});
  send(1,0,cast('leaf'));
  assert.equal(read(0).fx[0][5],'heal');
  assert.deepEqual(read(0).reactions,[]);
  send(2,1,{pet:read(1).team[0].id,target:1});
  tick(51);
- assert.deepEqual(only(read(51,b)).slice(1),[1,0,310,235,0,0,0,0]);
+ assert.deepEqual(only(read(51,b)).slice(1),[1,0,310,235,0,0,0,100]);
  assert.equal(read(51).fx.at(-1)[5],'pet');
 });
 
@@ -369,14 +369,14 @@ test('a stream of heavy attacks faster than the windup still shows recoil, then 
  r.frame(1760);assert.equal(r.active(),false);
 });
 
-test('the browser can load both creature modules and the 4.28.0 fitting room',async t=>{
+test('the browser can load both creature modules and the 4.29.0 fitting room',async t=>{
  const {once}=await import('node:events');
  const {createServer}=await import('./server.mjs');
  const server=createServer();
  server.listen(0,'127.0.0.1');await once(server,'listening');
  t.after(()=>server.close());
  const base='http://127.0.0.1:'+server.address().port;
- for(const [path,expected] of [['/',/FOUNDATION \/ 4\.28\.0/],['/fitting',/paintCreature/],
+ for(const [path,expected] of [['/',/FOUNDATION \/ 4\.29\.0/],['/fitting',/paintCreature/],
    ['/creatures.js',/export function paintCreature/],['/reactions.js',/export function creatureRenderer/]]){
   const res=await fetch(base+path);
   assert.equal(res.status,200);

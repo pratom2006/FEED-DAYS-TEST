@@ -397,6 +397,9 @@ export function weaponContactDelay(code){
  const weapon=hitWeapons[code>>3];
  return weapon==='bow'?0:2*poseMs(weapon);
 }
+export function buddyDelay(pet,skill){
+ return !skill?100:pet==='หมาป่า'?130:pet==='มังกร'?150:120;
+}
 // Automatic detail is deterministic and viewer-relative. Limit decoration only;
 // silhouettes, projectiles, combat labels and skill radii remain visible.
 export function weaponDetail(mode,rank){

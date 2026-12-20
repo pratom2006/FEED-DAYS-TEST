@@ -54,7 +54,7 @@ export function buildSolo(){
    let dep;
    if(shared){
     dep='public_'+shared[1];
-    imports.set(dep,'../'+basename(root)+'/public/'+shared[1]+'.js'+(shared[1]==='wire'?'?v='+version:''));
+    imports.set(dep,'../'+basename(root)+'/public/'+shared[1]+'.js'+(['wire','hero'].includes(shared[1])?'?v='+version:''));
    }else{
     const local=path.match(/^\.\/(\w+)\.mjs$/);
     if(!local)throw Error('Unsupported dependency '+path);

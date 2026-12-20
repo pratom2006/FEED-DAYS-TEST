@@ -1,3 +1,4 @@
+import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
@@ -32,11 +33,12 @@ function client(base,inspect,solo){
   const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,performance,
     requestAnimationFrame(){return 1},cancelAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
+  context.buddyRenderer=buddyRenderer;context.buddyKinds=buddyKinds;
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
   context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;

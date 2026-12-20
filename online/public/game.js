@@ -1,12 +1,14 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.28.0';
-import {walkRelay} from './walk.js?v=4.28.0';
-import {installPing} from './ping.js?v=4.28.0';
-import {motionView} from './motion.js?v=4.28.0';
-import {heroRenderer} from './hero.js?v=4.28.0';
-import {creatureRenderer} from './reactions.js?v=4.28.0';
+import {receiver} from './wire.js?v=4.29.0';
+import {walkRelay} from './walk.js?v=4.29.0';
+import {installPing} from './ping.js?v=4.29.0';
+import {motionView} from './motion.js?v=4.29.0';
+import {heroRenderer} from './hero.js?v=4.29.0';
+import {creatureRenderer} from './reactions.js?v=4.29.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.29.0';
+const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
 const stream=receiver();
@@ -451,29 +453,7 @@ $('use').onclick=event=>{
 };
 $('petFilter').onchange=()=>enqueue({type:'filter',min:Number($('petFilter').value)});
 $('claim').onclick=()=>enqueue({type:'claim',id:snapshot?.hatch?.id});
-const faces={'หมาป่า':'wolf','จิ้งจอก':'fox','ม้า':'horse','มังกร':'dragon'};
-function faceOf(name){return '#'+(faces[name]||'shell')}
-// Some browsers have no animal emoji font. Rasterize the roster's static
-// portraits once for every actor. Player-entered names stay on the canvas.
-const portraitCells=new Map(Object.keys(faces).map((name,i)=>[name,i*100]));
-let portraits=null;
-function preparePortraits(){
- const defs=$('petEyes')?.parentNode;
- if(defs?.localName!=='defs')return;
- const width=100*portraitCells.size;
- const uses=Array.from(portraitCells,([name,x])=>'<use href="'+faceOf(name)+'" x="'+x+'"/>').join('');
- const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="100" fill="none" stroke="#192b41" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+defs.outerHTML+uses+'</svg>';
- const image=document.createElement('img');
- image.onload=()=>{
-   const sheet=document.createElement('canvas');
-   sheet.width=width;sheet.height=100;
-   sheet.getContext('2d').drawImage(image,0,0);
-   portraits=sheet;
-   invalidate();
- };
- image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
-}
-preparePortraits();
+function faceOf(name){return '#'+(buddyKinds[name]||'shell')}
 const petPanes={companions:'rosterPane',petCompare:'comparePane',nursery:'eggPane'};
 let petPage='companions';
 function petTab(page){
@@ -2259,14 +2239,14 @@ function frame(now){
  // Keep fractional deadlines for 45 FPS on a 60 Hz display. Skip missed frames.
  due=due===null||now-due>=step?now+step:due+step;
  draw(now);
- if(animated||poses.active()||heroes.active(now)||creatures.active()||floating.length)invalidate();
+ if(animated||poses.active()||heroes.active(now)||creatures.active()||buddies.active()||floating.length)invalidate();
 }
 function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
  poses.reset();
- creatures.pause();
+ creatures.pause();buddies.pause();
  floating=[];
  if(frameId!==null)cancelAnimationFrame(frameId);
  frameId=due=null;
@@ -2284,15 +2264,16 @@ function refreshScene(s,packet,roundTrip=0){
    if(!travel&&!away&&!failures)poses.input(x,y,now);
    if(drawing||poses.active())invalidate();
  }
- const movingHerd=creatures.active();
+ const movingHerd=creatures.active()||buddies.active();
  creatures.sync(s,document.hidden,now,!packet.base);
+ buddies.sync(s,document.hidden,now,!packet.base);
  // The owner's private roster may change while all actors are stationary.
  // Resolve the label only on team changes, never on every frame or for peers.
  if(!packet.base||packet.set?.team){
    const name=s.team?.find(c=>c.active)?.nickname??'';
    if(name!==mapPetName){mapPetName=name;invalidate()}
  }
- if(movingHerd||creatures.active()||packet.set&&'hunt' in packet.set||s.social)invalidate();
+ if(movingHerd||creatures.active()||buddies.active()||packet.set&&'hunt' in packet.set||s.social)invalidate();
  if(packet.base&&!packet.move&&!packet.meta&&!packet.hide&&!packet.remove&&
     !('herd' in packet.set)&&!('lives' in packet.set)&&!('target' in packet.set)&&!('monster' in packet.set)&&!('world' in packet.set)&&!('drops' in packet.set))return;
  actors=s.players.slice();
@@ -2590,7 +2571,7 @@ function exit(send=true){
  for(const id of ['eggItems','petItems'])$(id).replaceChildren();
  $('eggTime').hidden=true;$('petInfo').hidden=false;
  $('eggArt').setAttribute('href','#shell');$('nursery').textContent='ห้องฟักไข่';
- desktop?.closeAll();lastEffect=0;fxMap=null;aim=undefined;camX=camY=0;clearConnection();suspend();heroes.clear();creatures.clear();actors=[];animated=false;polling=null;const t=token;token=null;++epoch;clearTimeout(loopTimer);stream.reset();snapshot=null;travel=undefined;allocation=undefined;
+ desktop?.closeAll();lastEffect=0;fxMap=null;aim=undefined;camX=camY=0;clearConnection();suspend();heroes.clear();creatures.clear();buddies.clear();actors=[];animated=false;polling=null;const t=token;token=null;++epoch;clearTimeout(loopTimer);stream.reset();snapshot=null;travel=undefined;allocation=undefined;
  draft={};savingStats=null;statMessage='';
  if(desktop)statusTab(false);
  $('petTools').hidden=true;$('claim').hidden=true;
@@ -2730,34 +2711,28 @@ function paintEllipse(ctx,x,y,rx,ry,color){
 }
 function ellipse(x,y,rx,ry,color){paintEllipse(g,x,y,rx,ry,color)}
 function line(x,y,xx,yy,w,color){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke();}function text(t,x,y,color='#fff'){g.font='13px system-ui';g.textAlign='center';g.strokeStyle='#193438';g.lineWidth=3;g.strokeText(t,x,y);g.fillStyle=color;g.fillText(t,x,y);}
-function player(p,now){let {x,y,dx,dy}=p;if(snapshot.world.map==='town')y+=15;if(p.pet){
+function player(p,now){
+ let {x,y}=p;
+ if(snapshot.world.map==='town')y+=15;
  const mount=p.pet==='ม้า';
- const px=mount?x:x>55?x-32:x+32;
- ellipse(px,y+17,16,5,'#18342540');
- const cell=portraitCells.get(p.pet);
- g.textAlign='center';
- if(portraits&&cell!==undefined){
-   const size=mount?42:36;
-   g.drawImage(portraits,cell,0,100,100,px-size/2,y+20-size,size,size);
- }else{
-   g.font='28px system-ui';
-   g.fillText(mount?'🐎':p.pet==='หมาป่า'?'🐺':p.pet==='มังกร'?'🐉':'🦊',px,y+16);
- }
- if(p.id===snapshot.self&&mapPetName){
-   const tx=Math.max(camX+62,Math.min(camX+c.width-62,px));
-   const ty=y+38>camY+c.height?y-(mount?78:22):y+33;
-   g.font='600 12px system-ui';g.lineWidth=3;g.strokeStyle='#113032';g.fillStyle='#ffebaf';
-   g.strokeText(mapPetName,tx,ty,120);g.fillText(mapPetName,tx,ty,120);
- }
- if(mount)y-=14;
-}
- if(p.pet!=='ม้า')ellipse(x,y+14,16,5,'#153c3540');
+ let seat;
+ if(mount){
+   seat=buddies.draw(g,p,now,effectsMode);
+   x=seat.x;y=seat.y;
+ }else ellipse(x,y+14,16,5,'#153c3540');
  if(snapshot.hunt?.guard&&p.id===snapshot.self){
-   const foot=y+(p.pet==='ม้า'?30:15);
+   const foot=y+(mount?30:15);
    ellipse(x,foot,25,9,'#86e9ffc9');
    ellipse(x,foot,22,7,'#28617ac4');
  }
  heroes.draw(g,p,x,y,now,effectsMode);
+ if(p.pet&&!mount)seat=buddies.draw(g,p,now,effectsMode);
+ if(seat&&p.id===snapshot.self&&mapPetName){
+   const tx=Math.max(camX+62,Math.min(camX+c.width-62,seat.px));
+   const ty=seat.py+22>camY+c.height?seat.py-(mount?94:46):seat.py+17;
+   g.font='600 12px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#113032';g.fillStyle='#ffebaf';
+   g.strokeText(mapPetName,tx,ty,120);g.fillText(mapPetName,tx,ty,120);
+ }
  const party=socialData?.party;
  const teammate=party?.members.some(member=>member.id===p.id);
  const leader=party?.leader===p.id;
@@ -2804,7 +2779,7 @@ if(go&&go.map===snapshot.world.map){
  ellipse(x,foot,11,5,'#a5ffdb');
  ellipse(x,foot,7,3,'#216358');
 }
-creatures.frame(now);
+creatures.frame(now);buddies.frame(now);
 // Depth, labels, mounts and the camera use the same visual coordinates.
 // Keep the authoritative actor array and monster references untouched.
 for(const actor of creatures.compose(actors,poses.active()?poses.actor:null)){
@@ -2910,9 +2885,9 @@ function drawEffects(now){
  floating=floating.filter(f=>f.start===null||now-f.start<760);
  const detailed=effectsMode!=='off'&&effectsMode!=='light';
  for(const f of floating){
-   // The health bar is authoritative immediately. Only the defender's
-   // matching floating numbers wait for this animation's contact frame.
-   f.start??=creatures.contactFor(f.id)??now;
+   // The health bar is authoritative immediately. Only matching
+   // combat numbers wait for this animation's contact frame.
+   f.start??=buddies.contactFor(f.id,f.kind)??creatures.contactFor(f.id)??now;
    if(now<f.start)continue;
    const age=(now-f.start)/760,crit=f.kind==='crit',lift=1-(1-age)**2;
    const companion=companionFX[f.kind],fire=f.kind==='breath';
@@ -3084,14 +3059,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.28.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.29.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.28.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.28.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.28.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.29.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.29.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.29.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

@@ -307,6 +307,17 @@ export function receiver(onMoves){
     }
     const result={...state,...packet.once,players:[...actors.values()],roster:[...roster.values()]};
     if(!result.players.some(p=>p.id===result.self))throw Error('Missing local player');
+    if(result.buddyStrikes)result.buddyStrikes=result.buddyStrikes.map(row=>{
+      const actor=actors.get(row[0]);
+      if(!actor?.pet||!Array.isArray(row)||(row.length!==4&&(row.length!==6||actor.id!==result.self)))
+        throw Error('Invalid companion strike');
+      return [actor.id,...row.slice(1)];
+    });
+    if(result.buddyStops)result.buddyStops=result.buddyStops.map(i=>{
+      const actor=actors.get(i);
+      if(!actor?.pet||actor.id===result.self)throw Error('Invalid companion stop');
+      return actor.id;
+    });
     if(result.social){
       const {keep=0,chat:incoming,...rest}=result.social;
       if(keep>chat.length)throw Error('Missing chat history');

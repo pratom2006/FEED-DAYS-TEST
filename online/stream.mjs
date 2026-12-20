@@ -157,6 +157,18 @@ export function sender(){
       }
       a.motion=packed;a.live=true;
     }
+    if(s.buddyStrikes)for(const row of s.buddyStrikes){
+      const a=actors.get(row[0]);
+      if(!a?.live||a.seen!==frame||!a.pet||row[1]<=(a.buddySeq??0))continue;
+      a.buddySeq=row[1];
+      (out.once.buddyStrikes??=[]).push([a.i,...row.slice(1)]);
+    }
+    if(s.buddyStops)for(const [id,seq] of s.buddyStops){
+      const a=actors.get(id);
+      if(!a?.live||a.seen!==frame||a.buddySeq!==seq)continue;
+      a.buddySeq=undefined;
+      (out.once.buddyStops??=[]).push(a.i);
+    }
     if(actors.size>s.players.length)for(const [id,a] of actors)if(a.seen!==frame){
       (out.remove??=[]).push(a.i);actors.delete(id);
     }

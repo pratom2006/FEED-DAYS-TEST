@@ -1,3 +1,4 @@
+import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {derived} from './public/stats.js';
@@ -45,7 +46,7 @@ function screen(saved,root='public',solo){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...fresh(),gold:40}});
- const ctx=vm.createContext({creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -66,7 +67,7 @@ function screen(saved,root='public',solo){
  ctx.performance={now:()=>clock};
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -151,24 +152,17 @@ test('ping discards late replies and excludes resume and reconnect syncs',async(
  assert.equal(h.timers.size,1);
 });
 
-test('one cached portrait sheet draws all four animal species without a system emoji font',async()=>{
+test('four shared idle sprites replace map portraits, leaving roster SVG and idle scheduling intact',async()=>{
  const h=screen();
  await h.start();h.step(10);
- h.nodes.petEyes.parentNode={localName:'defs',outerHTML:'<defs></defs>'};
- const makeImage=h.run('document.createElement'),img={};
- h.run('document').createElement=tag=>tag==='img'?img:makeImage(tag);
- h.run('preparePortraits()');
- const source=decodeURIComponent(img.src);
- for(const key of ['wolf','fox','horse','dragon'])assert.ok(source.includes('href="#'+key+'"'));
- const layers=h.layers.length;
- img.onload();h.step(10);
- const sheet=h.run('portraits'),cells=[];
- assert.deepEqual([sheet.width,sheet.height],[400,100]);
+ const start=h.layers.length,cells=[];
  const ctx=h.nodes.map.getContext();
- ctx.drawImage=(image,cell)=>{if(image===sheet)cells.push(cell)};
+ ctx.drawImage=image=>cells.push(image);
  h.run("for(const pet of ['หมาป่า','จิ้งจอก','ม้า','มังกร','หมาป่า'])player({...snapshot.players[0],pet},0)");
- assert.deepEqual(cells,[0,100,200,300,0]);
- assert.equal(h.layers.length,layers+1);
+ const sheets=cells.filter(t=>t.width===72&&t.height===60);
+ assert.equal(new Set(sheets).size,4);assert.equal(sheets[0],sheets[4]);
+ assert.equal(h.layers.length,start+4);
+ assert.equal(h.run("['หมาป่า','จิ้งจอก','ม้า','มังกร'].map(faceOf).join()"),'#wolf,#fox,#horse,#dragon');
  assert.equal(h.queue.size,0);
 });
 
@@ -875,4 +869,22 @@ test('a counter shows HP immediately but the hurt label waits for the matching c
  h.step(3,60);
  assert.ok(h.run("labels.includes('−4')"));
  h.step(55,60);assert.equal(h.queue.size,0);
+});
+
+test('an actual wolf attack wakes a resting scene, shows confirmed damage on contact and goes idle',async()=>{
+ const h=screen('60');await h.start();h.nodes.meadow.onclick();await h.poll();
+ h.nodes.team.children[0].children[0].onclick();await h.poll();h.step(3);
+ h.world.tick(Date.now()+30);
+ await h.poll();
+ assert.equal(h.run('snapshot.buddyStrikes[0][0]===snapshot.self'),true);
+ assert.equal(h.run('snapshot.reactions[0][8]'),100);
+ assert.ok(h.run('snapshot.herd[0][4]<60'));
+ h.run("const labels=[];g.fillText=t=>labels.push(t)");
+ h.step(5,60);
+ assert.ok(h.run("buddies.active()&&floating.some(f=>f.kind==='pet'&&f.start>performance.now())"));
+ assert.ok(h.run("!labels.some(t=>t==='−'+snapshot.fx[0][4])"));
+ h.step(4,60);
+ assert.ok(h.run("labels.includes('−'+snapshot.fx[0][4])"));
+ h.step(60,60);
+ assert.equal(h.queue.size,0);assert.ok(!h.run('buddies.active()'));
 });

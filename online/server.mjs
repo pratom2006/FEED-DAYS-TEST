@@ -1,4 +1,4 @@
-import {weaponHitCode,direction,weaponContactDelay} from './public/hero.js';
+import {weaponHitCode,direction,weaponContactDelay,buddyDelay} from './public/hero.js';
 import {face,destination,advance,prepareTown} from './navigation.mjs';
 import {createMeadow,meadowMap} from './meadow.mjs';
 import {inspect} from './guard.mjs';
@@ -58,6 +58,7 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  const views=actorViews(players);
  const trades=trading(players,notice,savePair,market.open);
  function leave(token){
+   recentBuddies.delete(players.get(token));
    lineage?.clear(players.get(token));
    social.leave(players.get(token));
    market.close(players.get(token));
@@ -99,13 +100,13 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  // confirmed hit per target suffices between frames. No attacker or loot data.
  const recent=new Map();
  let reactionSeq=0;
- function react(m,now,source,{code,heavy=false}={}){
+ function react(m,now,source,{code,heavy=false,delay=code==null?0:weaponContactDelay(code)}={}){
    const id=m.id??0,kind=m.kind??(m.boss?5:4);
    const dir=code==null?direction(m.x-source.x,m.y-source.y):code&7;
-   const delay=code==null?0:weaponContactDelay(code);
    const row=[++reactionSeq,id,kind,Math.round(m.x),Math.round(m.y),dir,
      Number(heavy||(code>>3)===5),Number(!m.hp),delay];
    recent.set(id,{now,row});
+   return row[0];
  }
  function reactions(p,now){
    const result=[];
@@ -120,6 +121,28 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      result.push(event.row);
    }
    return result;
+ }
+ // Keep just the latest confirmed attack per character. Tie the cue to the
+ // original companion even if its replacement looks identical to observers.
+ const recentBuddies=new Map();
+ function buddyEvents(p,now,result,delta){
+   if(p.map==='town'||!recentBuddies.size)return;
+   for(const [owner,event] of recentBuddies){
+     const seq=event.row[1];
+     if(now-event.now>=850||seq<=owner.reactionFloor){
+       recentBuddies.delete(owner);continue;
+     }
+     if(owner.map!==p.map||seq<=p.reactionFloor)continue;
+     if(event.cancelled||owner.active?.id!==event.pet){
+       // Same-species swaps are invisible in public actor metadata. Only
+       // the delta sender knows which guests actually saw this sequence.
+       if(delta&&owner!==p&&owner.active?.name===event.name)
+         (result.buddyStops??=[]).push([owner.id,seq]);
+       continue;
+     }
+     if(p.map==='meadow'&&(!meadow.inView(p,owner)||!meadow.inView(p,event)))continue;
+     (result.buddyStrikes??=[]).push(owner===p?event.own:event.row);
+   }
  }
  // One public attack per creature, plus the latest private counter on each
  // victim. A crowd striking the same slime cannot bury the owner's FX link
@@ -290,8 +313,10 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     if(batch&&!spent)notice(p,now,'แต้มไม่พอหรือข้อมูลเปลี่ยนแล้ว');
     const selected=Object.hasOwn(cmd,'pet')&&selectPet(p,cmd.pet,now);
     if(selected&&p.mountGuard?.id!==p.active?.id)p.mountGuard=null;
-    if(selected&&before.hero.active?.id!==p.active?.id)startRest(p,now);
+    const changed=selected&&before.hero.active?.id!==p.active?.id;
+    if(changed)startRest(p,now);
     if((spent||selected)&&!persist(p,now,before))return true;
+    if(changed&&recentBuddies.has(p))recentBuddies.get(p).cancelled=true;
   }
   // Rally is one deliberate map change. Revalidate the displayed destination
   // against current membership, without ever accepting client coordinates.
@@ -592,15 +617,23 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
        if(action.petHeal)p.bagVersion++;
      }
      if(action.levelUp)notice(p,now,action.levelUp+(dead.length?' · '+p.message.text:''));
+     const skill=Number(!!(action.kind==='fang'||action.kind==='breath'||action.heal||action.guard));
+     const delay=p.active?buddyDelay(p.active.name,skill):0,first=(p.effectId??0)+1;
+     let primary;
      for(const [m,amount] of action.hits){
        if(m.hp&&m.spec)meadow.hit(m,p);
        hunts.hit(p,m,amount,now,false);
-       react(m,now,p);
+       const seq=react(m,now,p,{delay});
+       if(m===monster)primary=seq;
        effect(p,m,now,amount,action.kind,m===monster?action.radius:0);
      }
      if(action.heal)effect(p,p,now,action.heal,'foxHeal');
-     if(action.petHeal)effect(p,p,now,action.petHeal,'petHeal');
      if(action.guard)effect(p,p,now,action.guard,'horseGuard');
+     if(p.active){
+       const row=[p.id,primary,direction(monster.x-p.x,monster.y-p.y),skill];
+       recentBuddies.set(p,{now,pet:p.active.id,name:p.active.name,x:monster.x,y:monster.y,row,own:[...row,first,p.effectId]});
+     }else recentBuddies.delete(p);
+     if(action.petHeal)effect(p,p,now,action.petHeal,'petHeal');
    }
   }
   meadow.tick(players,now,CONFIG.tickMs/1000,(p,m)=>{
@@ -635,6 +668,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{life:monster.life,boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
    const attacks=strikes(p,now);
    if(attacks)result.strikes=attacks;
+   buddyEvents(p,now,result,params?.has('frame'));
    if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
    if(ailments)result.progress.ailments=ailments;
@@ -668,7 +702,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.28.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.29.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -759,7 +793,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();
