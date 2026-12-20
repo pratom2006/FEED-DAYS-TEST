@@ -1171,6 +1171,15 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 }
 #controlAlert svg{width:16px;color:#ffdc83;flex:none}
 #controlNear{margin-left:auto;border-radius:5px;background:#42172d;padding:2px 6px;color:#ffe6ab}
+/* One arrow per out-of-range ally. Keep all four bearings in the existing row. */
+#controlAlert:has(#controlFar:not([hidden])) #controlCount{font-size:0}
+#controlAlert:has(#controlFar:not([hidden])) #controlCount:before{content:attr(data-short);font-size:clamp(12px,1.15vw,14px)}
+#controlFar:not([hidden]){
+ display:flex;align-items:center;gap:3px;font:700 16px/1.25 "Apple Symbols","Segoe UI Symbol","DejaVu Sans",sans-serif;
+ color:#ffe28e;font-variant-emoji:text;
+}
+#controlFar:before{content:'ไกล';font:650 11px/1.3 'Noto Sans Thai',sans-serif;color:#fff6ed}
+#controlAlert:has(#controlFar:is([data-size="3"],[data-size="4"])) svg{display:none}
 #supportReady>div:not([hidden]){
  display:flex;align-items:center;justify-content:space-between;gap:4px;
  padding:2px 7px;background:#0c2939e6;color:#ffdb9e;border-radius:7px;
@@ -1253,6 +1262,9 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  }
  #controlAlert svg{display:none}
  #controlNear{padding:0 3px}
+ #controlFar:not([hidden]){font-size:12px}
+ #controlAlert:has(#controlFar:not([hidden])) #controlCount:before{font-size:11px}
+ #controlFar:before{display:none}
 }
 @media(orientation:landscape) and (max-height:350px){
  #play #supportStack,#supportReady:not([hidden]){gap:1px}

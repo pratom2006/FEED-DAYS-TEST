@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.52.0';
-import {derived,supportRange} from './stats.js?v=4.52.0';
+import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.53.0';
+import {derived,supportRange} from './stats.js?v=4.53.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.52.0';
-import {walkRelay} from './walk.js?v=4.52.0';
-import {installPing} from './ping.js?v=4.52.0';
-import {motionView} from './motion.js?v=4.52.0';
-import {heroRenderer} from './hero.js?v=4.52.0';
-import {creatureRenderer} from './reactions.js?v=4.52.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.52.0';
+import {receiver} from './wire.js?v=4.53.0';
+import {walkRelay} from './walk.js?v=4.53.0';
+import {installPing} from './ping.js?v=4.53.0';
+import {motionView} from './motion.js?v=4.53.0';
+import {heroRenderer} from './hero.js?v=4.53.0';
+import {creatureRenderer} from './reactions.js?v=4.53.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.53.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -255,10 +255,15 @@ function controlledAlly(s,v){
  }
  return false;
 }
+function hideControlAlert(){
+ setHidden('controlAlert',true);
+ setHidden('controlFar',true);
+}
+const compassWords=['ขวา','ขวาล่าง','ล่าง','ซ้ายล่าง','ซ้าย','ซ้ายบน','บน','ขวาบน'];
 function showControlAlert(s,party){
  if(!party||party.members.length<3||!s.partyVitals||!(s.progress.hp>0)||
-    (s.world.map!=='field'&&s.world.map!=='meadow'))return setHidden('controlAlert',true);
- let total=0,near=0,seen=0;
+    (s.world.map!=='field'&&s.world.map!=='meadow'))return hideControlAlert();
+ let total=0,near=0,seen=0,arrows='',directions='';
  // Compass entries use the vitals order. A stale or missing bearing never
  // puts a teammate in range, even if they were nearby in the last snapshot.
  for(const member of party.members){
@@ -266,16 +271,33 @@ function showControlAlert(s,party){
    if(slot<0||(seen&(1<<slot))||!controlledAlly(s,s.partyVitals[slot]))continue;
    seen|=1<<slot;
    total++;
-   if(teamReach(s.compass?.[slot])==='near')near++;
+   const code=s.compass?.[slot],reach=teamReach(code);
+   if(reach==='near')near++;
+   else if(reach==='far'){
+     // Retain party order and repeated bearings. Unknown is not the same as far.
+     arrows+=partyArrow(code);
+     directions+=(directions?' · ':'นอกระยะ ')+member.name+' ทาง'+compassWords[code-9];
+   }
  }
- if(total<2)return setHidden('controlAlert',true);
- updateText('controlCount','เพื่อนติด CC '+total+' คน');
+ if(total<2)return hideControlAlert();
+ const count=$('controlCount'),far=$('controlFar');
+ const label='เพื่อนติด CC '+total+' คน';
+ if(count.textContent!==label){
+   count.textContent=label;
+   count.setAttribute('data-short','CC '+total);
+ }
  updateText('controlNear','ในระยะ '+near);
+ if(far.textContent!==arrows){
+   far.textContent=arrows;
+   far.setAttribute('data-size',arrows.length);
+ }
+ if(far.getAttribute?.('aria-label')!==directions)far.setAttribute('aria-label',directions);
+ setHidden('controlFar',!arrows);
  setHidden('controlAlert',false);
 }
 function clearSupport(){
  readiness.clear();
- setHidden('controlAlert',true);
+ hideControlAlert();
 }
 function renderSupport(s,d){
  const party=d.party,active=!!s.skills.practice;
@@ -3374,14 +3396,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.52.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.53.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.52.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.52.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.52.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.53.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.53.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.53.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

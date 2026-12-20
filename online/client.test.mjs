@@ -2371,15 +2371,77 @@ test('the CC alert counts distinct affected friends and updates reach even witho
  s.social.party.members.push({...s.social.party.members[1]});check(1);
 });
 
+test('the CC alert shows each far bearing in roster order, even without Cleanse or enough MP',()=>{
+ const {s,run,ui,repaint}=controlScreen();
+ const [me,first,second,third]=s.partyVitals;
+ const check=(arrows,total,near)=>{
+   repaint();
+   assert.equal(ui.controlAlert.hidden,false);
+   assert.equal(ui.controlCount.textContent,'เพื่อนติด CC '+total+' คน');
+   assert.equal(ui.controlNear.textContent,'ในระยะ '+near);
+   assert.equal(ui.controlFar.hidden,!arrows);
+   if(arrows)assert.equal(ui.controlFar.textContent,arrows);
+   assert.equal(run('pendingSkill'),null);
+ };
+ s.skills={bar:[],known:[]};
+ me.ailments={root:2};
+ third.ailments={slow:4,poison:2};
+ s.compass=[13,0,9,16];
+ const spoken=['ขวา','ขวาล่าง','ล่าง','ซ้ายล่าง','ซ้าย','ซ้ายบน','บน','ขวาบน'];
+ for(const [i,arrow] of [...'→↘↓↙←↖↑↗'].entries()){
+   s.compass[2]=9+i;check(arrow,2,1);
+   assert.equal(ui.controlFar['aria-label'],'นอกระยะ Second ทาง'+spoken[i]);
+   s.compass[2]=1+i;check('',2,2);
+ }
+ third.ailments.stun=2;
+ [s.partyVitals[1],s.partyVitals[3]]=[third,first];
+ s.compass=[13,16,16,9];check('→↗↗',3,0);
+ assert.equal(ui.controlFar['aria-label'],'นอกระยะ Friend ทางขวา · Second ทางขวาบน · Third ทางขวาบน');
+ const members=s.social.party.members;
+ [members[2],members[3]]=[members[3],members[2]];
+ check('→↗↗',3,0);
+ assert.equal(ui.controlFar['aria-label'],'นอกระยะ Friend ทางขวา · Third ทางขวาบน · Second ทางขวาบน');
+ members.push({...members[1]});
+ s.skills={bar:['cleanse'],known:[{key:'cleanse',name:'ชำระล้าง',mp:8,wait:2}]};
+ s.progress.mp=0;check('→↗↗',3,0);
+ s.compass[1]=8;check('→↗',3,1);
+ second.hp=0;check('→',2,1);
+ second.hp=100;second.map='town';check('→',2,1);
+ second.map='field';members.splice(3,1);check('→',2,1);
+});
+
+test('the CC alert never guesses missing or invalid bearings, or keeps arrows below two allies',()=>{
+ const {s,ui,repaint}=controlScreen();
+ for(const code of [undefined,null,-1,17,'9',false,9.2,NaN,Infinity]){
+   s.compass[2]=9;repaint();assert.equal(ui.controlFar.hidden,false);
+   s.compass[2]=code;repaint();
+   assert.equal(ui.controlAlert.hidden,false);
+   assert.equal(ui.controlFar.hidden,true);
+   assert.equal(ui.controlNear.textContent,'ในระยะ 1');
+ }
+ delete s.compass;repaint();
+ assert.equal(ui.controlAlert.hidden,false);
+ assert.equal(ui.controlFar.hidden,true);
+ assert.equal(ui.controlNear.textContent,'ในระยะ 0');
+ s.compass=[-1,0,16];repaint();assert.equal(ui.controlFar.textContent,'↗');
+ delete s.partyVitals[1].ailments;repaint();
+ assert.equal(ui.controlAlert.hidden,true);
+ assert.equal(ui.controlFar.hidden,true);
+});
+
 test('the CC alert clears on suspension, hidden pages, disconnection, travel and missing party data',()=>{
  const {s,run,ui,repaint}=controlScreen();
- const visible=on=>{repaint();assert.equal(ui.controlAlert.hidden,!on)};
+ const check=on=>{
+   assert.equal(ui.controlAlert.hidden,!on);
+   assert.equal(ui.controlFar.hidden,!on);
+ };
+ const visible=on=>{repaint();check(on)};
  visible(true);
- run('pauseGame()');assert.equal(ui.controlAlert.hidden,true);visible(false);
+ run('pauseGame()');check(false);visible(false);
  run('resumeGame()');visible(true);
  run('document.hidden=true');visible(false);
  run('document.hidden=false');visible(true);
- run('disconnected()');assert.equal(ui.controlAlert.hidden,true);visible(false);
+ run('disconnected()');check(false);visible(false);
  run('failures=0');visible(true);
  s.progress.hp=0;visible(false);
  s.progress.hp=100;visible(true);
@@ -2391,6 +2453,7 @@ test('the CC alert clears on suspension, hidden pages, disconnection, travel and
  s.social.party=null;visible(false);
  const solo=controlScreen({});
  solo.repaint();assert.equal(solo.ui.controlAlert.hidden,true);
+ assert.equal(solo.ui.controlFar.hidden,true);
 });
 
 test('Cleanse HUD follows slot five, counts each afflicted ally once and never queues a cast',()=>{
