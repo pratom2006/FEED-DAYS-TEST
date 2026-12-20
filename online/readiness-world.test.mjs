@@ -58,6 +58,7 @@ test('Cleanse counts affected people in server snapshots and tracks expiry, cast
  send(a,{skill:{type:'cast',slot:4,key:'cleanse',group,practice:true}});
  const clean=read();
  assert.ok(clean.partyVitals.every(v=>!v.ailments));
+ assert.equal(clean.notice,'ชำระล้าง · 2 คน · 2 สถานะ');
  assert.equal(clean.progress.mp,32);
  assert.equal(status(clean,'cleanse'),'12.0 วิ');
  practice(a,false);

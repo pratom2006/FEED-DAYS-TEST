@@ -1,5 +1,5 @@
-import {supportKeys} from './wire.js?v=4.50.0';
-import {paintSupport} from './support-art.js?v=4.50.0';
+import {supportKeys} from './wire.js?v=4.51.0';
+import {paintSupport} from './support-art.js?v=4.51.0';
 
 // Support codes share an optional column with weapon and attack codes.
 // Never infer a recipient from proximity, even if two heroes overlap.

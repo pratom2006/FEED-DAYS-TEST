@@ -184,8 +184,11 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
       publish(p,applied,now,s.key);
     }
     const who=single?applied[0].q.name+' +'+applied[0].amount+(mana?' MP':' HP'):applied.length+' คน';
+    // Use the committed recipients and the same per-person counts as the
+    // effects. A status can expire or move out of range after the HUD update.
+    const cleared=cleanse?' · '+applied.reduce((sum,hit)=>sum+hit.amount,0)+' สถานะ':'';
     const level=practice?0:info.book.known[key].level;
-    notice(p,now,s.name+' · '+who+(level>s.level?' · สกิล Lv.'+level:''));
+    notice(p,now,s.name+' · '+who+cleared+(level>s.level?' · สกิล Lv.'+level:''));
   }
   return {cast,tick};
 }

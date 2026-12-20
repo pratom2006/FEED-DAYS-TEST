@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CONFIG,createWorld} from './server.mjs';
 import {fresh} from './progress.mjs';
+import {study} from './skills.mjs';
 
-function field({save=()=>{},hp=100}={}){
+function field({save=()=>{},hp=100,caster=fresh()}={}){
   const world=createWorld(save,()=>.9,save,undefined,{saveGroup:save});
   let now=Date.now(),seq=0;
-  const a=world.join('Lead',{id:'a',info:fresh()});
+  const a=world.join('Lead',{id:'a',info:caster});
   const b=world.join('Friend',{id:'b',info:{...fresh(),hp}});
   const c=world.join('Visitor',{id:'c',info:fresh()});
   const read=p=>world.state(p.token,now);
@@ -92,6 +93,7 @@ test('cleansing a root at the poison deadline cannot erase a pending final pulse
   advance(2000); // Receive the cast just before the world processes this tick.
   assert.deepEqual(status(b),{root:2});
   cast(a);
+  assert.equal(read(a).notice,'ชำระล้าง · 1 คน · 1 สถานะ');
   assert.deepEqual(fx(b,'cleanse'),[1]);
   assert.equal(status(b),undefined);
   tick(0);
@@ -122,6 +124,7 @@ test('a failed poison save rolls back partial damage, preserves the shield and c
 test('poison spends only the affected shield, and cleansing preserves buffs and stops future ticks',()=>{
   const {a,b,read,tick,drill,cast,status,fx}=field();
   cast(b,'shield',7);
+  assert.equal(read(b).notice,'โล่แสงดาว · 2 คน');
   drill(a,'slow');drill(b,'poison');drill(b,'root');
   tick(2000);
   assert.equal(read(b).progress.hp,100);
@@ -129,6 +132,8 @@ test('poison spends only the affected shield, and cleansing preserves buffs and 
   assert.deepEqual(read(a).partyVitals[1].ailments,{poison:4,root:2});
   assert.deepEqual(read(a).partyVitals[1].shield,[15,10]);
   cast(a);
+  assert.equal(read(a).notice,'ชำระล้าง · 2 คน · 3 สถานะ');
+  assert.equal(read(b).notice,'Lead ชำระล้างให้คุณ 2 สถานะ');
   assert.equal(status(a),undefined);
   assert.equal(status(b),undefined);
   assert.deepEqual(fx(b,'cleanse'),[2]);
@@ -148,8 +153,40 @@ test('party vitals publish all five timers, omit expired stun and clear survivin
   tick(2000);
   assert.deepEqual(ally().ailments,{poison:4,slow:2,root:2,silence:2});
   cast(a);
+  assert.equal(read(a).notice,'ชำระล้าง · 1 คน · 4 สถานะ');
   assert.equal(ally().ailments,undefined);
   assert.equal(ally().hp,97);
+});
+
+test('Cleanse counts each person once and counts the same condition separately on two people',()=>{
+  const {a,b,read,drill,cast,tick}=field();
+  drill(a,'root');drill(a,'slow');
+  const unaffected=read(b).notice;
+  cast(a);
+  assert.equal(read(a).notice,'ชำระล้าง · 1 คน · 2 สถานะ');
+  assert.equal(read(b).notice,unaffected);
+  tick(12000);
+  drill(a,'root');drill(b,'root');drill(b,'slow');
+  cast(a);
+  assert.equal(read(a).notice,'ชำระล้าง · 2 คน · 3 สถานะ');
+  assert.equal(read(b).notice,'Lead ชำระล้างให้คุณ 2 สถานะ');
+});
+
+test('learned Cleanse excludes a teammate who moved out of range before the cast',()=>{
+  const {a,b,c,read,send,tick,practice,drill,walk,status}=field({caster:study(fresh(),'cleanse').info});
+  const group=read(a).social.party.id;
+  tick(800);
+  send(a,{social:{type:'meetInvite',group,peer:c.id}});
+  send(c,{social:{type:'join',key:read(c).social.invite.key}});
+  practice(a,false);practice(c,true);
+  drill(b,'poison');drill(c,'root');drill(c,'slow');
+  walk(b,30,-1);
+  send(a,{skill:{type:'cast',group,key:'cleanse',slot:0}});
+  assert.equal(read(a).notice,'ชำระล้าง · 1 คน · 2 สถานะ');
+  assert.equal(read(c).notice,'Lead ชำระล้างให้คุณ 2 สถานะ');
+  assert.equal(status(c),undefined);
+  assert.deepEqual(status(b),{poison:5});
+  assert.doesNotMatch(read(b).notice,/ชำระล้าง/);
 });
 
 test('failed cleanse leaves every debuff, mana and cooldown intact until a committed retry',()=>{
@@ -158,15 +195,19 @@ test('failed cleanse leaves every debuff, mana and cooldown intact until a commi
   drill(a,'root');drill(b,'silence');
   const original=read(a).skills;
   cast(a);
+  assert.equal(read(a).notice,'บันทึกสกิลทีมไม่ได้ · ลองใหม่อีกครั้ง');
+  assert.doesNotMatch(read(b).notice,/ชำระล้าง/);
   assert.deepEqual([status(a),status(b)],[{root:4},{silence:4}]);
   assert.equal(read(a).progress.mp,40);
   assert.deepEqual(read(a).skills,original);
   assert.deepEqual(fx(b,'cleanse'),[]);
   fail=false;
   cast(a);
+  assert.equal(read(a).notice,'ชำระล้าง · 2 คน · 2 สถานะ');
   assert.equal(read(a).progress.mp,32);
   assert.deepEqual([status(a),status(b)],[undefined,undefined]);
   drill(b,'slow');cast(a);
+  assert.equal(read(a).notice,'สกิลกำลังฟื้น');
   assert.deepEqual(status(b),{slow:4});
   assert.equal(read(a).progress.mp,32);
 });
@@ -175,6 +216,7 @@ test('cleanse rejects empty casts, and both cleansing and drills use the server 
   const {a,b,read,drill,cast,walk,status}=field();
   const original=read(a).skills;
   cast(a);
+  assert.equal(read(a).notice,'ไม่มีสถานะผิดปกติให้ชำระล้าง');
   drill(b,'poison');
   // The caster and ally start 52 units apart. 30 steps widen the gap to 254.5.
   walk(b,30,-1);
