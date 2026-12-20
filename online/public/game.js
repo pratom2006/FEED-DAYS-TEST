@@ -1,5 +1,5 @@
 import {derived} from './stats.js';
-import {receiver} from './wire.js?v=4.11.0';
+import {receiver} from './wire.js?v=4.12.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -450,6 +450,31 @@ function renderMastery(skill){
  if(bar.max!==max)bar.max=max;
  if(bar.value!==value)bar.value=value;
 }
+function bondBonus(hp,attack){
+ return [hp&&'HP สูงสุด +'+hp,attack&&'โจมตี +'+attack].filter(Boolean).join(' · ');
+}
+function renderBond(bond){
+ const bar=$('bondProgress');
+ setHidden('petBond',!bond);
+ if(!bond){
+   for(const id of ['bondRank','bondPoints','bondBonus','bondNext'])updateText(id,'');
+   if(bar.value!==0)bar.value=0;
+   if(bar.max!==1)bar.max=1;
+   return;
+ }
+ const {points,rank,name,maxHP,attack,next}=bond;
+ const goal=next?.points??points;
+ updateText('bondRank','ความผูกพัน '+rank+' · '+name);
+ updateText('bondPoints',next?points+'/'+goal+' แต้ม':points+' แต้ม · สูงสุด');
+ if(bar.max!==goal)bar.max=goal;
+ if(bar.value!==points)bar.value=points;
+ // The pet's displayed stats already include the current cumulative bonus.
+ const current=bondBonus(maxHP,attack);
+ updateText('bondBonus',current?'โบนัสรวมในค่าสัตว์แล้ว · '+current:'');
+ updateText('bondNext',next?'อีก '+(goal-points)+' แต้มถึง “'+next.name+'” · '+
+   bondBonus(next.maxHP-maxHP,next.attack-attack):'');
+ setHidden('bondHint',!next);
+}
 const petModes={
  auto:'โจมตีเป้าที่ล็อกไว้ หากไม่ได้ล็อกจะเลือกตัวที่ใกล้ที่สุด',
  assist:'ช่วยโจมตีเฉพาะเป้าหมายหลักที่คุณโจมตีโดนล่าสุด ภายใน 6 วินาที',
@@ -569,6 +594,7 @@ function renderCompanion(s){
  const skill=s?.companion,button=$('petAuto');
  const active=skill&&s.team.find(p=>p.active&&p.id===skill.petId);
  renderCare(s,active);
+ renderBond(active?skill.bond:null);
  if(petCommand(pendingSkill)&&(!active||pendingSkill.petId!==skill.petId))pendingSkill=null;
  const mode=active?skill.mode:null,gather=mode==='gather';
  setHidden('petModes',!Object.hasOwn(petModes,mode));
@@ -2491,14 +2517,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.11.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.12.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.11.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.11.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.11.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.12.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.12.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.12.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

@@ -216,6 +216,8 @@ test('claim a ready egg, summon dragon and equip pet weapon through client contr
  c.team.children[3].onclick();
  await waitFor(()=>c.petInfo.textContent.includes('มังกร'));
  assert.equal(c.companionName.textContent,'ลมหายใจเพลิง');
+ assert.equal(c.bondPoints.textContent,'0/5 แต้ม');
+ assert.match(c.bondNext.textContent,/คุ้นเคย.*HP สูงสุด \+2/);
  assert.match(c.companionDescription.textContent,/120/);
  assert.equal(c.petAuto['aria-checked'],'false');
  c.bagSlots.children[0].onclick();c.use.onclick();
@@ -526,6 +528,71 @@ test('solo companion switch saves the selected mount preference in the local cha
  ui.petAuto.onclick();
  await waitFor(()=>ui.petAuto['aria-checked']==='true');
  assert.deepEqual(JSON.parse(data).hero.team.map(p=>!!p.autoSkill),[false,false,true]);
+});
+
+test('solo shows the saved mount bond, next bonus only, and a fresh pet on switch',async t=>{
+ const {createSolo}=await import('../play/solo.js');
+ let data=null;
+ const store={getItem:()=>data,setItem:(_,value)=>{data=value}};
+ createSolo(store).close();
+ const saved=JSON.parse(data);
+ saved.hero.team[2].bond=49;
+ data=JSON.stringify(saved);
+ const ui=client('',null,createSolo(store,message=>assert.fail(message)));
+ t.after(()=>ui.exit.onclick());
+ await waitFor(()=>ui.team.children.length===3);
+ assert.equal(ui.petBond.hidden,true);
+ ui.team.children[2].onclick();
+ await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
+ assert.equal(ui.bondRank.textContent,'ความผูกพัน 3 · ไว้ใจ');
+ assert.deepEqual([ui.bondProgress.value,ui.bondProgress.max],[49,50]);
+ assert.match(ui.bondBonus.textContent,/HP สูงสุด \+2 · โจมตี \+1/);
+ assert.match(ui.bondNext.textContent,/อีก 1 แต้ม.*สนิทสนม.*HP สูงสุด \+3$/);
+ ui.team.children[0].onclick();
+ await waitFor(()=>ui.companionName.textContent==='เขี้ยวคู่');
+ assert.equal(ui.bondRank.textContent,'ความผูกพัน 1 · เริ่มรู้จัก');
+ assert.equal(ui.bondBonus.textContent,'');
+ assert.deepEqual([ui.bondProgress.value,ui.bondProgress.max],[0,5]);
+ ui.team.children[0].onclick();
+ await waitFor(()=>ui.petBond.hidden);
+ assert.equal(ui.bondRank.textContent,'');
+});
+
+test('bond follows owner-only updates, reaches a full bar and clears on stale or legacy frames',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c),render=()=>vm.runInContext('snapshot=state;renderCompanion(state)',ctx);
+ const final={points:100,name:'คู่ใจ',maxHP:5,attack:2};
+ const skill={petId:'w',key:'wolf',mode:'auto',wait:2,cooldown:8,
+   bond:{rank:4,name:'สนิทสนม',points:96,maxHP:5,attack:1,next:final}};
+ ctx.state={team:[{id:'w',active:true}],companion:skill};
+ render();
+ const toggle=ui.petAuto.onclick;
+ assert.equal(ui.petBond.hidden,false);
+ assert.equal(ui.bondHint.hidden,false);
+ assert.match(ui.bondNext.textContent,/อีก 4 แต้ม.*คู่ใจ.*โจมตี \+1$/);
+ skill.bond.points++;skill.wait--;render();
+ assert.equal(ui.bondPoints.textContent,'97/100 แต้ม');
+ assert.equal(ui.bondProgress.value,97);
+ skill.bond={...final,rank:5,next:null};
+ render();
+ assert.equal(ui.bondRank.textContent,'ความผูกพัน 5 · คู่ใจ');
+ assert.equal(ui.bondPoints.textContent,'100 แต้ม · สูงสุด');
+ assert.equal(ui.bondProgress.value,ui.bondProgress.max);
+ assert.match(ui.bondBonus.textContent,/HP สูงสุด \+5 · โจมตี \+2/);
+ assert.equal(ui.bondNext.textContent,'');
+ assert.equal(ui.bondHint.hidden,true);
+ assert.equal(ui.petAuto.onclick,toggle);
+ const clear=()=>{
+   assert.equal(ui.petBond.hidden,true);
+   assert.equal(ui.bondProgress.value,0);
+   for(const key of ['bondRank','bondPoints','bondBonus','bondNext'])assert.equal(ui[key].textContent,'');
+ };
+ skill.petId='other';render();clear();
+ skill.petId='w';render();
+ delete skill.bond;render();clear();
+ assert.equal(ui.companionCard.hidden,false);
+ skill.bond={...final,rank:5,next:null};render();
+ vm.runInContext('exit(false)',ctx);clear();
 });
 
 test('companion mastery updates on a cast and level-up without rebinding the auto switch',()=>{

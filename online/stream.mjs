@@ -33,6 +33,8 @@ export function sender(){
     if(!base||skill?.petId!==companion?.petId){
       out.set.companion=skill;
     }else if(skill){
+      // Rank, current bonuses and the next milestone all follow this counter.
+      if(skill.bond?.points!==companion.bond?.points)(out.set.companion??={}).bond=skill.bond;
       for(const k of ['mode','enabled','wait','guard','guardSeconds','level','xp','goal','description','autoPotion','potionWait','restWait']){
         if(skill[k]!==companion[k])(out.set.companion??={})[k]=skill[k];
       }

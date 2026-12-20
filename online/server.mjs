@@ -13,6 +13,7 @@ import {trading} from './trade.mjs';
 import {companionView,setCompanionOption,companionAttack,companionTarget,rememberOpponent} from './companion.mjs';
 import {train,petView} from './pets.mjs';
 import {startRest,restPet,afterPetHit} from './care.mjs';
+import {bondReward} from './bond.mjs';
 import {bind,cast,skillView,teamKeys} from './skills.mjs';
 import {partySupport} from './support.mjs';
 import {activeAilments,afflicted,immobilized,meadowAilment,tickAilments,ailmentLabels} from './ailments.mjs';
@@ -132,11 +133,12 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    const drafts=[];
    for(const [q,g] of grants){
      if(petAction&&q===p)g.bag=afterPetHit(p,now,before,petAction,g.bag);
+     g.bond=bondReward(q,g.bondGain);
      const info={...q.info};
      reward(info,g.xp,g.gold);
      g.levels=info.level-q.info.level;
      g.info=info;
-     drafts.push({...q,info,bag:g.bag,operation:'reward'});
+     drafts.push({...q,...g.bond?.changes,info,bag:g.bag,operation:'reward'});
    }
    try{
      if(winner){
@@ -172,7 +174,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
        label(drops.filter(d=>!d.shared),'ดรอป')+
        label(drops.filter(d=>d.shared&&d.ground),'กระเป๋าเต็ม เก็บก่อน 60 วิ');
      notice(q,now,(q===winner?'ได้รับตำรา Unique · เปิดคลังสกิลเพื่อเรียน · ':'')+(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
-       '+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
+       (g.bond?.promotion?g.bond.promotion+' · ':'')+'+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
    }
    return true;
  }
@@ -585,7 +587,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.11.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.12.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

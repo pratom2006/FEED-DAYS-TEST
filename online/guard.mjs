@@ -1,6 +1,6 @@
 // Signals are for review only. The ordinary client can hold attack through a
 // cooldown and combine keyboard and joystick, so neither alone is an alert.
-const serverFields=['gold','xp','level','bag','slots','equipped','items','item','team','progress','stats','weapon','hp','mp'];
+const serverFields=['gold','xp','level','bond','bag','slots','equipped','items','item','team','progress','stats','weapon','hp','mp'];
 const invalidAxis=v=>v!==undefined&&(!Number.isFinite(v)||Math.abs(v)>2);
 export function inspect(p,cmd,now,flag){
  const g=p.guard??={start:now,hits:0,alerts:new Map()};

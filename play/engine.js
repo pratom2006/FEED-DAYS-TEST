@@ -314,7 +314,7 @@ return {meadowMap,createMeadow};
 const $guard=(()=>{
 // Signals are for review only. The ordinary client can hold attack through a
 // cooldown and combine keyboard and joystick, so neither alone is an alert.
-const serverFields=['gold','xp','level','bag','slots','equipped','items','item','team','progress','stats','weapon','hp','mp'];
+const serverFields=['gold','xp','level','bond','bag','slots','equipped','items','item','team','progress','stats','weapon','hp','mp'];
 const invalidAxis=v=>v!==undefined&&(!Number.isFinite(v)||Math.abs(v)>2);
 function inspect(p,cmd,now,flag){
  const g=p.guard??={start:now,hits:0,alerts:new Map()};
@@ -428,6 +428,8 @@ function sender(){
     if(!base||skill?.petId!==companion?.petId){
       out.set.companion=skill;
     }else if(skill){
+      // Rank, current bonuses and the next milestone all follow this counter.
+      if(skill.bond?.points!==companion.bond?.points)(out.set.companion??={}).bond=skill.bond;
       for(const k of ['mode','enabled','wait','guard','guardSeconds','level','xp','goal','description','autoPotion','potionWait','restWait']){
         if(skill[k]!==companion[k])(out.set.companion??={})[k]=skill[k];
       }
@@ -968,8 +970,10 @@ function rewardBatch(group,loot,random){
       const row={mob,count,xp:Math.floor(xp/count)+(p===killer?xp%count:0),
         gold:Math.floor(gold/count)+Number(extra.has(p))};
       shares.set(p.id,row);
-      const g=grants.get(p)??{xp:0,gold:0,rows:[],drops:[],bag:p.bag};
+      const g=grants.get(p)??{xp:0,gold:0,bondGain:0,rows:[],drops:[],bag:p.bag};
       g.xp+=row.xp;g.gold+=row.gold;
+      // One encounter per eligible companion, independent of loot rotation.
+      g.bondGain+=m.boss?5:1;
       if(shared)g.rows.push(row);
       grants.set(p,g);
     }
@@ -995,6 +999,7 @@ function rewardBatch(group,loot,random){
     for(const {owner,m,item} of ground)loot.place(owner,m,now,item);
     for(const [p,g] of grants){
       p.info=g.info;
+      if(g.bond)Object.assign(p,g.bond.changes);
       if(g.bag!==p.bag){p.bag=g.bag;p.bagVersion++}
       if(g.rows.length)p.s.rewards=g.rows.reverse().concat(p.s.rewards).slice(0,5);
     }
@@ -1314,7 +1319,52 @@ function trading(players,notice,savePair,selling=()=>false){
 }
 return {trading};
 })();
+const $bond=(()=>{
+// Save just the points. These bonuses are totals, so loading, switching or
+// equipping a companion never applies the same milestone a second time.
+const ranks=[
+  {points:0,name:'เริ่มรู้จัก',maxHP:0,attack:0},
+  {points:5,name:'คุ้นเคย',maxHP:2,attack:0},
+  {points:20,name:'ไว้ใจ',maxHP:2,attack:1},
+  {points:50,name:'สนิทสนม',maxHP:5,attack:1},
+  {points:100,name:'คู่ใจ',maxHP:5,attack:2}
+].map(Object.freeze);
+const cap=ranks.at(-1).points;
+const validBond=n=>Number.isInteger(n)&&n>=0&&n<=cap;
+const pointsOf=pet=>validBond(pet.bond)?pet.bond:0;
+function indexOfRank(points){
+  let i=0;
+  while(i+1<ranks.length&&points>=ranks[i+1].points)i++;
+  return i;
+}
+
+const bondBonus=pet=>ranks[indexOfRank(pointsOf(pet))];
+
+function bondView(pet){
+  const points=pointsOf(pet),i=indexOfRank(points);
+  return {...ranks[i],points,rank:i+1,next:ranks[i+1]??null};
+}
+
+// Prepare one detached team per eligible owner after training and potion use.
+// Increasing maximum HP preserves the wound, including on a simultaneous
+// level-up. No other party member needs a rollback if the group write fails.
+function bondReward(owner,gain){
+  const pet=owner.active;
+  if(!pet?.hp||!Number.isSafeInteger(gain)||gain<=0)return;
+  const prior=pointsOf(pet);
+  if(prior===cap)return;
+  const bond=Math.min(cap,prior+gain);
+  const from=ranks[indexOfRank(prior)],to=ranks[indexOfRank(bond)];
+  const active={...pet,bond,hp:pet.hp+(to.maxHP-from.maxHP)};
+  const team=owner.team.map(c=>c===pet?active:c);
+  const promotion=from!==to?pet.name+' · ความผูกพันระดับ'+to.name:'';
+  return {changes:{active,team},promotion};
+}
+return {validBond,bondBonus,bondView,bondReward};
+})();
 const $pets=(()=>{
+const {bondBonus}=$bond;
+
 const species=['หมาป่า','จิ้งจอก','มังกร'];
 const talents=['เขี้ยวคม','พลังชีวิต','ผิวแกร่ง'];
 function egg(roll){
@@ -1335,10 +1385,10 @@ function hatch(name,random){
  return pet;
 }
 function attributes(p){
- const level=p.level??1;
+ const level=p.level??1,bonus=bondBonus(p);
  return {level,goal:20+10*(level-1),
-   maxHP:(p.baseHP??30)+(p.vit??0)*5+(p.talent==='พลังชีวิต'?10:0)+(level-1)*2,
-   attack:(p.baseAttack??6)+(p.str??0)+(p.talent==='เขี้ยวคม'?2:0)+(p.gear?.weapon?3:0)+Math.floor((level-1)/2),
+   maxHP:(p.baseHP??30)+(p.vit??0)*5+(p.talent==='พลังชีวิต'?10:0)+(level-1)*2+bonus.maxHP,
+   attack:(p.baseAttack??6)+(p.str??0)+(p.talent==='เขี้ยวคม'?2:0)+(p.gear?.weapon?3:0)+Math.floor((level-1)/2)+bonus.attack,
    defense:(p.talent==='ผิวแกร่ง'?1:0)+(p.gear?.armor?2:0),
    interval:p.gear?.charm?1000:1200};
 }
@@ -1617,6 +1667,7 @@ const {attributes}=$pets;
 const {derived}=$progress;
 const {fight}=$stable;
 const {careView,validPetThreshold}=$care;
+const {bondView}=$bond;
 
 // This is a separate auto-attack ability, never a player spell or scroll.
 // The preference and absolute ready time live on the individual pet. A
@@ -1669,7 +1720,7 @@ function companionView(p,now){
   const {level,xp,goal}=mastery(pet);
   const mode=modeOf(pet);
   const description=mode==='gather'?'สัตว์จะใช้สกิลได้อีกครั้งเมื่อกลับไปใช้โหมดต่อสู้':skill.description(level-1,mode);
-  return {...skill,...careView(p,now),description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
+  return {...skill,...careView(p,now),bond:bondView(pet),description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
     wait:seconds((pet.skillReady??0)-now),guard:remaining?guard.amount:0,guardSeconds:remaining};
 }
 
@@ -2333,6 +2384,7 @@ const {trading}=$trade;
 const {companionView,setCompanionOption,companionAttack,companionTarget,rememberOpponent}=$companion;
 const {train,petView}=$pets;
 const {startRest,restPet,afterPetHit}=$care;
+const {bondReward}=$bond;
 const {bind,cast,skillView,teamKeys}=$skills;
 const {partySupport}=$support;
 const {activeAilments,afflicted,immobilized,meadowAilment,tickAilments,ailmentLabels}=$ailments;
@@ -2448,11 +2500,12 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    const drafts=[];
    for(const [q,g] of grants){
      if(petAction&&q===p)g.bag=afterPetHit(p,now,before,petAction,g.bag);
+     g.bond=bondReward(q,g.bondGain);
      const info={...q.info};
      reward(info,g.xp,g.gold);
      g.levels=info.level-q.info.level;
      g.info=info;
-     drafts.push({...q,info,bag:g.bag,operation:'reward'});
+     drafts.push({...q,...g.bond?.changes,info,bag:g.bag,operation:'reward'});
    }
    try{
      if(winner){
@@ -2488,7 +2541,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
        label(drops.filter(d=>!d.shared),'ดรอป')+
        label(drops.filter(d=>d.shared&&d.ground),'กระเป๋าเต็ม เก็บก่อน 60 วิ');
      notice(q,now,(q===winner?'ได้รับตำรา Unique · เปิดคลังสกิลเพื่อเรียน · ':'')+(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
-       '+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
+       (g.bond?.promotion?g.bond.promotion+' · ':'')+'+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
    }
    return true;
  }
@@ -2882,4 +2935,4 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
 }
 return {CONFIG,createWorld};
 })();
-export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable, {validPetMode}=$companion, {validPetThreshold}=$care;
+export const {createWorld}=$server, {emptyBag}=$loot, {makeGear}=$gear, {fresh}=$progress, {study,bind}=$skills, {demoTeam}=$stable, {validPetMode}=$companion, {validPetThreshold}=$care, {validBond}=$bond;

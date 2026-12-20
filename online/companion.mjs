@@ -2,6 +2,7 @@ import {attributes} from './pets.mjs';
 import {derived} from './progress.mjs';
 import {fight} from './stable.mjs';
 import {careView,validPetThreshold} from './care.mjs';
+import {bondView} from './bond.mjs';
 
 // This is a separate auto-attack ability, never a player spell or scroll.
 // The preference and absolute ready time live on the individual pet. A
@@ -54,7 +55,7 @@ export function companionView(p,now){
   const {level,xp,goal}=mastery(pet);
   const mode=modeOf(pet);
   const description=mode==='gather'?'สัตว์จะใช้สกิลได้อีกครั้งเมื่อกลับไปใช้โหมดต่อสู้':skill.description(level-1,mode);
-  return {...skill,...careView(p,now),description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
+  return {...skill,...careView(p,now),bond:bondView(pet),description,mode,level,xp,goal,petId:pet.id,enabled:pet.autoSkill===true,
     wait:seconds((pet.skillReady??0)-now),guard:remaining?guard.amount:0,guardSeconds:remaining};
 }
 

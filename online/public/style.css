@@ -377,6 +377,15 @@ body:has(#game:not([hidden])){overflow:hidden}
 .petBar{--color:#bc526e;background:linear-gradient(to right,var(--color) var(--value),#081e2a var(--value));font-size:11px;padding:1px 9px;border-radius:12px;margin-top:5px;color:white;text-shadow:0 1px 3px #173442}
 #petXP{--color:#318a78}
 #pets .petStats{justify-content:space-around;padding:9px 0;font-size:13px;color:#cbf7ee}
+#petBond{margin:0 0 10px;padding:8px 12px;border-radius:14px;border:1px solid #ffacb94a;background:linear-gradient(120deg,#392c3c,#142e3b);font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
+#petBond .bondHeading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 6px;color:#ffd3d9}
+#petBond .bondHeading b span:first-child{color:#ff9fb4;font-size:16px}
+#bondProgress{display:block;width:100%;height:7px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:#081e2a;margin:3px 0 5px}
+#bondProgress::-webkit-progress-bar{background:#081e2a}
+#bondProgress::-webkit-progress-value{border-radius:8px;background:linear-gradient(90deg,#ff899f,#ffd198)}
+#bondProgress::-moz-progress-bar{border-radius:8px;background:linear-gradient(90deg,#ff899f,#ffd198)}
+#bondBonus{color:#ffdfa9}
+#bondHint{display:block;color:#c4d5df;font-size:12px;margin-top:2px}
 #petCare{border:1px solid #84ccbd70;background:#102e37;border-radius:14px;padding:9px 12px;margin-bottom:10px;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
 #petCare .careLine{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;margin-bottom:4px}
 #petCare small{display:block;font-size:12px;color:#bad6dc}

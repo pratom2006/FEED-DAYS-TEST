@@ -109,6 +109,7 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
  brokenBook.hero.info.book.known=null;
  brokenTeam.hero.team[0]=null;
  const invalidPets=[...[-1,1.5,'3',null,Number.MAX_SAFE_INTEGER+1].map(skillUses=>({skillUses})),
+   ...[-1,1.5,101,'5',null,false,{}].map(bond=>({bond})),
    ...[-1,1.5,15,100,'50',null].map(autoPotion=>({autoPotion})),
    ...[-1,123.5,'0',null].map(potionReady=>({potionReady})),
    ...['invalid','constructor',['guard'],null].map(mode=>({mode}))].map(values=>{
@@ -126,6 +127,36 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
   assert.deepEqual(store.written,[]);
   untouched(store);
  }
+});
+
+test('a pre-bond solo character can earn and resume a mount bond independently of the other pets',()=>{
+ const store=memory();
+ play(store).solo.close();
+ const old=JSON.parse(store.data.get(slotKey));
+ for(const pet of old.hero.team)delete pet.bond;
+ store.data.set(slotKey,JSON.stringify(old));
+ const a=play(store),first=a.sync();
+ const horse=first.team[2].id;
+ assert.equal(first.self,old.hero.id);
+ assert.equal(a.sync({pet:horse}).companion.bond.points,0);
+ a.equip('bow');
+ let result;
+ for(let i=0;i<4;i++){
+  const ms=100+i*850;
+  a.sync({target:1,attack:true},ms);a.tick(ms+350);
+  result=a.sync({},ms+350);
+  if(result.progress.xp>first.progress.xp)break;
+ }
+ assert.ok(result.progress.xp>first.progress.xp);
+ assert.equal(result.companion.bond.points,1);
+ assert.equal(JSON.parse(store.data.get(slotKey)).hero.team[2].bond,1);
+ a.solo.close();
+ const b=play(store);
+ assert.equal(b.sync().companion,null);
+ assert.equal(b.sync({pet:first.team[0].id}).companion.bond.points,0);
+ assert.deepEqual(b.sync({pet:horse}).companion.bond,result.companion.bond);
+ assert.deepEqual([...a.warnings,...b.warnings],[]);
+ untouched(store);b.solo.close();
 });
 
 test('an old solo save can buy, auto-dose, rest in town and resume without spending twice',()=>{

@@ -24,8 +24,10 @@ export function rewardBatch(group,loot,random){
       const row={mob,count,xp:Math.floor(xp/count)+(p===killer?xp%count:0),
         gold:Math.floor(gold/count)+Number(extra.has(p))};
       shares.set(p.id,row);
-      const g=grants.get(p)??{xp:0,gold:0,rows:[],drops:[],bag:p.bag};
+      const g=grants.get(p)??{xp:0,gold:0,bondGain:0,rows:[],drops:[],bag:p.bag};
       g.xp+=row.xp;g.gold+=row.gold;
+      // One encounter per eligible companion, independent of loot rotation.
+      g.bondGain+=m.boss?5:1;
       if(shared)g.rows.push(row);
       grants.set(p,g);
     }
@@ -51,6 +53,7 @@ export function rewardBatch(group,loot,random){
     for(const {owner,m,item} of ground)loot.place(owner,m,now,item);
     for(const [p,g] of grants){
       p.info=g.info;
+      if(g.bond)Object.assign(p,g.bond.changes);
       if(g.bag!==p.bag){p.bag=g.bag;p.bagVersion++}
       if(g.rows.length)p.s.rewards=g.rows.reverse().concat(p.s.rewards).slice(0,5);
     }

@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createWorld} from './server.mjs';
+import {demoTeam,storage} from './stable.mjs';
+import {receiver} from './public/wire.js';
+
+test('SQLite restart restores the earned rank and stat bonus only on the wolf that earned it',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fd-bond-')),path=join(dir,'world.sqlite');
+ let db=storage(path);
+ t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})});
+ await db.auth({login:'owner',password:'test-only'},true);
+ db.create('owner',{name:'Owner',gender:'ชาย',slot:0});
+ const hero=db.load('owner',0),now=Date.now();
+ const [wolf,other]=hero.team;
+ Object.assign(wolf,{baseAttack:60,hp:32,bond:19});
+ other.name=wolf.name;
+ const world=createWorld(db.save,()=>.99);
+ const {token}=world.join(hero.name,hero,'meadow');
+ world.input(token,{seq:1,pet:wolf.id,target:1},now);
+ world.tick(now+50);
+ const earned=world.state(token,now+50);
+ assert.equal(earned.companion.bond.points,20);
+ assert.equal(earned.team[0].attack,61);
+ db.close();db=storage(path);
+ const stored=db.load('owner',0);
+ assert.equal(stored.team[0].bond,20);
+ assert.equal(stored.team[0].baseAttack,60);
+ const resumed=createWorld(db.save),back=resumed.join(stored.name,stored,'town');
+ const read=()=>resumed.state(back.token);
+ assert.equal(read().companion,null);
+ resumed.input(back.token,{seq:1,pet:other.id});
+ assert.equal(read().companion.bond.points,0);
+ resumed.input(back.token,{seq:2,pet:wolf.id});
+ assert.deepEqual(read().companion.bond,earned.companion.bond);
+ assert.equal(read().team[0].attack,61);
+});
+
+test('bond deltas stay private, repair a lost rank update and reset on switch or recall',()=>{
+ const world=createWorld(undefined,()=>.99),team=demoTeam();
+ let now=Date.now();
+ Object.assign(team[0],{baseAttack:60,bond:4});
+ team[2].bond=100;
+ const owner=world.join('Owner',{team},'meadow'),peer=world.join('Peer',undefined,'meadow');
+ const client=receiver();
+ const frame=(who=owner,ack=client.ack)=>world.state(who.token,now,'0',undefined,new URLSearchParams({frame:String(ack)}));
+ world.input(owner.token,{seq:1,pet:team[0].id,target:1},now);
+ const initial=client.read(frame());
+ assert.equal(initial.companion.bond.points,4);
+ const other=frame(peer,0);
+ now+=50;world.tick(now);
+ const lost=frame();
+ assert.deepEqual(Object.keys(lost.set.companion),['bond']);
+ assert.equal(lost.set.companion.bond.points,5);
+ assert.equal(lost.set.companion.bond.rank,2);
+ assert.equal(initial.companion.bond.points,4);
+ const repair=frame();
+ assert.equal(repair.base,0);
+ assert.deepEqual(client.read(repair).companion.bond,lost.set.companion.bond);
+ const steady=frame();
+ assert.equal(steady.set.companion,undefined);
+ client.read(steady);
+ for(const packet of [other,frame(peer,other.frame)]){
+  assert.ok(!JSON.stringify(packet).includes('"bond"'));
+  assert.ok(!JSON.stringify(packet).includes(team[0].id));
+ }
+ world.input(owner.token,{seq:2,pet:team[2].id},now);
+ const mount=client.read(frame()).companion;
+ assert.equal(mount.bond.points,100);
+ assert.equal(mount.bond.next,null);
+ world.input(owner.token,{seq:3,pet:null},now);
+ assert.equal(client.read(frame()).companion,null);
+});

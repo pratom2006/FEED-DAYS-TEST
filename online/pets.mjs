@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {bondBonus} from './bond.mjs';
 
 const species=['หมาป่า','จิ้งจอก','มังกร'];
 const talents=['เขี้ยวคม','พลังชีวิต','ผิวแกร่ง'];
@@ -20,10 +21,10 @@ function hatch(name,random){
  return pet;
 }
 export function attributes(p){
- const level=p.level??1;
+ const level=p.level??1,bonus=bondBonus(p);
  return {level,goal:20+10*(level-1),
-   maxHP:(p.baseHP??30)+(p.vit??0)*5+(p.talent==='พลังชีวิต'?10:0)+(level-1)*2,
-   attack:(p.baseAttack??6)+(p.str??0)+(p.talent==='เขี้ยวคม'?2:0)+(p.gear?.weapon?3:0)+Math.floor((level-1)/2),
+   maxHP:(p.baseHP??30)+(p.vit??0)*5+(p.talent==='พลังชีวิต'?10:0)+(level-1)*2+bonus.maxHP,
+   attack:(p.baseAttack??6)+(p.str??0)+(p.talent==='เขี้ยวคม'?2:0)+(p.gear?.weapon?3:0)+Math.floor((level-1)/2)+bonus.attack,
    defense:(p.talent==='ผิวแกร่ง'?1:0)+(p.gear?.armor?2:0),
    interval:p.gear?.charm?1000:1200};
 }
