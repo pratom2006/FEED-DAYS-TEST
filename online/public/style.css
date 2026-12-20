@@ -1155,8 +1155,8 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 }
 #supportReady b{color:#eefffd;white-space:nowrap}
 #supportReady span{text-align:right;text-wrap:balance}
-#supportReady [data-state=ready]{color:#86ffd1;background:#0b3b3ee8}
-#supportReady [data-state=self]{color:#e2cdff;background:#272b4ee8}
+#supportReady>div[data-state=ready]{color:#86ffd1;background:#0b3b3ee8}
+#supportReady>div[data-state=self]{color:#e2cdff;background:#272b4ee8}
 @media(orientation:portrait),(max-width:500px){
  #play #supportReady:not([hidden]){left:auto;right:0;width:213px;bottom:calc(100% + 60px)}
 }
@@ -1186,6 +1186,17 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 }
 @media(orientation:portrait) and (max-height:720px){
  #play:has(#supportReady:not([hidden])) #socialHud{top:192px}
+}
+/* The map is vertically centered. Keep its top-right labels below the
+   party notices when the map starts high on a small portrait screen. */
+@media(orientation:portrait) and (max-width:700px){
+ #play:has(#supportReady:not([hidden])) .hud{
+   top:max(0px,calc(232px + 50% - 50dvh));
+ }
+ #play:has(#supportReady:not([hidden])) #bossPanel:not([hidden])~.arena .hud{
+   top:max(0px,calc(294px + 50% - 50dvh));
+ }
+ #play:has(#supportReady:not([hidden])) .hud span{font-size:11px;padding:3px 5px}
 }
 @media(orientation:portrait) and (max-height:610px){
  #play:has(#supportReady:not([hidden])) .controls{bottom:109px}

@@ -2220,6 +2220,62 @@ function supportScreen(solo){
  return {s,run,box,repaint,lines};
 }
 
+test('Cleanse HUD follows slot five, counts each afflicted ally once and never queues a cast',()=>{
+ const {s,run,box,repaint,lines}=supportScreen();
+ repaint();
+ const original=lines(),[me,friend]=s.partyVitals;
+ const card={key:'cleanse',name:'ชำระล้าง',mp:8,wait:0};
+ s.skills.known.push(card);
+ s.skills.bar[4]='cleanse';
+ function check(text,state='wait'){
+   repaint();
+   const row=box.children[2];
+   assert.ok(!row.hidden);
+   assert.match(row.children[0].textContent,/^5 /);
+   assert.equal(row.children[1].textContent,text);
+   assert.equal(row['data-state'],state);
+   assert.equal(run('pendingSkill'),null);
+   assert.equal(run('pickAlly'),null);
+ }
+ check('ไม่มีสถานะ');
+ friend.ailments={poison:6,root:3};
+ check('พร้อม 1 คน','ready');
+ me.ailments=s.progress.ailments={slow:2};
+ check('พร้อม 2 คน (รวมเรา)','ready');
+ delete friend.ailments;
+ check('พร้อมเฉพาะเรา','self');
+ card.wait=3.2;s.progress.mp=3;
+ me.ailments=s.progress.ailments={silence:2,stun:1};
+ check('สตัน · 3.2 วิ · ขาด 5 MP');
+ delete me.ailments.stun;
+ check('ใบ้ · 3.2 วิ · ขาด 5 MP');
+ delete me.ailments;delete s.progress.ailments;
+ card.wait=0;s.progress.mp=20;s.skills.bar[4]='flow';repaint();
+ assert.deepEqual(lines(),original);
+});
+
+test('learned Cleanse ignores dead and off-map friends and distinguishes far from missing directions',()=>{
+ const {s,box,repaint}=supportScreen();
+ s.skills.practice=false;
+ s.skills.known.push({key:'cleanse',name:'ชำระล้าง',mp:8,wait:0});
+ s.skills.bar=[null,'cleanse'];
+ const other={id:'Other',hp:100,maxHP:100,map:'field',ailments:{stun:2}};
+ s.partyVitals.push(other);
+ s.social.party.members.push({id:other.id,name:other.id});
+ const cue=()=>{repaint();return box.children[0].children[1].textContent};
+ // An unaffected friend is close enough to allow casting, but needs no cleanse.
+ assert.equal(cue(),'ไม่ทราบระยะ');
+ s.compass[2]=9;assert.equal(cue(),'ไกลเกิน');
+ s.compass[2]=8;assert.equal(cue(),'พร้อม 1 คน');
+ s.partyVitals[1].ailments={slow:3};
+ assert.equal(cue(),'พร้อม 2 คน');
+ assert.equal(box.children[0]['data-state'],'ready');
+ other.hp=0;assert.equal(cue(),'พร้อม 1 คน');
+ other.hp=100;other.map='meadow';assert.equal(cue(),'พร้อม 1 คน');
+ s.partyVitals[1].ailments={root:0,stun:-1,silence:Infinity,slow:'3'};
+ assert.equal(cue(),'ไม่มีสถานะ');
+});
+
 test('team hints follow equipped slots, vitals, overlapping locks and mana without queuing a cast',()=>{
  const {s,run,box,repaint,lines}=supportScreen();
  repaint();

@@ -10,7 +10,18 @@ export function castBlock(s){
  return active?.stun?'สตัน':active?.silence?'ใบ้':'';
 }
 
-const names=new Map([['mend','ฮีล'],['bloom','ฮีลหมู่'],['renew','ฮีลต่อเนื่อง'],['shield','โล่']]);
+const names=new Map([['mend','ฮีล'],['bloom','ฮีลหมู่'],['cleanse','ชำระล้าง'],['renew','ฮีลต่อเนื่อง'],['shield','โล่']]);
+
+// The server cleanses all active effects in one cast. Each person counts
+// once, including a caster who can act while poisoned, rooted or slowed.
+function needsCleanse(ailments){
+ if(!ailments)return false;
+ for(const key in ailments){
+   const seconds=ailments[key];
+   if(Number.isInteger(seconds)&&seconds>0)return true;
+ }
+ return false;
+}
 
 // Reads one confirmed snapshot. A cooldown tick is measured in seconds by the
 // server, including in practice mode. No local timer or cast is scheduled here.
@@ -28,11 +39,13 @@ export function supportStatus(s,skill){
 
  // Team spells need a nearby living ally, even when only the caster benefits.
  // Mend excludes the caster. A shield or timed heal skips existing recipients.
- let near=false,far=false,unknown=false,ally=false,own=false,wounded=false;
+ const cleanse=skill.key==='cleanse';
+ let near=false,far=false,unknown=false,allies=0,own=false,wounded=false;
  let outside='';
  for(const [i,v] of s.partyVitals.entries()){
    if(v.map!==s.world.map||v.hp<=0)continue;
    const self=v.id===s.self,hurt=v.hp<v.maxHP;
+   const affected=cleanse&&needsCleanse(v.ailments);
    const tagged=skill.key==='shield'?v.shield:skill.key==='renew'?v.renew:null;
    if(!self){
      const reach=teamReach(s.compass?.[i]);
@@ -40,28 +53,31 @@ export function supportStatus(s,skill){
        if(reach==='far')far=true;
        else unknown=true;
        // A full-health teammate nearby must not hide an injured one further out.
-       if(!tagged&&(hurt||skill.key==='shield')&&(!outside||reach==='far')){
+       if(!tagged&&(cleanse?affected:hurt||skill.key==='shield')&&(!outside||reach==='far')){
          outside=reach==='far'?'ไกลเกิน':'ไม่ทราบระยะ';
        }
        continue;
      }
      near=true;
    }else if(skill.key==='mend')continue;
-   if(tagged)continue;
+   if(tagged||cleanse&&!affected)continue;
    if(!hurt&&(skill.key==='mend'||skill.key==='bloom'))continue;
    if(self)own=true;
-   else ally=true;
+   else allies++;
    if(hurt)wounded=true;
  }
- if(outside&&(!(own||ally)||skill.key==='renew'&&!wounded))return outside;
+ if(outside&&(!(own||allies)||skill.key==='renew'&&!wounded))return outside;
  if(!near)return far?'ไกลเกิน':unknown?'ไม่ทราบระยะ':'ไม่มีเพื่อนใกล้';
- if(!ally&&!own){
+ if(!allies&&!own){
+   if(cleanse)return 'ไม่มีสถานะ';
    if(skill.key==='shield')return 'มีโล่แล้ว';
    if(skill.key==='renew')return 'ฟื้นอยู่';
    return 'HP เต็ม';
  }
  if(skill.key==='renew'&&!wounded)return 'HP เต็ม';
- return ally?'พร้อม':'พร้อมเฉพาะเรา';
+ if(!allies)return 'พร้อมเฉพาะเรา';
+ if(cleanse)return 'พร้อม '+(allies+Number(own))+' คน'+(own?' (รวมเรา)':'');
+ return 'พร้อม';
 }
 
 // Reuse a row per visible slot. Only update the strings that changed, even
@@ -95,7 +111,7 @@ export function supportReadout(box,create){
      const status=supportStatus(s,card);
      if(row.info.textContent!==status){
        row.info.textContent=status;
-       row.el.setAttribute('data-state',status==='พร้อม'?'ready':status==='พร้อมเฉพาะเรา'?'self':'wait');
+       row.el.setAttribute('data-state',status==='พร้อมเฉพาะเรา'?'self':status.startsWith('พร้อม')?'ready':'wait');
      }
      if(row.el.hidden)row.el.hidden=false;
    }
