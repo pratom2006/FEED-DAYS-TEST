@@ -1013,3 +1013,86 @@ test('a moving support target keeps the right numbers even with effects off or a
  h.run('suspend();publishSupport(500);draw(300)');
  assert.equal(h.run('floating.length'),0);
 });
+
+test('an idle field redraws for party countdown deltas alone, then drops a cleared or off-map counter',async()=>{
+ const h=screen('60');await h.start();
+ h.run(`
+   const clocks=[],ally={...snapshot.players[0],id:'ally',name:'Ally',x:260,y:300};
+   g.fillText=t=>{if(typeof t==='string'&&/^\\d+$/.test(t))clocks.push(t)};
+   // No social update, movement or combat FX to wake the renderer.
+   snapshot={...snapshot,social:undefined,players:[...snapshot.players,ally],partyVitals:[]};
+   refreshScene(snapshot,{base:0,set:{}});
+   const partyClock=(seconds,map='field')=>{
+     const row={id:ally.id,map,hp:80,maxHP:100,level:1};
+     if(seconds)row.ailments={root:seconds};
+     const partyVitals=[row];
+     clocks.length=0;
+     snapshot={...snapshot,partyVitals};
+     refreshScene(snapshot,{base:1,set:{partyVitals}});
+   };
+ `);
+ h.step(45);assert.equal(h.queue.size,0);
+ const update=(args,expected)=>{
+   const before=h.stats.draw;
+   h.run('partyClock('+args+')');h.step(1);
+   assert.ok(h.stats.draw>before);
+   assert.equal(h.run('clocks.join()'),expected);
+   h.step(45);assert.equal(h.queue.size,0);
+ };
+ update('4','4');update('3','3');update('0','');
+ update('2','2');update("2,'meadow'",'');
+});
+
+test('the owner countdown follows progress alone with combat effects off and no continuous redraw',async()=>{
+ const h=screen('60');await h.start();h.step(45);
+ h.run(`
+   effectsMode='off';
+   const digits=[];
+   g.fillText=t=>{if(typeof t==='string'&&/^\\d+$/.test(t))digits.push(t)};
+   const ownClock=seconds=>{
+     digits.length=0;
+     const progress={...snapshot.progress};
+     if(seconds)progress.ailments={poison:seconds};
+     else delete progress.ailments;
+     snapshot={...snapshot,social:undefined,progress};
+     refreshScene(snapshot,{base:1,set:{progress}});
+   };
+ `);
+ for(const seconds of [3,2,0]){
+   const before=h.stats.draw;
+   h.run('ownClock('+seconds+')');h.step(1);
+   assert.ok(h.stats.draw>before);
+   assert.equal(h.run('digits.join()'),seconds?String(seconds):'');
+   h.step(45);assert.equal(h.queue.size,0);
+ }
+});
+
+test('poison damage rises clear of all five timers and a confirmed cleanse clears them together',async()=>{
+ const h=screen('60');await h.start();
+ h.run(`
+   const poisonY=[],strip=[],notice=[];
+   g.fillText=(t,x,y)=>{
+    if(t==='−3')poisonY.push(y);
+    if(/^\\d+$/.test(t))strip.push(y);
+    if(t==='ล้าง 5 สถานะ')notice.push(y);
+   };
+   const applyStatus=(ailments,fx)=>{
+    const progress={...snapshot.progress,ailments};
+    snapshot={...snapshot,progress,fx};
+    refreshScene(snapshot,{base:1,set:{progress,fx}},0,receiveEffects(snapshot));
+   };
+   const {x:px,y:py}=snapshot.players[0];
+   applyStatus({poison:4,slow:3,root:3,silence:3,stun:2},[[90,2000,px,py,3,'hurt',0]]);
+   for(let t=0;t<760;t+=40)draw(t);
+ `);
+ assert.equal(h.run('strip.length'),95);
+ assert.equal(h.run('poisonY.length'),19);
+ assert.ok(h.run('poisonY.every((y,i)=>y<strip[0]-20&&(!i||y<=poisonY[i-1]))'));
+ h.run(`
+   strip.length=0;
+   applyStatus(undefined,[[91,2800,px,py,5,'cleanse',0,10]]);
+   draw(800);
+ `);
+ assert.equal(h.run('strip.length'),0);
+ assert.equal(h.run('notice.length'),1);
+});
