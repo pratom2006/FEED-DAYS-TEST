@@ -1023,3 +1023,54 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #play #bossPanel[data-stomp="stagger"] #bossInfo{color:#ffea97;font-weight:700;font-size:13px}
 #play #bossPanel[data-stomp="stagger"]::after{content:"";position:absolute;bottom:0;left:6%;width:88%;height:3px;border-radius:3px;background:#ffdf74;transform:scaleX(var(--counter,1));transform-origin:left}
 #play #bossPanel[data-stomp="inside"] #bossInfo,#play #bossPanel[data-stomp="outside"] #bossInfo{font-weight:700;color:#fff8dc;font-size:13px}
+
+/* Party readiness is read-only. Leave all eight buttons and attack in place. */
+#play #supportReady:not([hidden]){
+ position:absolute;bottom:calc(100% + 6px);left:0;width:max(184px,calc(4 * var(--size) + 18px));
+ display:grid;gap:2px;pointer-events:none;font-size:clamp(11px,1.12vw,13px);
+ font-weight:650;line-height:1.36;font-variant-numeric:tabular-nums;
+}
+#supportReady>div:not([hidden]){
+ display:flex;align-items:center;justify-content:space-between;gap:4px;
+ padding:2px 7px;background:#0c2939e6;color:#ffdb9e;border-radius:7px;
+ box-shadow:inset 2px 0 currentColor;
+}
+#supportReady b{color:#eefffd;white-space:nowrap}
+#supportReady span{text-align:right;text-wrap:balance}
+#supportReady [data-state=ready]{color:#86ffd1;background:#0b3b3ee8}
+#supportReady [data-state=self]{color:#e2cdff;background:#272b4ee8}
+@media(orientation:portrait),(max-width:500px){
+ #play #supportReady:not([hidden]){left:auto;right:0;width:213px;bottom:calc(100% + 60px)}
+}
+/* Fit messages between the party and combat panels on short phones. */
+@media(orientation:landscape) and (max-height:540px) and (min-width:550px){
+ #play:has(#supportReady:not([hidden])) .feedback{
+   left:max(calc(var(--pad) + 171px),30vw);right:max(calc(var(--right) + 260px),26vw);
+   width:auto;transform:none;gap:2px;
+ }
+ #play:has(#supportReady:not([hidden])) :is(#tracking,#focusName,#notice,#buffReadout,#ailmentReadout){
+   font-size:11px;line-height:1.3;padding:2px 3px;
+ }
+}
+@media(orientation:landscape) and (max-height:360px) and (min-width:550px){
+ #play:has(#supportReady:not([hidden])) .feedback{right:max(calc(var(--right) + 241px),29.5vw)}
+}
+@media(orientation:landscape) and (max-height:540px) and (min-width:550px) and (max-width:730px){
+ #play:has(#supportReady:not([hidden])) #huntDock button{font-size:11px;padding:2px 4px;white-space:nowrap}
+}
+@media(orientation:portrait) and (max-width:700px){
+ #play:has(#supportReady:not([hidden])) .feedback{
+   left:calc(var(--pad) + 164px);right:8px;width:auto;transform:none;gap:2px;
+ }
+ #play:has(#supportReady:not([hidden])) .feedback :is(#tracking,#notice,#buffReadout,#ailmentReadout,#huntDock button){
+   font-size:11px;line-height:1.3;padding:2px 4px;
+ }
+}
+@media(orientation:portrait) and (max-height:720px){
+ #play:has(#supportReady:not([hidden])) #socialHud{top:192px}
+}
+@media(orientation:portrait) and (max-height:610px){
+ #play:has(#supportReady:not([hidden])) .controls{bottom:109px}
+ #play #supportReady:not([hidden]){bottom:calc(100% + 49px);gap:1px}
+ #supportReady>div:not([hidden]){padding-block:0}
+}

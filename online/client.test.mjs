@@ -1,6 +1,7 @@
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
+import {supportReadout,castBlock,teamReach} from './public/support-ready.js';
 import {derived,supportRange} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
@@ -36,10 +37,11 @@ function client(base,inspect,solo){
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.buddyRenderer=buddyRenderer;context.buddyKinds=buddyKinds;
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;
+  Object.assign(context,{supportReadout,castBlock,teamReach});
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
   context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;
@@ -2199,4 +2201,81 @@ test('unknown bearings cannot imply reach, and cooldown or MP updates cannot cha
  sync(150);
  assert.equal(alarm(),original);
  assert.deepEqual(ranges(),['ในระยะ']);
+});
+
+function supportScreen(solo){
+ let ctx;
+ const ui=client('',context=>ctx=context,solo);
+ const run=code=>vm.runInContext(code,ctx);
+ const members=['Me','Friend'].map(id=>({id,name:id}));
+ const partyVitals=members.map(({id})=>({id,hp:100,maxHP:100,map:'field'}));
+ const known=['mend','bloom','renew','shield'].map((key,i)=>({key,name:key,mp:[6,12,12,10][i],wait:0}));
+ const skills={practice:true,bar:['mend','bloom','rally','ward','flow','renew','spring','shield'],known};
+ const s=ctx.state={self:'Me',world:{map:'field'},progress:{hp:100,mp:20},partyVitals,skills,
+   compass:[-1,0],social:{party:{id:'team',members}}};
+ run('snapshot=state;socialData=state.social');
+ const repaint=()=>run('renderSupport(snapshot,socialData)');
+ const box=ui.supportReady;
+ const lines=()=>box.children.filter(el=>!el.hidden).map(el=>el.children.map(n=>n.textContent).join(' '));
+ return {s,run,box,repaint,lines};
+}
+
+test('team hints follow equipped slots, vitals, overlapping locks and mana without queuing a cast',()=>{
+ const {s,run,box,repaint,lines}=supportScreen();
+ repaint();
+ assert.equal(box.hidden,false);
+ assert.deepEqual(lines(),['1 ฮีล HP เต็ม','2 ฮีลหมู่ HP เต็ม','6 ฮีลต่อเนื่อง HP เต็ม','8 โล่ พร้อม']);
+ const first=box.children[0];
+ s.partyVitals[1].hp=70;
+ s.progress.ailments={root:3};
+ repaint();
+ assert.equal(first,box.children[0]);
+ assert.equal(first['data-state'],'ready');
+ assert.equal(lines()[0],'1 ฮีล พร้อม');
+ s.skills.known[0].wait=3.8;s.progress.mp=3;s.progress.ailments={silence:2};
+ repaint();
+ assert.equal(lines()[0],'1 ฮีล ใบ้ · 3.8 วิ · ขาด 3 MP');
+ assert.equal(first['data-state'],'wait');
+ s.progress.mp=6;s.progress.ailments={stun:1};repaint();
+ assert.equal(lines()[0],'1 ฮีล สตัน · 3.8 วิ');
+ delete s.progress.ailments;
+ s.skills.known[0].wait=0;
+ s.skills.practice=false;s.skills.bar=['shield',null,'mend'];repaint();
+ assert.deepEqual(lines(),['1 โล่ ขาด 4 MP','3 ฮีล พร้อม']);
+ s.progress.mp=10;s.partyVitals[1].shield=[18,9];repaint();
+ assert.deepEqual(lines(),['1 โล่ พร้อมเฉพาะเรา','3 ฮีล พร้อม']);
+ assert.equal(first['data-state'],'self');
+ assert.equal(run('pendingSkill'),null);
+ assert.equal(run('pickAlly'),null);
+ s.skills.bar=['rally','ward'];repaint();
+ assert.equal(box.hidden,true);
+ assert.equal(box.children.length,0);
+});
+
+test('team hints use each living peer on the current map and clear on suspension or loss of party',()=>{
+ const {s,run,box,repaint,lines}=supportScreen();
+ s.partyVitals.push({id:'Other',hp:50,maxHP:100,map:'field'});
+ s.social.party.members.push({id:'Other',name:'Other'});
+ s.compass.push(9);repaint();
+ assert.equal(lines()[0],'1 ฮีล ไกลเกิน');
+ s.compass[2]=-1;repaint();
+ assert.equal(lines()[0],'1 ฮีล ไม่ทราบระยะ');
+ s.compass[2]=8;repaint();
+ assert.equal(lines()[0],'1 ฮีล พร้อม');
+ s.partyVitals[2].hp=0;repaint();
+ assert.equal(lines()[0],'1 ฮีล HP เต็ม');
+ s.partyVitals[1].map='meadow';repaint();
+ assert.equal(lines()[0],'1 ฮีล ไม่มีเพื่อนใกล้');
+ s.world.map='town';repaint();
+ assert.equal(box.hidden,true);
+ s.world.map='field';repaint();
+ assert.equal(box.hidden,false);
+ run('suspend()');
+ assert.equal(box.hidden,true);
+ assert.equal(box.children.length,0);
+ repaint();assert.equal(box.hidden,false);
+ s.social.party=null;repaint();
+ assert.equal(box.hidden,true);
+ const solo=supportScreen({});
+ solo.repaint();assert.equal(solo.box.hidden,true);
 });

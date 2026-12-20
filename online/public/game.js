@@ -1,13 +1,14 @@
-import {derived,supportRange} from './stats.js?v=4.42.0';
+import {supportReadout,castBlock,teamReach} from './support-ready.js?v=4.43.0';
+import {derived,supportRange} from './stats.js?v=4.43.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.42.0';
-import {walkRelay} from './walk.js?v=4.42.0';
-import {installPing} from './ping.js?v=4.42.0';
-import {motionView} from './motion.js?v=4.42.0';
-import {heroRenderer} from './hero.js?v=4.42.0';
-import {creatureRenderer} from './reactions.js?v=4.42.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.42.0';
+import {receiver} from './wire.js?v=4.43.0';
+import {walkRelay} from './walk.js?v=4.43.0';
+import {installPing} from './ping.js?v=4.43.0';
+import {motionView} from './motion.js?v=4.43.0';
+import {heroRenderer} from './hero.js?v=4.43.0';
+import {creatureRenderer} from './reactions.js?v=4.43.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.43.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -16,6 +17,7 @@ const solo=window.feedDaysSolo;
 const poses=motionView();
 const renderTime=()=>typeof performance==='undefined'?0:performance.now();
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),attack=false,loopTimer=null,epoch=0;let pointer=null;
+const readiness=supportReadout($('supportReady'),tag=>document.createElement(tag));
 let pendingSkill=null,chosen=null,skillSignature='';
 function sendSkill(command){
  if(!token||pendingSkill)return;
@@ -50,10 +52,6 @@ function ailmentLine(active){
  const labels=[];
  for(const key in conditions)if(active[key])labels.push(conditions[key][0]+'\u202f'+active[key]+'\u202fวิ');
  return labels.join(' · ');
-}
-function castBlock(s){
- const active=s?.progress?.ailments;
- return active?.stun?'สตัน':active?.silence?'ใบ้':'';
 }
 function shieldText(v){
  return v?.shield?'โล่ '+v.shield[0]+'\u202f('+v.shield[1]+'\u202fวิ)':'';
@@ -154,6 +152,8 @@ function updatePicker(s,party){
 }
 function renderSupport(s,d){
  const party=d.party,active=!!s.skills.practice;
+ if(solo||away||failures||document.hidden)readiness.clear();
+ else readiness.sync(s,party);
  const canTry=!!party&&party.members.length>1&&s.world.map==='field';
  const cleansing=active&&s.skills.bar[4]==='cleanse';
  for(const id of ['trySupport','trySupportBook']){
@@ -1975,12 +1975,6 @@ function socialTab(page){
 // Direction is relative to the viewer. It is not a promise of shared EXP,
 // which depends on the final distance to the defeated monster.
 const partyArrows=['→','↘','↓','↙','←','↖','↑','↗'];
-// The server uses unrounded coordinates. Never infer reach from the camera
-// or interpolated positions. Being nearby does not imply a spell is ready.
-function teamReach(code){
- if(!Number.isInteger(code)||code<0||code>16)return 'unknown';
- return code<=8?'near':'far';
-}
 function partyArrow(code){return partyArrows[(code-1)%8]}
 function bearingLabel(code){
  if(code===0)return 'อยู่ใกล้กัน';
@@ -2322,6 +2316,7 @@ function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
+ readiness.clear();
  poses.reset();
  heroes.pause();creatures.pause();buddies.pause();
  if(partyRisk&&snapshot&&socialData)drawParty(snapshot,socialData);
@@ -3220,14 +3215,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.42.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.43.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.42.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.42.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.42.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.43.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.43.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.43.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
