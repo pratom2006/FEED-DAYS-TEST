@@ -797,3 +797,17 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 [data-skill="renew"]{--tone:#188772;--mark:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22white%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M3%2011H17.6A3.7%203.7%200%201%200%2014%206.4%20M5%2015H14A3.2%203.2%200%201%201%2010.9%2019%20M7%203V8%20M4.5%205.5H9.5%22/%3E%3C/svg%3E")}
 [data-skill="spring"]{--tone:#6558bc;--mark:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22white%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M12%202.4C10.9%204.4%207.7%207.4%207.7%2010A4.3%204.3%200%200%200%2016.3%2010C16.3%207.4%2013.1%204.4%2012%202.4Z%20M3%2015Q6%2018%2012%2018Q18%2018%2021%2015%20M5%2019.5Q12%2023%2019%2019.5%22/%3E%3C/svg%3E")}
 [data-skill="shield"]{--tone:#92559f;--mark:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22white%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M3%207V3.8Q7%204%2012%201.8Q17%204%2021%203.8V7Q21%2017%2012%2022Q3%2017%203%207Z%22/%3E%3Cpath%20fill%3D%22%23ffea99%22%20d%3D%22M12%205L14%209L18.5%209.6L15.2%2012.6L16%2017L12%2014.9L8%2017L8.8%2012.6L5.5%209.6L10%209Z%22/%3E%3C/svg%3E")}
+/* Team status indicators and the optional field drill. */
+[data-skill="cleanse"]{--tone:#097e8d;--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath stroke='white' stroke-width='1.7' fill='none' stroke-linecap='round' stroke-linejoin='round' d='M9 3C7 7 2.5 11 2.5 15a6.5 6.5 0 0 0 13 0M6 15q0 3 3 3M17 1l1.5 5.5L23 8l-4.5 1.5L17 15l-1.5-5.5L11 8l4.5-1.5Z'/%3E%3C/svg%3E")}
+#play #ailmentReadout:not([hidden]),.partyLine .partyAilments{background:#482332;color:#ffdfcc;border:1px solid #ed9376aa;line-height:1.45;font-weight:650;font-variant-numeric:tabular-nums}
+#play #ailmentReadout:not([hidden]){padding:4px 9px;border-radius:14px;text-align:center;pointer-events:none}
+.partyLine .partyAilments{grid-column:1/-1;justify-self:start;padding:1px 6px;border-radius:9px}
+#socialPanel #tryCleanse{display:block;width:100%;margin-top:7px;min-height:44px;background:#144755;border-color:#68d9df;color:#c2fbff;font-size:14px;font-weight:700}
+#socialPanel #tryCleanse[hidden],#conditionDrill[hidden],#ailmentReadout[hidden]{display:none}
+#drillLabel{margin:13px 0 0;color:#ffc4a4;font-size:14px}
+#drillOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#socialPanel #drillOptions button{text-align:left;color:#ffd4bb;line-height:1.45;font-weight:700;min-height:44px;touch-action:manipulation}
+#drillOptions button:last-child{grid-column:span 2}
+#drillOptions small{display:block;color:#d4e8ec;font-weight:400;font-size:12px}
+#socialPanel #drillOptions button:active{background:#63433d}
+#tryCleanse:focus-visible,#drillOptions button:focus-visible{outline:3px solid #f7c57b;outline-offset:2px}

@@ -380,3 +380,43 @@ test('HTTP slot eight grants personal shields once and sends only the remaining 
   assert.equal(expired.skills.known[7].wait, 8);
   assert.equal((await a.sync({skill})).progress.mp, mp - 10);
 });
+
+test('HTTP training status updates are private and a lost cleanse reply spends MP only once', async t => {
+  t.mock.timers.enable({apis: ['Date'], now: Date.now()});
+  let tick;
+  const {a, b, outsider, before, practice, cast} = await trainingParty(t, world => {tick = world.tick});
+  const {group} = practice;
+  const cleanse = cast(4, 'cleanse');
+  await a.sync({skill: {...practice, cleanse: true}});
+  await b.sync({skill: practice});
+  const drill = {type: 'drill', group, status: 'poison'};
+  const injected = await outsider.sync({skill: {...drill, ally: b.id}});
+  assert.equal(injected.progress.ailments, undefined);
+  assert.equal((await b.sync()).progress.ailments, undefined);
+  const self = await b.sync({skill: {...drill, ally: a.id, duration: 99999}});
+  assert.deepEqual(self.progress.ailments, {poison: 6});
+  t.mock.timers.tick(2000);
+  tick();
+  const seen = await a.sync();
+  assert.deepEqual(seen.partyVitals[1].ailments, {poison: 4});
+  assert.equal(seen.progress.ailments, undefined);
+  assert.equal(seen.partyVitals[1].hp, before.progress.hp - 3);
+  assert.equal((await outsider.sync()).partyVitals, null);
+  assert.ok(!JSON.stringify(outsider.packet).includes('ailments'));
+
+  await a.sync({skill: cleanse}, true);
+  const restored = await a.sync({skill: cleanse, seq: a.sequence});
+  assert.equal(a.packet.base, 0);
+  assert.equal(restored.progress.mp, before.progress.mp - 8);
+  assert.equal(restored.skills.known[4].wait, 12);
+  assert.equal(restored.partyVitals[1].ailments, undefined);
+  assert.equal((await b.sync()).progress.ailments, undefined);
+  assert.ok(b.packet.set.progress);
+  t.mock.timers.tick(4000);
+  tick();
+  assert.equal((await b.sync()).progress.hp, before.progress.hp - 3);
+  await a.sync({skill: practice});
+  const stale = await a.sync({skill: cleanse});
+  assert.equal(stale.skills.bar[4], 'flow');
+  assert.equal(stale.progress.mp, before.progress.mp - 8);
+});

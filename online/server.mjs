@@ -13,6 +13,7 @@ import {trading} from './trade.mjs';
 import {train,petView} from './pets.mjs';
 import {bind,cast,skillView,teamKeys} from './skills.mjs';
 import {partySupport} from './support.mjs';
+import {activeAilments,afflicted,immobilized,meadowAilment,tickAilments,ailmentLabels} from './ailments.mjs';
 import {attackRange} from './public/stats.js';
 import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
@@ -23,7 +24,8 @@ function place(p,map,players,reactionFloor){
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
- Object.assign(p,{map,reactionFloor,buffs:null,practice:false,route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
+ Object.assign(p,{map,reactionFloor,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
+   route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
 }
 import {storage,selectPet,canFight,fight,demoTeam} from './stable.mjs';
 import http from 'node:http';
@@ -58,7 +60,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={buffs:p.buffs,practice:p.practice,route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
+   const hero={buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
+     route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
  }
@@ -230,12 +233,17 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     return true;
   }
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
-  p.vx=x;p.vy=y;p.inputAt=now;
-  face(p,x,y);
-  if(cmd.destination?.mark!==undefined&&!x&&!y)approach(p,cmd.destination,now);
-  else{
-    const issue=destination(p,cmd.destination,p.map==='town'?townMap:p.map==='meadow'?meadowMap:CONFIG,now);
-    if(issue)notice(p,now,issue);
+  p.inputAt=now;
+  if(immobilized(p,now)){
+    p.vx=p.vy=0;p.route=null;
+  }else{
+    p.vx=x;p.vy=y;
+    face(p,x,y);
+    if(cmd.destination?.mark!==undefined&&!x&&!y)approach(p,cmd.destination,now);
+    else{
+      const issue=destination(p,cmd.destination,p.map==='town'?townMap:p.map==='meadow'?meadowMap:CONFIG,now);
+      if(issue)notice(p,now,issue);
+    }
   }
   if(p.route){
     const goal=p.route.steps[p.route.index];
@@ -243,9 +251,19 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
-  if(cmd.skill&&(cmd.skill.type==='practice'||(cmd.skill.type==='cast'&&
+  if(cmd.skill?.type==='cast'||(cmd.attack===true&&!cmd.skill)){
+    if(afflicted(p,'stun',now)){
+      notice(p,now,'ติดสตัน · รอให้หายหรือให้เพื่อนชำระล้าง');
+      return true;
+    }
+    if(cmd.skill&&afflicted(p,'silence',now)){
+      notice(p,now,'ติดใบ้ · ยังโจมตีปกติได้');
+      return true;
+    }
+  }
+  if(cmd.skill&&(cmd.skill.type==='practice'||cmd.skill.type==='drill'||(cmd.skill.type==='cast'&&
        (teamKeys.includes(cmd.skill.key)||p.practice||cmd.skill.practice)))){
-    support.cast(p,cmd.skill,now);
+    if(!solo)support.cast(p,cmd.skill,now);
     return true;
   }
   if(p.practice&&cmd.skill?.type==='bind'){
@@ -337,11 +355,11 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  // Apply the shield to the damage left after team guard and defense.
  // Buff objects are also used by the recovery schedules and the checkpoint.
  // Spend a shield only after a successful save, without replacing p.buffs.
- function receiveHit(p,now,damage,maxHP,label){
+ function receiveHit(p,now,damage,maxHP,label,nonlethal=false){
     const shield=p.buffs?.shield;
     const blocked=shield?.until>now?Math.min(damage,shield.amount):0;
     const credit=blocked?hunts.protection(p,shield.source,blocked,now):null;
-    const loss=damage-blocked;
+    const loss=nonlethal?Math.min(damage-blocked,Math.max(0,p.info.hp-1)):damage-blocked;
     p.info.hp-=loss;
     if(p.info.hp<=0){
       place(p,'town',players,reactionSeq);
@@ -391,6 +409,13 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
       if(counter)confirmHit(p,now,counter);
     }
  }
+ function poisonDamage(p,now,damage){
+   const before=checkpoint(p,null);
+   const hit=receiveHit(p,now,damage,combat(p,now).maxHP,'พิษ',p.map==='field');
+   if(!persist(p,now,before))return false;
+   confirmHit(p,now,hit);
+   return true;
+ }
  function tick(now=Date.now()){
   loot.expire(now);
   for(const [token,p] of players){social.check(p,now);market.check(p,now);trades.check(p,now);if(now-p.lastSeen>CONFIG.sessionMs){leave(token);continue;}
@@ -398,7 +423,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      if(p.route?.mark)p.lastGoal=undefined;
      p.vx=0;p.vy=0;p.route=null;
    }
-   const step=CONFIG.speed*CONFIG.tickMs/1000;
+   if(p.ailments)tickAilments(p,now,poisonDamage);
+   const step=CONFIG.speed*CONFIG.tickMs/1000*(afflicted(p,'slow',now) ? 0.5 : 1);
    if(p.route?.mark)approach(p,p.route,now);
    if(p.route)advance(p,step);
    else if(p.map==='town')fdTownSlide(p,p.vx*step,p.vy*step);
@@ -435,7 +461,12 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     const base=guard?m.spec.damage*.75:m.spec.damage;
     const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
     const hit=receiveHit(p,now,damage,stats.maxHP,(guard?'เกราะทีม · ':'')+m.spec.name+' โจมตี');
-    if(persist(p,now,before))confirmHit(p,now,hit);
+    if(!persist(p,now,before))return;
+    confirmHit(p,now,hit);
+    if(!solo&&hit.loss){
+      const key=meadowAilment(p,m,now);
+      if(key)notice(p,now,p.message.text+' · ติด'+ailmentLabels[key]);
+    }
   });
   support.tick(now);
   const monster=training;
@@ -451,6 +482,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   const ailments=activeAilments(p,now);
+   if(ailments)result.progress.ailments=ailments;
    result.players=views(p.map,now,params?.has('frame'),result.population);
    if(!params?.has('frame'))return result;
    p.stream??=sender();
@@ -479,7 +512,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.6.3',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.7.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

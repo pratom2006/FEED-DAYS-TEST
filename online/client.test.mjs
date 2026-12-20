@@ -785,7 +785,69 @@ test('two touch clients try party skills, select a mana recipient and restore th
  assert.ok(pair.every(c=>c.buffReadout.textContent.includes('โล่ 18')));
 });
 
-test('shield badges update independently and the hunt separates blocked damage from healing',()=>{
+test('two touch clients drill silence, swap one slot and cleanse without changing the saved bar',async t=>{
+ const {a,b}=await partyInMeadow(t,hero=>{hero.info=study(hero.info,'spark').info});
+ const pair=[a,b];
+ for(const destination of ['เมือง','ลานฝึก']){
+   for(const c of pair)c.travel.onclick();
+   await waitFor(()=>pair.every(c=>c.area.textContent===destination));
+ }
+ for(const c of pair){
+   c.socialPanel.open=true;
+   c.socialTabs.children[0].onclick();
+   assert.equal(c.tryCleanse.hidden,false);
+   assert.equal(c.conditionDrill.hidden,true);
+ }
+ a.tryCleanse.onclick();
+ b.trySupport.onclick();
+ await waitFor(()=>pair.every(c=>!c.conditionDrill.hidden));
+ const bar=c=>c.hotbar.children.map(button=>button['data-skill']);
+ assert.deepEqual(bar(a),['mend','bloom','rally','ward','cleanse','renew','spring','shield']);
+ assert.equal(bar(b)[4],'flow');
+ assert.match(a.library.children[4].textContent,/ล้างสถานะผิดปกติทั้งหมด/);
+ assert.equal(b.drillOptions.children.length,5);
+ b.drillOptions.children.find(option=>option.value==='silence').onclick();
+ await waitFor(()=>b.ailmentReadout.textContent.includes('ใบ้'));
+ assert.equal(a.ailmentReadout.hidden,true);
+ assert.equal(b.attack.disabled,false);
+ assert.ok(b.hotbar.children.every(c=>c.disabled));
+ assert.match(b.hotbar.children[4]['aria-label'],/ใบ้/);
+ a.hotbar.children[4].onclick();
+ await waitFor(()=>a.mana.textContent==='MP 32/40'&&b.ailmentReadout.hidden);
+ assert.ok(b.hotbar.children.every(c=>!c.disabled));
+ assert.equal(a.hotbar.children[4].disabled,true);
+ a.tryCleanse.onclick();
+ await waitFor(()=>bar(a)[4]==='flow');
+ a.tryCleanse.onclick();
+ await waitFor(()=>bar(a)[4]==='cleanse');
+ assert.equal(a.hotbar.children[4].disabled,true);
+ for(const c of pair)c.trySupport.onclick();
+ await waitFor(()=>pair.every(c=>c.conditionDrill.hidden));
+ for(const c of pair)assert.deepEqual(bar(c),['spark','','','','','','','']);
+});
+
+test('stun clears held attack input and blocks casting until the condition ends',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const run=code=>vm.runInContext(code,ctx);
+ ctx.state={world:{map:'field'},progress:{mp:40,ailments:{stun:2,poison:5}},
+   skills:{bar:['spark'],known:[{key:'spark',name:'ประกายไฟ',mp:6,cooldown:3000}]}};
+ run("token='local';snapshot=state;held=3;attack=true;skillPress={id:4};pendingSkill={type:'cast'};area(snapshot);renderSkills(snapshot);useSlot(0)");
+ assert.equal(run('skillPress'),null);
+ assert.equal(run('pendingSkill'),null);
+ assert.ok(run('held===null&&!attack'));
+ assert.equal(ui.attack.disabled,true);
+ assert.match(ui.ailmentReadout.textContent,/พิษ\s*5\s*วิ.*สตัน\s*2\s*วิ/);
+ assert.equal(ui.hotbar.children[0].disabled,true);
+ ctx.state.progress.ailments={root:3};
+ run('area(snapshot);renderSkills(snapshot);useSlot(0)');
+ assert.equal(run('pendingSkill.key'),'spark');
+ assert.equal(ui.attack.disabled,false);
+ assert.equal(ui.hotbar.children[0].disabled,false);
+ assert.match(ui.ailmentReadout.textContent,/เดินไม่ได้/);
+});
+
+test('party badges update independently and the hunt separates cleansing, shields and healing',()=>{
  let ctx;
  const ui=client('',context=>ctx=context);
  const run=code=>vm.runInContext(code,ctx);
@@ -805,17 +867,25 @@ test('shield badges update independently and the hunt separates blocked damage f
  const js=readFileSync('public/hunt.js','utf8').replace(/^export /gm,'');
  run('(()=>{'+js+'\n attachHunt({installHunt});})()');
  partyVitals[1].shield=[14,9];
+ partyVitals[1].ailments={silence:3,slow:2};
  repaint();
  assert.match(ui.buffReadout.textContent,/โล่ 18\s*\(12\s*วิ\)/);
  assert.match(badge().textContent,/โล่ 14\s*\(9\s*วิ\)/);
+ const ailments=()=>ui.partyHud.children[0].children.find(c=>c.className==='partyAilments');
+ assert.match(ailments().textContent,/ใบ้\s*3\s*วิ.*สโลว์\s*2\s*วิ/);
  ui.huntKey.onclick();
  const aid=()=>ui.huntScores.children[0].children[3].textContent;
  assert.equal(aid(),'โล่รับแทนเพื่อน 4 หน่วย');
  delete partyVitals[1].shield;
+ delete partyVitals[1].ailments;
  hunt.support[0]=[7,2,1,18];
  repaint();run('huntUI.update(snapshot)');
  assert.equal(badge(),undefined);
+ assert.equal(ailments(),undefined);
  assert.equal(aid(),'ฟื้น 7 HP · ส่ง 2 MP · บัฟ 1 ครั้ง · โล่รับแทนเพื่อน 18 หน่วย');
+ hunt.support[0]=[7,2,1,18,2];
+ run('huntUI.update(snapshot)');
+ assert.match(aid(),/ล้าง 2 สถานะ$/);
  assert.equal(ui.huntTotal.textContent,'10');
 });
 
@@ -832,6 +902,7 @@ test('floating shield labels show absorption separately from any HP lost',()=>{
    return labels.map(e=>e.label);
  }
  assert.deepEqual(show(['shield',18]),['+18 โล่']);
+ assert.deepEqual(show(['cleanse',2]),['ล้าง 2 สถานะ']);
  assert.deepEqual(show(['absorb',4]),['โล่รับ 4']);
  assert.deepEqual(show(['absorb',2],['hurt',2]),['โล่รับ 2','−2']);
  assert.ok(Math.abs(labels[0].y-labels[1].y)>=22);

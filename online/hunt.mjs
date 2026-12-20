@@ -70,11 +70,12 @@ export function partyHunts(social,meadow){
     h.damage.set(p.id,(h.damage.get(p.id)??0)+amount);
     if(manual&&m.boss&&m.hp>0)h.direct.set(p.id,now);
   }
-  function addSupport(h,seat,hp,mp,buff,blocked=0){
+  function addSupport(h,seat,hp,mp,buff,blocked=0,cleansed=0){
     const totals=h.support??=new WeakMap();
     const row=totals.get(seat)??[0,0,0];
     row[0]+=hp;row[1]+=mp;row[2]+=buff;
-    if(blocked)row[3]=(row[3]??0)+blocked;
+    if(blocked||cleansed)row[3]=(row[3]??0)+blocked;
+    if(cleansed)row[4]=(row[4]??0)+cleansed;
     totals.set(seat,row);
   }
   // A lethal blow can move the protected ally to town. Check membership and
@@ -94,15 +95,16 @@ export function partyHunts(social,meadow){
     if(!h||!h.mob.hp||h.roster)return;
     const {members}=social.huntRange(g,h.mob,now);
     if(!members.includes(p.id))return;
-    let hp=0,mp=0,buff=0;
+    let hp=0,mp=0,buff=0,cleansed=0;
     for(const {q,amount,kind} of applied){
       if(q===p||!members.includes(q.id))continue;
       if(kind==='heal')hp+=amount;
       else if(kind==='mana')mp+=amount;
+      else if(kind==='cleanse')cleansed+=amount;
       else if(kind==='rally'||kind==='ward')buff=1;
     }
-    if(!(hp||mp||buff))return;
-    addSupport(h,g.seats.get(p.id),hp,mp,buff);
+    if(!(hp||mp||buff||cleansed))return;
+    addSupport(h,g.seats.get(p.id),hp,mp,buff,0,cleansed);
   }
   // The same authoritative predicate drives the HUD and the attack.
   function guard(p,m,now,h=match(p,m,now),ready){

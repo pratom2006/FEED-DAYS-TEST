@@ -1,4 +1,5 @@
 import {derived} from './public/stats.js';
+import {activeAilments} from './ailments.mjs';
 import {randomUUID} from 'node:crypto';
 
 export function contacts(db){
@@ -43,6 +44,10 @@ export function community(notice,store){
   function cancelInvites(group){
     for(const id of group.pending)clearInvite(online.get(id));
   }
+  function endPractice(p){
+    if(p.map==='field')p.ailments=null;
+    p.practice=p.practiceCleanse=false;
+  }
   function leaveGroup(p){
     const group=groups.get(p.id);
     if(!group)return;
@@ -56,8 +61,8 @@ export function community(notice,store){
     for(const key of Object.keys(group.turns??{})){
       group.turns[key]=group.turns[key].filter(id=>id!==p.id);
     }
-    p.buffs=null;p.practice=false;
-    if(group.ids.length===1)online.get(group.ids[0]).practice=false;
+    p.buffs=null;endPractice(p);
+    if(group.ids.length===1)endPractice(online.get(group.ids[0]));
     p.s.rewards=[];
     groups.delete(p.id);touch(p);
     for(const id of group.ids)touch(online.get(id));
@@ -218,6 +223,8 @@ export function community(notice,store){
       const row={id,hp:q.info.hp,maxHP:attr.maxHP,level:q.info.level,map:q.map};
       if(q.map===p.map&&p.map!=='town'){
         row.mp=q.info.mp;row.maxMP=attr.maxMP;
+        const ailments=activeAilments(q,now);
+        if(ailments)row.ailments=ailments;
         for(const key of ['rally','ward','renew','spring','shield']){
           const b=q.buffs?.[key];
           if(b?.until>now)row[key]=[b.amount,Math.ceil((b.until-now)/1000)];

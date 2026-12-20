@@ -118,14 +118,17 @@ test('skill cards match actual casts across all nine skills, including equipment
  }
 });
 
-test('normal monsters offer 17 skills online but only the original nine in solo play',()=>{
+test('normal monsters offer 18 skills online but only the original nine in solo play',()=>{
  const drops=(count,online)=>Array.from({length:count},(_,i)=>scroll(()=>(i+.5)/count,online).skill);
- const all=drops(17,true),base=drops(9,false);
- assert.deepEqual(all,[...base,'mend','bloom','rally','ward','flow','renew','spring','shield']);
+ const all=drops(18,true),base=drops(9,false);
+ assert.deepEqual(all,[...base,'mend','bloom','rally','ward','flow','renew','spring','shield','cleanse']);
  const info=learn(...all);
+ info.stats.INT=20;
  assert.deepEqual(info.book.bar,base.slice(0,8));
- assert.equal(Object.keys(info.book.known).length,17);
- for(const [slot,key] of all.slice(9).entries())assert.ok(bind(info,{slot,key}));
+ assert.equal(Object.keys(info.book.known).length,18);
+ for(const [slot,key] of all.slice(9,17).entries())assert.ok(bind(info,{slot,key}));
+ assert.equal(bind(info,{slot:8,key:'cleanse'}),false);
+ assert.ok(bind(info,{slot:4,key:'cleanse'}));
  const first=skillView(info,0).known.slice(9);
  let raised=info;
  for(const {key} of first)for(let i=0;i<9;i++)raised=study(raised,key).info;
@@ -135,9 +138,61 @@ test('normal monsters offer 17 skills online but only the original nine in solo 
    assert.ok(card.cooldown<first[i].cooldown);
    if(card.key==='flow')assert.equal(card.amount,10);
    else if(card.key==='spring')assert.equal(card.amount,2);
+   else if(card.key==='cleanse')assert.equal(card.amount,0);
    else assert.ok(card.amount>first[i].amount);
  }
- assert.deepEqual(raised.book.bar,all.slice(9));
+ assert.deepEqual(raised.book.bar,['mend','bloom','rally','ward','cleanse','renew','spring','shield']);
+ assert.ok(raised.book.known.flow);
+});
+
+test('switching practice kits replaces only flow, rejects stale slots and preserves learned cooldowns',()=>{
+ const w=createWorld(),now=Date.now();
+ const a=w.join('Lead',{id:'a',info:learn('cleanse','dew')}),b=w.join('Guest');
+ const read=p=>w.state(p.token,now);
+ let seq=0;
+ const send=(p,cmd)=>w.input(p.token,{...cmd,seq:++seq},now);
+ send(a,{social:{type:'meetInvite',group:null,peer:b.id}});
+ send(b,{social:{type:'join',key:read(b).social.invite.key}});
+ const group=read(a).social.party.id;
+ const skill=(p,cmd)=>send(p,{skill:{group,...cmd}});
+ const kit=(p,cleanse)=>skill(p,{type:'practice',enabled:true,cleanse});
+ const saved=read(a).skills.bar;
+ kit(a,false);kit(b,false);
+ const standard=read(a).skills.bar;
+ const trial={type:'cast',key:'cleanse',slot:4,practice:true};
+ skill(b,{type:'cast',slot:2,key:'rally',practice:true});
+ assert.equal(read(b).progress.mp,32);
+ skill(b,{type:'drill',status:'root'});
+ skill(a,trial);
+ assert.equal(read(a).progress.mp,40);
+ assert.ok(read(b).progress.ailments.root);
+ skill(a,{type:'drill',status:'slow'});
+ kit(a,true);
+ assert.ok(read(a).progress.ailments.slow);
+ const {bar,known}=read(a).skills;
+ assert.deepEqual(bar,standard.map(k=>k==='flow'?'cleanse':k));
+ assert.deepEqual(known.map(k=>k.key),bar);
+ const card=known[4];
+ assert.deepEqual([card.target,card.range,card.mp,card.cooldown],['party',250,8,12000]);
+ skill(a,{...trial,key:'flow',ally:b.id});
+ assert.equal(read(a).progress.mp,40);
+ assert.equal(read(b).progress.mp,32);
+ skill(a,{type:'practice',enabled:false});
+ assert.equal(read(a).progress.ailments,undefined);
+ assert.deepEqual(read(a).skills.bar,saved);
+ skill(a,{type:'cast',slot:0,key:'cleanse'});
+ assert.equal(read(b).progress.ailments,undefined);
+ assert.equal(read(a).skills.known[0].xp,0);
+ assert.equal(read(a).progress.mp,32);
+ kit(a,true);
+ assert.equal(read(a).skills.known[4].wait,12);
+ kit(a,false);
+ assert.equal(read(a).skills.known[4].wait,0);
+ kit(a,true);
+ skill(b,{type:'drill',status:'slow'});
+ skill(a,trial);
+ assert.equal(read(a).progress.mp,32);
+ assert.ok(read(b).progress.ailments.slow);
 });
 
 test('learned and temporary team skills share timers but only learned casts earn mastery',()=>{

@@ -461,8 +461,79 @@ function sender(){
 }
 return {sender};
 })();
+const $ailments=(()=>{
+// Temporary, server-timed effects on a character in this map. None of these
+// timers belongs to the skill book or a character's persistent progression.
+const ailmentLabels=Object.freeze({
+  poison:'พิษ',slow:'สโลว์',stun:'สตัน',silence:'ใบ้',root:'ตรึงร่าง'
+});
+const duration={poison:6000,slow:4000,stun:2000,silence:4000,root:4000};
+const pulse=2000;
+const bossOrder=['slow','silence','root','stun'];
+
+function afflicted(p,key,now){
+  return p.ailments?.[key]?.until>now;
+}
+
+function immobilized(p,now){
+  return afflicted(p,'root',now)||afflicted(p,'stun',now);
+}
+
+function inflict(p,key,now){
+  if(typeof key!=='string'||!Object.hasOwn(duration,key)||p.info.hp<=0||p.map==='town')return false;
+  // Keep the final poison tick until the world clock has processed it.
+  if(afflicted(p,key,now)||key==='poison'&&p.ailments?.poison)return false;
+  const effect={until:now+duration[key]};
+  if(key==='poison')effect.next=now+pulse;
+  (p.ailments??={})[key]=effect;
+  if(key==='root'||key==='stun'){
+    p.route=null;
+    p.vx=p.vy=0;
+  }
+  return true;
+}
+
+// Count strikes that actually reached HP. Rotation is per victim and species,
+// independent of other players, and does not advance on a failed combat save.
+function meadowAilment(p,m,now){
+  if(p.map!=='meadow'||(!m.boss&&m.kind!==2))return;
+  const hits=p.statusHits??={wolf:0,deer:0};
+  const n=m.boss?++hits.deer:++hits.wolf;
+  if(n%3!==0)return;
+  const key=m.boss?bossOrder[(n/3-1)%bossOrder.length]:'poison';
+  if(inflict(p,key,now))return key;
+}
+
+function activeAilments(p,now){
+  if(!p.ailments)return;
+  let active;
+  for(const key in p.ailments){
+    const left=p.ailments[key].until-now;
+    if(left>0)(active??={})[key]=Math.ceil(left/1000);
+  }
+  return active;
+}
+
+// A late frame may cover several pulses. Never apply any beyond the third
+// deadline, nor spend a pulse twice if the clock reads the same timestamp.
+function tickAilments(p,now,damage){
+  const effects=p.ailments;
+  if(!effects)return;
+  const poison=effects.poison;
+  if(poison&&now>=poison.next){
+    const count=1+Math.floor((Math.min(now,poison.until)-poison.next)/pulse);
+    if(!damage(p,now,3*count))delete effects.poison;
+    if(p.ailments!==effects)return; // A lethal tick already sent them to town.
+    poison.next+=pulse*count;
+  }
+  for(const key in effects)if(now>=effects[key].until)delete effects[key];
+  if(!Object.keys(effects).length)p.ailments=null;
+}
+return {ailmentLabels,afflicted,immobilized,inflict,meadowAilment,activeAilments,tickAilments};
+})();
 const $social=(()=>{
 const {derived}=$public_stats;
+const {activeAilments}=$ailments;
 
 
 const idle=15000,limit=5;
@@ -496,6 +567,10 @@ function community(notice,store){
   function cancelInvites(group){
     for(const id of group.pending)clearInvite(online.get(id));
   }
+  function endPractice(p){
+    if(p.map==='field')p.ailments=null;
+    p.practice=p.practiceCleanse=false;
+  }
   function leaveGroup(p){
     const group=groups.get(p.id);
     if(!group)return;
@@ -509,8 +584,8 @@ function community(notice,store){
     for(const key of Object.keys(group.turns??{})){
       group.turns[key]=group.turns[key].filter(id=>id!==p.id);
     }
-    p.buffs=null;p.practice=false;
-    if(group.ids.length===1)online.get(group.ids[0]).practice=false;
+    p.buffs=null;endPractice(p);
+    if(group.ids.length===1)endPractice(online.get(group.ids[0]));
     p.s.rewards=[];
     groups.delete(p.id);touch(p);
     for(const id of group.ids)touch(online.get(id));
@@ -671,6 +746,8 @@ function community(notice,store){
       const row={id,hp:q.info.hp,maxHP:attr.maxHP,level:q.info.level,map:q.map};
       if(q.map===p.map&&p.map!=='town'){
         row.mp=q.info.mp;row.maxMP=attr.maxMP;
+        const ailments=activeAilments(q,now);
+        if(ailments)row.ailments=ailments;
         for(const key of ['rally','ward','renew','spring','shield']){
           const b=q.buffs?.[key];
           if(b?.until>now)row[key]=[b.amount,Math.ceil((b.until-now)/1000)];
@@ -769,11 +846,12 @@ function partyHunts(social,meadow){
     h.damage.set(p.id,(h.damage.get(p.id)??0)+amount);
     if(manual&&m.boss&&m.hp>0)h.direct.set(p.id,now);
   }
-  function addSupport(h,seat,hp,mp,buff,blocked=0){
+  function addSupport(h,seat,hp,mp,buff,blocked=0,cleansed=0){
     const totals=h.support??=new WeakMap();
     const row=totals.get(seat)??[0,0,0];
     row[0]+=hp;row[1]+=mp;row[2]+=buff;
-    if(blocked)row[3]=(row[3]??0)+blocked;
+    if(blocked||cleansed)row[3]=(row[3]??0)+blocked;
+    if(cleansed)row[4]=(row[4]??0)+cleansed;
     totals.set(seat,row);
   }
   // A lethal blow can move the protected ally to town. Check membership and
@@ -793,15 +871,16 @@ function partyHunts(social,meadow){
     if(!h||!h.mob.hp||h.roster)return;
     const {members}=social.huntRange(g,h.mob,now);
     if(!members.includes(p.id))return;
-    let hp=0,mp=0,buff=0;
+    let hp=0,mp=0,buff=0,cleansed=0;
     for(const {q,amount,kind} of applied){
       if(q===p||!members.includes(q.id))continue;
       if(kind==='heal')hp+=amount;
       else if(kind==='mana')mp+=amount;
+      else if(kind==='cleanse')cleansed+=amount;
       else if(kind==='rally'||kind==='ward')buff=1;
     }
-    if(!(hp||mp||buff))return;
-    addSupport(h,g.seats.get(p.id),hp,mp,buff);
+    if(!(hp||mp||buff||cleansed))return;
+    addSupport(h,g.seats.get(p.id),hp,mp,buff,0,cleansed);
   }
   // The same authoritative predicate drives the HUD and the attack.
   function guard(p,m,now,h=match(p,m,now),ready){
@@ -967,6 +1046,7 @@ return {fresh,spend,reward,spendPlan,rules,derived};
 })();
 const $gear=(()=>{
 const {derived,rules}=$progress;
+const {afflicted}=$ailments;
 
 const catalog=[
   ['weapon','ดาบไม้','🗡️','sword'],
@@ -1014,6 +1094,7 @@ function combat(p,now=Date.now()){
   }
   if(p.buffs?.rally?.until>now)stats.power+=p.buffs.rally.amount;
   if(p.buffs?.ward?.until>now)defense+=p.buffs.ward.amount;
+  if(afflicted(p,'slow',now))stats.cooldown=Math.round(stats.cooldown*1.5);
   const counter=Math.max(1,Math.floor(rules.counter*10/(10+defense)));
   return {...stats,defense,counter};
 }
@@ -1342,9 +1423,15 @@ const catalog={
   flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10],
   renew:['สายลมเยียวยา','สนับสนุน',12,20000,250,5],
   spring:['ธารพลังเวท','สนับสนุน',12,20000,250,2],
-  shield:['โล่แสงดาว','สนับสนุน',10,20000,250,18]
+  shield:['โล่แสงดาว','สนับสนุน',10,20000,250,18],
+  cleanse:['ชำระล้าง','สนับสนุน',8,12000,250,0]
 };
-const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow','renew','spring','shield']);
+const standardKit=Object.freeze(['mend','bloom','rally','ward','flow','renew','spring','shield']);
+const cleanseKit=Object.freeze(standardKit.map(key=>key==='flow'?'cleanse':key));
+const teamKeys=Object.freeze([...standardKit,'cleanse']);
+function practiceBar(p){
+  return p.practiceCleanse?cleanseKit:standardKit;
+}
 const durations={rally:15000,ward:15000,renew:10000,spring:10000,shield:12000};
 function scroll(random,withTeam=true){
   const keys=Object.keys(catalog).filter(key=>withTeam||!teamKeys.includes(key));
@@ -1387,8 +1474,8 @@ function spec(key,record){
   const n=record.level-1;
   const support=teamKeys.includes(key),duration=durations[key]??0;
   const periodic=key==='renew'||key==='spring';
-  // Mana skills improve by cooldown only. Healing scales per pulse.
-  const bonus=key==='flow'||key==='spring'?0:duration?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
+  // Mana and cleanse improve by cooldown only. Healing scales per pulse.
+  const bonus=key==='flow'||key==='spring'||key==='cleanse'?0:duration?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
   return {key,name,category,mp,range,weapon,
     ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration}:{}),
     ...(periodic?{interval:2000}:{}),
@@ -1397,7 +1484,7 @@ function spec(key,record){
 }
 function potency(skill,info,attr){
   if(skill.key==='renew')return skill.power+Math.floor(info.stats.INT/5);
-  if(skill.duration||skill.key==='flow')return skill.power;
+  if(skill.duration||skill.key==='flow'||skill.key==='cleanse')return skill.power;
   return skill.power+(skill.category==='กายภาพ'?Math.floor(attr.power/2):info.stats.INT);
 }
 function teamCard(p,key,now){
@@ -1410,7 +1497,10 @@ function teamCard(p,key,now){
   return {...skill,amount:potency(skill,p.info),wait:Math.max(0,Math.ceil((ready-now)/100)/10)};
 }
 function skillView(info,now,attr=combat({info,bag:{}}),p){
-  if(p?.practice)return {practice:true,bar:[...teamKeys],known:teamKeys.map(k=>teamCard(p,k,now))};
+  if(p?.practice){
+    const bar=[...practiceBar(p)];
+    return {practice:true,bar,known:bar.map(k=>teamCard(p,k,now))};
+  }
   if(!info.book)return {bar:Array(8).fill(null),known:[]};
   return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>{
     if(teamKeys.includes(key))return teamCard(p??{info},key,now);
@@ -1445,10 +1535,11 @@ function cast(p,monster,cmd,now){
   advance(record,1);
   return {amount,power,radius:s.radius,kill:s.category!=='รักษา'&&!monster.hp,message:s.name+' · '+(s.category==='รักษา'?'+':'−')+amount+' HP'+(record.level>s.level?' · สกิล Lv.'+record.level:'')};
 }
-return {teamKeys,scroll,advance,study,bind,teamCard,skillView,cast};
+return {teamKeys,practiceBar,scroll,advance,study,bind,teamCard,skillView,cast};
 })();
 const $support=(()=>{
-const {advance,teamCard,teamKeys}=$skills;
+const {advance,practiceBar,teamCard,teamKeys}=$skills;
+const {activeAilments,ailmentLabels,inflict}=$ailments;
 const {derived}=$public_stats;
 
 // Party spells never consult or change the current monster target. Resolve all
@@ -1534,16 +1625,30 @@ function partySupport(social,notice,effect,save,db,recordAssist){
     const g=social.partyOf(p),reject=msg=>notice(p,now,msg);
     if(!g||cmd.group!==g.id)return reject('ตรวจสอบปาร์ตี้อีกครั้ง');
     if(cmd.type==='practice'){
-      if(p.map!=='field'||g.ids.length<2||typeof cmd.enabled!=='boolean')
+      if(p.map!=='field'||g.ids.length<2||typeof cmd.enabled!=='boolean'||
+         (cmd.cleanse!==undefined&&typeof cmd.cleanse!=='boolean'))
         return reject('ทดลองกับเพื่อนในปาร์ตี้ที่ลานฝึก');
+      if(p.practice&&!cmd.enabled)p.ailments=null;
       p.practice=cmd.enabled;
-      notice(p,now,p.practice?'ชุดทดลอง · สกิลทีมช่อง 1–8':'คืนชุดสกิลเดิมแล้ว');
+      p.practiceCleanse=p.practice&&cmd.cleanse===true;
+      notice(p,now,p.practiceCleanse?'ชุดทดลอง · ช่อง 5 ชำระล้าง':
+        p.practice?'ชุดทดลอง · สกิลทีมช่อง 1–8':'คืนชุดสกิลเดิมแล้ว');
+      return;
+    }
+    if(cmd.type==='drill'){
+      if(p.map!=='field'||!p.practice||g.ids.length<2)
+        return reject('เปิดชุดทดลองกับเพื่อนที่ลานฝึกก่อน');
+      const nearby=social.supportTeam(p,now,250);
+      if(nearby.length<2||!nearby.includes(p))return reject('เข้าใกล้เพื่อนในทีมอีกนิด · ระยะ 250');
+      // A drill is voluntary. Never use a client-supplied target, power or duration.
+      if(!inflict(p,cmd.status,now))return reject('สถานะนี้ยังทำงานอยู่หรือใช้ฝึกไม่ได้');
+      notice(p,now,'ทดลองรับสถานะ · '+ailmentLabels[cmd.status]);
       return;
     }
     const {slot,key}=cmd;
     const practice=!!p.practice;
-    const bar=practice?teamKeys:p.info.book?.bar;
-    if(practice!==(cmd.practice??false)||!Number.isInteger(slot)||slot<0||slot>=8||!bar||
+    const bar=practice?practiceBar(p):p.info.book?.bar;
+    if(cmd.type!=='cast'||practice!==(cmd.practice??false)||!Number.isInteger(slot)||slot<0||slot>=8||!bar||
        bar[slot]!==key||!teamKeys.includes(key))return reject('ตรวจสอบชุดและช่องสกิล');
     if(!['field','meadow'].includes(p.map)||p.info.hp<=0||practice&&p.map!=='field')
       return reject('ใช้สกิลทีมที่ลานฝึกหรือทุ่งแสงจันทร์');
@@ -1557,10 +1662,14 @@ function partySupport(social,notice,effect,save,db,recordAssist){
     const targets=single?nearby.filter(q=>q!==p&&q.id===cmd.ally):nearby;
     if(!targets.length)return reject('เลือกเพื่อนในทีมที่อยู่ในระยะ');
     const mana=key==='flow'||key==='spring',resource=mana?'mp':'hp';
+    const cleanse=key==='cleanse';
     const applied=[];
     for(const q of targets){
       if(s.interval&&mana&&q===p)continue;
-      if(s.duration){
+      if(cleanse){
+        const statuses=Object.keys(activeAilments(q,now)??{});
+        if(statuses.length)applied.push({q,amount:statuses.length,kind:key,statuses});
+      }else if(s.duration){
         // The final installment may still be pending between the deadline
         // and the next world tick. Only detach() releases a periodic tag.
         const active=q.buffs?.[key];
@@ -1571,7 +1680,8 @@ function partySupport(social,notice,effect,save,db,recordAssist){
         if(amount>0)applied.push({q,amount,kind:mana?'mana':'heal'});
       }
     }
-    if(!applied.length)return reject(s.duration?'บัฟนี้ยังทำงานอยู่':mana?'MP เพื่อนเต็มแล้ว':'HP เต็มแล้ว');
+    if(!applied.length)return reject(cleanse?'ไม่มีสถานะผิดปกติให้ชำระล้าง':
+      s.duration?'บัฟนี้ยังทำงานอยู่':mana?'MP เพื่อนเต็มแล้ว':'HP เต็มแล้ว');
 
     if(s.interval&&!applied.some(({q})=>remaining(q,mana)>0))
       return reject(mana?'MP เพื่อนเต็มแล้ว':'HP เต็มแล้ว');
@@ -1582,9 +1692,10 @@ function partySupport(social,notice,effect,save,db,recordAssist){
       info.book=structuredClone(info.book);
       const record=info.book.known[key];
       record.ready=ready;
-      advance(record,1);
+      // Field ailments are self-inflicted drills, even when the healer uses a learned spell.
+      if(!cleanse||p.map==='meadow')advance(record,1);
     }
-    if(!s.duration)for(const {q,amount} of applied){
+    if(!s.duration&&!cleanse)for(const {q,amount} of applied){
       const draft=changes.get(q)??{...q.info};
       draft[resource]+=amount;
       changes.set(q,draft);
@@ -1594,7 +1705,14 @@ function partySupport(social,notice,effect,save,db,recordAssist){
     if(s.interval){
       begin(p,s,applied.map(a=>a.q),now);
     }else{
-      for(const {q,amount} of applied){
+      for(const {q,amount,statuses} of applied){
+        if(cleanse){
+          // Expired poison can still owe its final pulse on the next world tick.
+          for(const status of statuses)delete q.ailments[status];
+          if(!Object.keys(q.ailments).length)q.ailments=null;
+          if(q!==p)notice(q,now,p.name+' ชำระล้างให้คุณ '+amount+' สถานะ');
+          continue;
+        }
         if(s.duration){
           const buff={amount,until:now+s.duration};
           // Keep only the casting membership, never the player or a shared pool.
@@ -1937,6 +2055,7 @@ const {trading}=$trade;
 const {train,petView}=$pets;
 const {bind,cast,skillView,teamKeys}=$skills;
 const {partySupport}=$support;
+const {activeAilments,afflicted,immobilized,meadowAilment,tickAilments,ailmentLabels}=$ailments;
 const {attackRange}=$public_stats;
 const {combat}=$gear;
 const {createLoot,emptyBag}=$loot;
@@ -1947,7 +2066,8 @@ function place(p,map,players,reactionFloor){
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
  const origin=map==='town'?FD_TOWN_DEFAULT:map==='meadow'?{x:235,y:235}:{x:425,y:310};
  const offset=offsets.find(x=>!occupied.has(origin.x+x))??0;
- Object.assign(p,{map,reactionFloor,buffs:null,practice:false,route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
+ Object.assign(p,{map,reactionFloor,buffs:null,practice:false,practiceCleanse:false,ailments:null,statusHits:null,
+   route:null,effects:[],target:null,pendingShot:null,attackAim:null,swingUntil:0,x:origin.x+offset,y:origin.y,vx:0,vy:0});
 }
 const {selectPet,canFight,fight,demoTeam}=$stable;
 
@@ -1978,7 +2098,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
    const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
-   const hero={buffs:p.buffs,practice:p.practice,route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
+   const hero={buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
+     route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
  }
@@ -2150,12 +2271,17 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     return true;
   }
   let x=safeAxis(cmd.x),y=safeAxis(cmd.y); if(Math.hypot(x,y)>1){const n=Math.hypot(x,y);x/=n;y/=n;}
-  p.vx=x;p.vy=y;p.inputAt=now;
-  face(p,x,y);
-  if(cmd.destination?.mark!==undefined&&!x&&!y)approach(p,cmd.destination,now);
-  else{
-    const issue=destination(p,cmd.destination,p.map==='town'?townMap:p.map==='meadow'?meadowMap:CONFIG,now);
-    if(issue)notice(p,now,issue);
+  p.inputAt=now;
+  if(immobilized(p,now)){
+    p.vx=p.vy=0;p.route=null;
+  }else{
+    p.vx=x;p.vy=y;
+    face(p,x,y);
+    if(cmd.destination?.mark!==undefined&&!x&&!y)approach(p,cmd.destination,now);
+    else{
+      const issue=destination(p,cmd.destination,p.map==='town'?townMap:p.map==='meadow'?meadowMap:CONFIG,now);
+      if(issue)notice(p,now,issue);
+    }
   }
   if(p.route){
     const goal=p.route.steps[p.route.index];
@@ -2163,9 +2289,19 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     p.vx=dx/n;p.vy=dy/n;face(p,dx,dy);
   }
 
-  if(cmd.skill&&(cmd.skill.type==='practice'||(cmd.skill.type==='cast'&&
+  if(cmd.skill?.type==='cast'||(cmd.attack===true&&!cmd.skill)){
+    if(afflicted(p,'stun',now)){
+      notice(p,now,'ติดสตัน · รอให้หายหรือให้เพื่อนชำระล้าง');
+      return true;
+    }
+    if(cmd.skill&&afflicted(p,'silence',now)){
+      notice(p,now,'ติดใบ้ · ยังโจมตีปกติได้');
+      return true;
+    }
+  }
+  if(cmd.skill&&(cmd.skill.type==='practice'||cmd.skill.type==='drill'||(cmd.skill.type==='cast'&&
        (teamKeys.includes(cmd.skill.key)||p.practice||cmd.skill.practice)))){
-    support.cast(p,cmd.skill,now);
+    if(!solo)support.cast(p,cmd.skill,now);
     return true;
   }
   if(p.practice&&cmd.skill?.type==='bind'){
@@ -2257,11 +2393,11 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  // Apply the shield to the damage left after team guard and defense.
  // Buff objects are also used by the recovery schedules and the checkpoint.
  // Spend a shield only after a successful save, without replacing p.buffs.
- function receiveHit(p,now,damage,maxHP,label){
+ function receiveHit(p,now,damage,maxHP,label,nonlethal=false){
     const shield=p.buffs?.shield;
     const blocked=shield?.until>now?Math.min(damage,shield.amount):0;
     const credit=blocked?hunts.protection(p,shield.source,blocked,now):null;
-    const loss=damage-blocked;
+    const loss=nonlethal?Math.min(damage-blocked,Math.max(0,p.info.hp-1)):damage-blocked;
     p.info.hp-=loss;
     if(p.info.hp<=0){
       place(p,'town',players,reactionSeq);
@@ -2311,6 +2447,13 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
       if(counter)confirmHit(p,now,counter);
     }
  }
+ function poisonDamage(p,now,damage){
+   const before=checkpoint(p,null);
+   const hit=receiveHit(p,now,damage,combat(p,now).maxHP,'พิษ',p.map==='field');
+   if(!persist(p,now,before))return false;
+   confirmHit(p,now,hit);
+   return true;
+ }
  function tick(now=Date.now()){
   loot.expire(now);
   for(const [token,p] of players){social.check(p,now);market.check(p,now);trades.check(p,now);if(now-p.lastSeen>CONFIG.sessionMs){leave(token);continue;}
@@ -2318,7 +2461,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
      if(p.route?.mark)p.lastGoal=undefined;
      p.vx=0;p.vy=0;p.route=null;
    }
-   const step=CONFIG.speed*CONFIG.tickMs/1000;
+   if(p.ailments)tickAilments(p,now,poisonDamage);
+   const step=CONFIG.speed*CONFIG.tickMs/1000*(afflicted(p,'slow',now) ? 0.5 : 1);
    if(p.route?.mark)approach(p,p.route,now);
    if(p.route)advance(p,step);
    else if(p.map==='town')fdTownSlide(p,p.vx*step,p.vy*step);
@@ -2355,7 +2499,12 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
     const base=guard?m.spec.damage*.75:m.spec.damage;
     const damage=Math.max(1,Math.floor(base*10/(10+stats.defense)));
     const hit=receiveHit(p,now,damage,stats.maxHP,(guard?'เกราะทีม · ':'')+m.spec.name+' โจมตี');
-    if(persist(p,now,before))confirmHit(p,now,hit);
+    if(!persist(p,now,before))return;
+    confirmHit(p,now,hit);
+    if(!solo&&hit.loss){
+      const key=meadowAilment(p,m,now);
+      if(key)notice(p,now,p.message.text+' · ติด'+ailmentLabels[key]);
+    }
   });
   support.tick(now);
   const monster=training;
@@ -2371,6 +2520,8 @@ const token=randomUUID();const p={gender:hero?.gender,id:hero?.id??randomUUID(),
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   const ailments=activeAilments(p,now);
+   if(ailments)result.progress.ailments=ailments;
    result.players=views(p.map,now,params?.has('frame'),result.population);
    if(!params?.has('frame'))return result;
    p.stream??=sender();

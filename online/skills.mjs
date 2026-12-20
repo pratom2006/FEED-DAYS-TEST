@@ -18,9 +18,15 @@ const catalog={
   flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10],
   renew:['สายลมเยียวยา','สนับสนุน',12,20000,250,5],
   spring:['ธารพลังเวท','สนับสนุน',12,20000,250,2],
-  shield:['โล่แสงดาว','สนับสนุน',10,20000,250,18]
+  shield:['โล่แสงดาว','สนับสนุน',10,20000,250,18],
+  cleanse:['ชำระล้าง','สนับสนุน',8,12000,250,0]
 };
-export const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow','renew','spring','shield']);
+const standardKit=Object.freeze(['mend','bloom','rally','ward','flow','renew','spring','shield']);
+const cleanseKit=Object.freeze(standardKit.map(key=>key==='flow'?'cleanse':key));
+export const teamKeys=Object.freeze([...standardKit,'cleanse']);
+export function practiceBar(p){
+  return p.practiceCleanse?cleanseKit:standardKit;
+}
 const durations={rally:15000,ward:15000,renew:10000,spring:10000,shield:12000};
 export function scroll(random,withTeam=true){
   const keys=Object.keys(catalog).filter(key=>withTeam||!teamKeys.includes(key));
@@ -63,8 +69,8 @@ function spec(key,record){
   const n=record.level-1;
   const support=teamKeys.includes(key),duration=durations[key]??0;
   const periodic=key==='renew'||key==='spring';
-  // Mana skills improve by cooldown only. Healing scales per pulse.
-  const bonus=key==='flow'||key==='spring'?0:duration?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
+  // Mana and cleanse improve by cooldown only. Healing scales per pulse.
+  const bonus=key==='flow'||key==='spring'||key==='cleanse'?0:duration?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
   return {key,name,category,mp,range,weapon,
     ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration}:{}),
     ...(periodic?{interval:2000}:{}),
@@ -73,7 +79,7 @@ function spec(key,record){
 }
 function potency(skill,info,attr){
   if(skill.key==='renew')return skill.power+Math.floor(info.stats.INT/5);
-  if(skill.duration||skill.key==='flow')return skill.power;
+  if(skill.duration||skill.key==='flow'||skill.key==='cleanse')return skill.power;
   return skill.power+(skill.category==='กายภาพ'?Math.floor(attr.power/2):info.stats.INT);
 }
 export function teamCard(p,key,now){
@@ -86,7 +92,10 @@ export function teamCard(p,key,now){
   return {...skill,amount:potency(skill,p.info),wait:Math.max(0,Math.ceil((ready-now)/100)/10)};
 }
 export function skillView(info,now,attr=combat({info,bag:{}}),p){
-  if(p?.practice)return {practice:true,bar:[...teamKeys],known:teamKeys.map(k=>teamCard(p,k,now))};
+  if(p?.practice){
+    const bar=[...practiceBar(p)];
+    return {practice:true,bar,known:bar.map(k=>teamCard(p,k,now))};
+  }
   if(!info.book)return {bar:Array(8).fill(null),known:[]};
   return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>{
     if(teamKeys.includes(key))return teamCard(p??{info},key,now);

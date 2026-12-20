@@ -1,4 +1,5 @@
 import {derived,rules} from './progress.mjs';
+import {afflicted} from './ailments.mjs';
 
 export const catalog=[
   ['weapon','ดาบไม้','🗡️','sword'],
@@ -46,6 +47,7 @@ export function combat(p,now=Date.now()){
   }
   if(p.buffs?.rally?.until>now)stats.power+=p.buffs.rally.amount;
   if(p.buffs?.ward?.until>now)defense+=p.buffs.ward.amount;
+  if(afflicted(p,'slow',now))stats.cooldown=Math.round(stats.cooldown*1.5);
   const counter=Math.max(1,Math.floor(rules.counter*10/(10+defense)));
   return {...stats,defense,counter};
 }

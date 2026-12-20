@@ -18,6 +18,23 @@ function stopPicking(){
  $('supportList').replaceChildren();
 }
 const buffNames={rally:'โจมตี',ward:'ป้องกัน',renew:'HP',spring:'MP'};
+const conditions={
+ poison:['พิษ','3 หน่วยทุก 2 วิ × 3 ครั้ง'],
+ root:['ตรึงร่าง','4 วิ · เดินไม่ได้'],
+ silence:['ใบ้','4 วิ · ร่ายสกิลไม่ได้'],
+ stun:['สตัน','2 วิ · เดิน โจมตี และร่ายสกิลไม่ได้'],
+ slow:['สโลว์','4 วิ · เดินช้าลงครึ่งหนึ่ง เว้นช่วงโจมตีปกตินานขึ้น 50%']
+};
+function ailmentLine(active){
+ if(!active)return '';
+ const labels=[];
+ for(const key in conditions)if(active[key])labels.push(conditions[key][0]+'\u202f'+active[key]+'\u202fวิ');
+ return labels.join(' · ');
+}
+function castBlock(s){
+ const active=s?.progress?.ailments;
+ return active?.stun?'สตัน':active?.silence?'ใบ้':'';
+}
 function shieldText(v){
  return v?.shield?'โล่ '+v.shield[0]+'\u202f('+v.shield[1]+'\u202fวิ)':'';
 }
@@ -41,6 +58,7 @@ function supportDetails(s){
    rally:'โจมตีทีม +'+amount+' นาน 15 วิ',
    ward:'ป้องกันทีม +'+amount+' นาน 15 วิ',
    shield:'โล่รับความเสียหายให้ทั้งทีม คนละ '+amount+' หน่วย นาน '+s.duration/1000+' วิ',
+   cleanse:'ล้างสถานะผิดปกติทั้งหมดให้ตัวเองและเพื่อนในระยะ',
    flow:'ส่ง MP ให้เพื่อน 1 คน สูงสุด '+amount};
  return [text[s.key],cost];
 }
@@ -66,7 +84,7 @@ function updatePicker(s,party){
  if(!pickAlly)return;
  const {cmd,map,roster}=pickAlly;
  const skill=s.skills.known.find(k=>k.key===cmd.key);
- if(!party||cmd.group!==party.id||map!==s.world.map||s.skills.bar[cmd.slot]!==cmd.key||
+ if(!party||castBlock(s)||cmd.group!==party.id||map!==s.world.map||s.skills.bar[cmd.slot]!==cmd.key||
     cmd.practice!==!!s.skills.practice||!skill||skill.wait||s.progress.mp<skill.mp||
     party.members.map(m=>m.id).join('/')!==roster)return stopPicking();
  const list=$('supportList'),mana=cmd.key==='flow';
@@ -115,28 +133,53 @@ function updatePicker(s,party){
 function renderSupport(s,d){
  const party=d.party,active=!!s.skills.practice;
  const canTry=!!party&&party.members.length>1&&s.world.map==='field';
+ const cleansing=active&&s.skills.bar[4]==='cleanse';
  for(const id of ['trySupport','trySupportBook']){
    const b=$(id);b.hidden=!canTry;
    if(canTry)updateText(id,active?'คืนชุดสกิลเดิม':'ทดลอง 8 สกิลทีม');
  }
  $('supportDrill').hidden=!party;
+ setHidden('tryCleanse',!canTry);
+ setHidden('conditionDrill',!canTry||!active);
+ if(canTry)updateText('tryCleanse',cleansing?'เปลี่ยนช่อง 5 เป็นส่งพลังเวท':'ฝึกชำระล้าง · ช่อง 5');
  if(party)updateText('drillHint',active?
-   'ช่อง 1 ฮีลเพื่อน · 2 ฮีลหมู่ · 3 โจมตี ↑ · 4 ป้องกัน ↑ · 5 ส่ง MP · 6 ฟื้น HP ต่อเนื่อง · 7 ฟื้น MP ให้เพื่อนต่อเนื่อง · 8 โล่แสงดาว · ใช้ MP จริง ไม่เพิ่ม EXP สกิล':
-   canTry?'ฝึกกับเพื่อนโดยใช้ MP จริง ออกจากลานฝึกเพื่อคืนชุดเดิม':
+   'ช่อง 1 ฮีลเพื่อน · 2 ฮีลหมู่ · 3 โจมตี ↑ · 4 ป้องกัน ↑ · 5 '+(cleansing?'ชำระล้าง':'ส่ง MP')+' · 6 ฟื้น HP ต่อเนื่อง · 7 ฟื้น MP ให้เพื่อนต่อเนื่อง · 8 โล่แสงดาว · ใช้ MP จริง ไม่เพิ่ม EXP สกิล':
+   canTry?'เลือกชุดฝึกหรือสลับช่อง 5 จากส่ง MP เป็นชำระล้าง ใช้ MP จริง ออกจากลานฝึกเพื่อคืนชุดเดิม':
    'ชวนเพื่อนแล้วไปลานฝึกเพื่อทดลอง 8 สกิลทีม เรียนถาวรด้วยตำราจากมอนสเตอร์');
  const own=s.partyVitals?.find(q=>q.id===s.self);
- const status=[active?'ฝึกทีม':null,shieldText(own),buffLine(own)].filter(Boolean).join(' · ');
+ const status=[active?(cleansing?'ฝึกทีม · ช่อง 5 ชำระล้าง':'ฝึกทีม'):null,shieldText(own),buffLine(own)].filter(Boolean).join(' · ');
  $('buffReadout').hidden=!status;
  updateText('buffReadout',status);
  updatePicker(s,party);
 }
-$('trySupport').onclick=$('trySupportBook').onclick=()=>{
+function setPractice(switchFifth){
  const party=socialData?.party;
- if(!party||!snapshot||pendingSkill||snapshot.world.map!=='field')return;
+ if(!party||party.members.length<2||!snapshot||pendingSkill||snapshot.world.map!=='field')return;
  chosen=null;
- sendSkill({type:'practice',enabled:!snapshot.skills.practice,group:party.id});
- desktop?.closeAll();
-};
+ const enabled=switchFifth||!snapshot.skills.practice;
+ const cleanse=switchFifth&&!(snapshot.skills.practice&&snapshot.skills.bar[4]==='cleanse');
+ sendSkill({type:'practice',enabled,group:party.id,cleanse});
+ if(!switchFifth)desktop?.closeAll();
+}
+$('trySupport').onclick=$('trySupportBook').onclick=()=>setPractice(false);
+$('tryCleanse').onclick=()=>setPractice(true);
+// Only offer self-directed drills. The server sets strength and duration.
+for(const [status,[name,detail]] of Object.entries(conditions)){
+ const button=document.createElement('button');
+ button.type='button';
+ button.value=status;
+ button.textContent=name;
+ const note=document.createElement('small');
+ note.textContent=detail;
+ button.appendChild(note);
+ button.onclick=()=>{
+   const party=socialData?.party;
+   if(!party||!snapshot?.skills.practice||snapshot.world.map!=='field'||pendingSkill||failures||away||travel)return;
+   sendSkill({type:'drill',status,group:party.id});
+   desktop?.closeAll();
+ };
+ $('drillOptions').appendChild(button);
+}
 $('supportClose').onclick=stopPicking;
 $('supportBox').oncancel=stopPicking;
 $('supportBox').onkeydown=$('supportBox').onkeyup=e=>e.stopPropagation();
@@ -144,6 +187,7 @@ $('supportBox').onkeydown=$('supportBox').onkeyup=e=>e.stopPropagation();
 function useSlot(slot){
  if(pickAlly)return;
  const key=snapshot?.skills.bar[slot];
+ if(key&&castBlock(snapshot))return;
  const skill=key&&snapshot.skills.known.find(k=>k.key===key);
  if(skill?.target)return teamCast(snapshot,skill,slot);
  if(key)sendSkill({type:'cast',slot,key});
@@ -217,6 +261,12 @@ function renderBook(bar,known,practice){
 }
 function renderSkills(s){
  const {bar,known}=s.skills;
+ const lock=castBlock(s);
+ // A touch begun before a stun must not fire when the finger lifts after recovery.
+ if(lock){
+   skillPress=null;
+   if(pendingSkill?.type==='cast')pendingSkill=null;
+ }
  $('rest').hidden=s.world.map!=='town';
  $('rest').disabled=s.progress.mp>=s.progress.maxMP;
  for(let i=0;i<8;i++){
@@ -224,12 +274,12 @@ function renderSkills(s){
    const skill=known.find(k=>k.key===bar[i]);
    const title=skill?(i+1)+' '+skill.name+'\n'+(skill.wait?skill.wait.toFixed(1)+' วิ':skill.mp+' MP'):(i+1)+'  +';
    if(b.textContent!==title)b.textContent=title;
-   b.disabled=!!skill?.wait;
+   b.disabled=!!skill&&(!!skill.wait||!!lock);
    b.className=skill?'learned':'empty';
-   b.title=title;
-   b.setAttribute('aria-label',title);
+   b.title=skill&&lock?title+' · '+lock+' ร่ายไม่ได้':title;
+   b.setAttribute('aria-label',b.title);
    b.setAttribute('data-skill',skill?.key||'');
-   b.setAttribute('data-slot',skill?(skill.wait?skill.wait.toFixed(1):String(i+1)):String(i+1)+' +');
+   b.setAttribute('data-slot',skill?(skill.wait?skill.wait.toFixed(1):lock||String(i+1)):String(i+1)+' +');
    if(skill)b.style.setProperty?.('--remaining',Math.min(100,skill.wait*100000/skill.cooldown)+'%');
    skillButton(b,i);
  }
@@ -1089,7 +1139,18 @@ function area(s){
    if($('nearest').disabled!==!row)$('nearest').disabled=!row;
  }
  updateText('area',inTown?'เมือง':wild?'ทุ่งแสงจันทร์':'ลานฝึก');
- if($('attack').disabled!==inTown)$('attack').disabled=inTown;
+ const active=s.progress.ailments,status=ailmentLine(active);
+ const reason=active?.stun?'เดิน โจมตี และร่ายไม่ได้':active?.silence?(active.root?'เดินและร่ายไม่ได้':'ร่ายไม่ได้'):active?.root?'เดินไม่ได้':'';
+ setHidden('ailmentReadout',!status);
+ updateText('ailmentReadout',status+(reason?' · '+reason:''));
+ const blocked=inTown||!!active?.stun;
+ if($('attack').disabled!==blocked){
+   $('attack').disabled=blocked;
+   if(blocked){
+     held=null;attack=false;
+     $('attack').setAttribute('data-down','false');
+   }
+ }
  updateText('travel',inTown?'ไปลานฝึก':'กลับเมือง');
  if(travel===s.world.map)travel=undefined;
  if($('travel').disabled!==!!travel)$('travel').disabled=!!travel;
@@ -1272,6 +1333,12 @@ function drawParty(s,d){
    if(v.hp*3<v.maxHP)row.classList.add('low');
    row.append(name,hp);
    // Small screens hide the extra details, so keep remaining protection visible separately.
+   const status=ailmentLine(v.ailments);
+   if(status){
+     const badge=document.createElement('span');
+     badge.className='partyAilments';badge.textContent=status;
+     row.append(badge);
+   }
    if(v.shield){
      const badge=document.createElement('span');
      badge.className='partyShield';badge.textContent=shieldText(v);
@@ -1590,7 +1657,7 @@ async function poll(run,refresh=false){
    const pet=pending;
    // An explicit null recalls a pet. Empty optional actions can be omitted.
    let command={token:t,seq:seq++,target:aim,destination:go??undefined,x:x||undefined,y:y||undefined,
-     attack:attack||held!==null||keys.has(' ')||undefined,pet,travel,spend:allocation,
+     attack:!strike.disabled&&(attack||held!==null||keys.has(' '))||undefined,pet,travel,spend:allocation,
      inventory:order??undefined,skill:pendingSkill??undefined,trade:tradeOrder??undefined,
      stall:stallOrder??undefined,social:socialOrder??undefined};
    if(retry){
@@ -1666,7 +1733,7 @@ function exit(send=true){
  $('spellbook').open=false;
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
- stopPicking();$('buffReadout').hidden=true;$('supportDrill').hidden=true;
+ stopPicking();$('buffReadout').hidden=true;$('ailmentReadout').hidden=true;$('supportDrill').hidden=true;
  renderRewards(null);
  socialData=socialOrder=recipient=null;socialKey=lastChat='';unread=0;
  inviteUntil=0;$('partyRally').hidden=true;$('partyRally').onclick=null;partyKey='';partyChannel=null;chatDrafts.clear();clearTimeout(chatPause);chatPause=null;
@@ -1923,7 +1990,7 @@ function drawEffects(now){
    const enemyHit=['skill','pet','hit','crit'].includes(f.kind);
    const side=f.x-camX>c.width-120?-1:1;
    const x=f.x+(enemyHit?side*60:0)+(f.id%3-1)*10,y=f.y-(enemyHit?25:55)-lift*45;
-   const color=({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',mana:'#8ceaff',rally:'#ffdd89',ward:'#a9ceff',shield:'#ffe391',absorb:'#ffe391',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
+   const color=({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',mana:'#8ceaff',rally:'#ffdd89',ward:'#a9ceff',shield:'#ffe391',absorb:'#ffe391',cleanse:'#aafbf3',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
    if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start,effectsMode);
    g.globalAlpha=Math.min(1,3*(1-age));
    if(f.radius&&age<.5){
@@ -1937,7 +2004,8 @@ function drawEffects(now){
    }
    const unit=({mana:' MP',rally:' โจมตี',ward:' ป้องกัน',shield:' โล่'})[f.kind];
    const absorbed=f.kind==='absorb';
-   const label=absorbed?'โล่รับ '+f.amount:(crit?'คริติคอล! ':unit||f.kind==='heal'?'+':'−')+f.amount+(unit||'');
+   const label=absorbed?'โล่รับ '+f.amount:f.kind==='cleanse'?'ล้าง '+f.amount+' สถานะ':
+     (crit?'คริติคอล! ':unit||f.kind==='heal'?'+':'−')+f.amount+(unit||'');
    g.font='bold '+(crit?23:18)+'px system-ui';g.textAlign='center';
    g.lineWidth=4;g.strokeStyle='#182738';g.fillStyle=color;
    const tx=Math.max(camX+65,Math.min(camX+c.width-65,x));
@@ -2080,14 +2148,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.6.3').then(({installUpdates})=>{
+ import('./updates.js?v=4.7.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.6.3').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.6.3').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.6.3').then(({paintGarden})=>{
+   import('./hunt.js?v=4.7.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.7.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.7.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

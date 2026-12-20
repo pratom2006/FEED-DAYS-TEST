@@ -1,4 +1,5 @@
-import {advance,teamCard,teamKeys} from './skills.mjs';
+import {advance,practiceBar,teamCard,teamKeys} from './skills.mjs';
+import {activeAilments,ailmentLabels,inflict} from './ailments.mjs';
 import {derived} from './public/stats.js';
 
 // Party spells never consult or change the current monster target. Resolve all
@@ -84,16 +85,30 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
     const g=social.partyOf(p),reject=msg=>notice(p,now,msg);
     if(!g||cmd.group!==g.id)return reject('ตรวจสอบปาร์ตี้อีกครั้ง');
     if(cmd.type==='practice'){
-      if(p.map!=='field'||g.ids.length<2||typeof cmd.enabled!=='boolean')
+      if(p.map!=='field'||g.ids.length<2||typeof cmd.enabled!=='boolean'||
+         (cmd.cleanse!==undefined&&typeof cmd.cleanse!=='boolean'))
         return reject('ทดลองกับเพื่อนในปาร์ตี้ที่ลานฝึก');
+      if(p.practice&&!cmd.enabled)p.ailments=null;
       p.practice=cmd.enabled;
-      notice(p,now,p.practice?'ชุดทดลอง · สกิลทีมช่อง 1–8':'คืนชุดสกิลเดิมแล้ว');
+      p.practiceCleanse=p.practice&&cmd.cleanse===true;
+      notice(p,now,p.practiceCleanse?'ชุดทดลอง · ช่อง 5 ชำระล้าง':
+        p.practice?'ชุดทดลอง · สกิลทีมช่อง 1–8':'คืนชุดสกิลเดิมแล้ว');
+      return;
+    }
+    if(cmd.type==='drill'){
+      if(p.map!=='field'||!p.practice||g.ids.length<2)
+        return reject('เปิดชุดทดลองกับเพื่อนที่ลานฝึกก่อน');
+      const nearby=social.supportTeam(p,now,250);
+      if(nearby.length<2||!nearby.includes(p))return reject('เข้าใกล้เพื่อนในทีมอีกนิด · ระยะ 250');
+      // A drill is voluntary. Never use a client-supplied target, power or duration.
+      if(!inflict(p,cmd.status,now))return reject('สถานะนี้ยังทำงานอยู่หรือใช้ฝึกไม่ได้');
+      notice(p,now,'ทดลองรับสถานะ · '+ailmentLabels[cmd.status]);
       return;
     }
     const {slot,key}=cmd;
     const practice=!!p.practice;
-    const bar=practice?teamKeys:p.info.book?.bar;
-    if(practice!==(cmd.practice??false)||!Number.isInteger(slot)||slot<0||slot>=8||!bar||
+    const bar=practice?practiceBar(p):p.info.book?.bar;
+    if(cmd.type!=='cast'||practice!==(cmd.practice??false)||!Number.isInteger(slot)||slot<0||slot>=8||!bar||
        bar[slot]!==key||!teamKeys.includes(key))return reject('ตรวจสอบชุดและช่องสกิล');
     if(!['field','meadow'].includes(p.map)||p.info.hp<=0||practice&&p.map!=='field')
       return reject('ใช้สกิลทีมที่ลานฝึกหรือทุ่งแสงจันทร์');
@@ -107,10 +122,14 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
     const targets=single?nearby.filter(q=>q!==p&&q.id===cmd.ally):nearby;
     if(!targets.length)return reject('เลือกเพื่อนในทีมที่อยู่ในระยะ');
     const mana=key==='flow'||key==='spring',resource=mana?'mp':'hp';
+    const cleanse=key==='cleanse';
     const applied=[];
     for(const q of targets){
       if(s.interval&&mana&&q===p)continue;
-      if(s.duration){
+      if(cleanse){
+        const statuses=Object.keys(activeAilments(q,now)??{});
+        if(statuses.length)applied.push({q,amount:statuses.length,kind:key,statuses});
+      }else if(s.duration){
         // The final installment may still be pending between the deadline
         // and the next world tick. Only detach() releases a periodic tag.
         const active=q.buffs?.[key];
@@ -121,7 +140,8 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
         if(amount>0)applied.push({q,amount,kind:mana?'mana':'heal'});
       }
     }
-    if(!applied.length)return reject(s.duration?'บัฟนี้ยังทำงานอยู่':mana?'MP เพื่อนเต็มแล้ว':'HP เต็มแล้ว');
+    if(!applied.length)return reject(cleanse?'ไม่มีสถานะผิดปกติให้ชำระล้าง':
+      s.duration?'บัฟนี้ยังทำงานอยู่':mana?'MP เพื่อนเต็มแล้ว':'HP เต็มแล้ว');
 
     if(s.interval&&!applied.some(({q})=>remaining(q,mana)>0))
       return reject(mana?'MP เพื่อนเต็มแล้ว':'HP เต็มแล้ว');
@@ -132,9 +152,10 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
       info.book=structuredClone(info.book);
       const record=info.book.known[key];
       record.ready=ready;
-      advance(record,1);
+      // Field ailments are self-inflicted drills, even when the healer uses a learned spell.
+      if(!cleanse||p.map==='meadow')advance(record,1);
     }
-    if(!s.duration)for(const {q,amount} of applied){
+    if(!s.duration&&!cleanse)for(const {q,amount} of applied){
       const draft=changes.get(q)??{...q.info};
       draft[resource]+=amount;
       changes.set(q,draft);
@@ -144,7 +165,14 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
     if(s.interval){
       begin(p,s,applied.map(a=>a.q),now);
     }else{
-      for(const {q,amount} of applied){
+      for(const {q,amount,statuses} of applied){
+        if(cleanse){
+          // Expired poison can still owe its final pulse on the next world tick.
+          for(const status of statuses)delete q.ailments[status];
+          if(!Object.keys(q.ailments).length)q.ailments=null;
+          if(q!==p)notice(q,now,p.name+' ชำระล้างให้คุณ '+amount+' สถานะ');
+          continue;
+        }
         if(s.duration){
           const buff={amount,until:now+s.duration};
           // Keep only the casting membership, never the player or a shared pool.

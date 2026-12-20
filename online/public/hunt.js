@@ -53,12 +53,12 @@ export function installHunt({state,team,onOpen,send,walk,stop,walking,awardLabel
      bar.max=Math.max(1,total);bar.value=values[i]??0;
      bar.setAttribute('aria-hidden','true');
      li.append(label,bar,amount);
-     const [hp,mp,buffs,blocked]=h.support?.[i]??[];
-     if(hp||mp||buffs||blocked){
+     const [hp,mp,buffs,blocked,cleansed]=h.support?.[i]??[];
+     if(hp||mp||buffs||blocked||cleansed){
        const line=document.createElement('small');
        line.className='huntAid';
        line.textContent=[hp&&'ฟื้น '+hp+' HP',mp&&'ส่ง '+mp+' MP',buffs&&'บัฟ '+buffs+' ครั้ง',
-         blocked&&'โล่รับแทนเพื่อน '+blocked+' หน่วย'].filter(Boolean).join(' · ');
+         blocked&&'โล่รับแทนเพื่อน '+blocked+' หน่วย',cleansed&&'ล้าง '+cleansed+' สถานะ'].filter(Boolean).join(' · ');
        li.append(line);
      }
      return li;
