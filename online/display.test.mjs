@@ -1,7 +1,7 @@
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
-import {supportReadout,castBlock,castBlockKey,activeControl,teamReach} from './public/support-ready.js';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './public/support-ready.js';
 import {derived,supportRange} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
@@ -48,7 +48,7 @@ function screen(saved,root='public',solo,info=fresh()){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,supportReadout,castBlock,castBlockKey,activeControl,teamReach,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -619,8 +619,106 @@ async function combatControls(){
      if(reason&&i<3)assert.match(b['aria-label'],stun?/สตัน/:/ใบ้/);
    }
  };
- return {...h,attack,buttons,spell,blocked};
+ const setMP=h.run(`mp=>{
+   const progress={...snapshot.progress,mp};
+   if(mp===undefined)delete progress.mp;
+   snapshot={...snapshot,progress};
+   refreshScene(snapshot,{base:1,set:{progress}});
+   renderSkills(snapshot);area(snapshot);
+ }`);
+ return {...h,attack,buttons,spell,blocked,setMP};
 }
+
+test('MP-only updates show each hotbar shortfall and enable exact-cost casts without replacing buttons',async()=>{
+ const {setMP,buttons,nodes,attack,poll,run}=await combatControls();
+ const check=(mp,shortfalls)=>{
+   setMP(mp);
+   for(const [i,b] of buttons.entries()){
+     const gap=shortfalls[i];
+     assert.equal(nodes.hotbar.children[i],b);
+     assert.equal(b.disabled,!!gap);
+     assert.equal(b['data-blocked-by']??'',gap?'mp':'');
+     assert.equal(b['data-slot'],gap?'MP\n−'+gap:String(i+1)+(i<3?'':' +'));
+     assert.equal(b['aria-label'],b.title);
+     if(gap)assert.ok(b.title.includes('ขาด '+gap+' MP'));
+     else assert.doesNotMatch(b.title,/ขาด/);
+   }
+   assert.ok(!attack['data-blocked-by']);
+ };
+ // Spark and Mend each cost 6 MP, Leaf costs 8. No party or enemy is required to read the cost.
+ check(0,[6,8,6]);check(5,[1,3,1]);check(6,[0,2,0]);check(8,[]);
+ for(const invalid of [undefined,null,'3',false,-1,1.5,NaN,Infinity]){
+   check(5,[1,3,1]);check(invalid,[]);
+ }
+ nodes.travel.onclick();await poll();
+ assert.equal(run('snapshot.world.map'),'town');
+ setMP(7);
+ assert.equal(buttons[1]['data-slot'],'MP\n−1');
+ setMP(8);assert.equal(buttons[1].disabled,false);
+});
+
+test('MP labels defer to stun, silence and cooldown while accessible names retain the deficit',async()=>{
+ const {setMP,status,buttons,run,hide}=await combatControls();
+ const wait=run('(seconds)=>{snapshot.skills.known[1].wait=seconds;renderSkills(snapshot)}');
+ const check=(reason,slot)=>{
+   const leaf=buttons[1];
+   assert.equal(leaf['data-blocked-by']??'',reason);
+   assert.equal(leaf['data-slot'],slot);
+   assert.equal(leaf.disabled,true);
+   assert.equal(leaf['aria-label'],leaf.title);
+   assert.match(leaf.title,/ใบไม้ฟื้นใจ.*ขาด 2 MP/s);
+ };
+ setMP(6);wait(3.2);check('','3.2');
+ status({silence:2,stun:1});check('stun','3.2');
+ assert.match(buttons[1].title,/สตัน/);
+ wait(0.1);check('stun','0.1');
+ wait(0);check('stun','สตัน');
+ status({silence:2});check('silence','ใบ้');
+ assert.match(buttons[1].title,/ใบ้/);
+ status();check('mp','MP\n−2');
+ setMP(8);assert.equal(buttons[1]['data-slot'],'2');
+ setMP(0);wait(1.3);hide(true);
+ assert.deepEqual(buttons.slice(0,3).map(b=>b['data-slot']),['1','1.3','3']);
+ for(const b of buttons){
+   assert.ok(!b['data-blocked-by']);
+   assert.doesNotMatch(b['aria-label'],/ขาด/);
+ }
+});
+
+test('zero MP prevents pointer, click and keyboard casts, including Mend, without blocking basic attack',async()=>{
+ const {attack,setMP,buttons,spell,listeners,run,poll}=await combatControls();
+ setMP(0);
+ for(const [i,b] of buttons.slice(0,3).entries()){
+   b.onpointerdown(touch(1));b.onpointerup(touch(1));
+   b.onclick({detail:0});
+   listeners.keydown({key:String(i+1)});
+   assert.ok(run('!pendingSkill&&!skillPress&&!pickAlly'));
+ }
+ assert.equal(attack.disabled,false);
+ attack.onclick({detail:0});await poll();
+ assert.ok(run('sent.at(-1).attack&&!sent.at(-1).skill'));
+ setMP(6);spell.onclick({detail:0});await poll();
+ assert.ok(run("sent.at(-1).skill?.key==='spark'"));
+});
+
+test('an MP drop cancels only unaffordable queued casts and held touches, with no replay on recovery',async()=>{
+ const {setMP,buttons,spell,listeners,run,poll}=await combatControls();
+ const leaf=buttons[1];
+ leaf.getBoundingClientRect=spell.getBoundingClientRect;
+ spell.onpointerdown(touch(1));listeners.keydown({key:'2'});
+ assert.ok(run("skillPress&&pendingSkill?.key==='leaf'"));
+ setMP(6);assert.ok(run('skillPress&&!pendingSkill'));
+ setMP(8);spell.onpointerup(touch(1));
+ assert.equal(run('pendingSkill.key'),'spark');
+ setMP(5);setMP(8);
+ assert.equal(run('pendingSkill'),null);
+ leaf.onpointerdown(touch(2));listeners.keydown({key:'1'});
+ assert.ok(run("skillPress&&pendingSkill?.key==='spark'"));
+ setMP(6);assert.ok(run("!skillPress&&pendingSkill?.key==='spark'"));
+ setMP(8);await poll();
+ leaf.onpointerup(touch(2));await poll();
+ assert.ok(run("sent.at(-2).skill?.key==='spark'&&!sent.at(-1).skill"));
+});
 
 test('hotbar locks keep cooldowns and empty slots visible as stun replaces silence and wears off',async()=>{
  const {buttons,status,blocked,attack,run,nodes,poll}=await combatControls();

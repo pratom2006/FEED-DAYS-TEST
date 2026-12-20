@@ -9,6 +9,12 @@ export function activeControl(seconds){
  return Number.isInteger(seconds)&&seconds>0&&seconds<100;
 }
 
+// A missing snapshot must never look like an empty mana bar.
+export function mpShortfall(s,skill){
+ const mp=s?.progress?.mp,cost=skill?.mp;
+ return Number.isSafeInteger(mp)&&mp>=0&&Number.isSafeInteger(cost)&&cost>mp?cost-mp:0;
+}
+
 // One priority order for spell input, the action buttons and support readout.
 export function castBlockKey(s){
  if(s?.world?.map==='town'||s?.progress?.hp<=0)return '';
@@ -40,7 +46,7 @@ export function supportStatus(s,skill){
  if(s.world.map!=='field'&&s.world.map!=='meadow')return 'อยู่ในเมือง';
  if(!s.partyVitals||s.partyVitals.length<2)return 'ต้องมีปาร์ตี้';
  const lock=castBlock(s);
- const lack=skill.mp-s.progress.mp;
+ const lack=mpShortfall(s,skill);
  const reasons=[];
  if(lock)reasons.push(lock);
  if(skill.wait>0)reasons.push(skill.wait.toFixed(1)+' วิ');

@@ -1,7 +1,7 @@
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
-import {supportReadout,castBlock,castBlockKey,activeControl,teamReach} from './public/support-ready.js';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './public/support-ready.js';
 import {derived,supportRange} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
@@ -38,7 +38,7 @@ function client(base,inspect,solo){
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.buddyRenderer=buddyRenderer;context.buddyKinds=buddyKinds;
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;
-  Object.assign(context,{supportReadout,castBlock,castBlockKey,activeControl,teamReach});
+  Object.assign(context,{supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach});
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
   context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
@@ -1836,6 +1836,52 @@ test('two touch clients try party skills, select a mana recipient and restore th
  await waitFor(()=>pair.every(c=>c.trySupport.textContent==='ทดลอง 8 สกิลทีม'));
  assert.deepEqual(pair.map(bar),saved);
  assert.ok(pair.every(c=>c.buffReadout.textContent.includes('โล่ 18')));
+});
+
+test('practice slots track mana across a kit swap, an ally refill and an exact-cost shield over HTTP',async t=>{
+ const {a,b}=await partyInMeadow(t,(hero,name)=>{
+   if(name==='Lead')hero.info.mp=8;
+ });
+ for(const destination of ['เมือง','ลานฝึก']){
+   for(const c of [a,b])c.travel.onclick();
+   await waitFor(()=>[a,b].every(c=>c.area.textContent===destination));
+ }
+ for(const c of [a,b]){
+   c.socialPanel.open=true;
+   c.socialTabs.children[0].onclick();
+   c.trySupport.onclick();
+ }
+ const fifth=c=>c.hotbar.children[4];
+ await waitFor(()=>[a,b].every(c=>fifth(c)['data-skill']==='flow'));
+ const shield=a.hotbar.children[7];
+ assert.equal(fifth(a)['data-slot'],'MP\n−2');
+ assert.equal(shield['data-slot'],'MP\n−2');
+ assert.equal(shield.disabled,true);
+ a.tryCleanse.onclick();
+ await waitFor(()=>fifth(a)['data-skill']==='cleanse');
+ assert.equal(fifth(a).disabled,false);
+ assert.equal(fifth(a)['data-slot'],'5');
+ assert.doesNotMatch(fifth(a)['aria-label'],/ขาด/);
+ a.hotbar.children[3].onclick(); // Ward costs the remaining 8 MP.
+ await waitFor(()=>a.mana.textContent==='MP 0/40');
+ assert.equal(fifth(a)['data-slot'],'MP\n−8');
+ assert.equal(shield['data-slot'],'MP\n−10');
+ shield.onclick();
+ b.supportBox.showModal=b.meetBox.showModal;
+ b.supportBox.close=b.meetBox.close;
+ b.supportList.replaceChildren=b.meetList.replaceChildren;
+ fifth(b).onclick();
+ await waitFor(()=>b.supportList.children[0]?.children[1].textContent==='MP 0/40 · +10');
+ b.supportList.children[0].onclick();
+ await waitFor(()=>a.mana.textContent==='MP 10/40');
+ assert.equal(shield.disabled,false);
+ assert.equal(shield['data-slot'],'8');
+ assert.doesNotMatch(shield['aria-label'],/ขาด/);
+ shield.onclick();
+ await waitFor(()=>a.mana.textContent==='MP 0/40'&&[a,b].every(c=>c.buffReadout.textContent.includes('โล่ 18')));
+ assert.equal(shield.disabled,true);
+ assert.match(shield['data-slot'],/^\d+\.\d$/);
+ assert.match(shield['aria-label'],/ขาด 10 MP/);
 });
 
 test('two touch clients drill silence, swap one slot and cleanse without changing the saved bar',async t=>{

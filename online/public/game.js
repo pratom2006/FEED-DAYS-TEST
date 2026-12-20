@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,castBlockKey,activeControl,teamReach} from './support-ready.js?v=4.57.0';
-import {derived,supportRange} from './stats.js?v=4.57.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.58.0';
+import {derived,supportRange} from './stats.js?v=4.58.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.57.0';
-import {walkRelay} from './walk.js?v=4.57.0';
-import {installPing} from './ping.js?v=4.57.0';
-import {motionView} from './motion.js?v=4.57.0';
-import {heroRenderer} from './hero.js?v=4.57.0';
-import {creatureRenderer} from './reactions.js?v=4.57.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.57.0';
+import {receiver} from './wire.js?v=4.58.0';
+import {walkRelay} from './walk.js?v=4.58.0';
+import {installPing} from './ping.js?v=4.58.0';
+import {motionView} from './motion.js?v=4.58.0';
+import {heroRenderer} from './hero.js?v=4.58.0';
+import {creatureRenderer} from './reactions.js?v=4.58.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.58.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -86,7 +86,7 @@ function supportDetails(s){
 }
 function teamCast(s,skill,slot){
  const party=socialData?.party;
- if(!party||party.members.length<2||s.world.map==='town'||skill.wait||s.progress.mp<skill.mp){
+ if(!party||party.members.length<2||s.world.map==='town'||skill.wait){
    // Let the server return a reason while retaining the current enemy lock.
    sendSkill({type:'cast',key:skill.key,slot,group:party?.id,practice:!!s.skills.practice});
    return;
@@ -197,7 +197,7 @@ function updatePicker(s,party){
  const {cmd,map,roster,heal}=pickAlly;
  const skill=s.skills.known.find(k=>k.key===cmd.key);
  if(!party||castBlock(s)||cmd.group!==party.id||map!==s.world.map||s.skills.bar[cmd.slot]!==cmd.key||
-    cmd.practice!==!!s.skills.practice||!skill||skill.wait||s.progress.mp<skill.mp||
+    cmd.practice!==!!s.skills.practice||!skill||skill.wait||mpShortfall(s,skill)||
     party.members.map(m=>m.id).join('/')!==roster)return stopPicking();
  const list=$('supportList'),mana=cmd.key==='flow';
  const now=renderTime();
@@ -378,6 +378,7 @@ function useSlot(slot){
  const key=snapshot?.skills.bar[slot];
  if(key&&castBlock(snapshot))return;
  const skill=key&&snapshot.skills.known.find(k=>k.key===key);
+ if(mpShortfall(snapshot,skill))return;
  if(skill?.target)return teamCast(snapshot,skill,slot);
  if(key)sendSkill({type:'cast',slot,key});
  else if(snapshot){
@@ -574,13 +575,14 @@ function showAttackLock(stunned){
 }
 // A spell may be on cooldown and blocked at once. Keep the live timer in
 // the center and let the icon identify the additional restriction.
-function skillLabel(b,slot,skill,cause){
+function skillLabel(b,slot,skill,cause,lack=0){
  const lock=skill&&cause?conditions[cause][0]:'';
  const time=skill?.wait?skill.wait.toFixed(1):'';
- b.title=lock?b.textContent+' · '+lock+' ร่ายไม่ได้':b.textContent;
+ const showMP=lack>0&&!lock&&!time;
+ b.title=b.textContent+(lock?' · '+lock+' ร่ายไม่ได้':'')+(lack?' · ขาด '+lack+' MP':'');
  b.setAttribute('aria-label',b.title);
- b.setAttribute('data-blocked-by',skill?cause:'');
- b.setAttribute('data-slot',skill?(time||lock||String(slot)):slot+' +');
+ b.setAttribute('data-blocked-by',showMP?'mp':lock?cause:'');
+ b.setAttribute('data-slot',showMP?'MP\n−'+lack:skill?(time||lock||String(slot)):slot+' +');
 }
 function clearCombatLabels(){
  combatLabelsDirty=true;
@@ -604,12 +606,19 @@ function renderSkills(s){
  for(let i=0;i<8;i++){
    const b=$('hotbar').children[i]||$('hotbar').appendChild(document.createElement('button'));
    const skill=known.find(k=>k.key===bar[i]);
+   const lack=mpShortfall(s,skill);
+   // An MP update can arrive between pointerdown and pointerup, or while an
+   // earlier request is still in flight. Do not replay the cast after a refill.
+   if(lack){
+     if(skillPress?.button===b)skillPress=null;
+     if(pendingSkill?.type==='cast'&&pendingSkill.slot===i)pendingSkill=null;
+   }
    const title=skill?(i+1)+' '+skill.name+'\n'+(skill.wait?skill.wait.toFixed(1)+' วิ':skill.mp+' MP'):(i+1)+'  +';
    if(b.textContent!==title)b.textContent=title;
-   b.disabled=!!skill&&(!!skill.wait||!!cause);
+   b.disabled=!!skill&&(!!skill.wait||!!cause||lack>0);
    b.className=skill?'learned':'empty';
    b.setAttribute('data-skill',skill?.key||'');
-   skillLabel(b,i+1,skill,cause);
+   skillLabel(b,i+1,skill,cause,lack);
    if(skill)b.style.setProperty?.('--remaining',Math.min(100,skill.wait*100000/skill.cooldown)+'%');
    skillButton(b,i);
  }
@@ -3500,14 +3509,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.57.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.58.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.57.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.57.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.57.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.58.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.58.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.58.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
