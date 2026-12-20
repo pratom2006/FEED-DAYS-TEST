@@ -727,6 +727,10 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    if(p.map==='meadow'){
      const id=meadow.bossTarget(p,now,social.teammate);
      if(id)result.bossTarget=id;
+     if(result.bossWarning&&result.partyVitals?.length>1){
+       const mask=meadow.partyDanger(p,now,result.partyVitals,social.teammate);
+       if(mask)result.partyDanger=mask;
+     }
    }
    spellEvents(p,now,result,params?.has('frame'));
    const attacks=strikes(p,now,result,params?.has('frame'));
@@ -760,7 +764,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.40.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.41.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

@@ -115,6 +115,20 @@ export function createMeadow(){
    const q=teammate(p,id,now);
    if(q&&now-q.lastSeen<=activeMs&&inView(p,q)&&(locked||distance(q,boss.home)<=320))return id;
  }
+ // One bit per existing partyVitals slot (party limit 5). Evaluate on the
+ // exact combat coordinates, before movement packets round them for display.
+ function partyDanger(p,now,vitals,teammate){
+   if(!warning||now>=warning.at)return 0;
+   const inside=warning.kind==='charge'?inLane:inStomp;
+   let mask=0;
+   for(let i=0;i<vitals.length;i++){
+     const id=vitals[i].id;
+     if(id===p.id)continue;
+     const q=teammate(p,id,now);
+     if(q&&now-q.lastSeen<=activeMs&&inside(q,warning))mask|=1<<i;
+   }
+   return mask;
+ }
  function markable(p,target){
    if(target==='boss')return boss.hp?boss:null;
    const m=Number.isInteger(target)&&target===p.target&&mobs[target-1];
@@ -255,5 +269,5 @@ export function createMeadow(){
    return {herd,lives,targetInRange,...attackView(p,now),bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
      Math.max(0,Math.ceil((boss.reviveAt-now)/1000))],target:p.target??null};
  }
- return {select,pick,hit,tick,view,nearby,inView,markable,approachStep,bossTarget};
+ return {select,pick,hit,tick,view,nearby,inView,markable,approachStep,bossTarget,partyDanger};
 }

@@ -19,6 +19,8 @@ test('a late or repeated frame never rewinds the warning and no local timeout ca
  assert.ok(ops.some(([k,x,y])=>k==='translate'&&x===910&&y===452));
  b.sync({...state,bossWarning:{...warn,inside:false}},false,900);
  assert.equal(b.stance(900),-900);
+ assert.equal(b.warningActive(1799),true);
+ assert.equal(b.warningActive(1800),false);
  assert.match(b.label(900),/นอกวง.*0\.9/);
  const stalled=draw(b,1900);
  assert.equal(b.active(),false);

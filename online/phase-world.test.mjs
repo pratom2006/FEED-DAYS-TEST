@@ -63,6 +63,7 @@ function moon({circle,tick,read,team}){
  for(const p of team){
    const s=read(p);
    assert.equal(s.bossTarget,'front');
+   assert.equal(s.partyDanger,team.length===1?undefined:p===team[0]?2:1);
    assert.ok(!s.bossImpact);
    assert.deepEqual(s.bossWarning,{...ring,duration:1400,left:1400,inside:true});
  }
@@ -93,6 +94,8 @@ test('at 300 HP a lost moon warning rebases correctly, then only the hero still 
  const safe=runner.client.read(retry),exposed=front.next();
  assert.deepEqual(safe.bossWarning,{...ring,left:900,duration:1400,inside:false});
  assert.deepEqual(exposed.bossWarning,{...safe.bossWarning,inside:true});
+ assert.equal(safe.partyDanger,1); // The friend escaped into the center but still sees the front at risk.
+ assert.ok(!exposed.partyDanger);
  const hero=safe.players.find(q=>q.id===safe.self);
  assert.ok(Math.hypot(hero.x-ring.x,hero.y-ring.y)<ring.inner);
  tick(899);
@@ -102,6 +105,7 @@ test('at 300 HP a lost moon warning rebases correctly, then only the hero still 
  const hit=front.next(),miss=runner.next();
  for(const s of [hit,miss]){
    assert.ok(!s.bossWarning);
+   assert.ok(!s.partyDanger);
    assert.deepEqual(s.bossImpact,{...ring,age:0});
  }
  assert.equal(hit.progress.hp,64);
@@ -132,6 +136,7 @@ test('escaping the outer rim preserves the charge warning and a clean sidestep e
    const s=read(p),me=s.players.find(q=>q.id===s.self);
    assert.ok(Math.hypot(me.x-ring.x,me.y-ring.y)>ring.radius);
    assert.equal(s.bossWarning.inside,false);
+   assert.ok(!s.partyDanger);
  }
  tick(800);
  assert.deepEqual(read().bossImpact,{...ring,age:0});

@@ -20,7 +20,8 @@ export function encounter({solo=false,save=()=>{},frontHP=100,friendHP=100}={}){
  const join=id=>w.join(id,{id,info:study({...fresh(),hp:id==='front'?frontHP:friendHP},'shield').info},'meadow').token;
  const a=join('front'),b=solo?null:join('friend'),team=b?[a,b]:[a];
  const send=(p,cmd)=>w.input(p,{...cmd,seq:++seq},now);
- const read=(p=a)=>w.state(p,now);
+ const peek=(p,ms)=>w.state(p,now+ms);
+ const read=(p=a)=>peek(p,0);
  const tick=(ms=CONFIG.tickMs)=>w.tick(now+=ms);
  if(b){
    send(a,{social:{type:'meetInvite',peer:'friend',group:null}});
@@ -55,7 +56,7 @@ export function encounter({solo=false,save=()=>{},frontHP=100,friendHP=100}={}){
    }
    return warning;
  }
- return {a,b,send,read,tick,shield,warn,stream,leave:p=>w.leave(p)};
+ return {a,b,send,read,peek,tick,shield,warn,stream,leave:p=>w.leave(p)};
 }
 
 export function crowd(){

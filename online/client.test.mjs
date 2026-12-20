@@ -14,6 +14,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {createServer} from './server.mjs';
+import {retreat} from './boss-fixture.mjs';
 import {study} from './skills.mjs';
 import {petPotion} from './commerce.mjs';
 import {petView} from './pets.mjs';
@@ -2036,4 +2037,106 @@ test('support hints track eligible HP percentages without moving rows, casting o
  assert.equal(ui.supportBox.open,false);
  stale.onclick();
  assert.equal(run('pendingSkill'),null);
+});
+
+function dangerHud(){
+ let ctx;
+ const ui=client('',c=>ctx=c),run=src=>vm.runInContext(src,ctx);
+ const element=ctx.document.createElement;
+ ctx.document.createElement=()=>({...element(),classList:{add(){}},style:{setProperty(){}},
+   append(...nodes){this.children.push(...nodes)},prepend(node){this.children.unshift(node)},
+   cloneNode(){return {...this,children:[...this.children]}}});
+ ui.partyHud.prepend=node=>ui.partyHud.children.unshift(node);
+ const members=['ฟ้า','ปุย','ดาว','เมฆ','ฝน'].map((name,i)=>({name,id:'p'+i}));
+ const party={id:'party',leader:'p0',members};
+ const vitals=members.map(({id})=>({id,map:'meadow',level:2,hp:85,maxHP:100,mp:30,maxMP:40}));
+ vitals[1].shield=[18,8];vitals[1].ailments={slow:3};
+ const warning={id:7,x:910,y:438,radius:76,duration:1400,left:1400,inside:false};
+ const s=ctx.state={world:{map:'meadow',width:1920,height:1280},bossState:[910,438,450,0],
+   self:members[0].id,partyVitals:vitals,social:{party},bossWarning:warning,partyDanger:2};
+ run("effectsMode='off';snapshot=state;socialData=state.social");
+ function sync(now=0){
+   ctx.ms=now;
+   run('creatures.boss.sync(state,false,ms,100);drawParty(state,socialData,ms)');
+ }
+ const hud=ui.partyHud,panel=ui.partyMembers;
+ const alarm=()=>hud.children.find(v=>v.className==='partyAlarm');
+ const labels=()=>alarm()?.children.map(e=>e.textContent);
+ return {run,sync,hud,panel,alarm,labels,s,warning,vitals};
+}
+
+test('the pinned party alarm lists only exposed friends, preserving HP, shield and negative timers',()=>{
+ const {s,sync,hud,panel,alarm,labels,warning}=dangerHud();
+ sync();
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ปุย']);
+ const alert=alarm(),friend=hud.children[1];
+ assert.equal(hud.children.length,5);
+ assert.equal(friend['data-danger'],'on');
+ assert.equal(friend.children[1].textContent,'85/100');
+ assert.match(friend.children.find(e=>e.className==='partyShield').textContent,/18/);
+ assert.match(friend.children.find(e=>e.className==='partyAilments').textContent,/สโลว์/);
+ assert.equal(panel.children[0]['data-danger'],undefined);
+ assert.equal(panel.children[1].children.find(e=>e.className==='partyDanger').textContent,labels()[0]);
+ s.bossWarning={...warning,left:1100,inside:true};sync(300);
+ assert.equal(alert,alarm());
+ assert.equal(friend,hud.children[1]);
+ s.partyDanger=30;sync(310);
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ปุย','ดาว','เมฆ','ฝน']);
+ s.partyDanger=4;sync(320);
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ดาว']);
+ assert.equal(hud.children[1]['data-danger'],undefined);
+ s.partyDanger=null;sync(330);
+ assert.equal(alarm(),undefined);
+ assert.equal(hud.children.length,4);
+ assert.ok(panel.children.every(row=>!row['data-danger']));
+});
+
+test('party danger uses the vitals order, follows the attack type and expires without a final packet',()=>{
+ const {s,run,sync,alarm,labels,warning,vitals}=dangerHud();
+ s.bossWarning={...warning,kind:'moon',inner:76,radius:168};
+ [vitals[1],vitals[4]]=[vitals[4],vitals[1]];
+ sync();
+ assert.deepEqual(labels(),['⚠ วงแหวน','ฝน']);
+ s.bossWarning={...warning,id:8,kind:'charge',tx:1080,ty:438,radius:32};
+ s.bossTarget='p1';sync(400);
+ assert.deepEqual(labels(),['⚠ แนวพุ่ง','ฝน']);
+ run('bossStatus(snapshot,1749)');
+ assert.ok(alarm());
+ run('bossStatus(snapshot,1750)');
+ assert.equal(alarm(),undefined);
+ sync(1850);assert.equal(alarm(),undefined);
+ s.bossWarning={...warning,id:9};sync(2000);
+ assert.ok(alarm());
+ run('suspend()');assert.equal(alarm(),undefined);
+});
+
+test('no alarm for the viewer, an invalid mask, missing party, wrong map, dead ally or a retired warning',()=>{
+ const {s,sync,alarm,warning,vitals}=dangerHud();
+ for(const mask of [1,0,-1,3.5,34,'2']){
+   s.partyDanger=mask;sync();assert.equal(alarm(),undefined);
+ }
+ s.partyDanger=2;sync();assert.ok(alarm());
+ vitals[1].map='town';sync();assert.equal(alarm(),undefined);
+ vitals[1].map='meadow';vitals[1].hp=0;sync();assert.equal(alarm(),undefined);
+ vitals[1].hp=40;sync();assert.ok(alarm());
+ s.bossWarning=null;sync();assert.equal(alarm(),undefined);
+ s.bossWarning=warning;sync();assert.ok(alarm());
+ s.social.party=null;sync();assert.equal(alarm(),undefined);
+});
+
+test('a real charge stream clears a friend’s red strip while their gold lock remains',()=>{
+ const {a,b,stream,send,tick}=retreat();
+ const viewer=stream(b),{run,s,sync,labels,panel}=dangerHud();
+ Object.assign(s,viewer.next());
+ run('socialData=state.social');
+ sync();
+ assert.deepEqual(labels(),['⚠ แนวพุ่ง','front']);
+ assert.equal(panel.children[0]['data-danger'],'on');
+ for(let i=0;i<10;i++){send(a,{y:-1});tick()}
+ Object.assign(s,viewer.next());
+ sync(500);
+ assert.equal(s.bossTarget,'front');
+ assert.equal(s.bossWarning.inside,true);
+ assert.equal(labels(),undefined);
+ assert.equal(panel.children[0]['data-danger'],undefined);
 });
