@@ -2,7 +2,7 @@
 import * as $public_hero from '../online/public/hero.js';
 import * as $public_town from '../online/public/town.js';
 import * as $public_stats from '../online/public/stats.js';
-import * as $public_wire from '../online/public/wire.js?v=4.23.0';
+import * as $public_wire from '../online/public/wire.js?v=4.25.0';
 import * as $public_petprofile from '../online/public/petprofile.js';
 import * as $public_petnames from '../online/public/petnames.js';
 const randomUUID=()=>globalThis.crypto.randomUUID();

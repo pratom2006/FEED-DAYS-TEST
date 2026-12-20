@@ -1,9 +1,10 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.23.0';
-import {walkRelay} from './walk.js?v=4.23.0';
-import {motionView} from './motion.js?v=4.23.0';
+import {receiver} from './wire.js?v=4.25.0';
+import {walkRelay} from './walk.js?v=4.25.0';
+import {installPing} from './ping.js?v=4.25.0';
+import {motionView} from './motion.js?v=4.25.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -412,7 +413,12 @@ function renderSkills(s){
  renderBook(bar,known,!!s.skills.practice);
 }
 
-async function api(path,body,auth=token,signal){const r=await fetch(path,body===undefined?{headers:{Authorization:'Bearer '+auth}}:{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(String(r.status));return r.json();}
+async function api(path,body,auth=token,signal,timing){
+ const r=await fetch(path,body===undefined?{headers:{Authorization:'Bearer '+auth}}:{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok)throw Error(String(r.status));
+ if(timing)timing.header=r.headers?.get?.('Server-Timing');
+ return r.json();
+}
 const town=document.createElement('img');
 town.src=solo?'../assets/maps/town-v200.webp':'/town.webp';
 let bag=null,revision=-1,selected=null,moving=false,order=null;
@@ -2319,12 +2325,12 @@ function clearConnection(){
  $('reconnect').hidden=true;
 }
 $('leaveOffline').onclick=()=>exit();
-async function sync(query,command){
+async function sync(query,command,timing){
  if(solo)return solo.sync(query,command);
  const current=typeof AbortController==='function'?new AbortController():null;
  controller=current;
  syncTimer=current?setTimeout(()=>current.abort(),syncTimeout):null;
- try{return await api('/api/sync'+query,command,token,current?.signal)}
+ try{return await api('/api/sync'+query+(timing?'&timing=1':''),command,token,current?.signal,timing)}
  finally{
    if(controller===current){clearTimeout(syncTimer);syncTimer=null;controller=null}
  }
@@ -2337,6 +2343,7 @@ function durable(cmd){
    skill:skill?.type==='bind'||petProfileCommand(skill)||petCommand(skill)?skill:undefined};
 }
 function disconnected(){
+ ping?.reset();
  endWalk();
  stopPicking();
  huntOrder=null;huntUI?.off();meeting?.close();
@@ -2355,7 +2362,7 @@ let polling=null;
 function pauseGame(){
  stopPicking();
  if(away)return;
- away=true;endWalk();
+ away=true;endWalk();ping?.reset();
  // A frozen page can still receive an earlier response after it is restored.
  ++epoch;polling=null;clearTimeout(loopTimer);abortSync();
  reset();aim=undefined;socialOrder=huntOrder=null;huntUI?.off();suspend();
@@ -2430,12 +2437,16 @@ async function poll(run,refresh=false){
    const query=failures||refresh?'?frame=0&bag=-1&market=-1&social=-1'+exchangeQuery():
      '?frame='+stream.ack+'&bag='+revision+'&market='+(market?.revision??-1)+
      exchangeQuery()+'&social='+(socialData?.rev??-1);
-   const sentAt=renderTime();
+   // Avoid the initial baseline, replays and foreground refreshes.
+   const sample=snapshot&&!failures&&!refresh?ping?.begin():null;
    walks?.watch(command);
-   const packet=await sync(query+'&dropDelta=1&motionDelta=1&herdDelta=1',command);
+   const sentAt=renderTime();
+   const packet=await sync(query+'&dropDelta=1&motionDelta=1&herdDelta=1',command,sample);
    if(run!==epoch)return;
    walks?.ack(command.seq);
    const s=stream.read(packet);
+   const received=renderTime(),elapsed=received-sentAt;
+   if(sample&&!away&&!document.hidden)ping.finish(sample,command,elapsed,received);
    retry=null;
    if(failures){
      clearConnection();reset();
@@ -2445,7 +2456,7 @@ async function poll(run,refresh=false){
    if(snapshot&&snapshot.world.map!==s.world.map){walks?.reset();reset();aim=undefined}
    if(go&&command.destination===go&&s.walking!==go.id)cancelWalk();
    snapshot=s;
-   refreshScene(s,packet,renderTime()-sentAt);
+   refreshScene(s,packet,elapsed);
    receiveEffects(s);
    const changed=packet.set??s;
    if(changed.skills||changed.progress||changed.world)renderSkills(s);
@@ -2477,6 +2488,7 @@ async function poll(run,refresh=false){
  if(run===epoch&&!away&&!document.hidden)loopTimer=setTimeout(()=>poll(run),retryDelay());
 }
 function exit(send=true){
+ ping?.reset();
  endWalk();
  savingName=null;namesKey='';mapPetName='';editName(null);
  clearFilters();setPetSort('');speciesKey='';petPress.clear();
@@ -2841,6 +2853,7 @@ function healthBar(x,y,w,hp,max,color){
 }
 // Foundation 2.3 • Keep the live controls and their listeners when docking.
 const desktop=document.body?mountWindows():null;
+const ping=solo?null:installPing($,()=>desktop?.show('menus'));
 function mountWindows(){
  const dock=document.createElement('nav'),windows=new Map();
  dock.id='dock';dock.setAttribute('aria-label','หน้าต่างเกม');
@@ -2874,6 +2887,7 @@ function mountWindows(){
    w.style.top=Math.max(0,Math.min(innerHeight-w.offsetHeight-4,y))+'px';
  }
  function hide(id){
+   if(id==='menus')$('netPanel').open=false;
    if(id==='outfit'&&!savingStats){draft={};statMessage=''}
    if(id==='spellbook'&&chosen!==null){chosen=null;if(snapshot)renderSkills(snapshot)}
    const {box,key,node}=windows.get(id);
@@ -2966,14 +2980,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.23.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.25.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.23.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.23.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.23.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.25.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.25.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.25.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

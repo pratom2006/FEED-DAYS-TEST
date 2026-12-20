@@ -216,7 +216,7 @@ body:has(#game:not([hidden])){overflow:hidden}
 #who{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cbffee}
 #health,#mana,#xp{grid-column:1/-1;background:linear-gradient(to right,var(--ink) var(--fill),#051c29 var(--fill));border-radius:10px;padding:0 8px;line-height:16px;font-size:11px;color:white;font-weight:bold;text-shadow:0 1px 3px #061826}
 #health{--ink:#c44f62}#mana{--ink:#3176bd}#xp{--ink:#27866d}
-#gold{position:absolute;left:6px;top:105%;font-size:12px;background:var(--glass);padding:3px 9px;border-radius:12px}
+#gold{font-size:12px;background:var(--glass);padding:3px 6px;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #play .movePad,#play .fightPad{position:absolute;bottom:var(--foot);padding:0;width:auto;display:flex;flex-direction:row;gap:12px}
 #play .movePad{left:calc(var(--pad) + 2vw)}
 .movePad span{display:none}
@@ -947,3 +947,41 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #drillOptions small{display:block;color:#d4e8ec;font-weight:400;font-size:12px}
 #socialPanel #drillOptions button:active{background:#63433d}
 #tryCleanse:focus-visible,#drillOptions button:focus-visible{outline:3px solid #f7c57b;outline-offset:2px}
+
+/* Keep the live reading beside the wallet and out of the movement area. */
+.vitalFoot{position:absolute;inset:calc(100% + 3px) 0 auto;display:flex;align-items:center;justify-content:space-between;gap:3px}
+#play #vitals :is(#who,#level){line-height:19px}
+#play #vitals #level{white-space:nowrap}
+#pingKey:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:none;white-space:nowrap;border-radius:16px;min-height:28px;background:var(--glass);border:var(--edge);pointer-events:auto;padding:3px 6px;font-size:11px;color:#c2dbdf;position:relative}
+#pingKey::after{content:"";position:absolute;inset:-3px 0 -1px}
+#pingKey svg{width:13px;height:12px;stroke:currentColor;stroke-width:3}
+#pingKey[data-speed=fast]{color:#87f2cb}
+#pingKey[data-speed=medium]{color:#ffdb8a}
+#pingKey[data-speed=slow]{color:#ffacaa}
+#pingKey:active{background:#285763}
+@media(max-height:540px) and (orientation:landscape){
+ #play #vitals:has(#pingKey:not([hidden])){top:4px;padding-block:2px;gap:1px}
+ #vitals:has(#pingKey:not([hidden])) :is(#health,#mana,#xp){line-height:14px}
+ #pingKey:not([hidden]){min-height:25px}
+ .vitalFoot{top:calc(100% + 2px)}
+}
+#netPanel{background:#0d252e;border:1px solid #49747a;margin:12px 0;border-radius:16px;padding:0 12px;font-size:13px;font-variant-numeric:tabular-nums}
+#netPanel summary{cursor:pointer;font-size:15px;font-weight:700;line-height:1.6;padding:11px 0;color:#a4f4d8}
+#netPanel summary small{margin-left:5px;font-weight:400}
+.netStats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;color:#c0dcd8;font-size:12px;padding:9px 0;border-radius:12px;background:#1b4448}
+.netStats b{display:block;color:#f5fffc;font-size:20px;line-height:1.4}
+.netStats>div+div{border-left:1px solid #92cfc339}
+.netLast{background:none;margin:3px 0}
+.netLast b{font-size:15px;color:#a4f4d8}
+#netPanel table{width:100%;border-collapse:collapse}
+#netPanel th,#netPanel td{text-align:right;padding:5px 3px;border-bottom:1px solid #b2e2df26}
+#netPanel th:first-child{text-align:left}
+#netPanel th{font-weight:500}
+#netPanel thead{color:#abd4d4;font-size:12px}
+#netPanel td:last-child{color:#a4f4d8;font-weight:bold}
+.netActions{display:flex;gap:8px;margin-top:12px}
+.netActions button{flex:1}
+#pingCopy{color:#103738;background:#94eacc;font-weight:700}
+#pingNote:not(:empty){color:#a4f4d8;margin-top:8px}
+#pingOutput{width:100%;resize:vertical}
+#netPanel p{font-size:12px;color:#bfced3;line-height:1.55;margin:8px 0 12px}

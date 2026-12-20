@@ -5,6 +5,7 @@ import {fresh} from './progress.mjs';
 import {receiver} from './public/wire.js';
 import {walkRelay} from './public/walk.js';
 import {motionView} from './public/motion.js';
+import {installPing} from './public/ping.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
 import {createWorld} from './server.mjs';
@@ -28,7 +29,10 @@ function screen(saved,root='public',solo){
      append(el){this.children.push(el)},appendChild(el){this.append(el);return el},
      replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v}};
  }
- for(const [,key] of readFileSync(root+'/index.html','utf8').matchAll(/id="([^"]+)"/g))nodes[key]=node();
+ for(const [tag,key] of readFileSync(root+'/index.html','utf8').matchAll(/<[^<>]*\sid="([^"]+)"[^<>]*>/g)){
+   nodes[key]=node();
+   if(/\shidden(?:\s|>)/.test(tag))nodes[key].hidden=true;
+ }
  // Count frames on the world canvas only. Sprite layers have their own transforms.
  const world=nodes.map.getContext();
  world.save=()=>{if(!depth++)stats.draw++};
@@ -58,11 +62,11 @@ function screen(saved,root='public',solo){
    }});
  ctx.normalizePetName=normalizePetName;
  ctx.comparisonFor=comparisonFor;
- ctx.motionView=motionView;ctx.walkRelay=walkRelay;
+ ctx.motionView=motionView;ctx.walkRelay=walkRelay;ctx.installPing=installPing;
  ctx.performance={now:()=>clock};
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion|walk)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -76,6 +80,77 @@ function screen(saved,root='public',solo){
  const poll=async()=>{assert.equal(timers.size,1);const fn=[...timers.values()][0];timers.clear();await fn()};
  return {listeners,nodes,stats,queue,timers,layers,step,run,start,poll,hide,saved:()=>saved};
 }
+test('ping uses existing sync replies, tolerates missing timing and resets without sending probes',async()=>{
+ const h=screen(),ui=h.nodes;
+ const ctx=h.run('globalThis'),send=ctx.fetch,paths=[];
+ ctx.fetch=async(path,opts)=>{
+   paths.push(new URL(path,'http://localhost'));
+   const reply=await send(path,opts);
+   if(paths.length===2)reply.headers=new Headers({'Server-Timing':'app;dur=3.75'});
+   return reply;
+ };
+ await h.start();
+ ui.pingKey.onclick();
+ assert.equal(ui.netPanel.open,true);
+ assert.equal(ui.pingSamples.textContent,'0');
+ const first=h.poll();h.step(13,100);await first;
+ assert.equal(paths[1].searchParams.get('timing'),'1');
+ assert.equal(ui.pingValue.textContent,'130');
+ assert.equal(ui.pingServer.textContent,'3.75');
+ assert.equal(ui.pingSamples.textContent,'1');
+ h.step(60,100);
+ const second=h.poll();h.step(9,100);await second;
+ assert.equal(ui.pingServer.textContent,'—');
+ assert.equal(ui.pingSamples.textContent,'2');
+ assert.equal(h.run('failures'),0);
+ ui.pingReset.onclick();
+ assert.equal(ui.pingValue.textContent,'—');
+ assert.equal(ui.pingSamples.textContent,'0');
+ assert.deepEqual(paths.map(url=>url.pathname),Array(3).fill('/api/sync'));
+ assert.equal(h.timers.size,1);
+});
+
+test('ping credits simultaneous inputs once per row and ignores replies started before reset',async()=>{
+ const h=screen(),ui=h.nodes;
+ await h.start();
+ ui.pingKey.onclick();
+ const previous=h.poll();ui.pingReset.onclick();h.step(20,100);await previous;
+ assert.equal(ui.pingSamples.textContent,'0');
+ h.listeners.keydown({key:'d',preventDefault(){}});
+ ui.attack.onclick();ui.collect.onclick();
+ const work=h.poll();h.step(11,100);await work;
+ assert.equal(ui.pingSamples.textContent,'1');
+ for(const id of ['pingWalk','pingAttack','pingTake']){
+   assert.equal(ui[id+'Count'].textContent,'1',id);
+   assert.equal(ui[id].textContent,'110');
+ }
+});
+
+test('ping discards late replies and excludes resume and reconnect syncs',async()=>{
+ const h=screen(),ui=h.nodes;
+ await h.start();
+ const sample=async()=>{const work=h.poll();h.step(12,100);await work};
+ await sample();
+ assert.equal(ui.pingValue.textContent,'120');
+ const old=h.poll();
+ h.hide(true);h.step(500,100);h.hide(false);
+ await old;await new Promise(resolve=>setImmediate(resolve));
+ ui.pingKey.onclick();
+ assert.equal(ui.pingSamples.textContent,'0');
+ await sample();
+ assert.equal(ui.pingValue.textContent,'120');
+ h.run("const send=fetch;fetch=async()=>{throw Error('offline')}");
+ await h.poll();
+ assert.equal(ui.pingValue.textContent,'—');
+ h.run('fetch=send');
+ await sample();
+ ui.pingKey.onclick();
+ assert.equal(ui.pingSamples.textContent,'0');
+ await sample();
+ assert.equal(ui.pingSamples.textContent,'1');
+ assert.equal(h.timers.size,1);
+});
+
 test('one cached portrait sheet draws all four animal species without a system emoji font',async()=>{
  const h=screen();
  await h.start();h.step(10);
@@ -297,7 +372,7 @@ test('sorting a saved solo team changes only the roster view, even across a sync
 
 test('solo restores once after overlapping page and visibility events without network access',async()=>{
  const solo=createSolo(),sent=[],sync=solo.sync;
- solo.sync=(query,cmd)=>{sent.push(cmd);return sync(query,cmd)};
+ solo.sync=(query,cmd)=>{assert.doesNotMatch(query,/timing=/);sent.push(cmd);return sync(query,cmd)};
  const h=screen(null,'public',solo);
  await new Promise(resolve=>setImmediate(resolve));
  h.run("keys.add('w');attack=true;pendingSkill={type:'cast',key:'spark'}");
@@ -311,6 +386,8 @@ test('solo restores once after overlapping page and visibility events without ne
  assert.equal(h.timers.size,1);
  h.run("keys.add('d')");await h.poll();
  assert.equal(sent.at(-1).x,1);
+ assert.equal(h.nodes.pingKey.hidden,true);
+ assert.equal(h.nodes.netPanel.hidden,true);
 });
 
 for(const after of [false,true])test('reconnect after lost '+(after?'response':'request')+' purchases exactly once',async()=>{

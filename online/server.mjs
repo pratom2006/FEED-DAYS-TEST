@@ -612,14 +612,16 @@ export function createServer(path=':memory:',initialize,access){
  const root=fileURLToPath(new URL('./public/',import.meta.url));
  const server=http.createServer(async(req,res)=>{
   applyHeaders(res,access);
-  const json=(code,data)=>{
+  const json=(code,data,syncStart)=>{
+    const payload=JSON.stringify(data);
+    if(syncStart!==undefined)res.setHeader('Server-Timing','app;dur='+(performance.now()-syncStart).toFixed(2));
     res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
-    res.end(JSON.stringify(data));
+    res.end(payload);
   };
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.23.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.25.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -669,10 +671,13 @@ export function createServer(path=':memory:',initialize,access){
    }
    if(url.pathname==='/api/leave')return json(200,{ok:world.leave(body.token)});
    if(route==='/api/walk')return world.walk(body.token,body)?json(200,{ok:true}):json(401,{error:'session expired'});
+   // Measure only the authenticated sync work through JSON serialization.
+   // Upload, body parsing, socket writes and network transit are outside it.
+   const syncStart=route==='/api/sync'&&url.searchParams.get('timing')==='1'?performance.now():undefined;
    if(!world.input(body.token,body))return json(401,{error:'session expired'});
    if(route==='/api/sync'){
      const q=url.searchParams;
-     return json(200,world.state(body.token,Date.now(),q.get('bag'),q.get('market'),q));
+     return json(200,world.state(body.token,Date.now(),q.get('bag'),q.get('market'),q),syncStart);
    }
    return json(200,{ok:true});
   }
@@ -707,7 +712,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','walk'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

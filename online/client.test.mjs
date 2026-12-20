@@ -6,6 +6,7 @@ import {comparisonFor} from './public/petprofile.js';
 import {receiver} from './public/wire.js';
 import {walkRelay} from './public/walk.js';
 import {motionView} from './public/motion.js';
+import {installPing} from './public/ping.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -28,14 +29,14 @@ function client(base,inspect,solo){
   els.stick.firstElementChild=element();
   const document={getElementById:id=>els[id],createElement:element,
     querySelector:element,addEventListener(){}};
-  const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,
+  const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,performance,
     requestAnimationFrame(){return 1},cancelAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
-  context.motionView=motionView;context.walkRelay=walkRelay;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion|walk)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;
@@ -46,6 +47,24 @@ async function waitFor(fn){
   for(let i=0;i<100;i++){if(fn())return;await sleep(20)}
   assert.fail('Timed out waiting for client state');
 }
+test('the online ping panel reads server work from real HTTP sync responses and clears on exit',async t=>{
+  let token,ctx;
+  const server=createServer(':memory:',world=>{token=world.join('Walker').token});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>{if(ctx)vm.runInContext('if(token)exit(false)',ctx);server.close()});
+  const ui=client('http://127.0.0.1:'+server.address().port,c=>{ctx=c});
+  ctx.joinedToken=token;
+  await vm.runInContext('token=joinedToken;poll(++epoch)',ctx);
+  ui.pingKey.onclick();
+  assert.equal(ui.netPanel.open,true);
+  assert.equal(ui.pingSamples.textContent,'0');
+  await waitFor(()=>Number(ui.pingSamples.textContent)>0);
+  assert.match(ui.pingValue.textContent,/^\d+$/);
+  assert.match(ui.pingServer.textContent,/^\d+\.\d{2}$/);
+  vm.runInContext('exit(false)',ctx);
+  assert.equal(ui.pingValue.textContent,'—');
+});
+
 test('two simulated touch clients: register, create, enter, swap, exit and sign in again',async t=>{
   const s=createServer();
   await new Promise(r=>s.listen(0,'127.0.0.1',r));
