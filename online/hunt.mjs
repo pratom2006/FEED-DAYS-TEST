@@ -70,6 +70,23 @@ export function partyHunts(social,meadow){
     h.damage.set(p.id,(h.damage.get(p.id)??0)+amount);
     if(manual&&m.boss&&m.hp>0)h.direct.set(p.id,now);
   }
+  function addSupport(h,seat,hp,mp,buff,blocked=0){
+    const totals=h.support??=new WeakMap();
+    const row=totals.get(seat)??[0,0,0];
+    row[0]+=hp;row[1]+=mp;row[2]+=buff;
+    if(blocked)row[3]=(row[3]??0)+blocked;
+    totals.set(seat,row);
+  }
+  // A lethal blow can move the protected ally to town. Check membership and
+  // range at impact, then credit only once the combat save succeeds.
+  function protection(q,source,amount,now){
+    if(!source||source.id===q.id||q.map!=='meadow')return;
+    const g=social.partyOf(q),h=live(g,now);
+    if(!h?.mob.hp||h.roster||g.seats.get(source.id)!==source)return;
+    const {members}=social.huntRange(g,h.mob,now);
+    if(!members.includes(source.id)||!members.includes(q.id))return;
+    return ()=>addSupport(h,source,0,0,0,amount);
+  }
   // Only committed assistance to other members fighting near the mark counts.
   // Use the current membership object so rejoining cannot reclaim an old seat.
   function assist(p,applied,now){
@@ -85,10 +102,7 @@ export function partyHunts(social,meadow){
       else if(kind==='rally'||kind==='ward')buff=1;
     }
     if(!(hp||mp||buff))return;
-    const key=g.seats.get(p.id);
-    const totals=h.support??=new WeakMap();
-    const prev=totals.get(key)??[0,0,0];
-    totals.set(key,[prev[0]+hp,prev[1]+mp,prev[2]+buff]);
+    addSupport(h,g.seats.get(p.id),hp,mp,buff);
   }
   // The same authoritative predicate drives the HUD and the attack.
   function guard(p,m,now,h=match(p,m,now),ready){
@@ -134,5 +148,5 @@ export function partyHunts(social,meadow){
     }
     return row;
   }
-  return {action,view,hit,match,approach,guard,conclude,assist};
+  return {action,view,hit,match,approach,guard,conclude,assist,protection};
 }

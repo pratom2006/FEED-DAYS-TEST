@@ -18,6 +18,9 @@ function stopPicking(){
  $('supportList').replaceChildren();
 }
 const buffNames={rally:'โจมตี',ward:'ป้องกัน',renew:'HP',spring:'MP'};
+function shieldText(v){
+ return v?.shield?'โล่ '+v.shield[0]+'\u202f('+v.shield[1]+'\u202fวิ)':'';
+}
 function buffLine(v){
  if(!v)return '';
  const labels=[];
@@ -37,6 +40,7 @@ function supportDetails(s){
    bloom:'ฟื้น HP ทีมรวมตัวเอง สูงสุดคนละ '+amount,
    rally:'โจมตีทีม +'+amount+' นาน 15 วิ',
    ward:'ป้องกันทีม +'+amount+' นาน 15 วิ',
+   shield:'โล่รับความเสียหายให้ทั้งทีม คนละ '+amount+' หน่วย นาน '+s.duration/1000+' วิ',
    flow:'ส่ง MP ให้เพื่อน 1 คน สูงสุด '+amount};
  return [text[s.key],cost];
 }
@@ -113,15 +117,15 @@ function renderSupport(s,d){
  const canTry=!!party&&party.members.length>1&&s.world.map==='field';
  for(const id of ['trySupport','trySupportBook']){
    const b=$(id);b.hidden=!canTry;
-   if(canTry)updateText(id,active?'คืนชุดสกิลเดิม':'ทดลอง 7 สกิลทีม');
+   if(canTry)updateText(id,active?'คืนชุดสกิลเดิม':'ทดลอง 8 สกิลทีม');
  }
  $('supportDrill').hidden=!party;
  if(party)updateText('drillHint',active?
-   'ช่อง 1 ฮีลเพื่อน · 2 ฮีลหมู่ · 3 โจมตี ↑ · 4 ป้องกัน ↑ · 5 ส่ง MP · 6 ฟื้น HP ต่อเนื่อง · 7 ฟื้น MP ให้เพื่อนต่อเนื่อง · ใช้ MP จริง ไม่เพิ่ม EXP สกิล':
+   'ช่อง 1 ฮีลเพื่อน · 2 ฮีลหมู่ · 3 โจมตี ↑ · 4 ป้องกัน ↑ · 5 ส่ง MP · 6 ฟื้น HP ต่อเนื่อง · 7 ฟื้น MP ให้เพื่อนต่อเนื่อง · 8 โล่แสงดาว · ใช้ MP จริง ไม่เพิ่ม EXP สกิล':
    canTry?'ฝึกกับเพื่อนโดยใช้ MP จริง ออกจากลานฝึกเพื่อคืนชุดเดิม':
-   'ชวนเพื่อนแล้วไปลานฝึกเพื่อทดลอง 7 สกิลทีม เรียนถาวรด้วยตำราจากมอนสเตอร์');
+   'ชวนเพื่อนแล้วไปลานฝึกเพื่อทดลอง 8 สกิลทีม เรียนถาวรด้วยตำราจากมอนสเตอร์');
  const own=s.partyVitals?.find(q=>q.id===s.self);
- const status=[active?'ฝึกทีม':null,buffLine(own)].filter(Boolean).join(' · ');
+ const status=[active?'ฝึกทีม':null,shieldText(own),buffLine(own)].filter(Boolean).join(' · ');
  $('buffReadout').hidden=!status;
  updateText('buffReadout',status);
  updatePicker(s,party);
@@ -174,8 +178,8 @@ function renderBook(bar,known,practice){
  $('clearSkill').disabled=practice||!bar[chosen];
  if(practice){
    $('skillTitle').textContent='ชุดทดลอง · สกิลทีม';
-   $('skillHelp').textContent='กดช่อง 1–7 เพื่อฝึกกับเพื่อน ใช้ MP จริง ไม่เพิ่ม EXP และไม่แก้ชุดที่บันทึกไว้';
-   $('slotInfo').textContent='สกิลทดลอง 7 วิชา';
+   $('skillHelp').textContent='กดช่อง 1–8 เพื่อฝึกกับเพื่อน ใช้ MP จริง ไม่เพิ่ม EXP และไม่แก้ชุดที่บันทึกไว้';
+   $('slotInfo').textContent='สกิลทดลอง 8 วิชา';
  }
  bar.forEach((key,i)=>{
    const b=$('dest').children[i]||$('dest').appendChild(document.createElement('button'));
@@ -1266,7 +1270,14 @@ function drawParty(s,d){
      row.style.setProperty('--energy',Math.max(0,Math.min(100,100*v.mp/v.maxMP))+'%');
    }
    if(v.hp*3<v.maxHP)row.classList.add('low');
-   row.append(name,hp,detail);
+   row.append(name,hp);
+   // Small screens hide the extra details, so keep remaining protection visible separately.
+   if(v.shield){
+     const badge=document.createElement('span');
+     badge.className='partyShield';badge.textContent=shieldText(v);
+     row.append(badge);
+   }
+   row.append(detail);
    members.append(row);
    if(p.id!==s.self){hud.hidden=false;hud.append(row.cloneNode(true))}
  }
@@ -1912,7 +1923,7 @@ function drawEffects(now){
    const enemyHit=['skill','pet','hit','crit'].includes(f.kind);
    const side=f.x-camX>c.width-120?-1:1;
    const x=f.x+(enemyHit?side*60:0)+(f.id%3-1)*10,y=f.y-(enemyHit?25:55)-lift*45;
-   const color=({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',mana:'#8ceaff',rally:'#ffdd89',ward:'#a9ceff',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
+   const color=({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',mana:'#8ceaff',rally:'#ffdd89',ward:'#a9ceff',shield:'#ffe391',absorb:'#ffe391',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
    if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start,effectsMode);
    g.globalAlpha=Math.min(1,3*(1-age));
    if(f.radius&&age<.5){
@@ -1924,12 +1935,14 @@ function drawEffects(now){
      const a=i*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a),d=14+age*62;
      line(f.x+dx*d,f.y-8+dy*d,f.x+dx*(d+11),f.y-8+dy*(d+11),3,color);
    }
-   const unit=({mana:' MP',rally:' โจมตี',ward:' ป้องกัน'})[f.kind];
-   const label=(crit?'คริติคอล! ':unit||f.kind==='heal'?'+':'−')+f.amount+(unit||'');
+   const unit=({mana:' MP',rally:' โจมตี',ward:' ป้องกัน',shield:' โล่'})[f.kind];
+   const absorbed=f.kind==='absorb';
+   const label=absorbed?'โล่รับ '+f.amount:(crit?'คริติคอล! ':unit||f.kind==='heal'?'+':'−')+f.amount+(unit||'');
    g.font='bold '+(crit?23:18)+'px system-ui';g.textAlign='center';
    g.lineWidth=4;g.strokeStyle='#182738';g.fillStyle=color;
    const tx=Math.max(camX+65,Math.min(camX+c.width-65,x));
-   const ty=Math.max(camY+22,y);
+   // A partial block can produce both a shield label and a damage number.
+   const ty=Math.max(camY+22,y)+(absorbed?24:0);
    g.strokeText(label,tx,ty);g.fillText(label,tx,ty);
  }
  g.globalAlpha=1;
@@ -2067,14 +2080,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.6.2').then(({installUpdates})=>{
+ import('./updates.js?v=4.6.3').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.6.2').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.6.2').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.6.2').then(({paintGarden})=>{
+   import('./hunt.js?v=4.6.3').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.6.3').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.6.3').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

@@ -244,7 +244,7 @@ test('HTTP training shares support effects only with the party and a lost reply 
   for (const player of [a, b]) {
     const state = await player.sync({skill: practice});
     assert.equal(state.skills.practice, true);
-    assert.deepEqual(state.skills.bar, ['mend', 'bloom', 'rally', 'ward', 'flow', 'renew', 'spring', null]);
+    assert.deepEqual(state.skills.bar, ['mend', 'bloom', 'rally', 'ward', 'flow', 'renew', 'spring', 'shield']);
   }
   const rally = cast(2, 'rally');
   const denied = await a.sync({skill: {...rally, group: wrongGroup}});
@@ -340,4 +340,43 @@ test('HTTP late practice casts cannot cross map boundaries or unlock skills in t
     assert.equal(state.progress.defense, before.progress.defense);
     assert.deepEqual(state.skills.known, before.skills.known);
   }
+});
+
+test('HTTP slot eight grants personal shields once and sends only the remaining pool to party members', async t => {
+  t.mock.timers.enable({apis: ['Date'], now: Date.now()});
+  let tick;
+  const {a, b, outsider, before, practice, cast} = await trainingParty(t, world => {tick = world.tick});
+  const {hp, mp} = before.progress;
+  const skill = cast(7, 'shield');
+  for (const player of [a, b]) await player.sync({skill: practice});
+  const invalid = await a.sync({skill: {...skill, slot: 6}});
+  assert.equal(invalid.progress.mp, mp);
+  assert.ok(invalid.partyVitals.every(v => !v.shield));
+
+  await a.sync({skill: {...skill, amount: 999, duration: 999999, ally: outsider.id}}, true);
+  const replay = await a.sync({skill, seq: a.sequence});
+  assert.equal(a.packet.base, 0);
+  assert.equal(replay.progress.mp, mp - 10);
+  assert.deepEqual(replay.partyVitals.map(v => v.shield), [[18, 12], [18, 12]]);
+  const card = replay.skills.known[7];
+  assert.deepEqual([card.key, card.wait, card.xp, card.target], ['shield', 20, 0, 'party']);
+  assert.equal((await b.sync({skill})).progress.mp, mp);
+  assert.equal((await outsider.sync()).partyVitals, null);
+  assert.ok(!JSON.stringify(outsider.packet).includes('shield'));
+
+  // The second player walks from x=373 into reach of the training monster.
+  await b.sync({x: 1});
+  for (let i = 0; i < 18; i++) tick();
+  const hit = await b.sync({attack: true});
+  assert.equal(hit.progress.hp, hp);
+  assert.equal(hit.monster.hp, 50);
+  assert.deepEqual(hit.partyVitals.map(v => v.shield), [[18, 12], [14, 12]]);
+  assert.deepEqual((await a.sync()).partyVitals.map(v => v.shield), [[18, 12], [14, 12]]);
+  assert.ok(a.packet.set.partyVitals);
+  await a.sync({skill: {...practice, enabled: false}});
+  t.mock.timers.tick(12000);
+  const expired = await a.sync({skill: practice});
+  assert.ok(expired.partyVitals.every(v => !v.shield));
+  assert.equal(expired.skills.known[7].wait, 8);
+  assert.equal((await a.sync({skill})).progress.mp, mp - 10);
 });

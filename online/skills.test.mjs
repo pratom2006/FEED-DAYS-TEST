@@ -118,13 +118,13 @@ test('skill cards match actual casts across all nine skills, including equipment
  }
 });
 
-test('normal monsters offer 16 skills online but only the original nine in solo play',()=>{
+test('normal monsters offer 17 skills online but only the original nine in solo play',()=>{
  const drops=(count,online)=>Array.from({length:count},(_,i)=>scroll(()=>(i+.5)/count,online).skill);
- const all=drops(16,true),base=drops(9,false);
- assert.deepEqual(all,[...base,'mend','bloom','rally','ward','flow','renew','spring']);
+ const all=drops(17,true),base=drops(9,false);
+ assert.deepEqual(all,[...base,'mend','bloom','rally','ward','flow','renew','spring','shield']);
  const info=learn(...all);
  assert.deepEqual(info.book.bar,base.slice(0,8));
- assert.equal(Object.keys(info.book.known).length,16);
+ assert.equal(Object.keys(info.book.known).length,17);
  for(const [slot,key] of all.slice(9).entries())assert.ok(bind(info,{slot,key}));
  const first=skillView(info,0).known.slice(9);
  let raised=info;
@@ -137,7 +137,7 @@ test('normal monsters offer 16 skills online but only the original nine in solo 
    else if(card.key==='spring')assert.equal(card.amount,2);
    else assert.ok(card.amount>first[i].amount);
  }
- assert.deepEqual(raised.book.bar.slice(0,7),all.slice(9));
+ assert.deepEqual(raised.book.bar,all.slice(9));
 });
 
 test('learned and temporary team skills share timers but only learned casts earn mastery',()=>{
@@ -177,7 +177,54 @@ test('renew scales with INT per interval, spring keeps its fixed output and each
  assert.deepEqual(known.map(k=>[k.key,k.amount,k.interval,k.duration,k.range]),
    [['renew',7,2000,10000,250],['spring',2,2000,10000,250]]);
  const trial=skillView(info,0,undefined,{info,practice:true});
- assert.deepEqual(trial.bar,['mend','bloom','rally','ward','flow','renew','spring',null]);
- assert.deepEqual(trial.known.slice(-2),known);
+ assert.deepEqual(trial.bar,['mend','bloom','rally','ward','flow','renew','spring','shield']);
+ assert.deepEqual(trial.known.slice(5,7),known);
  assert.deepEqual(info.book.bar,['renew','spring',null,null,null,null,null,null]);
+});
+
+test('SQLite keeps the learned shield, MP and cooldown across restart but no temporary shields',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fd-shield-')),file=join(dir,'test.sqlite');
+ let db=storage(file);
+ t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})});
+ await db.auth({login:'group',password:'test-only'},true);
+ const slots=[0,1,2,3,4];
+ for(const slot of slots)db.create('group',{name:'Hero'+slot,gender:'หญิง',slot});
+ const hero=db.load('group',0);
+ hero.info=learn('shield');
+ bind(hero.info,{slot:7,key:'shield'});
+ db.save(hero);
+ let now=Date.now(),seq=0;
+ function connect(){
+   const world=createWorld(db.save,Math.random,db.savePair,db.exchange,db);
+   const members=slots.map(slot=>{
+     const character=db.load('group',slot);
+     return world.join(character.name,character,'meadow');
+   });
+   const [a,...allies]=members;
+   const read=p=>world.state(p.token,now);
+   const send=(p,cmd)=>world.input(p.token,{...cmd,seq:++seq},now);
+   for(const q of allies){
+     now+=900;
+     send(a,{social:{type:'meetInvite',peer:q.id,group:read(a).social.party?.id??null}});
+     send(q,{social:{type:'join',key:read(q).social.invite.key}});
+   }
+   const group=read(a).social.party.id;
+   const cast=()=>send(a,{skill:{type:'cast',key:'shield',slot:7,group}});
+   return {members,read,cast};
+ }
+ const first=connect(),at=now;
+ first.cast();
+ for(const p of first.members){
+   assert.deepEqual(first.read(p).partyVitals.map(v=>v.shield),slots.map(()=>[18,12]));
+ }
+ db.close();db=storage(file);
+ const second=connect();
+ second.cast();
+ const state=second.read(second.members[0]);
+ assert.equal(state.progress.mp,30);
+ assert.equal(state.skills.bar[7],'shield');
+ assert.equal(state.skills.known[0].xp,1);
+ assert.equal(state.skills.known[0].wait,(at+20000-now)/1000);
+ assert.equal(state.partyVitals.length,5);
+ assert.ok(state.partyVitals.every(v=>!v.shield));
 });

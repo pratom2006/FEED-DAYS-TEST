@@ -728,12 +728,14 @@ test('two touch clients try party skills, select a mana recipient and restore th
    c.socialTabs.children[0].onclick();
    assert.equal(c.socialPanel.dataset.page,'group');
    assert.equal(c.trySupport.hidden,false);
-   assert.equal(c.trySupport.textContent,'ทดลอง 7 สกิลทีม');
+   assert.equal(c.trySupport.textContent,'ทดลอง 8 สกิลทีม');
    c.trySupport.onclick();
  }
  await waitFor(()=>pair.every(c=>c.trySupport.textContent==='คืนชุดสกิลเดิม'));
  for(const c of pair){
-   assert.deepEqual(bar(c),['mend','bloom','rally','ward','flow','renew','spring','']);
+   assert.deepEqual(bar(c),['mend','bloom','rally','ward','flow','renew','spring','shield']);
+   assert.match(c.hotbar.children[7]['aria-label'],/โล่แสงดาว/);
+   assert.match(c.library.children[7].textContent,/คนละ 18 หน่วย นาน 12 วิ/);
    assert.equal(c.trySupportBook.hidden,false);
    assert.equal(c.trySupportBook.textContent,'คืนชุดสกิลเดิม');
    c.socialPanel.open=false;
@@ -768,13 +770,71 @@ test('two touch clients try party skills, select a mana recipient and restore th
  await waitFor(()=>a.mana.textContent==='MP 28/40'&&b.buffReadout.textContent.includes('MP +2'));
  assert.equal(a.hotbar.children[6].disabled,true);
  assert.ok(!a.buffReadout.textContent.includes('MP +2'));
+ a.hotbar.children[7].onclick();
+ await waitFor(()=>pair.every(c=>c.buffReadout.textContent.includes('โล่ 18')));
+ assert.equal(a.hotbar.children[7].disabled,true);
+ assert.equal(a.mana.textContent,'MP 18/40');
+ assert.ok(!a.supportBox.open);
  a.socialPanel.open=true;
  a.socialTabs.children[0].onclick();
  a.trySupport.onclick();
  b.spellbook.open=true;
  b.trySupportBook.onclick();
- await waitFor(()=>pair.every(c=>c.trySupport.textContent==='ทดลอง 7 สกิลทีม'));
+ await waitFor(()=>pair.every(c=>c.trySupport.textContent==='ทดลอง 8 สกิลทีม'));
  assert.deepEqual(pair.map(bar),saved);
+ assert.ok(pair.every(c=>c.buffReadout.textContent.includes('โล่ 18')));
+});
+
+test('shield badges update independently and the hunt separates blocked damage from healing',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const run=code=>vm.runInContext(code,ctx);
+ const element=ctx.document.createElement;
+ ctx.document.createElement=()=>({...element(),style:{setProperty(){}},
+   append(...nodes){this.children.push(...nodes)},cloneNode(){return this}});
+ ui.huntBox.showModal=function(){this.open=true};
+ ui.huntScores.replaceChildren=function(...kids){this.children=kids};
+ const members=['Lead','Guest'].map(id=>({id,name:id,x:50,y:50}));
+ const partyVitals=members.map(({id})=>({id,hp:90,maxHP:100,map:'meadow',shield:[18,12]}));
+ const hunt={id:1,serial:1,kind:0,x:60,y:60,status:'active',hp:50,maxHP:60,damage:[0,10],support:[[0,0,0,4],[0,0,0]]};
+ ctx.state={self:'Lead',players:members,world:{map:'meadow',species:[{name:'Slime'}]},bossState:[0,0,600,0],
+   herd:[],progress:{attackRange:95},skills:{},partyVitals,hunt,social:{party:{id:'p',leader:'Lead',members}}};
+ run('snapshot=state;socialData=state.social');
+ const repaint=()=>run('drawParty(snapshot,socialData);renderSupport(snapshot,socialData)');
+ const badge=()=>ui.partyHud.children[0].children.find(c=>c.className==='partyShield');
+ const js=readFileSync('public/hunt.js','utf8').replace(/^export /gm,'');
+ run('(()=>{'+js+'\n attachHunt({installHunt});})()');
+ partyVitals[1].shield=[14,9];
+ repaint();
+ assert.match(ui.buffReadout.textContent,/โล่ 18\s*\(12\s*วิ\)/);
+ assert.match(badge().textContent,/โล่ 14\s*\(9\s*วิ\)/);
+ ui.huntKey.onclick();
+ const aid=()=>ui.huntScores.children[0].children[3].textContent;
+ assert.equal(aid(),'โล่รับแทนเพื่อน 4 หน่วย');
+ delete partyVitals[1].shield;
+ hunt.support[0]=[7,2,1,18];
+ repaint();run('huntUI.update(snapshot)');
+ assert.equal(badge(),undefined);
+ assert.equal(aid(),'ฟื้น 7 HP · ส่ง 2 MP · บัฟ 1 ครั้ง · โล่รับแทนเพื่อน 18 หน่วย');
+ assert.equal(ui.huntTotal.textContent,'10');
+});
+
+test('floating shield labels show absorption separately from any HP lost',()=>{
+ let ctx;
+ client('',context=>ctx=context);
+ const run=code=>vm.runInContext(code,ctx);
+ const labels=[];
+ Object.assign(run('g'),{strokeText(){},fillText(label,x,y){labels.push({label,y})}});
+ function show(...events){
+   labels.length=0;
+   ctx.events=events.map(([kind,amount])=>({kind,amount,x:100,y:150,id:1,start:null}));
+   run('floating=events;drawEffects(100)');
+   return labels.map(e=>e.label);
+ }
+ assert.deepEqual(show(['shield',18]),['+18 โล่']);
+ assert.deepEqual(show(['absorb',4]),['โล่รับ 4']);
+ assert.deepEqual(show(['absorb',2],['hurt',2]),['โล่รับ 2','−2']);
+ assert.ok(Math.abs(labels[0].y-labels[1].y)>=22);
 });
 
 test('support hints track eligible HP percentages without moving rows, casting or trusting a departed ally',()=>{

@@ -87,7 +87,7 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
       if(p.map!=='field'||g.ids.length<2||typeof cmd.enabled!=='boolean')
         return reject('ทดลองกับเพื่อนในปาร์ตี้ที่ลานฝึก');
       p.practice=cmd.enabled;
-      notice(p,now,p.practice?'ชุดทดลอง · สกิลทีมช่อง 1–7':'คืนชุดสกิลเดิมแล้ว');
+      notice(p,now,p.practice?'ชุดทดลอง · สกิลทีมช่อง 1–8':'คืนชุดสกิลเดิมแล้ว');
       return;
     }
     const {slot,key}=cmd;
@@ -145,8 +145,13 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
       begin(p,s,applied.map(a=>a.q),now);
     }else{
       for(const {q,amount} of applied){
-        if(s.duration)(q.buffs??={})[key]={amount,until:now+s.duration};
-        if(q!==p)notice(q,now,p.name+' ใช้ '+s.name+' · +'+amount+(mana?' MP':s.duration?' · 15 วิ':' HP'));
+        if(s.duration){
+          const buff={amount,until:now+s.duration};
+          // Keep only the casting membership, never the player or a shared pool.
+          if(key==='shield')buff.source=g.seats.get(p.id);
+          (q.buffs??={})[key]=buff;
+        }
+        if(q!==p)notice(q,now,p.name+' ใช้ '+s.name+' · +'+amount+(mana?' MP':s.duration?' · '+s.duration/1000+' วิ':' HP'));
       }
       publish(p,applied,now);
     }

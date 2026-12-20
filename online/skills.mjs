@@ -17,9 +17,11 @@ const catalog={
   ward:['ม่านพิทักษ์','สนับสนุน',8,20000,250,4],
   flow:['ส่งพลังเวท','สนับสนุน',10,8000,250,10],
   renew:['สายลมเยียวยา','สนับสนุน',12,20000,250,5],
-  spring:['ธารพลังเวท','สนับสนุน',12,20000,250,2]
+  spring:['ธารพลังเวท','สนับสนุน',12,20000,250,2],
+  shield:['โล่แสงดาว','สนับสนุน',10,20000,250,18]
 };
-export const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow','renew','spring']);
+export const teamKeys=Object.freeze(['mend','bloom','rally','ward','flow','renew','spring','shield']);
+const durations={rally:15000,ward:15000,renew:10000,spring:10000,shield:12000};
 export function scroll(random,withTeam=true){
   const keys=Object.keys(catalog).filter(key=>withTeam||!teamKeys.includes(key));
   const skill=keys[Math.floor(random()*keys.length)];
@@ -59,12 +61,12 @@ export function bind(info,{slot,key}){
 function spec(key,record){
   const [name,category,mp,ms,range,base,weapon]=catalog[key];
   const n=record.level-1;
-  const support=teamKeys.includes(key),buff=key==='rally'||key==='ward';
+  const support=teamKeys.includes(key),duration=durations[key]??0;
   const periodic=key==='renew'||key==='spring';
   // Mana skills improve by cooldown only. Healing scales per pulse.
-  const bonus=key==='flow'||key==='spring'?0:buff||periodic?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
+  const bonus=key==='flow'||key==='spring'?0:duration?Math.floor(n/3):Math.floor(4*Math.log2(1+n));
   return {key,name,category,mp,range,weapon,
-    ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration:periodic?10000:buff?15000:0}:{}),
+    ...(support?{target:key==='mend'||key==='flow'?'ally':'party',duration}:{}),
     ...(periodic?{interval:2000}:{}),
     radius:key==='quake'?155:key==='star'?135:0,level:record.level,xp:record.xp,goal:goal(record.level),
     cooldown:Math.round(ms*(1-.4*n/(n+10))),power:base+bonus};
@@ -84,7 +86,7 @@ export function teamCard(p,key,now){
   return {...skill,amount:potency(skill,p.info),wait:Math.max(0,Math.ceil((ready-now)/100)/10)};
 }
 export function skillView(info,now,attr=combat({info,bag:{}}),p){
-  if(p?.practice)return {practice:true,bar:[...teamKeys,null],known:teamKeys.map(k=>teamCard(p,k,now))};
+  if(p?.practice)return {practice:true,bar:[...teamKeys],known:teamKeys.map(k=>teamCard(p,k,now))};
   if(!info.book)return {bar:Array(8).fill(null),known:[]};
   return {bar:[...info.book.bar],known:Object.entries(info.book.known).map(([key,r])=>{
     if(teamKeys.includes(key))return teamCard(p??{info},key,now);

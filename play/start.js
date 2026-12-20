@@ -2,7 +2,7 @@ import {createSolo} from './solo.js';
 
 export async function start(){
  // Share the exact UI with the Node game. Only the game shell is mounted.
- const r=await fetch(new URL('../online/public/index.html?v=4.6.2',import.meta.url),{cache:'no-store'});
+ const r=await fetch(new URL('../online/public/index.html?v=4.6.3',import.meta.url),{cache:'no-store'});
  if(!r.ok)throw Error('Could not load game layout');
  const source=new DOMParser().parseFromString(await r.text(),'text/html');
  const main=source.querySelector('main');
@@ -35,7 +35,7 @@ export async function start(){
   if(ticker!=null||document.hidden)return;
   solo.pause(false);ticker=setInterval(()=>solo.tick(),50);
  }
- await import('../online/public/game.js?v=4.6.2');
+ await import('../online/public/game.js?v=4.6.3');
  document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
  window.addEventListener('pagehide',pause);
  window.addEventListener('pageshow',resume);
