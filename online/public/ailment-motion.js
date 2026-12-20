@@ -1,8 +1,18 @@
-import {paintAilment,paintAilmentIcon} from './ailment-art.js?v=4.34.0';
+import {paintBuff} from './buff-art.js?v=4.35.0';
+import {paintAilment,paintAilmentIcon} from './ailment-art.js?v=4.35.0';
 
 // Keep control loss first. Every active condition gets its own counter,
 // but only one body effect competes with the current attack and hit pose.
 const priority=['stun','root','silence','slow','poison'];
+const boonKeys=['shield','rally','ward','renew','spring'];
+// Health, mana and protection all come from partyVitals. A partially
+// depleted shield can have the same time remaining as a full one.
+function buffTime(v,key){
+ const pair=v?.[key];
+ if(!Array.isArray(pair)||pair.length!==2)return 0;
+ const [amount,left]=pair;
+ return Number.isSafeInteger(amount)&&amount>0&&Number.isInteger(left)&&left>0&&left<100?left:0;
+}
 const edge={stun:'#ffd96a',root:'#b7f476',silence:'#ff9ba8',slow:'#83e4ff',poison:'#d8a0ff'};
 const width=40,spacing=43;
 function pill(g,x,y,color){
@@ -19,10 +29,10 @@ function seconds(v,key){
  return Number.isInteger(n)&&n>0&&n<100?n:0;
 }
 export function ailmentMotion(){
- const tracks=new Map(),positioned=[];
+ const tracks=new Map(),positioned=[],actors=[];
  let self,map,moving=false;
  function pause(){
-  positioned.length=0;moving=false;
+  positioned.length=actors.length=0;moving=false;
   for(const t of tracks.values())t.start=-Infinity;
  }
  function clear(){pause();tracks.clear();self=map=undefined}
@@ -37,35 +47,41 @@ export function ailmentMotion(){
   const party=s.partyVitals;
   // Only the owner and visible team members have authoritative timers.
   // Never infer conditions from damage, nearby characters, or local clocks.
-  if(map==='town'||(!s.progress?.ailments&&!party?.some(v=>v.ailments))){
+  if(map==='town'||(!s.progress?.ailments&&!party?.length)){
    changed=changed||tracks.size>0;
    if(tracks.size){pause();tracks.clear()}
    return changed;
   }
   for(const t of tracks.values())t.live=false;
-  function update(id,status){
-   if(!status||!s.players.some(p=>p.id===id))return;
-   // Fixed order, two digits per timer. Compare updates without arrays or JSON.
-   let value=0;
-   for(const key of priority)value=value*100+seconds(status,key);
-   if(!value)return;
+  function update(id,status,vitals){
+   if(!status&&!vitals)return;
+   // Fixed order, two digits per timer. Changes to party HP, MP or unrelated
+   // stats must not wake the canvas or restart a condition animation.
+   let value=0,buffs=0;
+   if(status)for(const key of priority)value=value*100+seconds(status,key);
+   if(vitals)for(const key of boonKeys)buffs=buffs*100+buffTime(vitals,key);
+   if(!(value||buffs)||!s.players.some(p=>p.id===id))return;
+   const shield=buffTime(vitals,'shield')?vitals.shield[0]:0;
    const prior=tracks.get(id);
-   if(prior?.value===value){prior.live=true;return}
+   if(prior?.value===value&&prior.buffs===buffs&&prior.shield===shield){
+    prior.live=true;
+    return;
+   }
    const keys=priority.filter(k=>seconds(status,k));
-   // A change of seconds never restarts a cue. A fresh application can.
    const main=keys[0];
-   const continuing=prior&&seconds(prior.status,main)>=status[main];
-   const start=hidden?-Infinity:!continuing?null:prior.keys[0]===main?prior.start:-Infinity;
-   tracks.set(id,{live:true,keys,value,status,start});
+   const continuing=prior&&main&&seconds(prior.status,main)>=status[main];
+   const start=hidden||!main?-Infinity:!continuing?null:prior.keys[0]===main?prior.start:-Infinity;
+   const positive=buffs?{keys:boonKeys.filter(k=>buffTime(vitals,k)),vitals}:null;
+   tracks.set(id,{live:true,keys,value,buffs,shield,status,start,positive});
    changed=true;
   }
-  update(self,s.progress?.ailments);
-  for(const v of party??[])if(v.id!==self&&v.map===map)update(v.id,v.ailments);
+  update(self,s.progress?.ailments,party?.find(v=>v.id===self&&v.map===map));
+  for(const v of party??[])if(v.id!==self&&v.map===map)update(v.id,v.ailments,v);
   for(const [id,t] of tracks)if(!t.live){tracks.delete(id);changed=true}
   return changed;
  }
  function frame(now){
-  positioned.length=0;moving=false;
+  positioned.length=actors.length=0;moving=false;
   for(const t of tracks.values()){
    t.start??=now;
    t.phase=Math.max(0,Math.min(1,(now-t.start)/700));
@@ -73,28 +89,54 @@ export function ailmentMotion(){
   }
  }
  function body(g,p,x,y,mode){
+  if(!tracks.size)return;
   const t=tracks.get(p.id);
+  // Protect faces and names when the party stands in a vertical line.
+  if(t||p.id===self)actors.push({x,y});
   if(!t)return;
   t.x=x;t.y=y;t.placed=true;
-  if(mode==='off'||mode==='light'&&p.id!==self)return;
+  // A mount or pet name needs extra space under the rider.
+  t.below=y+(p.pet==='ม้า'?69:p.pet?53:39);
+  if(!t.keys.length||mode==='off'||mode==='light'&&p.id!==self)return;
   const detail=mode==='light'||mode==='auto'&&p.id!==self&&tracks.size>3?1:2;
   if(t.phase<1)moving=true;
   paintAilment(g,t.keys[0],x,y,t.phase,detail);
  }
- function place(g,t,left,top,w,h){
+ function place(g,t,left,top,w,h,positive=false){
   if(!t?.placed||t.x<left||t.x>left+w||t.y<top||t.y>top+h)return;
-  const half=(spacing*t.keys.length-3)/2;
+  const row=positive?t.positive:t;
+  if(!row?.keys.length)return;
+  const half=(spacing*row.keys.length-3+(positive&&t.shield?38:0))/2;
   const x=Math.round(Math.max(left+half+4,Math.min(left+w-half-4,t.x)));
-  let y=Math.round(t.y-72);
-  // The owner keeps the closest row if several team members stack.
-  const collides=()=>positioned.some(p=>Math.abs(p.cx-x)<p.half+half+3&&Math.abs(p.cy-y)<25);
-  while(y>=top+15&&collides())y-=26;
-  if(y<top+15){
-   y=Math.round(t.y+46);
-   while(y<=top+h-15&&collides())y+=26;
+  // Negative conditions live above the name, party benefits below the
+  // feet. Prefer a nearby clear row on either side over covering a face.
+  function space(below,reserve=true){
+   const step=below?26:-26;
+   let y=Math.round(below?t.below:t.y-72);
+   while(y>=top+15&&y<=top+h-15){
+    const blocked=reserve&&actors.some(p=>Math.abs(p.x-x)<half+52&&y>p.y-70&&y<p.y+32);
+    if(!blocked&&!positioned.some(p=>Math.abs(p.cx-x)<p.half+half+3&&Math.abs(p.cy-y)<25))return y;
+    y+=step;
+   }
   }
-  if(y>top+h-15)return;
-  t.cx=x;t.cy=y;t.half=half;positioned.push(t);
+  let y=space(positive);
+  if(y===undefined||Math.abs(y-t.y)>100){
+   const other=space(!positive);
+   if(other!==undefined&&(y===undefined||Math.abs(other-t.y)<Math.abs(y-t.y)))y=other;
+  }
+  y??=space(positive,false)??space(!positive,false);
+  if(y===undefined)return;
+  row.cx=x;row.cy=y;row.half=half;positioned.push(row);
+  if(positive){
+   let cursor=x-half;
+   for(const key of row.keys){
+    const span=key==='shield'?78:width;
+    const [amount,left]=row.vitals[key];
+    paintBuff(g,key,cursor+span/2,y,amount,left);
+    cursor+=span+3;
+   }
+   return;
+  }
   for(let i=0;i<t.keys.length;i++){
    const key=t.keys[i],px=x+(i-(t.keys.length-1)/2)*spacing;
    pill(g,px,y,edge[key]);
@@ -105,8 +147,10 @@ export function ailmentMotion(){
  function counters(g,left,top,w,h){
   if(!tracks.size)return;
   g.save();g.font='bold 15px system-ui';g.textAlign='center';
-  place(g,tracks.get(self),left,top,w,h);
-  for(const [id,t] of tracks)if(id!==self)place(g,t,left,top,w,h);
+  for(const positive of [false,true]){
+   place(g,tracks.get(self),left,top,w,h,positive);
+   for(const [id,t] of tracks)if(id!==self)place(g,t,left,top,w,h,positive);
+  }
   g.restore();
  }
  function avoid(x,y,top,margin){

@@ -1,6 +1,6 @@
-import {paintCreature} from './creatures.js?v=4.34.0';
-import {guardMotion} from './hero-guard.js?v=4.34.0';
-import {herdMotion} from './herd-motion.js?v=4.34.0';
+import {paintCreature} from './creatures.js?v=4.35.0';
+import {guardMotion} from './hero-guard.js?v=4.35.0';
+import {herdMotion} from './herd-motion.js?v=4.35.0';
 
 // Recoil and outgoing strikes have independent lifetimes. Death poses are
 // short-lived drawings, never targets. Only the display uses eased positions.

@@ -1096,3 +1096,99 @@ test('poison damage rises clear of all five timers and a confirmed cleanse clear
  assert.equal(h.run('strip.length'),0);
  assert.equal(h.run('notice.length'),1);
 });
+
+test('a shield amount delta wakes a still player even with the same timer, and depletion creates no damage',async()=>{
+ const h=screen('60');await h.start();h.step(45);
+ h.run(`
+   effectsMode='off';
+   const values=[],damage=[],hpBefore=snapshot.progress.hp;
+   g.fillText=t=>{
+     if(typeof t==='string'&&/^\\d+$/.test(t))values.push(Number(t));
+     if(String(t).startsWith('−'))damage.push(t);
+   };
+   const shieldUpdate=amount=>{
+     values.length=0;
+     const row={id:snapshot.self,map:'field',hp:hpBefore,maxHP:100};
+     if(amount)row.shield=[amount,9];
+     const partyVitals=[row];
+     snapshot={...snapshot,social:undefined,partyVitals};
+     refreshScene(snapshot,{base:1,set:{partyVitals}});
+   };
+ `);
+ for(const amount of [18,11,4,0]){
+   const before=h.stats.draw;
+   h.run('shieldUpdate('+amount+')');h.step(1);
+   assert.ok(h.stats.draw>before);
+   assert.deepEqual(Array.from(h.run('values')).sort((a,b)=>a-b),amount?[9,amount].sort((a,b)=>a-b):[]);
+   h.step(50);assert.equal(h.queue.size,0);
+   assert.ok(h.run('snapshot.progress.hp===hpBefore&&!damage.length&&!floating.length'));
+ }
+});
+
+test('cleanse clears poison while all five friendly effects stay visible on their own server countdowns',async()=>{
+ const h=screen('60');await h.start();h.step(45);
+ h.run(`
+   const counts=[],cleansed=[];
+   g.fillText=t=>{
+     if(typeof t==='string'&&/^\\d+$/.test(t))counts.push(Number(t));
+     if(t==='ล้าง 1 สถานะ')cleansed.push(t);
+   };
+   const {x:cx,y:cy}=snapshot.players[0];
+   const poison={poison:3};
+   const afflictedProgress={...snapshot.progress,ailments:poison};
+   const member={id:snapshot.self,map:'field',hp:100,maxHP:100,ailments:poison,
+     shield:[18,11],rally:[5,14],ward:[4,12],renew:[5,8],spring:[2,7]};
+   snapshot={...snapshot,social:undefined,progress:afflictedProgress,partyVitals:[member]};
+   refreshScene(snapshot,{base:1,set:{progress:afflictedProgress,partyVitals:snapshot.partyVitals}});
+ `);
+ const numbers=()=>Array.from(h.run('counts')).sort((a,b)=>a-b);
+ h.step(1);assert.deepEqual(numbers(),[3,7,8,11,12,14,18]);
+ h.step(55);assert.equal(h.queue.size,0);
+ h.run(`
+   counts.length=0;
+   const cleared={progress:{...afflictedProgress,ailments:undefined},partyVitals:[{...member,ailments:undefined}],
+     fx:[[97,2000,cx,cy,1,'cleanse',0,10]]};
+   snapshot={...snapshot,...cleared};
+   refreshScene(snapshot,{base:1,set:cleared},0,receiveEffects(snapshot));
+ `);
+ h.step(1);assert.deepEqual(numbers(),[7,8,11,12,14,18]);
+ assert.equal(h.run('cleansed.length'),1);
+ h.step(60);assert.equal(h.queue.size,0);
+ h.run(`
+   counts.length=0;
+   const later=[{...member,ailments:undefined,shield:[18,10],rally:[5,13],ward:[4,11],renew:[5,7],spring:[2,6]}];
+   snapshot={...snapshot,partyVitals:later,fx:[]};
+   refreshScene(snapshot,{base:1,set:{partyVitals:later,fx:[]}});
+ `);
+ h.step(1);assert.deepEqual(numbers(),[6,7,10,11,13,18]);
+ h.step(50);assert.equal(h.queue.size,0);
+});
+
+test('a stationary teammate loses buff counters when hidden, off-map or no longer in the party',async()=>{
+ const h=screen('60');await h.start();
+ h.run(`
+   const peer={...snapshot.players[0],name:'Peer',id:'peer',x:230,y:300},owner=snapshot.players[0];
+   const timersShown=[];
+   g.fillText=t=>{if(typeof t==='string'&&/^\\d+$/.test(t))timersShown.push(t)};
+   snapshot={...snapshot,social:undefined,players:[owner,peer]};
+   refreshScene(snapshot,{base:0,set:{}});
+   const showPeer=(map,visible)=>{
+     timersShown.length=0;
+     const partyVitals=map?[{id:peer.id,map,hp:100,maxHP:100,ward:[4,13]}]:null;
+     const packet={base:1,set:{partyVitals}};
+     if(!visible)packet.hide=[1];
+     else if(snapshot.players.length===1)packet.meta=[[1,1,null,'none',0]];
+     snapshot={...snapshot,partyVitals,players:visible?[owner,peer]:[owner]};
+     refreshScene(snapshot,packet);
+   };
+ `);
+ h.step(45);assert.equal(h.queue.size,0);
+ for(const [map,visible,expect] of [['field',true,'13'],['field',false,''],['field',true,'13'],
+   ['meadow',true,''],['field',true,'13'],[null,true,'']]){
+   const before=h.stats.draw;
+   h.run('showPeer('+JSON.stringify(map)+','+visible+')');h.step(1);
+   assert.ok(h.stats.draw>before);
+   assert.equal(h.run('timersShown.join()'),expect);
+   h.step(50);assert.equal(h.queue.size,0);
+ }
+});
