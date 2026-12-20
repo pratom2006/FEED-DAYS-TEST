@@ -249,6 +249,41 @@ test('online wakes a failed connection only while visible and a real expiry retu
  assert.equal(h.timers.size+h.queue.size,0);
 });
 
+test('sorting a saved solo team changes only the roster view, even across a sync and tab switch',async()=>{
+ let raw=null,writes=0;
+ const store={getItem:()=>raw,setItem:(_,value)=>{raw=value;writes++}};
+ createSolo(store).close();
+ const saved=JSON.parse(raw),[wolf,,horse]=saved.hero.team;
+ horse.bond=29; // Older companions without a bond counter both have zero.
+ raw=JSON.stringify(saved);
+ const solo=createSolo(store,message=>assert.fail(message)),sent=[],sync=solo.sync;
+ solo.sync=(query,cmd)=>{sent.push(cmd);return sync(query,cmd)};
+ const h=screen(null,'public',solo),ui=h.nodes;
+ await new Promise(resolve=>setImmediate(resolve));
+ ui.team.children[0].children[0].onclick();await h.poll();
+ assert.equal(h.run('snapshot.companion.petId'),wolf.id);
+ const before=[raw,writes],team=h.run('JSON.stringify(snapshot.team)');
+ const slots=()=>ui.team.children.map(card=>card.children[0]['data-number']);
+ ui.petSort.value='bond';ui.petSort.onchange();
+ assert.deepEqual(slots(),['3','1','2']);
+ ui.petCompare.onclick();
+ assert.equal(ui.compareLeft.value,wolf.id);
+ ui.companions.onclick();
+ assert.deepEqual(slots(),['3','1','2']);
+ assert.equal(sent.length,2);
+ await h.poll();
+ assert.equal(sent.length,3);
+ assert.ok(sent[2].pet===undefined&&!sent[2].skill);
+ assert.deepEqual(slots(),['3','1','2']);
+ ui.petDirection.onclick();
+ assert.deepEqual(slots(),['1','2','3']);
+ assert.equal(sent.length,3);
+ assert.equal(h.run('JSON.stringify(snapshot.team)'),team);
+ assert.equal(h.run('snapshot.companion.petId'),wolf.id);
+ assert.deepEqual([raw,writes],before);
+ assert.equal(h.stats.requests,0);
+});
+
 test('solo restores once after overlapping page and visibility events without network access',async()=>{
  const solo=createSolo(),sent=[],sync=solo.sync;
  solo.sync=(query,cmd)=>{sent.push(cmd);return sync(query,cmd)};

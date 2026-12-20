@@ -381,6 +381,12 @@ body:has(#game:not([hidden])){overflow:hidden}
 #petFilters{display:grid;grid-template-columns:1.25fr 1fr;gap:6px;margin-top:10px}
 #petFilters :is(input,select){min-width:0;width:100%;height:44px;padding:6px 8px;border:1px solid #609496;border-radius:12px;background:#102731;color:#f1fffb;font-size:16px}
 #petSearch::placeholder{color:#a5bdc5}
+.petSortRow{display:grid;grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;font-size:13px;color:#c6e3e1}
+#pets #petDirection{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:6px 10px;min-width:104px}
+#pets #petDirection:enabled{background:#214e4b;color:#b0f6da;border-color:#87dbc494}
+#petDirection svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#petDirection[data-ascending=true] svg{transform:rotate(180deg)}
+@media(max-width:360px){.petSortRow{gap:4px}#pets #petDirection{min-width:90px;padding:5px}#petFilters #petSort{padding-inline:4px}}
 .petFilterBar{display:flex;align-items:center;gap:8px;grid-column:1/-1}
 #pets .petFilterBar button{min-height:44px;padding:6px 10px}
 #petFavorites span{color:#ffda84}
@@ -399,7 +405,8 @@ body:has(#game:not([hidden])){overflow:hidden}
 #pets #team .animal{margin-right:8px}
 #pets #team button span,#animalName,#nameResult{overflow-wrap:anywhere}
 #pets #team button span{min-width:0;max-width:100%}
-#rosterPane:has(#petNames[open]) #team .petSummon::before{content:attr(data-number);position:absolute;left:4px;top:4px;padding:1px 5px;min-width:18px;color:#bcf4e4;background:#0e2a35;border-radius:7px;font-size:11px;line-height:16px}
+#rosterPane:has(#petNames[open]) #team .petSummon::before,#team .petSummon[data-sort-value]:not([data-sort-value=""])::before{content:attr(data-number);position:absolute;left:4px;top:4px;padding:1px 5px;min-width:18px;color:#bcf4e4;background:#0e2a35;border-radius:7px;font-size:11px;line-height:16px}
+#team .petSummon[data-sort-value]:not([data-sort-value=""])::after{content:attr(data-sort-value);border-radius:6px;padding:2px 6px;margin-top:3px;background:#102d38;color:#ffde93;font-size:12px;font-weight:650;max-width:100%;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #petNames{margin:0 0 9px;border:1px solid #7bcdc359;border-radius:13px;background:#102d38}
 #petNames summary{padding:11px 12px;color:#b5f3de;min-height:44px;font-size:14px;font-weight:600}
 #petNames .nameFields{display:grid;gap:8px;padding:0 11px 11px;font-size:13px}

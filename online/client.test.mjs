@@ -230,19 +230,26 @@ test('claim a ready egg, retry a lost favorite reply, summon dragon and equip pe
  await c.join.onsubmit({preventDefault(){},submitter:{value:'login'}});
  await c.grid.children[0].onclick();
  await waitFor(()=>c.claim.hidden===false);
+ c.petSort.value='maxHP';c.petSort.onchange();
  c.claim.onclick();
  await waitFor(()=>c.team.children.length===4);
  assert.ok(c.claim.hidden);
+ // A hatchling has more maximum HP than every starter, even at tier 1.
+ assert.equal(summonButton(c,0)['data-number'],'4');
  assert.ok(c.petSpecies.children.some(option=>option.value==='มังกร'));
  c.petSpecies.value='มังกร';c.petSpecies.onchange();
- assert.deepEqual(c.team.children.map(card=>card.hidden),[true,true,true,false]);
- favoriteButton(c,3).onclick();
- assert.equal(favoriteButton(c,3)['aria-pressed'],'false');
- await waitFor(()=>favoriteButton(c,3)['aria-pressed']==='true');
+ assert.deepEqual(c.team.children.map(card=>card.hidden),[false,true,true,true]);
+ favoriteButton(c,0).onclick();
+ assert.equal(favoriteButton(c,0)['aria-pressed'],'false');
+ await waitFor(()=>favoriteButton(c,0)['aria-pressed']==='true');
  assert.equal(attempts.length,2);
  assert.deepEqual(attempts[1],attempts[0]);
  assert.equal(c.petSpecies.value,'มังกร');
  assert.equal(c.companionCard.hidden,true);
+ assert.equal(c.petSort.value,'maxHP');
+ c.petDirection.onclick();
+ assert.deepEqual(c.team.children.map(card=>card.hidden),[true,true,true,false]);
+ assert.equal(favoriteButton(c,3)['aria-pressed'],'true');
  assert.equal(summonButton(c,3)['data-number'],'4');
  summonButton(c,3).onclick();
  await waitFor(()=>c.petInfo.textContent.includes('มังกร'));
@@ -311,6 +318,103 @@ test('search, species and favorites combine without renumbering twins or accepti
  summonButton(ui,2).onclick();
  assert.equal(run('pending'),'c');
  assert.equal(run('pendingSkill.petId'),'b');
+});
+
+test('pet sort uses numeric stats, original slots for ties and zero for missing bond',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c),run=src=>vm.runInContext(src,ctx);
+ ctx.state={team:[
+   {id:'a',name:'หมาป่า',level:2,tier:1,attack:9,hp:51,maxHP:51},
+   {id:'b',name:'ม้า',level:10,tier:4,attack:5,hp:0,maxHP:101,bond:3,wait:120},
+   {id:'c',name:'หมาป่า',level:2,tier:2,attack:10,hp:56,maxHP:56,bond:20},
+   {id:'d',name:'จิ้งจอก',level:8,tier:5,attack:12,hp:45,maxHP:45}
+ ]};
+ const original=structuredClone(ctx.state);
+ run("token='local';snapshot=state;renderTeam(snapshot.team)");
+ const slots=()=>ui.team.children.map((_,i)=>Number(summonButton(ui,i)['data-number']));
+ const sort=key=>{ui.petSort.value=key;ui.petSort.onchange()};
+ assert.ok(ui.petDirection.disabled);
+ for(const [key,order,metric] of [
+   ['level',[2,4,1,3],/10/],['tier',[4,2,3,1],/ตำนาน/],
+   ['attack',[4,3,1,2],/12/],['maxHP',[2,3,1,4],/101/],['bond',[3,2,1,4],/20/]
+ ]){
+   sort(key);
+   assert.deepEqual(slots(),order,key);
+   assert.match(summonButton(ui,0)['data-sort-value'],metric);
+   assert.ok(!ui.petDirection.disabled);
+ }
+ ui.petDirection.onclick();
+ assert.deepEqual(slots(),[1,4,2,3]);
+ assert.match(summonButton(ui,0)['data-sort-value'],/0/);
+ sort('level');
+ assert.deepEqual(slots(),[1,3,4,2]);
+ sort('');
+ assert.ok(ui.petDirection.disabled);
+ assert.deepEqual(slots(),[1,2,3,4]);
+ sort('level');
+ assert.deepEqual(slots(),[2,4,1,3]);
+ assert.ok(summonButton(ui,0).disabled);
+ assert.deepEqual(ctx.state,original);
+ assert.ok(run('pending===undefined&&pendingSkill===null&&order===null'));
+});
+
+test('live pet sorting preserves filters and drafts, rejects stale taps and targets the correct twin',()=>{
+ let ctx;
+ const ui=client('',c=>ctx=c),run=src=>vm.runInContext(src,ctx);
+ const twin={name:'หมาป่า',nickname:'หมอก',favorite:true,readyAt:0};
+ const active={...twin,id:'a',baseAttack:8};
+ ctx.state={team:petView({active,team:[active,{id:'b',name:'ม้า',baseAttack:11,readyAt:0},
+   {...twin,id:'c',baseAttack:9},{...twin,id:'d',baseAttack:7}]},0)};
+ run("token='local';snapshot=state;renderTeam(snapshot.team)");
+ const visible=()=>ui.team.children.flatMap((card,i)=>card.hidden?[]:[Number(summonButton(ui,i)['data-number'])]);
+ ui.petNames.open=true;ui.petNames.ontoggle();ui.petNickname.value='ชื่อใหม่';
+ ui.petSearch.value='หมอ';ui.petSearch.oninput();
+ ui.petSort.value='attack';ui.petSort.onchange();
+ ui.petSpecies.value='หมาป่า';ui.petSpecies.onchange();ui.petFavorites.onclick();
+ assert.deepEqual(visible(),[3,1,4]);
+ assert.ok(ui.team.children[0].hidden);
+ summonButton(ui,0).onclick();favoriteButton(ui,0).onclick();
+ summonButton(ui,1).onpointerdown();favoriteButton(ui,1).onpointerdown();
+ ctx.state.team[3].attack=10;
+ run('renderTeam(snapshot.team)');
+ assert.deepEqual(visible(),[4,3,1]);
+ summonButton(ui,1).onclick({detail:1});favoriteButton(ui,1).onclick({detail:1});
+ assert.ok(run('pending===undefined&&pendingSkill===null'));
+ ui.petCompare.onclick();
+ for(const select of [ui.nameTarget,ui.compareLeft,ui.compareRight])
+   assert.deepEqual(select.children.map(o=>o.value),['a','b','c','d']);
+ ui.companions.onclick();
+ assert.equal(ui.petNickname.value,'ชื่อใหม่');
+ assert.deepEqual(visible(),[4,3,1]);
+ ui.petClear.onclick();
+ assert.deepEqual(visible(),[2,4,3,1]);
+ assert.equal(summonButton(ui,3)['aria-pressed'],'true');
+ favoriteButton(ui,1).onclick();summonButton(ui,2).onclick();
+ assert.deepEqual(structuredClone(run('pendingSkill')),{type:'petFavorite',petId:'d',enabled:false});
+ assert.equal(run('pending'),'c');
+});
+
+test('solo sorting is local and the leading mount still saves in its original slot',async t=>{
+ const {createSolo}=await import('../play/solo.js');
+ let data=null;
+ const store={getItem:()=>data,setItem:(_,value)=>{data=value}};
+ createSolo(store).close();
+ const save=JSON.parse(data);
+ save.hero.team[2].bond=49;
+ const before=data=JSON.stringify(save);
+ const ui=client('',null,createSolo(store,message=>assert.fail(message)));
+ t.after(()=>ui.exit.onclick());
+ await waitFor(()=>ui.team.children.length===3);
+ ui.petSort.value='bond';ui.petSort.onchange();
+ assert.equal(summonButton(ui,0)['data-number'],'3');
+ assert.equal(data,before);
+ summonButton(ui,0).onclick();
+ await waitFor(()=>ui.companionName.textContent==='เกราะอาชา');
+ favoriteButton(ui,0).onclick();
+ await waitFor(()=>favoriteButton(ui,0)['aria-pressed']==='true');
+ const team=JSON.parse(data).hero.team;
+ assert.deepEqual(team.map(p=>p.id),save.hero.team.map(p=>p.id));
+ assert.deepEqual(team.map(p=>!!p.favorite),[false,false,true]);
 });
 
 test('solo starring and un-starring a filtered mount keeps the wolf summoned and saved order intact',async t=>{
