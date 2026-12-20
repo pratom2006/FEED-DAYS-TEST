@@ -1,0 +1,986 @@
+{
+  "test": "4.17",
+  "date": "2026-12-20",
+  "game": "4.16.0",
+  "gameCommit": "1891f816f4e941344ab4ad102e3c8fff223243db",
+  "host": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "logical": 9,
+    "ramMiB": 9967.23,
+    "node": "v24.24.0"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "command": "node load-pets.mjs 12 30 off,on basic 4",
+      "index": 1,
+      "warmupSeconds": 15,
+      "care": false,
+      "size": 4,
+      "n": 12,
+      "enabled": false,
+      "seconds": 30.03,
+      "cycles": 4430,
+      "failed": 0,
+      "errors": {},
+      "entered": 12,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 501,
+        "petHits": 0,
+        "casts": 0,
+        "castsBySpecies": {
+          "หมาป่า": 0,
+          "จิ้งจอก": 0,
+          "ม้า": 0,
+          "มังกร": 0
+        },
+        "playerHitters": 12,
+        "petHitters": 0,
+        "activeSamples": 0,
+        "activeOwners": 0
+      },
+      "minHz": 12.29,
+      "p50": 0.8,
+      "p95": 1.99,
+      "p99": 3.71,
+      "inBytes": 560880,
+      "outBytes": 2853855,
+      "teamBytes": 6102,
+      "teamFrames": 6,
+      "bytesPerCycle": 644.21,
+      "outboundMbps": 0.76,
+      "inboundMbps": 0.15,
+      "server": {
+        "corePct": 8.1,
+        "peakMiB": 75.93,
+        "loopP99ms": 11.17
+      },
+      "clients": {
+        "corePct": 5.88,
+        "peakMiB": 69.04
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 12,
+        "records": 74,
+        "items": 0,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 0
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 2,
+      "command": "node load-pets.mjs 12 30 off,on basic 4",
+      "index": 2,
+      "warmupSeconds": 15,
+      "care": false,
+      "size": 4,
+      "n": 12,
+      "enabled": true,
+      "seconds": 30.08,
+      "cycles": 4428,
+      "failed": 0,
+      "errors": {},
+      "entered": 12,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 474,
+        "petHits": 280,
+        "casts": 33,
+        "castsBySpecies": {
+          "หมาป่า": 11,
+          "จิ้งจอก": 8,
+          "ม้า": 8,
+          "มังกร": 6
+        },
+        "playerHitters": 12,
+        "petHitters": 12,
+        "activeSamples": 4421,
+        "activeOwners": 11
+      },
+      "minHz": 12.23,
+      "p50": 0.83,
+      "p95": 2.77,
+      "p99": 5.01,
+      "inBytes": 550118,
+      "outBytes": 3562319,
+      "teamBytes": 355560,
+      "teamFrames": 342,
+      "bytesPerCycle": 804.5,
+      "outboundMbps": 0.95,
+      "inboundMbps": 0.15,
+      "server": {
+        "corePct": 9.15,
+        "peakMiB": 80.87,
+        "loopP99ms": 12
+      },
+      "clients": {
+        "corePct": 4.86,
+        "peakMiB": 71.16
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 12,
+        "records": 125,
+        "items": 0,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 0
+      },
+      "checks": {
+        "play": true,
+        "pets": false,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": false
+    },
+    {
+      "run": 3,
+      "command": "node load-pets.mjs 100 30 off,on,on,off basic 4",
+      "index": 1,
+      "warmupSeconds": 15,
+      "care": false,
+      "size": 4,
+      "n": 100,
+      "enabled": false,
+      "seconds": 30.07,
+      "cycles": 36341,
+      "failed": 0,
+      "errors": {},
+      "entered": 100,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 1062,
+        "petHits": 0,
+        "casts": 0,
+        "castsBySpecies": {
+          "หมาป่า": 0,
+          "จิ้งจอก": 0,
+          "ม้า": 0,
+          "มังกร": 0
+        },
+        "playerHitters": 100,
+        "petHitters": 0,
+        "activeSamples": 0,
+        "activeOwners": 0
+      },
+      "minHz": 12.04,
+      "p50": 0.94,
+      "p95": 5.5,
+      "p99": 25.36,
+      "inBytes": 3757155,
+      "outBytes": 41537726,
+      "teamBytes": 0,
+      "teamFrames": 0,
+      "bytesPerCycle": 1143,
+      "outboundMbps": 11.05,
+      "inboundMbps": 1,
+      "server": {
+        "corePct": 40.52,
+        "peakMiB": 141.09,
+        "loopP99ms": 16.5
+      },
+      "clients": {
+        "corePct": 28.9,
+        "peakMiB": 183.37
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 100,
+        "records": 186,
+        "items": 0,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 19
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 4,
+      "command": "node load-pets.mjs 100 30 off,on,on,off basic 4",
+      "index": 2,
+      "warmupSeconds": 15,
+      "care": false,
+      "size": 4,
+      "n": 100,
+      "enabled": true,
+      "seconds": 30.08,
+      "cycles": 36578,
+      "failed": 0,
+      "errors": {},
+      "entered": 100,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 293,
+        "petHits": 810,
+        "casts": 239,
+        "castsBySpecies": {
+          "หมาป่า": 77,
+          "จิ้งจอก": 61,
+          "ม้า": 50,
+          "มังกร": 51
+        },
+        "playerHitters": 86,
+        "petHitters": 100,
+        "activeSamples": 36578,
+        "activeOwners": 100
+      },
+      "minHz": 12.1,
+      "p50": 0.92,
+      "p95": 4.91,
+      "p99": 18.2,
+      "inBytes": 3620050,
+      "outBytes": 43661695,
+      "teamBytes": 884014,
+      "teamFrames": 852,
+      "bytesPerCycle": 1193.66,
+      "outboundMbps": 11.61,
+      "inboundMbps": 0.96,
+      "server": {
+        "corePct": 43.57,
+        "peakMiB": 142.14,
+        "loopP99ms": 15.88
+      },
+      "clients": {
+        "corePct": 27.29,
+        "peakMiB": 189.47
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 100,
+        "records": 209,
+        "items": 0,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 19
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 5,
+      "command": "node load-pets.mjs 100 30 off,on,on,off basic 4",
+      "index": 3,
+      "warmupSeconds": 15,
+      "care": false,
+      "size": 4,
+      "n": 100,
+      "enabled": true,
+      "seconds": 30.08,
+      "cycles": 36703,
+      "failed": 0,
+      "errors": {},
+      "entered": 100,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 291,
+        "petHits": 828,
+        "casts": 243,
+        "castsBySpecies": {
+          "หมาป่า": 76,
+          "จิ้งจอก": 59,
+          "ม้า": 50,
+          "มังกร": 58
+        },
+        "playerHitters": 89,
+        "petHitters": 100,
+        "activeSamples": 36703,
+        "activeOwners": 100
+      },
+      "minHz": 12.17,
+      "p50": 0.94,
+      "p95": 3.81,
+      "p99": 10.83,
+      "inBytes": 3635400,
+      "outBytes": 38612851,
+      "teamBytes": 909693,
+      "teamFrames": 876,
+      "bytesPerCycle": 1052.04,
+      "outboundMbps": 10.27,
+      "inboundMbps": 0.97,
+      "server": {
+        "corePct": 38.26,
+        "peakMiB": 139.59,
+        "loopP99ms": 13.18
+      },
+      "clients": {
+        "corePct": 26.63,
+        "peakMiB": 200.66
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 100,
+        "records": 215,
+        "items": 0,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 14
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 6,
+      "command": "node load-pets.mjs 100 30 off,on,on,off basic 4",
+      "index": 4,
+      "warmupSeconds": 15,
+      "care": false,
+      "size": 4,
+      "n": 100,
+      "enabled": false,
+      "seconds": 30.08,
+      "cycles": 35401,
+      "failed": 0,
+      "errors": {},
+      "entered": 100,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 1064,
+        "petHits": 0,
+        "casts": 0,
+        "castsBySpecies": {
+          "หมาป่า": 0,
+          "จิ้งจอก": 0,
+          "ม้า": 0,
+          "มังกร": 0
+        },
+        "playerHitters": 100,
+        "petHitters": 0,
+        "activeSamples": 0,
+        "activeOwners": 0
+      },
+      "minHz": 11.74,
+      "p50": 1.01,
+      "p95": 12.62,
+      "p99": 47.86,
+      "inBytes": 3661251,
+      "outBytes": 45678372,
+      "teamBytes": 0,
+      "teamFrames": 0,
+      "bytesPerCycle": 1290.31,
+      "outboundMbps": 12.15,
+      "inboundMbps": 0.97,
+      "server": {
+        "corePct": 35.6,
+        "peakMiB": 137.98,
+        "loopP99ms": 25.28
+      },
+      "clients": {
+        "corePct": 32.42,
+        "peakMiB": 205.7
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 100,
+        "records": 183,
+        "items": 0,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 20
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 7,
+      "command": "node load-pets.mjs 12 30 on,off care 4",
+      "index": 1,
+      "warmupSeconds": 15,
+      "care": true,
+      "size": 4,
+      "n": 12,
+      "enabled": true,
+      "seconds": 30.03,
+      "cycles": 4429,
+      "failed": 0,
+      "errors": {},
+      "entered": 12,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 480,
+        "petHits": 281,
+        "casts": 31,
+        "castsBySpecies": {
+          "หมาป่า": 11,
+          "จิ้งจอก": 8,
+          "ม้า": 6,
+          "มังกร": 6
+        },
+        "doses": 54,
+        "recovering": 0,
+        "playerHitters": 12,
+        "petHitters": 12,
+        "activeSamples": 4429,
+        "activeOwners": 12
+      },
+      "minHz": 12.25,
+      "p50": 0.79,
+      "p95": 1.96,
+      "p99": 4.34,
+      "inBytes": 551535,
+      "outBytes": 3800379,
+      "teamBytes": 363130,
+      "teamFrames": 349,
+      "bytesPerCycle": 858.07,
+      "outboundMbps": 1.01,
+      "inboundMbps": 0.15,
+      "server": {
+        "corePct": 8.45,
+        "peakMiB": 77.27,
+        "loopP99ms": 11.48
+      },
+      "clients": {
+        "corePct": 5.64,
+        "peakMiB": 69.48
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 12,
+        "records": 199,
+        "items": 227,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 0
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 8,
+      "command": "node load-pets.mjs 12 30 on,off care 4",
+      "index": 2,
+      "warmupSeconds": 15,
+      "care": true,
+      "size": 4,
+      "n": 12,
+      "enabled": false,
+      "seconds": 30.07,
+      "cycles": 4382,
+      "failed": 0,
+      "errors": {},
+      "entered": 12,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 498,
+        "petHits": 0,
+        "casts": 0,
+        "castsBySpecies": {
+          "หมาป่า": 0,
+          "จิ้งจอก": 0,
+          "ม้า": 0,
+          "มังกร": 0
+        },
+        "doses": 0,
+        "recovering": 0,
+        "playerHitters": 12,
+        "petHitters": 0,
+        "activeSamples": 0,
+        "activeOwners": 0
+      },
+      "minHz": 12.14,
+      "p50": 1.01,
+      "p95": 5.06,
+      "p99": 13.56,
+      "inBytes": 553886,
+      "outBytes": 2507638,
+      "teamBytes": 4068,
+      "teamFrames": 4,
+      "bytesPerCycle": 572.26,
+      "outboundMbps": 0.67,
+      "inboundMbps": 0.15,
+      "server": {
+        "corePct": 9.19,
+        "peakMiB": 71.73,
+        "loopP99ms": 13.27
+      },
+      "clients": {
+        "corePct": 6.27,
+        "peakMiB": 73.08
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 12,
+        "records": 87,
+        "items": 288,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 0
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 9,
+      "command": "node load-pets.mjs 100 120 on care 4",
+      "index": 1,
+      "warmupSeconds": 15,
+      "care": true,
+      "size": 4,
+      "n": 100,
+      "enabled": true,
+      "seconds": 120.08,
+      "cycles": 146351,
+      "failed": 0,
+      "errors": {},
+      "entered": 100,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 979,
+        "petHits": 3472,
+        "casts": 811,
+        "castsBySpecies": {
+          "หมาป่า": 296,
+          "จิ้งจอก": 112,
+          "ม้า": 185,
+          "มังกร": 218
+        },
+        "doses": 636,
+        "recovering": 0,
+        "playerHitters": 98,
+        "petHitters": 100,
+        "activeSamples": 146351,
+        "activeOwners": 100
+      },
+      "minHz": 12.17,
+      "p50": 1.01,
+      "p95": 5.2,
+      "p99": 17.41,
+      "inBytes": 14574577,
+      "outBytes": 417170072,
+      "teamBytes": 3791078,
+      "teamFrames": 3645,
+      "bytesPerCycle": 2850.48,
+      "outboundMbps": 27.79,
+      "inboundMbps": 0.97,
+      "server": {
+        "corePct": 45.82,
+        "peakMiB": 201.9,
+        "loopP99ms": 15.47
+      },
+      "clients": {
+        "corePct": 29.36,
+        "peakMiB": 215.23
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 100,
+        "records": 1412,
+        "items": 1764,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 0
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 10,
+      "command": "node load-pets.mjs 100 30 off,on basic 20",
+      "index": 1,
+      "warmupSeconds": 15,
+      "care": false,
+      "size": 20,
+      "n": 100,
+      "enabled": false,
+      "seconds": 30.08,
+      "cycles": 36712,
+      "failed": 0,
+      "errors": {},
+      "entered": 100,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 1087,
+        "petHits": 0,
+        "casts": 0,
+        "castsBySpecies": {
+          "หมาป่า": 0,
+          "จิ้งจอก": 0,
+          "ม้า": 0,
+          "มังกร": 0
+        },
+        "doses": 0,
+        "recovering": 0,
+        "playerHitters": 100,
+        "petHitters": 0,
+        "activeSamples": 0,
+        "activeOwners": 0
+      },
+      "minHz": 12.17,
+      "p50": 0.95,
+      "p95": 4.19,
+      "p99": 9.67,
+      "inBytes": 3787710,
+      "outBytes": 41574135,
+      "teamBytes": 0,
+      "teamFrames": 0,
+      "bytesPerCycle": 1132.44,
+      "outboundMbps": 11.06,
+      "inboundMbps": 1.01,
+      "server": {
+        "corePct": 42.56,
+        "peakMiB": 142.5,
+        "loopP99ms": 13.91
+      },
+      "clients": {
+        "corePct": 27.27,
+        "peakMiB": 185.03
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 100,
+        "records": 189,
+        "items": 0,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 13
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 11,
+      "command": "node load-pets.mjs 100 30 off,on basic 20",
+      "index": 2,
+      "warmupSeconds": 15,
+      "care": false,
+      "size": 20,
+      "n": 100,
+      "enabled": true,
+      "seconds": 30.08,
+      "cycles": 36465,
+      "failed": 0,
+      "errors": {},
+      "entered": 100,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 272,
+        "petHits": 844,
+        "casts": 237,
+        "castsBySpecies": {
+          "หมาป่า": 78,
+          "จิ้งจอก": 55,
+          "ม้า": 50,
+          "มังกร": 54
+        },
+        "doses": 0,
+        "recovering": 0,
+        "playerHitters": 89,
+        "petHitters": 100,
+        "activeSamples": 36465,
+        "activeOwners": 100
+      },
+      "minHz": 12.1,
+      "p50": 1,
+      "p95": 7.09,
+      "p99": 21.2,
+      "inBytes": 3616693,
+      "outBytes": 49307107,
+      "teamBytes": 4640581,
+      "teamFrames": 890,
+      "bytesPerCycle": 1352.18,
+      "outboundMbps": 13.11,
+      "inboundMbps": 0.96,
+      "server": {
+        "corePct": 48.54,
+        "peakMiB": 191,
+        "loopP99ms": 17.68
+      },
+      "clients": {
+        "corePct": 26.69,
+        "peakMiB": 196.69
+      },
+      "healthy": true,
+      "economy": {
+        "heroes": 100,
+        "records": 214,
+        "items": 0,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 13
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    },
+    {
+      "run": 12,
+      "command": "node load-pets.mjs 100 120 on care 4 --breakdown",
+      "index": 1,
+      "warmupSeconds": 15,
+      "care": true,
+      "size": 4,
+      "n": 100,
+      "enabled": true,
+      "seconds": 120.08,
+      "cycles": 145249,
+      "failed": 0,
+      "errors": {},
+      "entered": 100,
+      "monsters": 37,
+      "combat": {
+        "playerHits": 963,
+        "petHits": 3495,
+        "casts": 810,
+        "castsBySpecies": {
+          "หมาป่า": 298,
+          "จิ้งจอก": 110,
+          "ม้า": 186,
+          "มังกร": 216
+        },
+        "doses": 644,
+        "recovering": 0,
+        "playerHitters": 100,
+        "petHitters": 100,
+        "activeSamples": 145249,
+        "activeOwners": 100
+      },
+      "minHz": 12.08,
+      "p50": 1.05,
+      "p95": 6.78,
+      "p99": 23.42,
+      "inBytes": 14477316,
+      "outBytes": 461728408,
+      "teamBytes": 3801483,
+      "teamFrames": 3655,
+      "bytesPerCycle": 3178.87,
+      "outboundMbps": 30.76,
+      "inboundMbps": 0.96,
+      "server": {
+        "corePct": 43.25,
+        "peakMiB": 219.85,
+        "loopP99ms": 15.81
+      },
+      "clients": {
+        "corePct": 31.45,
+        "peakMiB": 219.72
+      },
+      "windows": [
+        {
+          "start": 0,
+          "cycles": 36378,
+          "outBytes": 44576194,
+          "move": 22068033,
+          "drops": 17632357,
+          "companion": 90623,
+          "herd": 647100,
+          "team": 910597,
+          "bag": 218412
+        },
+        {
+          "start": 30,
+          "cycles": 36624,
+          "outBytes": 86383644,
+          "move": 23149981,
+          "herd": 708583,
+          "companion": 79642,
+          "drops": 57367097,
+          "team": 1019224,
+          "bag": 494068
+        },
+        {
+          "start": 60,
+          "cycles": 36410,
+          "outBytes": 135748820,
+          "move": 22871149,
+          "drops": 107499687,
+          "herd": 579014,
+          "companion": 82045,
+          "team": 957478,
+          "bag": 459674
+        },
+        {
+          "start": 90,
+          "cycles": 35837,
+          "outBytes": 195019750,
+          "move": 22333652,
+          "herd": 615256,
+          "team": 914184,
+          "companion": 80330,
+          "drops": 167356921,
+          "bag": 380653
+        }
+      ],
+      "healthy": true,
+      "economy": {
+        "heroes": 100,
+        "records": 1421,
+        "items": 1756,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 0
+      },
+      "checks": {
+        "play": true,
+        "pets": true,
+        "data": true,
+        "requests": true,
+        "frequency": true,
+        "latency": true,
+        "cpu": true,
+        "loop": true
+      },
+      "pass": true
+    }
+  ],
+  "independentRegression": {
+    "command": "node load.mjs --focus --meadow --mixed",
+    "result": {
+      "economy": {
+        "heroes": 100,
+        "records": 269,
+        "items": 128,
+        "listings": 0,
+        "unclaimed": 0,
+        "withoutHistory": 5
+      },
+      "observedSwings": {
+        "none": 113,
+        "sword": 123,
+        "staff": 115,
+        "dagger": 147,
+        "dual": 122,
+        "greatsword": 93,
+        "spear": 124,
+        "bow": 130
+      },
+      "peakVisibleAttackers": 23,
+      "observedReleases": 103,
+      "reactions": {
+        "distinct": 931,
+        "falls": 138,
+        "strongSurviving": 69,
+        "reactionCopies": 27424,
+        "duplicateCopies": 0
+      },
+      "bossDefeated": true,
+      "areas": 0,
+      "rewardBatchesIncludingWarmup": 141,
+      "map": "meadow",
+      "playersEntered": 100,
+      "monstersSeen": 37,
+      "mode": "sync",
+      "n": 100,
+      "seconds": 30.08,
+      "cycles": 36678,
+      "failed": 0,
+      "errors": {},
+      "attacks": 5244,
+      "minHz": 12.17,
+      "p50": 0.95,
+      "p95": 4.23,
+      "p99": 11.4,
+      "bytesPerCycle": 1013.71,
+      "outboundMbps": 9.89,
+      "server": {
+        "corePct": 39.08,
+        "peakMiB": 132.72,
+        "loopP99ms": 13.71
+      },
+      "clients": {
+        "corePct": 32.29,
+        "peakMiB": 218.48
+      },
+      "healthy": true,
+      "pass": true
+    }
+  }
+}

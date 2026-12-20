@@ -24,71 +24,19 @@ import {fork} from 'node:child_process';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir,cpus,totalmem,availableParallelism} from 'node:os';
 import {join} from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
 import {once} from 'node:events';
 import {setTimeout as sleep} from 'node:timers/promises';
-import {request} from 'node:http';
-import {monitorEventLoopDelay} from 'node:perf_hooks';
-import {createServer} from './server.mjs';
+import {DatabaseSync} from 'node:sqlite';
 
-const mib=2**20,round=n=>Math.round(n*100)/100;
-function meter(){
-  const start=performance.now(),cpu=process.cpuUsage();
-  let peak=process.memoryUsage.rss();
-  const timer=setInterval(()=>peak=Math.max(peak,process.memoryUsage.rss()),200);
-  return ()=>{
-    clearInterval(timer);
-    const diff=process.cpuUsage(cpu),elapsed=performance.now()-start;
-    return {corePct:round((diff.user+diff.system)/elapsed/10),peakMiB:round(Math.max(peak,process.memoryUsage.rss())/mib)};
-  };
-}
-function host(path,count){
-  const ids=[];
-  const server=createServer(path,(world,db)=>{
-    const seed=new DatabaseSync(path);
-    seed.exec('BEGIN');
-    const user=seed.prepare('INSERT INTO users(login) VALUES(?)');
-    for(let i=0;i<count;i++)user.run('bot'+i);
-    seed.exec('COMMIT');seed.close();
-    for(let i=0;i<count;i++){
-      const name='bot'+i;
-      db.create(name,{slot:0,name,gender:'ชาย'});
-      const hero=db.load(name,0);
-      if(meadow&&!mixed)hero.info=study(hero.info,'quake').info;
-      if(bows||mixed){
-        const weapon=bows?'bow':weaponFor(i);
-        if(weapon!=='none')hero.bag.equipped.weapon={...makeGear(loadouts[weapon],1),id:'training-'+weapon+'-'+i};
-        db.save(hero);
-      }
-      ids.push({...world.join(name,hero,'town'),pet:hero.team[0].id});
-    }
-  });
-  server.listen(0,'127.0.0.1',()=>process.send({port:server.address().port,ids}));
-  let stop;
-  const lag=monitorEventLoopDelay({resolution:10});
-  process.on('message',cmd=>{
-    if(cmd==='start'){stop=meter();lag.enable();process.send('started')}
-    if(cmd==='end'){
-      lag.disable();process.send({...stop(),loopP99ms:round(lag.percentile(99)/1e6)});
-    }
-  });
-  process.on('disconnect',()=>process.exit());
-}
-function api(port,path,token,body){
-  return new Promise((resolve,reject)=>{
-    const req=request({hostname:'127.0.0.1',port,path:'/api/'+path,method:body?'POST':'GET',
-      headers:{authorization:'Bearer '+token,'content-type':'application/json'}},res=>{
-      let raw='';res.setEncoding('utf8');res.on('data',s=>raw+=s);res.on('error',reject);
-      res.on('end',()=>{
-        try{
-          if(res.statusCode!==200)throw Error('HTTP '+res.statusCode);
-          resolve({data:JSON.parse(raw),bytes:Buffer.byteLength(raw)});
-        }catch(e){reject(e)}
-      });
-    });
-    req.setTimeout(4000,()=>req.destroy(Error('timeout')));
-    req.on('error',reject);req.end(body?JSON.stringify(body):undefined);
-  });
+import {mib,round,meter,host,api} from './load-local.mjs';
+function prepare(hero,i,db){
+  if(meadow&&!mixed)hero.info=study(hero.info,'quake').info;
+  if(bows||mixed){
+    const weapon=bows?'bow':weaponFor(i);
+    if(weapon!=='none')hero.bag.equipped.weapon={...makeGear(loadouts[weapon],1),id:'training-'+weapon+'-'+i};
+    db.save(hero);
+  }
+  return {pet:hero.team[0].id};
 }
 async function stage(n,seconds){
   const dir=mkdtempSync(join(tmpdir(),'feed-load-')),path=join(dir,'test.db');
@@ -202,7 +150,7 @@ async function stage(n,seconds){
     child.kill();await done;rmSync(dir,{recursive:true,force:true});
   }
 }
-if(process.send)host(process.argv[2],Number(process.argv[3]));
+if(process.send)host(process.argv[2],Number(process.argv[3]),prepare);
 else{
   console.log(JSON.stringify({cpu:cpus()[0].model,logical:availableParallelism(),ramMiB:round(totalmem()/mib),node:process.version}));
   const full=process.argv.includes('--full');
