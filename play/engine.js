@@ -2,7 +2,7 @@
 import * as $public_hero from '../online/public/hero.js';
 import * as $public_town from '../online/public/town.js';
 import * as $public_stats from '../online/public/stats.js';
-import * as $public_wire from '../online/public/wire.js?v=4.25.0';
+import * as $public_wire from '../online/public/wire.js?v=4.27.0';
 import * as $public_petprofile from '../online/public/petprofile.js';
 import * as $public_petnames from '../online/public/petnames.js';
 const randomUUID=()=>globalThis.crypto.randomUUID();
@@ -176,10 +176,10 @@ function createMeadow(){
    return mobs.filter(m=>m!==origin&&m.hp>0&&distance(m,origin)<=radius)
      .sort((a,b)=>distance(a,origin)-distance(b,origin)).slice(0,4);
  }
- function select(p,id){
-   if(id===null){p.target=null;return true}
+ function select(p,id,life){
+   if(id===null&&life===undefined){p.target=null;return true}
    const m=Number.isInteger(id)&&mobs[id-1];
-   if(!m?.hp||distance(p,m)>650)return false;
+   if(!m?.hp||distance(p,m)>650||(life!==undefined&&life!==m.life))return false;
    p.target=id;return true;
  }
  function pick(p){
@@ -236,13 +236,17 @@ function createMeadow(){
  }
  function view(p,now=Date.now()){
    const x=Math.max(0,Math.min(960,p.x-480)),y=Math.max(0,Math.min(640,p.y-320));
-   const herd=[];
-   for(const m of mobs)if(m.hp&&m.x>=x-70&&m.x<=x+1030&&m.y>=y-70&&m.y<=y+710)
+   // Keep the six-column movement codec intact. Only visible respawns need
+   // an override, and an empty object clears the previous map on a delta.
+   const herd=[],lives={};
+   for(const m of mobs)if(m.hp&&m.x>=x-70&&m.x<=x+1030&&m.y>=y-70&&m.y<=y+710){
      herd.push([m.id,m.kind,Math.round(m.x),Math.round(m.y),m.hp,!!m.enemy]);
+     if(m.life>1)lives[m.id]=m.life;
+   }
    if(p.target&&!herd.some(a=>a[0]===p.target))p.target=null;
    // Use exact world coordinates; the display rows are rounded to whole units.
    const targetInRange=p.target!=null&&distance(p,mobs[p.target-1])<=attackRange(p.bag?.equipped?.weapon?.weapon);
-   return {herd,targetInRange,bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
+   return {herd,lives,targetInRange,bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
      Math.max(0,Math.ceil((boss.reviveAt-now)/1000))],target:p.target??null};
  }
  return {select,pick,hit,tick,view,nearby,inView,markable,approachStep};
@@ -333,7 +337,7 @@ return {actorViews};
 const $stream=(()=>{
 const {motion,encodeMoves,encodeHerd}=$public_wire;
 const margin=128;
-const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','lineage'];
+const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','herd','lives','target','targetInRange','monster','team','hatch','trade','skills','lineage'];
 const compactFields=fields.filter(key=>key!=='herd');
 const once=['bag','shop','market','exchange'];
 function overlap(previous,next){
@@ -2682,7 +2686,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   if(petProfile||cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'||cmd.skill?.type==='petCare'){
     // A tap on a monster and a pet option can share one sync frame. Keep
     // the owner's lock independent of the pet's confirmed combat targets.
-    const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target);
+    const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target,cmd.targetLife);
     const msg=petProfile?updatePetProfile(p,cmd.skill,save):setCompanionOption(p,cmd.skill,save);
     if(msg)notice(p,now,msg);
     else if(invalidTarget)notice(p,now,'เลือกเป้าหมายใหม่');
@@ -2711,8 +2715,22 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   if(p.practice&&cmd.skill?.type==='bind'){
     notice(p,now,'คืนชุดสกิลเดิมก่อนจัดช่อง');return true;
   }
-  if(p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target)){
-    notice(p,now,'เลือกเป้าหมายใหม่');return true;
+  // A continued lock is a condition on this attack, never a request to
+  // reselect an old monster. Death, a new life or a different party mark
+  // must not fall through to pick() and spend resources on a neighbour.
+  const selecting=Object.hasOwn(cmd,'target');
+  if(Object.hasOwn(cmd,'expectTarget')){
+    if(selecting||p.map!=='meadow'||!Number.isInteger(cmd.expectTarget)||p.target!==cmd.expectTarget||
+       !meadow.select(p,cmd.expectTarget,cmd.targetLife)){
+      notice(p,now,'เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่');return true;
+    }
+  }else if(p.map==='meadow'&&selecting){
+    if(!meadow.select(p,cmd.target,cmd.targetLife)){
+      if(cmd.targetLife!==undefined)p.target=null;
+      notice(p,now,'เลือกเป้าหมายใหม่');return true;
+    }
+  }else if(cmd.targetLife!==undefined&&(selecting||p.map!=='field'||cmd.targetLife!==training.life)){
+    notice(p,now,'เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่');return true;
   }
   if(!cmd.skill&&!cmd.attack)return true;
   const monster=p.map==='meadow'?meadow.pick(p):training;
@@ -2965,7 +2983,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),companion:companionView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
- population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+ population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{life:monster.life,boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
    if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
    if(ailments)result.progress.ailments=ailments;

@@ -304,7 +304,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   if(petProfile||cmd.skill?.type==='petAuto'||cmd.skill?.type==='petMode'||cmd.skill?.type==='petCare'){
     // A tap on a monster and a pet option can share one sync frame. Keep
     // the owner's lock independent of the pet's confirmed combat targets.
-    const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target);
+    const invalidTarget=p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target,cmd.targetLife);
     const msg=petProfile?updatePetProfile(p,cmd.skill,save):setCompanionOption(p,cmd.skill,save);
     if(msg)notice(p,now,msg);
     else if(invalidTarget)notice(p,now,'เลือกเป้าหมายใหม่');
@@ -333,8 +333,22 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   if(p.practice&&cmd.skill?.type==='bind'){
     notice(p,now,'คืนชุดสกิลเดิมก่อนจัดช่อง');return true;
   }
-  if(p.map==='meadow'&&Object.hasOwn(cmd,'target')&&!meadow.select(p,cmd.target)){
-    notice(p,now,'เลือกเป้าหมายใหม่');return true;
+  // A continued lock is a condition on this attack, never a request to
+  // reselect an old monster. Death, a new life or a different party mark
+  // must not fall through to pick() and spend resources on a neighbour.
+  const selecting=Object.hasOwn(cmd,'target');
+  if(Object.hasOwn(cmd,'expectTarget')){
+    if(selecting||p.map!=='meadow'||!Number.isInteger(cmd.expectTarget)||p.target!==cmd.expectTarget||
+       !meadow.select(p,cmd.expectTarget,cmd.targetLife)){
+      notice(p,now,'เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่');return true;
+    }
+  }else if(p.map==='meadow'&&selecting){
+    if(!meadow.select(p,cmd.target,cmd.targetLife)){
+      if(cmd.targetLife!==undefined)p.target=null;
+      notice(p,now,'เลือกเป้าหมายใหม่');return true;
+    }
+  }else if(cmd.targetLife!==undefined&&(selecting||p.map!=='field'||cmd.targetLife!==training.life)){
+    notice(p,now,'เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่');return true;
   }
   if(!cmd.skill&&!cmd.attack)return true;
   const monster=p.map==='meadow'?meadow.pick(p):training;
@@ -587,7 +601,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  notice:p.message?.until>now?p.message.text:'',
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),companion:companionView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
- population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+ population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{life:monster.life,boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
    if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
    if(ailments)result.progress.ailments=ailments;
@@ -621,7 +635,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.25.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.27.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

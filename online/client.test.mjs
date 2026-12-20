@@ -1445,7 +1445,7 @@ test('drafts stay with their original chat, stale parties never fall back to pub
  assert.equal(ui.chatText.value,'private draft');
 });
 
-async function partyInMeadow(t,prepareHero){
+async function partyInMeadow(t,prepareHero,inspect){
  let database;
  const server=createServer(':memory:',(_,db)=>{database=db});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -1453,6 +1453,7 @@ async function partyInMeadow(t,prepareHero){
  function meetingClient(){
    let ctx;
    const c=client(base,context=>{ctx=context});
+   inspect?.(ctx);
    const element=ctx.document.createElement;
    ctx.document.createElement=()=>({...element(),append(...nodes){this.children.push(...nodes)}});
    for(const id of ['town','field','meadow'])c['meet-'+id].parentElement={classList:{toggle(){}}};
@@ -1511,6 +1512,44 @@ async function partyInMeadow(t,prepareHero){
  assert.equal(b.meetBox.open,false);
  return {a,b};
 }
+
+test('a party kill overtakes a held touch attack over HTTP without replaying it on the next target',async t=>{
+ const contexts=[];
+ const {a,b}=await partyInMeadow(t,(hero,name)=>{
+   if(name==='Guest'){
+     hero.info=study(hero.info,'spark').info;
+     hero.info.stats.INT=100;
+   }
+ },ctx=>contexts.push(ctx));
+ for(const ui of [a,b]){
+   Object.assign(ui.map,{width:960,height:640,getBoundingClientRect:()=>({left:0,top:0,width:960,height:640})});
+   ui.map.onclick({clientX:310,clientY:227});
+ }
+ await waitFor(()=>[a,b].every(ui=>ui.focusName.textContent.includes('60/60')));
+ const [ctx]=contexts,send=ctx.fetch,log=[];
+ const gate=Promise.withResolvers();
+ ctx.fetch=async(path,options)=>{
+   if(path.startsWith('/api/sync?')){
+     const cmd=JSON.parse(options.body);
+     log.push(cmd);
+     if(cmd.attack)await gate.promise;
+   }
+   return send(path,options);
+ };
+ try{
+   a.attack.onpointerdown({pointerId:3,button:0});
+   await waitFor(()=>log.some(cmd=>cmd.attack));
+   assert.equal(log.at(-1).expectTarget,1);
+   assert.equal(log.at(-1).targetLife,1);
+   b.hotbar.children[0].onclick();
+   await waitFor(()=>b.nearest.disabled);
+ }finally{gate.resolve()}
+ await waitFor(()=>a.nearest.disabled&&a.attack['data-down']==='false');
+ const released=log.length;
+ await waitFor(()=>log.length>=released+2);
+ assert.equal(log.filter(cmd=>cmd.attack).length,1);
+ assert.match(a.focusName.textContent,/เป้าเดิม/);
+});
 
 test('two touch clients invite and accept in นัดพบ, see the countdown and choose to follow once',async t=>{
  const {a,b}=await partyInMeadow(t);

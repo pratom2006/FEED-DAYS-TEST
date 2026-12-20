@@ -78,7 +78,7 @@ function screen(saved,root='public',solo){
  function hide(value){document.hidden=value;listeners.visibilitychange()}
  const start=()=>run("token='test';poll(++epoch)");
  const poll=async()=>{assert.equal(timers.size,1);const fn=[...timers.values()][0];timers.clear();await fn()};
- return {listeners,nodes,stats,queue,timers,layers,step,run,start,poll,hide,saved:()=>saved};
+ return {world:w,listeners,nodes,stats,queue,timers,layers,step,run,start,poll,hide,saved:()=>saved};
 }
 test('ping uses existing sync replies, tolerates missing timing and resets without sending probes',async()=>{
  const h=screen(),ui=h.nodes;
@@ -731,4 +731,120 @@ test('a failed walk confirmation does not retry an attack or disrupt the delta s
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.run('walkRequests.size'),0);
  assert.equal(h.timers.size,1);
+});
+
+test('one combat wake shares the poll timer, respects cooldown, and never overlaps a slow reply',async()=>{
+ const h=controls(),strike=h.nodes.attack;
+ const delay=()=>{
+   assert.equal(h.timers.size,1);
+   return [...h.timers.values()][0].delay;
+ };
+ const first=h.start();h.step(8,100);await first;
+ assert.equal(delay(),80);
+ strike.onpointerdown(touch(1));strike.onpointerup(touch(1,0,0,'pointerup'));
+ assert.equal(delay(),20); // 80 ms response + 20 ms until the earliest send
+ h.step(2,100);
+ const swing=h.poll();h.step(8,100);await swing;
+ assert.ok(h.run('sent[1].attack&&sent[1].targetLife===1'));
+ assert.equal(delay(),80);
+ h.step(8,100);
+ const reply=h.poll();h.step(36,100);
+ strike.onclick({detail:0});
+ assert.equal(h.stats.requests,3);
+ h.step(2,100);await reply;
+ assert.equal(delay(),60); // at 640; the weapon is ready at 700
+ h.step(6,100);
+ const second=h.poll();h.step(8,100);await second;
+ assert.equal(h.run('sent.filter(x=>x.attack).length'),2);
+ strike.onclick({detail:0});
+ assert.equal(delay(),80);
+});
+
+test('a quick space tap while waiting for a reply runs once and blur cancels buffered input',async()=>{
+ const h=controls(),space={key:' ',preventDefault(){}};
+ await h.start();h.step(8,100);
+ const waiting=h.poll();h.step(3,100);
+ h.listeners.keydown(space);h.listeners.keyup(space);
+ h.step(11,100);await waiting;
+ assert.equal(h.timers.size,1);
+ assert.equal([...h.timers.values()][0].delay,0);
+ await h.poll();await h.poll();
+ assert.equal(h.run('sent.filter(x=>x.attack).length'),1);
+ h.listeners.keydown(space);h.listeners.blur();await h.poll();
+ assert.ok(h.run('!sent.at(-1).attack'));
+});
+
+async function lockedMeadow(){
+ const h=controls();await h.start();h.nodes.meadow.onclick();await h.poll();
+ h.nodes.map.onclick({clientX:165,clientY:137.5});await h.poll();
+ assert.ok(h.run('sent.at(-1).target===1&&sent.at(-1).targetLife===1&&snapshot.target===1'));
+ // The second spawn is farther from slime 1. Use the third for a melee kill.
+ h.world.join('Far',null,'meadow');
+ const info=fresh();info.stats.STR=90;
+ const peer=h.world.join('Peer',{id:'peer',info},'meadow');
+ h.kill=()=>h.world.input(peer.token,{seq:1,target:1,attack:true});
+ return h;
+}
+
+test('death stops held and queued attacks, preserves walking and requires a fresh press for nearest',async()=>{
+ const h=await lockedMeadow(),space={key:' ',preventDefault(){}};
+ h.listeners.keydown({...space,key:'d'});h.listeners.keydown(space);
+ h.nodes.attack.onpointerdown(touch(2));
+ h.kill();await h.poll();
+ assert.ok(h.run('sent.at(-1).expectTarget===1&&sent.at(-1).targetLife===1&&sent.at(-1).attack'));
+ assert.match(h.nodes.focusName.textContent,/เป้าเดิม/);
+ assert.equal(h.nodes.attack['data-down'],'false');
+ h.listeners.keydown({...space,repeat:true});await h.poll();
+ assert.ok(h.run('!sent.at(-1).attack&&sent.at(-1).x===1'));
+ h.listeners.keyup(space);h.nodes.attack.onclick({detail:0});await h.poll();
+ assert.ok(h.run('sent.at(-1).attack&&!("expectTarget" in sent.at(-1))'));
+});
+
+test('a stale reply cancels an offensive spell but keeps healing and a fresh selection',async()=>{
+ for(const key of ['spark','leaf','newAim','finger']){
+   const h=await lockedMeadow();
+   h.run("snapshot.skills={bar:['spark'],known:[{key:'spark',category:'เวท'},{key:'leaf',category:'รักษา'}]}");
+   h.kill();
+   const reply=h.poll();
+   if(key==='newAim'){
+     h.run('chooseAim(2)');h.nodes.attack.onclick({detail:0});
+   }else if(key==='finger'){
+     h.nodes.hotbar.children[0].onpointerdown(touch(4));
+   }else h.run("sendSkill({type:'cast',key:'"+key+"',slot:0})");
+   await reply;await h.poll();
+   assert.equal(h.run('snapshot.herd.some(row=>row[0]===1)'),false);
+   if(key==='newAim')assert.ok(h.run('sent.at(-1).target===2&&sent.at(-1).attack&&snapshot.target===2'));
+   else if(key==='leaf')assert.equal(h.run('sent.at(-1).skill.key'),'leaf');
+   else assert.ok(h.run('!sent.at(-1).skill&&skillPress===null'));
+ }
+});
+
+test('a tap on an old life while a respawn frame is in flight cannot select the new life',async()=>{
+ const h=await lockedMeadow();
+ h.kill();h.world.tick(Date.now()+5100);
+ const reply=h.poll();
+ h.run('chooseAim(1)');h.nodes.attack.onclick({detail:0});
+ await reply;await h.poll();
+ assert.ok(h.run('snapshot.lives[1]===2&&snapshot.target===null&&!sent.at(-1).attack'));
+ h.run('chooseAim(1)');h.nodes.attack.onclick({detail:0});await h.poll();
+ assert.ok(h.run('sent.at(-1).targetLife===2&&snapshot.target===1'));
+});
+
+test('a one-shot training tap cannot cross a respawn reply, but a new tap still works',async()=>{
+ const h=controls();await h.start();
+ const info=fresh();info.stats.STR=90;
+ const peer=h.world.join('Peer',{id:'peer',info}),now=Date.now();
+ h.world.input(peer.token,{seq:1,x:1},now);
+ for(let i=1;i<=20;i++){
+   if(i===10)h.world.input(peer.token,{seq:2,x:1},now+450);
+   h.world.tick(now+i*50);
+ }
+ h.world.input(peer.token,{seq:3,attack:true},now+1000);
+ assert.equal(h.world.state(peer.token,now+1000).monster.hp,0);
+ h.world.tick(now+6100);
+ const reply=h.poll();h.nodes.attack.onclick({detail:0});await reply;
+ assert.equal(h.run('snapshot.monster.life'),2);
+ await h.poll();assert.ok(h.run('!sent.at(-1).attack'));
+ h.nodes.attack.onclick({detail:0});await h.poll();
+ assert.ok(h.run('sent.at(-1).attack&&sent.at(-1).targetLife===2'));
 });

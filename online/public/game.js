@@ -1,10 +1,10 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.25.0';
-import {walkRelay} from './walk.js?v=4.25.0';
-import {installPing} from './ping.js?v=4.25.0';
-import {motionView} from './motion.js?v=4.25.0';
+import {receiver} from './wire.js?v=4.27.0';
+import {walkRelay} from './walk.js?v=4.27.0';
+import {installPing} from './ping.js?v=4.27.0';
+import {motionView} from './motion.js?v=4.27.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -16,7 +16,18 @@ const renderTime=()=>typeof performance==='undefined'?0:performance.now();
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),attack=false,loopTimer=null,epoch=0;let pointer=null;
 let pendingSkill=null,chosen=null,skillSignature='';
 function sendSkill(command){
- if(token&&!pendingSkill)pendingSkill=command;
+ if(!token||pendingSkill)return;
+ pendingSkill=command;
+ if(offensiveCast(command))wakeCombat();
+}
+function offensiveCast(cmd){
+ if(cmd?.type!=='cast')return false;
+ const skill=snapshot?.skills?.known?.find(k=>k.key===cmd.key);
+ return !!skill&&!skill.target&&skill.category!=='รักษา';
+}
+function cancelOffensiveCast(){
+ if(offensiveCast(pendingSkill))pendingSkill=null;
+ if(skillPress?.offensive)skillPress=null;
 }
 let pickAlly=null;
 function stopPicking(){
@@ -1083,9 +1094,20 @@ function inventory(s){
  $('collect').disabled=!count;
  $('collect').textContent='เก็บทั้งหมด'+(count?' ('+count+')':'');
 }
-let aim,camX=0,camY=0,huntUI=null,huntOrder=null;
+let aim,camX=0,camY=0,huntUI=null,huntOrder=null,lostUntil=0;
+function chooseAim(id){
+ if(go?.mark)cancelWalk();
+ // Changing targets is intentional, but a queued single tap or spell on
+ // the old lock is not permission to spend it on the new one.
+ if(id!==(aim===undefined?snapshot?.target:aim)){
+   attack=false;
+   cancelOffensiveCast();
+ }
+ lostUntil=0;
+ aim=id;
+}
 $('meadow').onclick=()=>{if(snapshot){travel='meadow';reset()}};
-$('nearest').onclick=()=>{if(go?.mark)cancelWalk();aim=null};
+$('nearest').onclick=()=>chooseAim(null);
 function tapMap(e){
  if(!snapshot||failures||travel)return;
  const r=c.getBoundingClientRect();
@@ -1098,7 +1120,7 @@ function tapMap(e){
      const d=Math.hypot(mx-x,my-(kind===3?22:8)-y);
      if(d<distance){choice=id;distance=d}
    }
-   if(choice){if(go?.mark)cancelWalk();aim=choice;return}
+   if(choice){chooseAim(choice);return}
  }
  const m=snapshot.monster;
  if(m?.hp&&Math.hypot(x-m.x,y-m.y)<38)return;
@@ -1511,7 +1533,8 @@ function area(s){
    if(meter.value!==hp)meter.value=hp;
    const far=row&&!(s.targetInRange??(Math.hypot(row[2]-me.x,row[3]-me.y)<=s.progress.attackRange));
    updateText('focusName',row?spec.name+' · '+spec.mood+' · HP '+row[4]+'/'+spec.hp+
-     (far?' · เดินเข้าใกล้เพื่อโจมตีปกติ':''):'เป้าหมายใกล้สุด · แตะมอนสเตอร์เพื่อล็อก');
+     (far?' · เดินเข้าใกล้เพื่อโจมตีปกติ':''):renderTime()<lostUntil?
+     'เป้าเดิมหายไป · เลือกใหม่หรือกดตีตัวใกล้สุด':'เป้าหมายใกล้สุด · แตะมอนสเตอร์เพื่อล็อก');
    if($('nearest').disabled!==!row)$('nearest').disabled=!row;
  }
  updateText('area',inTown?'เมือง':wild?'ทุ่งแสงจันทร์':'ลานฝึก');
@@ -1522,10 +1545,7 @@ function area(s){
  const blocked=inTown||!!active?.stun;
  if($('attack').disabled!==blocked){
    $('attack').disabled=blocked;
-   if(blocked){
-     held=null;attack=false;
-     $('attack').setAttribute('data-down','false');
-   }
+   if(blocked)releaseAttack();
  }
  updateText('travel',inTown?'ไปลานฝึก':'กลับเมือง');
  if(travel===s.world.map)travel=undefined;
@@ -1541,6 +1561,7 @@ function beginPlaying(hero,joinedToken){
    $('doll').classList.toggle('short',hero.gender==='ชาย');
  }
  session=null;token=joinedToken;seq=0;pending=undefined;teamKey=null;
+ lastSend=lastPress=lastNormal=-Infinity;urgent=false;
  $('team').replaceChildren();$('weapon').textContent='อุปกรณ์';
  $('lobby').hidden=true;$('game').hidden=false;
  $('play').scrollIntoView?.({block:'start'});poll(++epoch);
@@ -2359,6 +2380,64 @@ function disconnected(){
 }
 function retryDelay(){return failures?Math.min(5000,250*2**(failures-1)):80}
 let polling=null;
+// A fresh press can advance one ordinary sync. Keep a single timer, never
+// overlap a request or bypass reconnect backoff, even on a very slow link.
+let lastSend=-Infinity,lastNormal=-Infinity,lastPress=-Infinity,pollDue=0,urgent=false;
+function schedulePoll(run,deadline){
+ const now=renderTime();
+ if(urgent&&!failures&&(attack||offensiveCast(pendingSkill))){
+   // Do not pull a normal strike forward across its estimated cooldown.
+   // The server still checks the actual weapon, status, reach and cooldown.
+   const ready=pendingSkill?now:lastNormal+(snapshot?.progress?.cooldown??0);
+   deadline=Math.min(deadline,Math.max(now,lastSend+100,ready));
+ }
+ pollDue=deadline;
+ clearTimeout(loopTimer);
+ loopTimer=setTimeout(()=>poll(run),Math.max(0,deadline-now));
+}
+function wakeCombat(){
+ if(solo||!snapshot||!token||away||document.hidden||failures||travel||lastSend===-Infinity||
+    (retry&&polling!==epoch))return;
+ const now=renderTime(),gap=now-lastPress;
+ lastPress=now;
+ if(gap<350)return;
+ urgent=true;
+ if(polling!==epoch)schedulePoll(epoch,pollDue);
+}
+function releaseAttack(){
+ held=null;attack=false;keys.delete(' ');
+ strike.setAttribute('data-down','false');
+}
+const lifeOf=(s,id)=>s.lives?.[id]??1;
+function guardCombat(command){
+ const hit=command.skill?offensiveCast(command.skill):command.attack;
+ if(snapshot?.world.map==='meadow'){
+   if(Number.isInteger(command.target))command.targetLife=lifeOf(snapshot,command.target);
+   else if(hit&&command.target===undefined&&snapshot.target!=null){
+     command.expectTarget=snapshot.target;
+     command.targetLife=lifeOf(snapshot,snapshot.target);
+   }
+ }else if(hit&&snapshot?.world.map==='field')command.targetLife=snapshot.monster?.life;
+}
+function checkLock(command,s){
+ if(snapshot?.world.map==='field'&&s.world.map==='field'&&snapshot.monster?.life!==s.monster?.life){
+   // A one-shot tap queued during the respawn reply belongs to the old
+   // dummy. Holding the training button is still a continuous instruction.
+   attack=false;
+   cancelOffensiveCast();
+   return;
+ }
+ if(snapshot?.world.map!=='meadow'||s.world.map!=='meadow')return;
+ // A selection tapped during this request belongs to the *next* sync.
+ // Validate it against the old frame before replacing that frame.
+ const id=aim!==undefined?aim:command.target!==undefined?command.target:snapshot.target;
+ if(id==null)return;
+ if((aim!==undefined?s.herd.some(row=>row[0]===id):s.target===id)&&lifeOf(snapshot,id)===lifeOf(s,id))return;
+ aim=undefined;
+ releaseAttack();
+ cancelOffensiveCast();
+ lostUntil=renderTime()+3000;
+}
 function pauseGame(){
  stopPicking();
  if(away)return;
@@ -2430,9 +2509,14 @@ async function poll(run,refresh=false){
      huntOrder=null;
      retry={command:durable(command),until:Date.now()+replayWindow};
    }else{
+     // A heal must still work if a simultaneous monster selection expires.
+     const deferAim=command.skill?.type==='cast'&&!offensiveCast(command.skill);
+     if(deferAim)command.target=undefined;
+     guardCombat(command);
      retry={command:durable(command),until:Date.now()+replayWindow};
      attack=false;pendingSkill=socialOrder=stallOrder=tradeOrder=order=null;
-     allocation=undefined;pending=undefined;travel=undefined;aim=undefined;
+     allocation=undefined;pending=undefined;travel=undefined;
+     if(!deferAim)aim=undefined;
    }
    const query=failures||refresh?'?frame=0&bag=-1&market=-1&social=-1'+exchangeQuery():
      '?frame='+stream.ack+'&bag='+revision+'&market='+(market?.revision??-1)+
@@ -2441,6 +2525,8 @@ async function poll(run,refresh=false){
    const sample=snapshot&&!failures&&!refresh?ping?.begin():null;
    walks?.watch(command);
    const sentAt=renderTime();
+   lastSend=sentAt;urgent=false;
+   if(command.attack&&!command.skill)lastNormal=sentAt;
    const packet=await sync(query+'&dropDelta=1&motionDelta=1&herdDelta=1',command,sample);
    if(run!==epoch)return;
    walks?.ack(command.seq);
@@ -2454,6 +2540,7 @@ async function poll(run,refresh=false){
      recoveredUntil=Date.now()+4000;
    }
    if(snapshot&&snapshot.world.map!==s.world.map){walks?.reset();reset();aim=undefined}
+   else checkLock(command,s);
    if(go&&command.destination===go&&s.walking!==go.id)cancelWalk();
    snapshot=s;
    refreshScene(s,packet,elapsed);
@@ -2485,7 +2572,7 @@ async function poll(run,refresh=false){
    disconnected();
  }
  if(polling===run)polling=null;
- if(run===epoch&&!away&&!document.hidden)loopTimer=setTimeout(()=>poll(run),retryDelay());
+ if(run===epoch&&!away&&!document.hidden)schedulePoll(run,renderTime()+retryDelay());
 }
 function exit(send=true){
  ping?.reset();
@@ -2549,6 +2636,7 @@ function cancelWalk(){
 }
 function reset(){
  walks?.stop();
+ urgent=false;lostUntil=0;
  if(pendingSkill?.type==='cast')pendingSkill=null;
  keys.clear();pointer=null;held=null;press=null;skillPress=null;attack=false;
  stick={x:0,y:0};joystick.firstElementChild.style.transform='';
@@ -2582,9 +2670,13 @@ joystick.onpointerup=joystick.onpointercancel=joystick.onlostpointercapture=e=>{
  joystick.setAttribute('data-down','false');
  steer();
 };
+function pressAttack(){
+ if(strike.disabled||!token||failures||away||document.hidden||travel)return;
+ attack=true;lostUntil=0;wakeCombat();
+}
 strike.onpointerdown=e=>{
- if(strike.disabled||held!==null||!token||failures||e.button>0)return;
- capture(strike,e);held=e.pointerId;attack=true;strike.setAttribute('data-down','true');
+ if(strike.disabled||held!==null||!token||failures||away||document.hidden||travel||e.button>0)return;
+ capture(strike,e);held=e.pointerId;strike.setAttribute('data-down','true');pressAttack();
 };
 strike.onpointerup=strike.onpointercancel=strike.onlostpointercapture=e=>{
  if(held!==e.pointerId)return;
@@ -2592,11 +2684,12 @@ strike.onpointerup=strike.onpointercancel=strike.onlostpointercapture=e=>{
  held=null;strike.setAttribute('data-down','false');
 };
 // Native keyboard and assistive clicks have detail zero. Touch is handled above.
-strike.onclick=e=>{if(!e?.detail&&!strike.disabled)attack=true};
+strike.onclick=e=>{if(!e?.detail)pressAttack()};
 function skillButton(b,i){
  b.onpointerdown=e=>{
    if(b.disabled||skillPress||e.button>0)return;
-   capture(b,e);skillPress={id:e.pointerId,button:b};
+   capture(b,e);skillPress={id:e.pointerId,button:b,
+     offensive:offensiveCast({type:'cast',key:snapshot?.skills.bar[i]})};
  };
  b.onpointerup=e=>{
    if(skillPress?.id!==e.pointerId||skillPress.button!==b)return;
@@ -2613,7 +2706,12 @@ window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
  if(/^[1-8]$/.test(k)&&!e.repeat)useSlot(Number(k)-1);
  if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){
-   e.preventDefault();keys.add(k);
+   e.preventDefault();
+   if(k===' '){
+     if(e.repeat||keys.has(k)||strike.disabled||away||document.hidden||travel)return;
+     pressAttack();
+   }
+   keys.add(k);
    if(k==='e'){if(!e.repeat)toggleGear()}
    else if(k!==' '){cancelWalk();steer()}
  }
@@ -2980,14 +3078,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.25.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.27.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.25.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.25.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.25.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.27.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.27.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.27.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

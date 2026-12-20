@@ -64,10 +64,10 @@ export function createMeadow(){
    return mobs.filter(m=>m!==origin&&m.hp>0&&distance(m,origin)<=radius)
      .sort((a,b)=>distance(a,origin)-distance(b,origin)).slice(0,4);
  }
- function select(p,id){
-   if(id===null){p.target=null;return true}
+ function select(p,id,life){
+   if(id===null&&life===undefined){p.target=null;return true}
    const m=Number.isInteger(id)&&mobs[id-1];
-   if(!m?.hp||distance(p,m)>650)return false;
+   if(!m?.hp||distance(p,m)>650||(life!==undefined&&life!==m.life))return false;
    p.target=id;return true;
  }
  function pick(p){
@@ -124,13 +124,17 @@ export function createMeadow(){
  }
  function view(p,now=Date.now()){
    const x=Math.max(0,Math.min(960,p.x-480)),y=Math.max(0,Math.min(640,p.y-320));
-   const herd=[];
-   for(const m of mobs)if(m.hp&&m.x>=x-70&&m.x<=x+1030&&m.y>=y-70&&m.y<=y+710)
+   // Keep the six-column movement codec intact. Only visible respawns need
+   // an override, and an empty object clears the previous map on a delta.
+   const herd=[],lives={};
+   for(const m of mobs)if(m.hp&&m.x>=x-70&&m.x<=x+1030&&m.y>=y-70&&m.y<=y+710){
      herd.push([m.id,m.kind,Math.round(m.x),Math.round(m.y),m.hp,!!m.enemy]);
+     if(m.life>1)lives[m.id]=m.life;
+   }
    if(p.target&&!herd.some(a=>a[0]===p.target))p.target=null;
    // Use exact world coordinates; the display rows are rounded to whole units.
    const targetInRange=p.target!=null&&distance(p,mobs[p.target-1])<=attackRange(p.bag?.equipped?.weapon?.weapon);
-   return {herd,targetInRange,bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
+   return {herd,lives,targetInRange,bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
      Math.max(0,Math.ceil((boss.reviveAt-now)/1000))],target:p.target??null};
  }
  return {select,pick,hit,tick,view,nearby,inView,markable,approachStep};
