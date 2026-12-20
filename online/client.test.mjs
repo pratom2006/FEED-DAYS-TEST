@@ -2276,6 +2276,31 @@ test('unknown bearings cannot imply reach, and cooldown or MP updates cannot cha
  assert.deepEqual(ranges(),['ในระยะ']);
 });
 
+test('party rows mark each controlled ally independently of the group alert and boss danger',()=>{
+ const {s,sync,labels,hud,panel,vitals,run}=dangerHud();
+ const marked=box=>box.children.filter(row=>row['data-control']==='on').map(row=>row.children[0].textContent);
+ const check=(...names)=>{
+   sync();
+   assert.deepEqual(marked(hud),names);
+   assert.deepEqual(marked(panel),names);
+ };
+ vitals[0].ailments={root:2};
+ vitals[1].ailments={slow:3,poison:6};
+ vitals[2].ailments={silence:2};
+ check('ดาว');
+ vitals[1].ailments.stun=2;
+ vitals[3].ailments={root:3,stun:1};
+ check('ปุย','ดาว','เมฆ');
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ปุย']);
+ assert.equal(panel.children[1]['data-danger'],'on');
+ assert.match(panel.children[1].children.find(el=>el.className==='partyShield').textContent,/18/);
+ vitals[2].hp=0;vitals[3].map='field';delete vitals[1].ailments.stun;
+ check();
+ assert.deepEqual(labels(),['⚠ วงกระทืบ','ปุย']);
+ s.world.map='town';vitals[3].map='town';check();
+ assert.equal(run('pendingSkill'),null);
+});
+
 function supportScreen(solo){
  let ctx;
  const ui=client('',context=>ctx=context,solo);
@@ -2290,8 +2315,83 @@ function supportScreen(solo){
  const repaint=()=>run('renderSupport(snapshot,socialData)');
  const box=ui.supportReady;
  const lines=()=>box.children.filter(el=>!el.hidden).map(el=>el.children.map(n=>n.textContent).join(' '));
- return {s,run,box,repaint,lines};
+ return {s,run,box,repaint,lines,ui};
 }
+
+function controlScreen(solo){
+ const screen=supportScreen(solo);
+ const {s}=screen;
+ for(const id of ['Second','Third']){
+   s.social.party.members.push({id,name:id});
+   s.partyVitals.push({id,hp:100,maxHP:100,map:'field'});
+ }
+ s.compass.push(9,-1);
+ s.partyVitals[1].ailments={root:3,stun:1};
+ s.partyVitals[2].ailments={silence:2};
+ return screen;
+}
+
+test('the CC alert counts distinct affected friends and updates reach even without equipped spells',()=>{
+ const {s,run,ui,repaint,box,lines}=controlScreen();
+ const [me,first,second,third]=s.partyVitals;
+ const check=(total,near)=>{
+   repaint();
+   assert.equal(ui.controlAlert.hidden,total<2);
+   if(total>=2){
+     assert.equal(ui.controlCount.textContent,'เพื่อนติด CC '+total+' คน');
+     assert.equal(ui.controlNear.textContent,'ในระยะ '+near);
+   }
+   assert.equal(run('pendingSkill'),null);
+   assert.equal(run('pickAlly'),null);
+ };
+ s.skills={bar:[],known:[]};
+ me.ailments={root:4};
+ third.ailments={poison:6,slow:2};
+ check(2,1);assert.equal(box.hidden,true);
+ third.ailments.silence=1;check(3,1);
+ s.compass[2]=8;check(3,2);
+ s.compass=[-1,9,16,null];check(3,0);
+ // Reordering vitals must not transfer a nearby healthy friend's reach to another ally.
+ delete third.ailments.silence;
+ [s.partyVitals[1],s.partyVitals[3]]=[third,first];
+ s.compass=[-1,0,9,-1];check(2,0);
+ s.skills={bar:['cleanse'],known:[{key:'cleanse',name:'ชำระล้าง',mp:8,wait:3.2}]};
+ s.progress.mp=2;
+ check(2,0);assert.match(lines()[0],/3\.2 วิ · ขาด 6 MP/);
+ delete first.ailments.stun;check(2,0);
+ delete first.ailments.root;check(1);
+ first.ailments={stun:2};check(2,0);
+ second.hp=0;check(1);
+ second.hp=100;second.map='town';check(1);
+ second.map='field';check(2,0);
+ second.ailments={root:0,stun:Infinity,silence:'2'};check(1);
+ second.ailments={root:-1,stun:1.1,silence:NaN};check(1);
+ second.ailments={silence:2};s.social.party.members.splice(2,1);check(1);
+ s.partyVitals[2]={...first};check(1);
+ s.social.party.members.push({...s.social.party.members[1]});check(1);
+});
+
+test('the CC alert clears on suspension, hidden pages, disconnection, travel and missing party data',()=>{
+ const {s,run,ui,repaint}=controlScreen();
+ const visible=on=>{repaint();assert.equal(ui.controlAlert.hidden,!on)};
+ visible(true);
+ run('pauseGame()');assert.equal(ui.controlAlert.hidden,true);visible(false);
+ run('resumeGame()');visible(true);
+ run('document.hidden=true');visible(false);
+ run('document.hidden=false');visible(true);
+ run('disconnected()');assert.equal(ui.controlAlert.hidden,true);visible(false);
+ run('failures=0');visible(true);
+ s.progress.hp=0;visible(false);
+ s.progress.hp=100;visible(true);
+ s.world.map='town';for(const v of s.partyVitals)v.map='town';visible(false);
+ s.world.map='meadow';for(const v of s.partyVitals)v.map='meadow';visible(true);
+ const vitals=s.partyVitals;
+ s.partyVitals=null;visible(false);
+ s.partyVitals=vitals;visible(true);
+ s.social.party=null;visible(false);
+ const solo=controlScreen({});
+ solo.repaint();assert.equal(solo.ui.controlAlert.hidden,true);
+});
 
 test('Cleanse HUD follows slot five, counts each afflicted ally once and never queues a cast',()=>{
  const {s,run,box,repaint,lines}=supportScreen();

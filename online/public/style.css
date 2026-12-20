@@ -1092,6 +1092,9 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #play #ailmentReadout:not([hidden]),.partyLine .partyAilments{background:#482332;color:#ffdfcc;border:1px solid #ed9376aa;line-height:1.45;font-weight:650;font-variant-numeric:tabular-nums}
 #play #ailmentReadout:not([hidden]){padding:4px 9px;border-radius:14px;text-align:center;pointer-events:none}
 .partyLine .partyAilments{grid-column:1/-1;justify-self:start;padding:1px 6px;border-radius:9px}
+.partyLine[data-control] .partyAilments{
+ background:#69213e;color:#fff2de;border-color:#ffaf87;box-shadow:inset 3px 0 #ffb360;
+}
 .partyAilments:has(.supportReach){padding-left:2px;max-width:100%;min-width:0}
 .partyAilments .supportReach{
  margin-right:4px;padding:1px 5px 1px 19px;vertical-align:middle;
@@ -1154,11 +1157,20 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #play #bossPanel[data-stomp="inside"] #bossInfo,#play #bossPanel[data-stomp="outside"] #bossInfo{font-weight:700;color:#fff8dc;font-size:13px}
 
 /* Party readiness is read-only. Leave all eight buttons and attack in place. */
-#play #supportReady:not([hidden]){
+#play #supportStack{
  position:absolute;bottom:calc(100% + 6px);left:0;width:max(184px,calc(4 * var(--size) + 18px));
- display:grid;gap:2px;pointer-events:none;font-size:clamp(11px,1.12vw,13px);
+ display:grid;gap:4px;pointer-events:none;font-size:clamp(11px,1.12vw,13px);
  font-weight:650;line-height:1.36;font-variant-numeric:tabular-nums;
 }
+#supportReady:not([hidden]){display:grid;gap:2px}
+#controlAlert:not([hidden]){
+ display:flex;align-items:center;gap:5px;padding:4px 6px;border:1px solid #ffb087;
+ background:linear-gradient(110deg,#8b2547,#5e1e38);color:#fff6ed;white-space:nowrap;
+ font-size:clamp(12px,1.15vw,14px);font-weight:700;border-radius:9px;
+ box-shadow:0 2px 6px #1d0a1950;
+}
+#controlAlert svg{width:16px;color:#ffdc83;flex:none}
+#controlNear{margin-left:auto;border-radius:5px;background:#42172d;padding:2px 6px;color:#ffe6ab}
 #supportReady>div:not([hidden]){
  display:flex;align-items:center;justify-content:space-between;gap:4px;
  padding:2px 7px;background:#0c2939e6;color:#ffdb9e;border-radius:7px;
@@ -1170,7 +1182,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #supportReady>div[data-state=self]{color:#e2cdff;background:#272b4ee8}
 @media(orientation:portrait),(max-width:500px){
  #play{--ready-width:213px}
- #play #supportReady:not([hidden]){left:auto;right:0;width:var(--ready-width);bottom:calc(100% + 60px)}
+ #play #supportStack{left:auto;right:0;width:var(--ready-width);bottom:calc(100% + 60px)}
 }
 /* Fit messages between the party and combat panels on short phones. */
 @media(orientation:landscape) and (max-height:540px) and (min-width:550px){
@@ -1228,6 +1240,21 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 @media(orientation:portrait) and (max-height:610px){
  #play{--notice-bottom:159px}
  #play:has(#supportReady:not([hidden])) .controls{bottom:109px}
- #play #supportReady:not([hidden]){bottom:calc(100% + 49px);gap:1px}
+ #play #supportStack{bottom:calc(100% + 49px);gap:1px}
+ #supportReady:not([hidden]){gap:1px}
+ #supportReady>div:not([hidden]){padding-block:0}
+}
+
+/* Keep the warning below the menu on short portrait screens, clear of the party and boss. */
+@media(orientation:portrait) and (max-height:666px) and (max-width:700px){
+ #play #controlAlert:not([hidden]){
+  position:fixed;right:8px;top:114px;height:17px;width:min(192px,calc(100vw - 184px));
+  font-size:11px;line-height:1.2;padding:0 4px;gap:2px;
+ }
+ #controlAlert svg{display:none}
+ #controlNear{padding:0 3px}
+}
+@media(orientation:landscape) and (max-height:350px){
+ #play #supportStack,#supportReady:not([hidden]){gap:1px}
  #supportReady>div:not([hidden]){padding-block:0}
 }
