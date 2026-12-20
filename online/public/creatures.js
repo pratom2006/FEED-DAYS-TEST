@@ -6,7 +6,9 @@ function creatureEase(x){
  const t=creatureClamp(x);
  return t*t*(3-2*t);
 }
-export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2){
+// step is a gait phase in radians. Attack time is relative to contact, so
+// the windup, strike and recovery can share a clock with the damage label.
+export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2,pose=null){
  if(dead&&age>=800)return;
  const stag=kind===3,king=kind===5,boss=stag||king,jelly=kind===0||kind>=4;
  const t=age<0?0:age,hard=power>0||dead;
@@ -14,19 +16,32 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2){
  const a=dir*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
  const side=Math.abs(dx)>.01?Math.sign(dx):Math.sign(dy);
  const motion=detail===0?.16:1;
+ const attack=dead?null:pose?.attack;
+ const windup=Math.max(1,attack?.windup??110),at=attack?.t??220;
+ const aim=(attack?.dir??0)*Math.PI/4,ax=Math.cos(aim),ay=Math.sin(aim);
+ // Plant the feet, draw back, spring forward and settle on the same spot.
+ const load=motion*creatureEase((1+at/windup)/.55)*(1-creatureEase(1+at/(windup*.45)));
+ const thrust=motion*creatureEase(1+at/(windup*.45))*(1-creatureEase(at/220));
+ const reach=thrust-load*.36;
+ const step=dead?undefined:pose?.step;
+ const stride=step==null?0:(motion-load-thrust)*(1-phase*(1-phase)*3);
+ const swing=stride?Math.sin(step)*stride:0,trail=stride?Math.cos(step)*stride:0;
+ const bounce=jelly||kind===1?Math.max(0,swing):Math.abs(swing);
+ const rise=bounce*(stag?1.2:jelly?3:kind===1?4.5:1.8)+thrust*(stag?0:king?1.7:3);
  // A short shove, then a ballistic hop and a damped recovery. Heavy bosses brace.
  const weight=motion*(stag?.40:king?.56:1);
  const air=creatureClamp((t-18)/(hard?225:133));
  const hop=4*air*(1-air)*weight*(hard?11:4);
  const drive=1-(1-creatureClamp(t/(hard?142:82)))**3;
  const recoil=drive*(dead?1:1-creatureEase((phase-.32)/.68));
- const travel=recoil*weight*(hard?16:6);
+ const travel=recoil*weight*(hard?16:6)*(1-.7*thrust);
  const sag=dead?creatureEase((t-145)/183):0;
  const fade=dead?1-creatureEase((t-430)/270):1;
  const bend=motion*(.90*Math.sin(phase*Math.PI*2.7)*(1-phase)+.75*sag);
  const press=motion*(.18*creatureEase(t/34)*(1-creatureEase((t-34)/48))+
     .13*Math.max(0,1-Math.abs(t-(hard?243:151))/49)-hop*.006);
- const tilt=side*motion*(recoil*(boss?.075:.19)+sag*(stag?.28:jelly?.035:.78));
+ const tilt=side*motion*(recoil*(boss?.075:.19)+sag*(stag?.28:jelly?.035:.78))+
+    ax*reach*(boss?.065:.14)+swing*(stag?.018:jelly?.045:.036);
  const wink=t>0&&(dead||phase<.62);
  const feet=boss?18:14;
  const ink=stag?'#292444':'#2e2b3b',gold='#ffd472',snow='#fff9e3';
@@ -67,7 +82,7 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2){
   const top=king?'#ffcf4f':kind===0?'#87dc96':'#63e3c4';
   const shine=king?'#ffe489':kind===0?'#b3e890':'#99f2d5';
   if(king){g.translate(0,-1.6);g.scale(1.31,1.33)}
-  const shift=side*bend*4;
+  const shift=side*bend*4+trail*1.8+ax*reach*2;
   contour(body,1.8,0,13.7,-24,14,-22,0,-18,-21,shift,-21,18,-21,22,0,24,14,0,13.7);
   contour(top,0,-20,1,-16,-20,shift,-20,16,-20,20,1,19,8,0,8,-19,8,-20,1);
   oval(shift*.5-1,-10,14,7,shine);
@@ -78,7 +93,7 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2){
   }
   if(wink)oval(0,1,1.9,2,ink);
   else for(const s of creatureSides)stroke(0,.95,s*1.9,.1,1.25,ink);
-  g.save();g.translate(shift,-19);g.rotate(-side*bend*.82);
+  g.save();g.translate(shift,-19);g.rotate(-side*bend*.82-.24*swing-.17*ax*reach);
   if(kind===0){
    stroke(0,1,-1.5,-7.5,2.3,ink);
    contour('#6cb747',1.45,-1,-5,-11,-3,-14,-10,-4,-13,-1,-5);
@@ -95,7 +110,7 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2){
  function mammal(){
   const bunny=kind===1,coat=bunny?'#fff3df':'#70819b',bib=bunny?'#efc2d0':'#d4e3ed';
   const lag=side*bend;
-  g.save();g.translate(10,6);g.rotate(-.39*lag-.54*sag*side*motion);
+  g.save();g.translate(10,6);g.rotate(-.39*lag-.54*sag*side*motion+.27*trail-.22*thrust);
   if(bunny)oval(4,1,5.3,5.3,snow,1.55);
   else{
    contour('#516683',1.65,1,6,2,-9,11,-10,16,-11,18,-17,23,-7,16,1,11,6,1,6);
@@ -105,12 +120,14 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2){
   oval(0,4,13,10,bunny?'#dbaabe':'#455471',1.75);
   oval(0,6,9,7,bib);
   for(const s of creatureSides){
-   const kick=s*lag*3;
-   oval(s*(9+s*lag),11-kick,5.2,3.4,bunny?snow:'#a7b7c7',1.55,-s*.2+lag*.35);
+   const lift=bunny?bounce:Math.max(0,s*swing);
+   const kick=s*lag*3+lift*3+load*1.8;
+   oval(s*(9+s*lag-lift+thrust*2),11-kick,5.2,3.4,bunny?snow:'#a7b7c7',1.55,-s*.2+lag*.35+s*lift*.5);
   }
-  g.save();g.translate(-lag*3,2.1*sag);g.rotate(-lag*.17);
+  g.save();g.translate(-lag*3+2*ax*reach,2.1*sag+2*ay*reach);g.rotate(-lag*.17-.05*trail);
   for(const s of creatureSides){
-   g.save();g.translate(s*7,-14);g.rotate(s*(.27+bend*.63+.75*sag)-lag*.25);
+   const sweep=(bunny?.24:.09)*trail+.26*thrust;
+   g.save();g.translate(s*7,-14);g.rotate(s*(.27+bend*.63+.75*sag+sweep)-lag*.25);
    if(bunny){
     oval(0,-9.5,5.2,11.6,coat,1.6);
     oval(0,-10,2.6,7.9,'#f793a7');
@@ -143,13 +160,15 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2){
   const lilac='#c6beff';
   for(const s of creatureSides){
    const x=17*s;
-   stroke(x,-8,x+2*s,14,11,ink);
-   stroke(x,-9,x+2*s,11,6.6,'#877acf');
-   stroke(x+s,10,x+3*s,10,3.7,gold);
+   const hoof=x+2*s+s*trail*1.8,lift=Math.max(0,s*swing)*5+load*2;
+   stroke(x,-8,hoof,14-lift,11,ink);
+   stroke(x,-9,hoof,11-lift,6.6,'#877acf');
+   stroke(hoof-s,10-lift,hoof+s,10-lift,3.7,gold);
   }
   oval(0,-6,29,21,'#7767bc',2.5);
   oval(0,-3,17,16,'#a391de');
-  g.save();g.translate(-side*3*bend,6*bend+9*sag);g.rotate(-side*bend*.16);
+  g.save();g.translate(-side*3*bend+ax*reach*3,6*bend+9*sag+thrust*(4+3*ay)-2*load);
+  g.rotate(-side*bend*.16-.035*trail+ax*reach*.065);
   for(const s of creatureSides){
    for(const b of [6.9,3.7]){
     const c=b>4?ink:gold;
@@ -175,16 +194,30 @@ export function paintCreature(g,kind,age=-1,dir=0,power=0,dead=false,detail=2){
  }
  g.save();g.lineCap=g.lineJoin='round';
  g.translate(dx*travel,dy*travel*.60);
+ if(reach)g.translate(ax*reach*(boss?6:9),ay*reach*(boss?5:8));
  if(fade>0){
   g.save();g.globalAlpha*=fade;
-  oval(Math.sin(tilt)*(stag?18:jelly?9:14),feet-1,(stag?39:king?30:20)*(1-hop*.022),boss?7:5,'#14253848');
+  oval(Math.sin(tilt)*(stag?18:jelly?9:14),feet-1,(stag?39:king?30:20)*(1-(hop+rise)*.022),boss?7:5,'#14253848');
   // As the torso rolls, lower edge of the silhouette stays on the ground.
   const support=Math.abs(Math.sin(tilt))*(stag?21:king?19:jelly?13:9);
-  g.translate(0,feet-hop-support);g.rotate(tilt);
-  const squash=press*(jelly?1.17:.68)+sag*motion*(jelly?.5:.16);
+  g.translate(0,feet-hop-rise-support);g.rotate(tilt);
+  const squash=press*(jelly?1.17:.68)+sag*motion*(jelly?.5:.16)+
+     load*(jelly?.21:.09)-thrust*(jelly?.10:.03)-(jelly?swing*.085:0);
   g.scale(1+squash*.41,1-squash);
   g.translate(0,-feet);
   if(jelly)slime();else if(stag)moonKing();else mammal();
+  g.restore();
+ }
+ // A small leading edge reads even when the attack points into the screen.
+ const flash=Math.min(36,windup);
+ if(attack&&detail&&at>-flash&&at<120){
+  g.save();g.globalAlpha*=creatureEase(1+at/flash)*(1-creatureEase(at/120));
+  g.translate(0,stag?-15:-4);g.rotate(aim);
+  const clearance=stag?12:king?16:kind===2||kind===4?9:20;
+  const r=(boss?37:26)+Math.max(0,-ay)*clearance+Math.max(0,at)*.05,h=boss?15:10;
+  g.beginPath();g.moveTo(r-5,-h);g.quadraticCurveTo(r+5,0,r-5,h);
+  g.lineWidth=2.5;g.strokeStyle=boss?gold:snow;g.stroke();
+  if(detail===2)stroke(r+4,0,r+9,0,2,boss?snow:gold);
   g.restore();
  }
  if(dead&&detail&&t>345){

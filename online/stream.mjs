@@ -64,13 +64,13 @@ function cacheHerd(cache,rows){
 }
 // One acknowledged baseline per session. A lost reply forces a fresh frame.
 export function sender(){
-  let frame=0,next=0,map,actors,encoded,chat,reactions,companion,priorDrops,delta,compact,priorHerd,herdMode;
+  let frame=0,next=0,map,actors,encoded,chat,reactions,strikes,companion,priorDrops,delta,compact,priorHerd,herdMode;
   return (s,ack,dropDelta=false,motionDelta=false,herdDelta=false)=>{
     const sameFormat=dropDelta===delta&&motionDelta===compact&&herdDelta===herdMode;
     const base=sameFormat&&ack===String(frame)&&map===s.world.map?frame:0;
     herdMode=herdDelta;
     compact=motionDelta;
-    if(!base){reactions=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
+    if(!base){reactions=new Map();strikes=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
     const out={frame:++frame,base,set:{},once:{}};
     // Delta by creature rather than resending every recent event. If an
     // acknowledgement is lost the new baseline carries still-visible hits.
@@ -79,6 +79,14 @@ export function sender(){
       if(reactions.get(id)===seq)continue;
       reactions.set(id,seq);
       (out.once.reactions??=[]).push(row);
+    }
+    // The victim's counter can precede a newer public counter on the same
+    // monster. Comparing only for equality would replay both on every sync.
+    if(s.strikes)for(const row of s.strikes){
+      const [seq,id]=row;
+      if(seq<=(strikes.get(id)??0))continue;
+      strikes.set(id,seq);
+      (out.once.strikes??=[]).push(row);
     }
     for(const key of herdDelta?compactFields:fields){
       const value=JSON.stringify(s[key]);

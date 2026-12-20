@@ -477,14 +477,15 @@ export function heroRenderer(make){
   for(const id of swings.keys())if(!live.has(id))swings.delete(id);
   for(const id of flights.keys())if(!shooting.has(id))flights.delete(id);
  }
- function arrows(g,now,herd,monster){
+ function arrows(g,now,herd,monster,point){
   for(const {shot,start,dir,x,y} of flights.values()){
    const [,id,,,ms]=shot;
    const t=(now-start-160)/ms;
    if(t<0||t>1)continue;
    const row=id?herd?.find(m=>m[0]===id):null;
    if(id?!row:!monster?.hp)continue;
-   const tx=id?row[2]:monster.x,ty=(id?row[3]:monster.y)-5;
+   const shown=id?point?.(id):null;
+   const tx=id?(shown?.x??row[2]):monster.x,ty=(id?(shown?.y??row[3]):monster.y)-5;
    arrowFlight(g,x,y,tx,ty,dir,t);
   }
  }

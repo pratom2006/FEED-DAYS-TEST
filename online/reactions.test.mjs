@@ -236,7 +236,7 @@ function streamFor({w,b,start}){
  const packet=at=>JSON.parse(JSON.stringify(w.state(b,start+at,null,null,new URLSearchParams('frame='+client.ack))));
  function accept(p,at){
   const s=client.read(p);
-  renderer.sync(s);renderer.frame(at);
+  renderer.sync(s,false,at,!p.base);renderer.frame(at);
   return s;
  }
  return {packet,accept,renderer};
@@ -301,11 +301,16 @@ test('a repeated baseline cannot replay an expired flinch while the server retai
  assert.equal(first.base,0);
  accept(first,0);
  r.frame(399);assert.ok(r.active());
- r.frame(400);assert.ok(!r.active());
+ // The recoil finishes at 400 ms. The counter lands at 80+110 ms and
+ // takes a further 220 ms to settle. Neither may replay on a new base.
+ assert.equal(first.once.strikes[0][4],190);
+ r.frame(409);assert.ok(r.active());
+ r.frame(410);assert.ok(!r.active());
  packet(420);
  const newBase=packet(500);
  assert.equal(newBase.base,0);
  assert.deepEqual(newBase.once.reactions,first.once.reactions);
+ assert.deepEqual(newBase.once.strikes,first.once.strikes);
  accept(newBase,500);
  assert.ok(!r.active());
 });
@@ -364,14 +369,14 @@ test('a stream of heavy attacks faster than the windup still shows recoil, then 
  r.frame(1760);assert.equal(r.active(),false);
 });
 
-test('the browser can load both creature modules and the 4.27.0 fitting room',async t=>{
+test('the browser can load both creature modules and the 4.28.0 fitting room',async t=>{
  const {once}=await import('node:events');
  const {createServer}=await import('./server.mjs');
  const server=createServer();
  server.listen(0,'127.0.0.1');await once(server,'listening');
  t.after(()=>server.close());
  const base='http://127.0.0.1:'+server.address().port;
- for(const [path,expected] of [['/',/FOUNDATION \/ 4\.27\.0/],['/fitting',/paintCreature/],
+ for(const [path,expected] of [['/',/FOUNDATION \/ 4\.28\.0/],['/fitting',/paintCreature/],
    ['/creatures.js',/export function paintCreature/],['/reactions.js',/export function creatureRenderer/]]){
   const res=await fetch(base+path);
   assert.equal(res.status,200);

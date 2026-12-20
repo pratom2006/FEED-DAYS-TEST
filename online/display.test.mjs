@@ -848,3 +848,31 @@ test('a one-shot training tap cannot cross a respawn reply, but a new tap still 
  h.nodes.attack.onclick({detail:0});await h.poll();
  assert.ok(h.run('sent.at(-1).attack&&sent.at(-1).targetLife===2'));
 });
+
+test('a scaled tap can lock the drawn wolf even when the latest position is outside tap range',async()=>{
+ const h=controls();await h.start();h.nodes.meadow.onclick();await h.poll();
+ h.run(`
+   const moveWolf=x=>{snapshot={...snapshot,herd:[[7,2,x,260,110,true]]}};
+   moveWolf(300);refreshScene(snapshot,{base:0});
+ `);
+ h.step(30,60);
+ h.run('moveWolf(350);refreshScene(snapshot,{base:1,set:{herd:snapshot.herd}})');
+ h.nodes.map.onclick({clientX:160,clientY:146});
+ assert.equal(h.run('aim'),7);
+ assert.equal(h.run('snapshot.herd[0][2]'),350);
+ h.step(24);assert.equal(h.queue.size,0);
+ h.run('suspend()');assert.equal(h.run('creatures.point(7)'),undefined);
+});
+
+test('a counter shows HP immediately but the hurt label waits for the matching contact',async()=>{
+ const h=screen('60');await h.start();h.nodes.meadow.onclick();await h.poll();
+ h.run("const labels=[];g.fillText=t=>labels.push(t)");
+ h.nodes.attack.onclick();await h.poll();
+ assert.equal(h.run('snapshot.progress.hp'),96);
+ assert.match(h.nodes.health.textContent,/96/);
+ h.step(12,60);
+ assert.ok(h.run("labels.includes('−10')&&!labels.includes('−4')"));
+ h.step(3,60);
+ assert.ok(h.run("labels.includes('−4')"));
+ h.step(55,60);assert.equal(h.queue.size,0);
+});

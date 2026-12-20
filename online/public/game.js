@@ -1,12 +1,12 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.27.0';
-import {walkRelay} from './walk.js?v=4.27.0';
-import {installPing} from './ping.js?v=4.27.0';
-import {motionView} from './motion.js?v=4.27.0';
-import {heroRenderer} from './hero.js';
-import {creatureRenderer} from './reactions.js';
+import {receiver} from './wire.js?v=4.28.0';
+import {walkRelay} from './walk.js?v=4.28.0';
+import {installPing} from './ping.js?v=4.28.0';
+import {motionView} from './motion.js?v=4.28.0';
+import {heroRenderer} from './hero.js?v=4.28.0';
+import {creatureRenderer} from './reactions.js?v=4.28.0';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
 const stream=receiver();
@@ -1117,7 +1117,10 @@ function tapMap(e){
  if(snapshot.world.map==='meadow'){
    let distance=42,choice=null;
    for(const [id,kind,mx,my] of snapshot.herd){
-     const d=Math.hypot(mx-x,my-(kind===3?22:8)-y);
+     // On a slow link the last confirmed position may be outside the
+     // touch radius. Only a live row can be selected, at its drawn anchor.
+     const pos=creatures.point(id);
+     const d=Math.hypot((pos?.x??mx)-x,(pos?.y??my)-(kind===3?22:8)-y);
      if(d<distance){choice=id;distance=d}
    }
    if(choice){chooseAim(choice);return}
@@ -2281,16 +2284,17 @@ function refreshScene(s,packet,roundTrip=0){
    if(!travel&&!away&&!failures)poses.input(x,y,now);
    if(drawing||poses.active())invalidate();
  }
- creatures.sync(s,document.hidden);
+ const movingHerd=creatures.active();
+ creatures.sync(s,document.hidden,now,!packet.base);
  // The owner's private roster may change while all actors are stationary.
  // Resolve the label only on team changes, never on every frame or for peers.
  if(!packet.base||packet.set?.team){
    const name=s.team?.find(c=>c.active)?.nickname??'';
    if(name!==mapPetName){mapPetName=name;invalidate()}
  }
- if(s.reactions?.length||packet.set&&'hunt' in packet.set||s.social)invalidate();
+ if(movingHerd||creatures.active()||packet.set&&'hunt' in packet.set||s.social)invalidate();
  if(packet.base&&!packet.move&&!packet.meta&&!packet.hide&&!packet.remove&&
-    !('herd' in packet.set)&&!('target' in packet.set)&&!('monster' in packet.set)&&!('world' in packet.set)&&!('drops' in packet.set))return;
+    !('herd' in packet.set)&&!('lives' in packet.set)&&!('target' in packet.set)&&!('monster' in packet.set)&&!('world' in packet.set)&&!('drops' in packet.set))return;
  actors=s.players.slice();
  if(s.herd)for(const [id,kind,x,y,hp,alert] of s.herd)
    actors.push({id,kind,x,y,hp,alert,spec:s.world.species[kind]});
@@ -2803,8 +2807,7 @@ if(go&&go.map===snapshot.world.map){
 creatures.frame(now);
 // Depth, labels, mounts and the camera use the same visual coordinates.
 // Keep the authoritative actor array and monster references untouched.
-const visible=poses.active()?actors.map(a=>a.spec||a===snapshot.monster?a:poses.actor(a)).sort((a,b)=>a.y-b.y):actors;
-for(const actor of creatures.compose(visible)){
+for(const actor of creatures.compose(actors,poses.active()?poses.actor:null)){
  if(actor.fall){
    const {id,kind,x,y}=actor.fall;
    creatures.draw(g,id,kind,x,y,now,effectsMode);
@@ -2812,7 +2815,7 @@ for(const actor of creatures.compose(visible)){
  else player(actor,now);
 }
 drawDrops(snapshot.drops);
-heroes.arrows(g,now,snapshot.herd,snapshot.monster);
+heroes.arrows(g,now,snapshot.herd,snapshot.monster,creatures.point);
 drawEffects(now);
 g.restore();
 }
@@ -2907,7 +2910,10 @@ function drawEffects(now){
  floating=floating.filter(f=>f.start===null||now-f.start<760);
  const detailed=effectsMode!=='off'&&effectsMode!=='light';
  for(const f of floating){
-   f.start??=now;
+   // The health bar is authoritative immediately. Only the defender's
+   // matching floating numbers wait for this animation's contact frame.
+   f.start??=creatures.contactFor(f.id)??now;
+   if(now<f.start)continue;
    const age=(now-f.start)/760,crit=f.kind==='crit',lift=1-(1-age)**2;
    const companion=companionFX[f.kind],fire=f.kind==='breath';
    const enemyHit=fire||f.kind==='fang'||['skill','pet','hit','crit'].includes(f.kind);
@@ -3078,14 +3084,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.27.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.28.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.27.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.27.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.27.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.28.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.28.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.28.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

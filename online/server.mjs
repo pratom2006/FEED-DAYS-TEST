@@ -121,6 +121,37 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    }
    return result;
  }
+ // One public attack per creature, plus the latest private counter on each
+ // victim. A crowd striking the same slime cannot bury the owner's FX link
+ // or send the full list of counters to every nearby observer.
+ const recentStrikes=new Map();
+ function confirmStrike(p,m,now,hit,origin,contact){
+   const first=(p.effectId??0)+1;
+   confirmHit(p,now,hit);
+   const id=m.id??0,dir=direction(origin.x-m.x,origin.y-m.y);
+   const row=[++reactionSeq,id,m.life,dir,contact];
+   const prior=recentStrikes.get(id);
+   const victims=prior?.row[2]===m.life?prior.victims:new WeakMap();
+   const event={now,row,x:m.x,y:m.y};
+   if(p.effectId>=first)victims.set(p,{...event,row:[...row,first,p.effectId]});
+   recentStrikes.set(id,{...event,m,victims});
+ }
+ function strikes(p,now){
+   if(p.map==='town'||!recentStrikes.size)return;
+   let result;
+   for(const [id,event] of recentStrikes){
+     const {m,row}=event;
+     if(now-event.now>=850||!m.hp||m.life!==row[2]){recentStrikes.delete(id);continue}
+     if(row[0]<=p.reactionFloor||(p.map==='meadow')!==(id!==0)||id&&!meadow.inView(p,m))continue;
+     const own=event.victims.get(p);
+     if(own&&own.row[0]>p.reactionFloor&&now-own.now<850&&(!id||meadow.inView(p,own))){
+       (result??=[]).push(own.row);
+       if(own.row[0]===row[0])continue;
+     }
+     if(!id||meadow.inView(p,event))(result??=[]).push(row);
+   }
+   return result;
+ }
  // Accumulate each monster's eligible party shares, then save each hero once.
  function finish(p,now,before,dead=[before.monster],petAction){
    const batch=rewardBatch(social.partyOf(p),loot,random);
@@ -497,7 +528,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
         if(monster.spec)meadow.hit(monster,p);
         effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
       }
-      if(counter)confirmHit(p,now,counter);
+      if(counter)confirmStrike(p,monster,now,counter,before.hero,weaponContactDelay(hitCode)+110);
     }
  }
  function poisonDamage(p,now,damage){
@@ -580,7 +611,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const hit=receiveHit(p,now,damage,stats.maxHP,(guard?'เกราะทีม · ':'')+m.spec.name+' โจมตี');
     if(!persist(p,now,before))return;
     rememberOpponent(p,'guard',m,now);
-    confirmHit(p,now,hit);
+    confirmStrike(p,m,now,hit,before.hero,m.boss?160:110);
     if(!solo&&hit.loss){
       const key=meadowAilment(p,m,now);
       if(key)notice(p,now,p.message.text+' · ติด'+ailmentLabels[key]);
@@ -602,6 +633,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),companion:companionView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{life:monster.life,boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   const attacks=strikes(p,now);
+   if(attacks)result.strikes=attacks;
    if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
    if(ailments)result.progress.ailments=ailments;
@@ -635,7 +668,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.27.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.28.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -726,7 +759,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

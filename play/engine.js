@@ -2,7 +2,7 @@
 import * as $public_hero from '../online/public/hero.js';
 import * as $public_town from '../online/public/town.js';
 import * as $public_stats from '../online/public/stats.js';
-import * as $public_wire from '../online/public/wire.js?v=4.27.0';
+import * as $public_wire from '../online/public/wire.js?v=4.28.0';
 import * as $public_petprofile from '../online/public/petprofile.js';
 import * as $public_petnames from '../online/public/petnames.js';
 const randomUUID=()=>globalThis.crypto.randomUUID();
@@ -401,13 +401,13 @@ function cacheHerd(cache,rows){
 }
 // One acknowledged baseline per session. A lost reply forces a fresh frame.
 function sender(){
-  let frame=0,next=0,map,actors,encoded,chat,reactions,companion,priorDrops,delta,compact,priorHerd,herdMode;
+  let frame=0,next=0,map,actors,encoded,chat,reactions,strikes,companion,priorDrops,delta,compact,priorHerd,herdMode;
   return (s,ack,dropDelta=false,motionDelta=false,herdDelta=false)=>{
     const sameFormat=dropDelta===delta&&motionDelta===compact&&herdDelta===herdMode;
     const base=sameFormat&&ack===String(frame)&&map===s.world.map?frame:0;
     herdMode=herdDelta;
     compact=motionDelta;
-    if(!base){reactions=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
+    if(!base){reactions=new Map();strikes=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
     const out={frame:++frame,base,set:{},once:{}};
     // Delta by creature rather than resending every recent event. If an
     // acknowledgement is lost the new baseline carries still-visible hits.
@@ -416,6 +416,14 @@ function sender(){
       if(reactions.get(id)===seq)continue;
       reactions.set(id,seq);
       (out.once.reactions??=[]).push(row);
+    }
+    // The victim's counter can precede a newer public counter on the same
+    // monster. Comparing only for equality would replay both on every sync.
+    if(s.strikes)for(const row of s.strikes){
+      const [seq,id]=row;
+      if(seq<=(strikes.get(id)??0))continue;
+      strikes.set(id,seq);
+      (out.once.strikes??=[]).push(row);
     }
     for(const key of herdDelta?compactFields:fields){
       const value=JSON.stringify(s[key]);
@@ -2503,6 +2511,37 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    }
    return result;
  }
+ // One public attack per creature, plus the latest private counter on each
+ // victim. A crowd striking the same slime cannot bury the owner's FX link
+ // or send the full list of counters to every nearby observer.
+ const recentStrikes=new Map();
+ function confirmStrike(p,m,now,hit,origin,contact){
+   const first=(p.effectId??0)+1;
+   confirmHit(p,now,hit);
+   const id=m.id??0,dir=direction(origin.x-m.x,origin.y-m.y);
+   const row=[++reactionSeq,id,m.life,dir,contact];
+   const prior=recentStrikes.get(id);
+   const victims=prior?.row[2]===m.life?prior.victims:new WeakMap();
+   const event={now,row,x:m.x,y:m.y};
+   if(p.effectId>=first)victims.set(p,{...event,row:[...row,first,p.effectId]});
+   recentStrikes.set(id,{...event,m,victims});
+ }
+ function strikes(p,now){
+   if(p.map==='town'||!recentStrikes.size)return;
+   let result;
+   for(const [id,event] of recentStrikes){
+     const {m,row}=event;
+     if(now-event.now>=850||!m.hp||m.life!==row[2]){recentStrikes.delete(id);continue}
+     if(row[0]<=p.reactionFloor||(p.map==='meadow')!==(id!==0)||id&&!meadow.inView(p,m))continue;
+     const own=event.victims.get(p);
+     if(own&&own.row[0]>p.reactionFloor&&now-own.now<850&&(!id||meadow.inView(p,own))){
+       (result??=[]).push(own.row);
+       if(own.row[0]===row[0])continue;
+     }
+     if(!id||meadow.inView(p,event))(result??=[]).push(row);
+   }
+   return result;
+ }
  // Accumulate each monster's eligible party shares, then save each hero once.
  function finish(p,now,before,dead=[before.monster],petAction){
    const batch=rewardBatch(social.partyOf(p),loot,random);
@@ -2879,7 +2918,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
         if(monster.spec)meadow.hit(monster,p);
         effect(p,monster,now,damage,critical?'crit':'hit',0,hitCode);
       }
-      if(counter)confirmHit(p,now,counter);
+      if(counter)confirmStrike(p,monster,now,counter,before.hero,weaponContactDelay(hitCode)+110);
     }
  }
  function poisonDamage(p,now,damage){
@@ -2962,7 +3001,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const hit=receiveHit(p,now,damage,stats.maxHP,(guard?'เกราะทีม · ':'')+m.spec.name+' โจมตี');
     if(!persist(p,now,before))return;
     rememberOpponent(p,'guard',m,now);
-    confirmHit(p,now,hit);
+    confirmStrike(p,m,now,hit,before.hero,m.boss?160:110);
     if(!solo&&hit.loss){
       const key=meadowAilment(p,m,now);
       if(key)notice(p,now,p.message.text+' · ติด'+ailmentLabels[key]);
@@ -2984,6 +3023,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),companion:companionView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{life:monster.life,boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   const attacks=strikes(p,now);
+   if(attacks)result.strikes=attacks;
    if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
    if(ailments)result.progress.ailments=ailments;
