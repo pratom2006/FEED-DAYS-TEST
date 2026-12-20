@@ -15,7 +15,7 @@ export function meter(){
     return {corePct:round((diff.user+diff.system)/elapsed/10),peakMiB:round(Math.max(peak,process.memoryUsage.rss())/mib)};
   };
 }
-export function host(path,count,prepare){
+export function host(path,count,prepare,probe){
   const ids=[];
   const server=createServer(path,(world,db)=>{
     const seed=new DatabaseSync(path);
@@ -30,15 +30,16 @@ export function host(path,count,prepare){
       const extra=prepare(hero,i,db);
       ids.push({...world.join(name,hero,'town'),...extra});
     }
+    probe?.attach(world,ids);
   });
   server.listen(0,'127.0.0.1',()=>process.send({port:server.address().port,ids}));
   let stop;
   const lag=monitorEventLoopDelay({resolution:10});
   process.on('message',cmd=>{
-    if(cmd==='start'){stop=meter();lag.enable();process.send('started')}
+    if(cmd==='start'){probe?.start();stop=meter();lag.enable();process.send('started')}
     if(cmd==='end'){
       lag.disable();
-      const metrics={...stop(),loopP99ms:round(lag.percentile(99)/1e6)};
+      const metrics={...stop(),loopP99ms:round(lag.percentile(99)/1e6),...probe?.finish()};
       // Stop world ticks and close the writer before the parent audits SQLite.
       server.close(()=>process.send(metrics));
     }

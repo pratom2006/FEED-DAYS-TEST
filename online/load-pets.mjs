@@ -1,5 +1,5 @@
 // Local paired gameplay test. Each phase gets a new Node process and SQLite DB.
-// Usage: node load-pets.mjs [players] [seconds] [off,on|on,off|off,on,on,off|on] [basic|care] [roster size] [--breakdown] [--full-drops] [--pickup] [--legacy-moves]
+// Usage: node load-pets.mjs [players] [seconds] [off,on|on,off|off,on,on,off|on] [basic|care] [roster size] [--breakdown] [--full-drops] [--pickup] [--legacy-moves] [--world=local|mixed|slow|sync-only|crowd]
 import {fork} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
@@ -9,6 +9,7 @@ import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {api,host,meter,mib,round} from './load-local.mjs';
+import {worldClients,arrivalProbe,scenarios,combinedChecks} from './load-world.mjs';
 import {attributes} from './pets.mjs';
 import {petPotion} from './commerce.mjs';
 import {receiver} from './public/wire.js';
@@ -40,11 +41,15 @@ function prepare(hero,i,db,care,size){
 export function command(bot,enabled){
   const {i,me,seq,herd=[],world,bossState}=bot;
   // Split 13 ways. When the boss is dead, its group joins nearby packs.
-  let pack=i%13;
-  if(pack===12&&bossState?.[2]===0)pack=Math.floor(i/13)%12;
+  let pack=bot.pack??i%13;
+  if(pack===12&&bossState?.[2]===0)pack=bot.fallbackPack??Math.floor(i/13)%12;
   const group=herd.filter(([id])=>Math.floor((id-1)/3)===pack);
   const target=group.length?group[Math.floor(i/13)%group.length]:null;
   const center=pack===12?[960,440]:[310+440*(pack%4),235+400*Math.floor(pack/4)];
+  if(bot.pack!==undefined&&!target){
+    center[0]+=60*Math.cos(i+seq/22);
+    center[1]+=60*Math.sin(i+seq/22);
+  }
   const dx=(target?.[2]??center[0])-(me?.x??235),dy=(target?.[3]??center[1])-(me?.y??235);
   const distance=Math.hypot(dx,dy),close=!!target&&distance<70,angle=i+seq/16;
   return {token:bot.token,seq:bot.seq++,travel:world?.map==='meadow'?undefined:'meadow',
@@ -138,9 +143,9 @@ export function motionTraffic(windows){
   return {bytes,legacyBytes,savedBytes,savedPct:legacyBytes?round(100*savedBytes/legacyBytes):0,
     frames:sum('moveFrames'),compactFrames:sum('compactFrames'),updates:sum('moveUpdates')};
 }
-async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionDelta){
+async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionDelta,scenario){
   const dir=mkdtempSync(join(tmpdir(),'feed-pets-')),path=join(dir,'world.sqlite');
-  const child=fork(new URL(import.meta.url),[path,String(n),care?'care':'basic',String(size)]);
+  const child=fork(new URL(import.meta.url),[path,String(n),care?'care':'basic',String(size),scenario??'']);
   const done=once(child,'exit');
   try{
     const receive=()=>new Promise((resolve,reject)=>{
@@ -156,6 +161,7 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
       bot.stream=receiver(detail?moves=>{bot.moves=moves}:undefined);
       return bot;
     });
+    const profile=scenario?worldClients(scenario,port,bots):null;
     const times=[],errors={},monsters=new Set();
     const windows=[];
     let failed=0,inBytes=0,outBytes=0,teamBytes=0,teamFrames=0,pickupAttempts=0,pickupSuccesses=0;
@@ -168,11 +174,12 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
             (dropDelta?'&dropDelta=1':'')+(motionDelta?'&motionDelta=1':'');
           const cmd=command(bot,enabled);
           if(measure&&cmd.inventory)pickupAttempts++;
-          const {data,bytes,sent}=await api(port,query,bot.token,cmd);
+          const {data,bytes,sent}=profile?await profile.sync(bot,query,cmd):await api(port,query,bot.token,cmd);
           if(detail)bot.moves=undefined;
           const s=bot.stream.read(data);
           const latency=performance.now()-start;
           observe(bot,s,enabled,measure);
+          profile?.observe(bot,s,data,latency);
           if(pickup){
             // Count only takes confirmed by a previously visible item entering this bag.
             if(measure&&cmd.inventory&&s.bag?.slots.some(item=>item&&bot.drops?.some(d=>d.id===item.id)))pickupSuccesses++;
@@ -201,7 +208,8 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
     }
     async function run(length,measure){
       const until=performance.now()+length*1000;
-      await Promise.all(bots.map(bot=>play(bot,until,measure)));
+      const work=()=>Promise.all(bots.map(bot=>play(bot,until,measure)));
+      if(profile)await profile.run(measure,work);else await work();
     }
     await run(warmup,false);
     const ready=receive();child.send('start');await ready;
@@ -216,6 +224,8 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
     const sum=key=>bots.reduce((s,b)=>s+b[key],0);
     const castsBySpecies={};
     for(const b of bots)castsBySpecies[b.species]=(castsBySpecies[b.species]??0)+b.casts;
+    const world=profile?.summary(elapsed);
+    if(world){inBytes+=world.extra.inBytes;outBytes+=world.extra.outBytes}
     const result={n,enabled,care,size,detail,dropDelta,motionDelta,pickup,pickupInterval:pickup?pickupInterval:null,
       pickupAttempts,pickupSuccesses,seconds:round(elapsed),cycles:times.length,failed,errors,
       entered:bots.filter(b=>b.entered).length,monsters:monsters.size,
@@ -224,10 +234,11 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
         playerHitters:bots.filter(b=>b.playerHits).length,petHitters:bots.filter(b=>b.petHits).length,
         activeSamples:sum('active'),activeOwners:bots.filter(b=>b.active===b.cycles&&b.cycles).length},
       minHz:round(Math.min(...bots.map(b=>b.cycles))/elapsed),p50:pct(.5),p95:pct(.95),p99:pct(.99),
-      inBytes,outBytes,teamBytes,teamFrames,bytesPerCycle:round(outBytes/times.length),
+      inBytes,outBytes,teamBytes,teamFrames,bytesPerCycle:round((outBytes-(world?.extra.outBytes??0))/times.length),
       outboundMbps:round(outBytes*8/elapsed/1e6),inboundMbps:round(inBytes*8/elapsed/1e6),
-      server,clients,...(detail?{windows,dropTraffic:dropTraffic(windows),motionTraffic:motionTraffic(windows)}:{}),...audit(path)};
+      server,clients,world,...(detail?{windows,dropTraffic:dropTraffic(windows),motionTraffic:motionTraffic(windows)}:{}),...audit(path)};
     result.checks=checks(result);
+    if(world)result.checks=combinedChecks(result);
     result.pass=Object.values(result.checks).every(Boolean);
     return result;
   }finally{
@@ -235,7 +246,7 @@ async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup,motionD
   }
 }
 if(import.meta.main){
-  if(process.send)host(process.argv[2],Number(process.argv[3]),(hero,i,db)=>prepare(hero,i,db,process.argv[4]==='care',Number(process.argv[5]??4)));
+  if(process.send)host(process.argv[2],Number(process.argv[3]),(hero,i,db)=>prepare(hero,i,db,process.argv[4]==='care',Number(process.argv[5]??4)),process.argv[6]?arrivalProbe(process.argv[6]):undefined);
   else{
     const args=process.argv.slice(2),flags=args.filter(arg=>arg.startsWith('--')),pos=args.filter(arg=>!arg.startsWith('--'));
     const n=Number(pos[0]??12),seconds=Number(pos[1]??30);
@@ -243,14 +254,18 @@ if(import.meta.main){
     const size=Number(pos[4]??4),care=profile==='care',detail=flags.includes('--breakdown');
     const dropDelta=!flags.includes('--full-drops'),pickup=flags.includes('--pickup');
     const motionDelta=!flags.includes('--legacy-moves');
-    if(pos.length>5||flags.some(flag=>!['--breakdown','--full-drops','--pickup','--legacy-moves'].includes(flag))||
+    const modes=flags.filter(x=>x.startsWith('--world='));
+    const scenario=modes[0]?.slice(8);
+    if(modes.length&&(modes.length>1||!scenarios.includes(scenario)||!pickup||!dropDelta||!motionDelta||order.some(x=>x!=='on')))
+      throw Error('Use on with --pickup and --world='+scenarios.join('|'));
+    if(pos.length>5||flags.some(flag=>flag!==modes[0]&&!['--breakdown','--full-drops','--pickup','--legacy-moves'].includes(flag))||
       !['basic','care'].includes(profile)||!Number.isInteger(size)||size<4||size>100||
       !Number.isInteger(n)||n<12||n>150||!Number.isInteger(seconds)||seconds<5||seconds>600||
       order.length>4||order.some(s=>!['on','off'].includes(s)))throw Error('Expected 12–150 players, 5–600 seconds, comma-separated off/on, basic or care, 4–100 pets');
     console.log(JSON.stringify({cpu:cpus()[0].model,logical:availableParallelism(),ramMiB:round(totalmem()/mib),
-      node:process.version,warmup,n,seconds,order,care,size,detail,dropDelta,motionDelta,pickup,pickupInterval:pickup?pickupInterval:null}));
+      node:process.version,scenario,warmup,n,seconds,order,care,size,detail,dropDelta,motionDelta,pickup,pickupInterval:pickup?pickupInterval:null}));
     for(const value of order){
-      const result=await stage(n,seconds,value==='on',care,size,detail,dropDelta,pickup,motionDelta);
+      const result=await stage(n,seconds,value==='on',care,size,detail,dropDelta,pickup,motionDelta,scenario);
       console.log(JSON.stringify(result));
       if(!result.pass)process.exitCode=1;
     }
