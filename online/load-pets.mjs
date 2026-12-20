@@ -1,5 +1,5 @@
 // Local paired gameplay test. Each phase gets a new Node process and SQLite DB.
-// Usage: node load-pets.mjs [players] [seconds] [off,on|on,off|off,on,on,off|on] [basic|care] [roster size] [--breakdown]
+// Usage: node load-pets.mjs [players] [seconds] [off,on|on,off|off,on,on,off|on] [basic|care] [roster size] [--breakdown] [--full-drops] [--pickup]
 import {fork} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
@@ -14,7 +14,7 @@ import {petPotion} from './commerce.mjs';
 import {receiver} from './public/wire.js';
 import {verifyEconomy} from './verify-economy.mjs';
 
-const warmup=15;
+const warmup=15,pickupInterval=25;
 function prepare(hero,i,db,care,size){
   // Identical builds in both arms. Enough VIT to avoid measuring a roster
   // of knocked-out starters. The injured owner gives the fox a chance to heal.
@@ -37,7 +37,7 @@ function prepare(hero,i,db,care,size){
   return {pet:pet.id,species:pet.name,size};
 }
 
-function command(bot,enabled){
+export function command(bot,enabled){
   const {i,me,seq,herd=[],world,bossState}=bot;
   // Split 13 ways. When the boss is dead, its group joins nearby packs.
   let pack=i%13;
@@ -48,6 +48,7 @@ function command(bot,enabled){
   const dx=(target?.[2]??center[0])-(me?.x??235),dy=(target?.[3]??center[1])-(me?.y??235);
   const distance=Math.hypot(dx,dy),close=!!target&&distance<70,angle=i+seq/16;
   return {token:bot.token,seq:bot.seq++,travel:world?.map==='meadow'?undefined:'meadow',
+    inventory:bot.pickup&&seq%pickupInterval===i%pickupInterval?{type:'take'}:undefined,
     pet:enabled&&seq===0?bot.pet:undefined,attack:close||undefined,target:close?target[0]:undefined,
     x:close?Math.cos(angle)*.25:dx/Math.max(150,distance),
     y:close?Math.sin(angle)*.25:dy/Math.max(150,distance)};
@@ -100,15 +101,30 @@ export function checks(r){
 }
 // Count only the serialized field values, leaving names, delimiters and
 // all other fields in the difference from the complete response size.
-export function measureFields(bucket,packet,bytes){
+export function measureFields(bucket,packet,bytes,decodedDrops=packet.set?.drops){
   bucket.cycles++;
   bucket.outBytes+=bytes;
   for(const [key,value] of Object.entries({drops:packet.set?.drops,team:packet.set?.team,
     companion:packet.set?.companion,bag:packet.once?.bag,herd:packet.set?.herd,move:packet.move})){
-    if(value!==undefined)bucket[key]=(bucket[key]??0)+Buffer.byteLength(JSON.stringify(value));
+    if(value===undefined)continue;
+    const size=Buffer.byteLength(JSON.stringify(value));
+    bucket[key]=(bucket[key]??0)+size;
+    if(key==='drops'){
+      if(!Array.isArray(decodedDrops))throw Error('Missing decoded drops');
+      const patch=!Array.isArray(value);
+      bucket.dropFrames=(bucket.dropFrames??0)+1;
+      bucket.dropPatches=(bucket.dropPatches??0)+Number(patch);
+      bucket.fullDrops=(bucket.fullDrops??0)+(patch?Buffer.byteLength(JSON.stringify(decodedDrops)):size);
+    }
   }
 }
-async function stage(n,seconds,enabled,care,size,detail){
+export function dropTraffic(windows){
+  const sum=key=>windows.reduce((total,w)=>total+(w[key]??0),0);
+  const bytes=sum('drops'),fullBytes=sum('fullDrops'),savedBytes=fullBytes-bytes;
+  return {bytes,fullBytes,savedBytes,savedPct:fullBytes?round(100*savedBytes/fullBytes):0,
+    frames:sum('dropFrames'),patches:sum('dropPatches')};
+}
+async function stage(n,seconds,enabled,care,size,detail,dropDelta,pickup){
   const dir=mkdtempSync(join(tmpdir(),'feed-pets-')),path=join(dir,'world.sqlite');
   const child=fork(new URL(import.meta.url),[path,String(n),care?'care':'basic',String(size)]);
   const done=once(child,'exit');
@@ -120,21 +136,29 @@ async function stage(n,seconds,enabled,care,size,detail){
       child.once('exit',exit);child.once('message',message);
     });
     const {port,ids}=await receive();
-    const bots=ids.map((id,i)=>({...id,i,seq:0,stream:receiver(),fx:0,uses:0,cycles:0,
+    const bots=ids.map((id,i)=>({...id,i,pickup,seq:0,stream:receiver(),fx:0,uses:0,cycles:0,
       active:0,casts:0,playerHits:0,petHits:0,doses:0,bag:-1,social:-1,market:-1}));
     const times=[],errors={},monsters=new Set();
     const windows=[];
-    let failed=0,inBytes=0,outBytes=0,teamBytes=0,teamFrames=0;
+    let failed=0,inBytes=0,outBytes=0,teamBytes=0,teamFrames=0,pickupAttempts=0,pickupSuccesses=0;
     async function play(bot,until,measure){
       await sleep(bot.i*80/n);
       while(performance.now()<until){
         const start=performance.now();
         try{
-          const query='sync?frame='+bot.stream.ack+'&bag='+bot.bag+'&social='+bot.social+'&market='+bot.market;
-          const {data,bytes,sent}=await api(port,query,bot.token,command(bot,enabled));
+          const query='sync?frame='+bot.stream.ack+'&bag='+bot.bag+'&social='+bot.social+'&market='+bot.market+
+            (dropDelta?'&dropDelta=1':'');
+          const cmd=command(bot,enabled);
+          if(measure&&cmd.inventory)pickupAttempts++;
+          const {data,bytes,sent}=await api(port,query,bot.token,cmd);
           const s=bot.stream.read(data);
           const latency=performance.now()-start;
           observe(bot,s,enabled,measure);
+          if(pickup){
+            // Count only takes confirmed by a previously visible item entering this bag.
+            if(measure&&cmd.inventory&&s.bag?.slots.some(item=>item&&bot.drops?.some(d=>d.id===item.id)))pickupSuccesses++;
+            bot.drops=s.drops;
+          }
           for(const [id] of s.herd??[])monsters.add(id);
           if(measure){
             times.push(latency);
@@ -142,7 +166,7 @@ async function stage(n,seconds,enabled,care,size,detail){
             if(detail){
               const index=Math.floor((start-(until-seconds*1000))/30000);
               const bucket=windows[index]??={start:index*30,cycles:0,outBytes:0};
-              measureFields(bucket,data,bytes);
+              measureFields(bucket,data,bytes,s.drops);
             }
             if(data.set?.team){
               teamBytes+=Buffer.byteLength(JSON.stringify(data.set.team));
@@ -173,7 +197,8 @@ async function stage(n,seconds,enabled,care,size,detail){
     const sum=key=>bots.reduce((s,b)=>s+b[key],0);
     const castsBySpecies={};
     for(const b of bots)castsBySpecies[b.species]=(castsBySpecies[b.species]??0)+b.casts;
-    const result={n,enabled,care,size,seconds:round(elapsed),cycles:times.length,failed,errors,
+    const result={n,enabled,care,size,detail,dropDelta,pickup,pickupInterval:pickup?pickupInterval:null,
+      pickupAttempts,pickupSuccesses,seconds:round(elapsed),cycles:times.length,failed,errors,
       entered:bots.filter(b=>b.entered).length,monsters:monsters.size,
       combat:{playerHits:sum('playerHits'),petHits:sum('petHits'),casts:sum('casts'),castsBySpecies,
         doses:sum('doses'),recovering:bots.filter(b=>b.neededRecovery).length,
@@ -182,7 +207,7 @@ async function stage(n,seconds,enabled,care,size,detail){
       minHz:round(Math.min(...bots.map(b=>b.cycles))/elapsed),p50:pct(.5),p95:pct(.95),p99:pct(.99),
       inBytes,outBytes,teamBytes,teamFrames,bytesPerCycle:round(outBytes/times.length),
       outboundMbps:round(outBytes*8/elapsed/1e6),inboundMbps:round(inBytes*8/elapsed/1e6),
-      server,clients,...(detail?{windows}:{}),...audit(path)};
+      server,clients,...(detail?{windows,dropTraffic:dropTraffic(windows)}:{}),...audit(path)};
     result.checks=checks(result);
     result.pass=Object.values(result.checks).every(Boolean);
     return result;
@@ -193,16 +218,19 @@ async function stage(n,seconds,enabled,care,size,detail){
 if(import.meta.main){
   if(process.send)host(process.argv[2],Number(process.argv[3]),(hero,i,db)=>prepare(hero,i,db,process.argv[4]==='care',Number(process.argv[5]??4)));
   else{
-    const n=Number(process.argv[2]??12),seconds=Number(process.argv[3]??30);
-    const order=(process.argv[4]??'off,on').split(','),profile=process.argv[5]??'basic';
-    const size=Number(process.argv[6]??4),care=profile==='care',detail=process.argv[7]==='--breakdown';
-    if(process.argv.length>8||(!detail&&process.argv[7]!==undefined)||!['basic','care'].includes(profile)||!Number.isInteger(size)||size<4||size>100||
+    const args=process.argv.slice(2),flags=args.filter(arg=>arg.startsWith('--')),pos=args.filter(arg=>!arg.startsWith('--'));
+    const n=Number(pos[0]??12),seconds=Number(pos[1]??30);
+    const order=(pos[2]??'off,on').split(','),profile=pos[3]??'basic';
+    const size=Number(pos[4]??4),care=profile==='care',detail=flags.includes('--breakdown');
+    const dropDelta=!flags.includes('--full-drops'),pickup=flags.includes('--pickup');
+    if(pos.length>5||flags.some(flag=>!['--breakdown','--full-drops','--pickup'].includes(flag))||
+      !['basic','care'].includes(profile)||!Number.isInteger(size)||size<4||size>100||
       !Number.isInteger(n)||n<12||n>150||!Number.isInteger(seconds)||seconds<5||seconds>600||
       order.length>4||order.some(s=>!['on','off'].includes(s)))throw Error('Expected 12–150 players, 5–600 seconds, comma-separated off/on, basic or care, 4–100 pets');
     console.log(JSON.stringify({cpu:cpus()[0].model,logical:availableParallelism(),ramMiB:round(totalmem()/mib),
-      node:process.version,warmup,n,seconds,order,care,size,detail}));
+      node:process.version,warmup,n,seconds,order,care,size,detail,dropDelta,pickup,pickupInterval:pickup?pickupInterval:null}));
     for(const value of order){
-      const result=await stage(n,seconds,value==='on',care,size,detail);
+      const result=await stage(n,seconds,value==='on',care,size,detail,dropDelta,pickup);
       console.log(JSON.stringify(result));
       if(!result.pass)process.exitCode=1;
     }

@@ -1,7 +1,7 @@
 import {derived} from './stats.js';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.16.0';
+import {receiver} from './wire.js?v=4.18.0';
 import {heroRenderer} from './hero.js';
 import {creatureRenderer} from './reactions.js';
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
@@ -2370,7 +2370,7 @@ async function poll(run,refresh=false){
    const query=failures||refresh?'?frame=0&bag=-1&market=-1&social=-1'+exchangeQuery():
      '?frame='+stream.ack+'&bag='+revision+'&market='+(market?.revision??-1)+
      exchangeQuery()+'&social='+(socialData?.rev??-1);
-   const packet=await sync(query,command);
+   const packet=await sync(query+'&dropDelta=1',command);
    if(run!==epoch)return;
    const s=stream.read(packet);
    retry=null;
@@ -2891,14 +2891,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.16.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.18.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.16.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.16.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.16.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.18.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.18.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.18.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

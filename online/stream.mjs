@@ -1,6 +1,6 @@
 import {motion} from './public/wire.js';
 const margin=128;
-const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','lineage','drops'];
+const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','herd','target','targetInRange','monster','team','hatch','trade','skills','lineage'];
 const once=['bag','shop','market','exchange'];
 function overlap(previous,next){
   const last=previous.at(-1);
@@ -8,11 +8,50 @@ function overlap(previous,next){
   const index=next.findIndex(x=>x.at===last.at&&x.from.id===last.from.id);
   return index+1;
 }
+// loot.view builds fresh rows in ground insertion order for each player.
+// Use the acknowledged list for removals and the final list for adds/flags.
+function dropChanges(before,after){
+  if(!before.length||!after.length)return before.length===after.length?undefined:after;
+  let cursor=0,index,remove,add,flags;
+  for(let i=0;i<after.length;i++){
+    const row=after[i];
+    if(before[cursor]?.id!==row.id){
+      // The typical range update needs no ID map. Build one only for gaps.
+      if(cursor<before.length&&!index){
+        index=new Map();
+        for(let j=0;j<before.length;j++)index.set(before[j].id,j);
+      }
+      const pos=index?.get(row.id);
+      if(pos===undefined){(add??=[]).push([i,row]);continue}
+      if(pos<cursor)return after;
+      while(cursor<pos)(remove??=[]).push(cursor++);
+    }
+    const old=before[cursor++];
+    if(old.x!==row.x||old.y!==row.y||old.name!==row.name||old.icon!==row.icon){
+      (remove??=[]).push(cursor-1);
+      (add??=[]).push([i,row]);
+    }else if(old.locked!==row.locked||old.near!==row.near){
+      (flags??=[]).push(i,(row.locked?1:0)|(row.near?2:0));
+    }
+  }
+  while(cursor<before.length)(remove??=[]).push(cursor++);
+  if(!remove&&!add&&!flags)return;
+  if(add?.length===after.length)return after;
+  const patch={...(remove&&{remove}),...(add&&{add}),...(flags&&{flags})};
+  // A mass expiry or a large camera jump may leave just a few survivors.
+  // Compare byte lengths only in that case, off the usual movement path.
+  const added=add?.length??0;
+  if((remove?.length??0)+added>8*(after.length-added)){
+    const utf8=new TextEncoder();
+    if(utf8.encode(JSON.stringify(patch)).length>=utf8.encode(JSON.stringify(after)).length)return after;
+  }
+  return patch;
+}
 // One acknowledged baseline per session. A lost reply forces a fresh frame.
 export function sender(){
-  let frame=0,next=0,map,actors,encoded,chat,reactions,companion;
-  return (s,ack)=>{
-    const base=ack===String(frame)&&map===s.world.map?frame:0;
+  let frame=0,next=0,map,actors,encoded,chat,reactions,companion,priorDrops,delta;
+  return (s,ack,dropDelta=false)=>{
+    const base=ack===String(frame)&&map===s.world.map&&dropDelta===delta?frame:0;
     if(!base){reactions=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
     const out={frame:++frame,base,set:{},once:{}};
     // Delta by creature rather than resending every recent event. If an
@@ -26,6 +65,18 @@ export function sender(){
     for(const key of fields){
       const value=JSON.stringify(s[key]);
       if(!base||encoded[key]!==value){out.set[key]=s[key];encoded[key]=value}
+    }
+    delta=dropDelta;
+    if(dropDelta){
+      const drops=s.drops??[];
+      const changes=base?dropChanges(priorDrops,drops):drops;
+      if(changes!==undefined)out.set.drops=changes;
+      priorDrops=drops;
+    }else{
+      priorDrops=null;
+      const value=JSON.stringify(s.drops);
+      if(!base||encoded.drops!==value)out.set.drops=s.drops;
+      encoded.drops=value;
     }
     // The description changes on level-up. Reuse it on ordinary casts and
     // send only the countdown fields that changed between casts.

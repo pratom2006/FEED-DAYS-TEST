@@ -19,6 +19,45 @@ function position(n){
   return {x:Math.floor(n/2097152)/8,y:Math.floor(n/32)%65536/8,dx,dy,
     moving:!!(n&8),attacking:!!(n&16)};
 }
+// Build a new list without mutating either the previous scene or the packet.
+// Indices are strictly increasing within each operation. Never allocate from
+// an incoming index, and let read() request a new baseline on any mismatch.
+function applyDrops(before,patch){
+  if(!Array.isArray(before)||!patch||typeof patch!=='object')throw Error('Missing drop baseline');
+  const {remove=[],add=[],flags=[]}=patch;
+  if(!Array.isArray(remove)||!Array.isArray(add)||!Array.isArray(flags)||flags.length%2||
+    !(remove.length||add.length||flags.length))throw Error('Invalid drop patch');
+  let old=0,r=0,a=0;
+  const next=[];
+  while(old<before.length||a<add.length){
+    if(r<remove.length&&remove[r]===old&&old<before.length){
+      old++;r++;continue;
+    }
+    const entry=add[a];
+    if(Array.isArray(entry)&&entry.length===2&&entry[0]===next.length){
+      const row=entry[1];
+      if(typeof row?.id!=='string'||!row.id||typeof row.near!=='boolean'||typeof row.locked!=='boolean'||
+        !Number.isFinite(row.x)||!Number.isFinite(row.y))throw Error('Invalid drop');
+      next.push(row);a++;
+    }else if(old<before.length)next.push(before[old++]);
+    else throw Error('Invalid drop addition');
+  }
+  if(r!==remove.length)throw Error('Invalid drop removal');
+  if(add.length){
+    const ids=new Set();
+    for(const row of next){
+      if(ids.has(row.id))throw Error('Duplicate drop');
+      ids.add(row.id);
+    }
+  }
+  for(let k=0;k<flags.length;k+=2){
+    const i=flags[k],mask=flags[k+1];
+    if(!Number.isInteger(i)||i<0||i>=next.length||(k&&i<=flags[k-2])||
+      !Number.isInteger(mask)||mask<0||mask>3)throw Error('Invalid drop flags');
+    next[i]={...next[i],locked:!!(mask&1),near:!!(mask&2)};
+  }
+  return next;
+}
 export function receiver(){
   let ack=0,roster,actors,state,chat;
   function reset(){
@@ -47,7 +86,10 @@ export function receiver(){
       actors.set(i,{...actor,...position(moves[k+1])});
     }
     const pet=packet.set.companion,previous=state.companion;
+    const drops=packet.set.drops;
+    const merged=drops!==undefined&&!Array.isArray(drops)?applyDrops(state.drops,drops):undefined;
     Object.assign(state,packet.set);
+    if(merged)state.drops=merged;
     if(pet&&!Object.hasOwn(pet,'petId')){
       if(!previous)throw Error('Missing companion baseline');
       state.companion={...previous,...pet};

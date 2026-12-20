@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
-import {observe,checks,measureFields} from './load-pets.mjs';
+import {command,observe,checks,measureFields,dropTraffic} from './load-pets.mjs';
 import {api} from './load-local.mjs';
 
 test('pet benchmark counts confirmed effects once and measures casts independently from targets',()=>{
@@ -60,5 +60,33 @@ test('field breakdown counts only transmitted deltas, including an explicit empt
   const size=value=>Buffer.byteLength(JSON.stringify(value));
   for(const packet of packets)measureFields(window,packet,size(packet));
   assert.deepEqual(window,{cycles:3,outBytes:packets.map(size).reduce((n,k)=>n+k),
-    drops:size(drops)+size([]),bag:size(bag),move:size([0,6])});
+    drops:size(drops)+size([]),dropFrames:2,dropPatches:0,fullDrops:size(drops)+size([]),
+    bag:size(bag),move:size([0,6])});
+  assert.deepEqual(dropTraffic([window]),{bytes:window.drops,fullBytes:window.drops,savedBytes:0,savedPct:0,frames:2,patches:0});
+});
+
+test('drop totals compare the same changed frames, including resets and excluding omissions',()=>{
+  const a={cycles:0,outBytes:0},b={cycles:0,outBytes:0};
+  const drops=[{id:'a',name:'ดาบ',near:false}],next=[{...drops[0],near:true}],patch={flags:[0,2]};
+  const size=value=>Buffer.byteLength(JSON.stringify(value));
+  measureFields(a,{base:0,set:{drops}},100,drops);
+  measureFields(a,{base:1,set:{}},50,drops);
+  measureFields(b,{base:2,set:{drops:patch}},90,next);
+  measureFields(b,{base:0,set:{drops:[]}},60,[]);
+  const bytes=size(drops)+size(patch)+size([]),fullBytes=size(drops)+size(next)+size([]);
+  assert.deepEqual(dropTraffic([a,b]),{bytes,fullBytes,savedBytes:fullBytes-bytes,
+    savedPct:Math.round((fullBytes-bytes)*10000/fullBytes)/100,frames:3,patches:1});
+  assert.deepEqual(dropTraffic([]),{bytes:0,fullBytes:0,savedBytes:0,savedPct:0,frames:0,patches:0});
+  assert.throws(()=>measureFields({cycles:0,outBytes:0},{set:{drops:patch}},90),/decoded drops/);
+});
+
+test('pickup is opt-in and sends staggered take commands without changing combat',()=>{
+  const bot={i:3,seq:2,world:{map:'meadow'},me:{x:300,y:400},herd:[[10,null,300,400]]};
+  const other={...bot,pickup:true};
+  for(let seq=2;seq<30;seq++){
+    const normal=command(bot,true),taking=command(other,true);
+    assert.equal(normal.inventory,undefined);
+    assert.deepEqual(taking,{...normal,inventory:[3,28].includes(seq)?{type:'take'}:undefined});
+    assert.equal(taking.attack,true);
+  }
 });

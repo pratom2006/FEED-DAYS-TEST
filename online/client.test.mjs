@@ -394,6 +394,35 @@ test('live pet sorting preserves filters and drafts, rejects stale taps and targ
  assert.equal(run('pending'),'c');
 });
 
+test('the game updates the pickup button from drop flags and requests a fresh list after a bad patch',async t=>{
+ const {createSolo}=await import('../play/solo.js');
+ const solo=createSolo(null),sync=solo.sync,queries=[];
+ const item={id:'stone',icon:'💎',name:'ผลึก',x:205,y:310,near:false,locked:true};
+ let phase=0,ctx;
+ solo.sync=(query,command)=>{
+   queries.push(new URLSearchParams(query));
+   const packet=sync(query,command);
+   if(!packet.base)packet.set.drops=phase===2?[]:[item];
+   else if(phase===1)packet.set.drops={flags:[0,2]};
+   else if(phase===2)packet.set.drops={remove:[19]};
+   return packet;
+ };
+ const ui=client('',c=>{ctx=c},solo);
+ t.after(()=>ui.exit.onclick());
+ const current=()=>vm.runInContext('snapshot?.drops',ctx);
+ await waitFor(()=>current()?.length===1);
+ assert.equal(ui.collect.disabled,true);
+ phase=1;
+ await waitFor(()=>ui.collect.disabled===false);
+ assert.equal(ui.collect.textContent,'เก็บทั้งหมด (1)');
+ assert.equal(current()[0].locked,false);
+ phase=2;
+ await waitFor(()=>current()?.length===0);
+ assert.equal(ui.collect.disabled,true);
+ assert.equal(queries.filter(q=>q.get('frame')==='0').length,2);
+ assert.ok(queries.every(q=>q.get('dropDelta')==='1'));
+});
+
 test('solo sorting is local and the leading mount still saves in its original slot',async t=>{
  const {createSolo}=await import('../play/solo.js');
  let data=null;
