@@ -1,8 +1,8 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge} from './public/area-guide.js';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './public/area-guide.js';
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './public/support-ready.js';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
 import {derived,supportRange} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
@@ -49,7 +49,7 @@ function screen(saved,root='public',solo,info=fresh()){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -64,7 +64,7 @@ function screen(saved,root='public',solo,info=fresh()){
     const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
- Object.assign(ctx,{areaTargets,paintAreaGuide,areaLayout,paintAreaBadge});
+ Object.assign(ctx,{areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
  ctx.normalizePetName=normalizePetName;
  ctx.comparisonFor=comparisonFor;
  ctx.motionView=motionView;ctx.walkRelay=walkRelay;ctx.installPing=installPing;
@@ -810,6 +810,74 @@ test('reach uses exact target hints, stays neutral for unconfirmed or missing ta
  assert.equal(state({target:1,targetInRange:true},2),'neutral');
  assert.equal(state({target:1,targetInRange:true},null),'neutral');
  assert.equal(state({target:1,targetInRange:true,herd:[]}),'neutral');
+});
+
+async function teamControls(key,hp=54){
+ const h=await combatControls([key]);
+ const peer=h.world.join('Peer',{id:'peer',info:{...fresh(),hp}});
+ h.world.input(peer.token,{seq:1,social:{type:'meetInvite',group:null,peer:'A'}});
+ await h.poll();
+ h.run("socialSend('join',{key:socialData.invite.key})");
+ await h.poll();
+ assert.ok(h.run('socialData.party&&snapshot.partyVitals.length===2'));
+ const row={'data-member':'peer',getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
+ h.nodes.partyHud.append(row);
+ return {...h,peer,row};
+}
+
+test('hold bloom marks only the hurt ally, follows compass updates, and casts once with no preview request',async()=>{
+ const h=await teamControls('bloom'),b=h.spell;
+ const g=h.nodes.map.getContext(),ellipse=g.ellipse,fillText=g.fillText,labels=[],circles=[];
+ g.ellipse=(x,y,w,r,...args)=>{if(w===250&&r===250)circles.push([x,y]);ellipse(x,y,w,r,...args)};
+ g.fillText=(label,...args)=>{labels.push(label);fillText(label,...args)};
+ const ctx=h.run('globalThis'),send=ctx.fetch,paths=[];
+ ctx.fetch=(url,opts)=>{paths.push(url);return send(url,opts)};
+ h.step(10);b.onpointerdown(touch(1));h.step(10);
+ assert.deepEqual(circles.at(-1),Array.from(h.run('[localPlayer(snapshot).x,localPlayer(snapshot).y]')));
+ assert.deepEqual(Array.from(h.run('areaGuide.ids')),['peer']);
+ assert.equal(h.row['data-recipient'],'bloom');
+ assert.ok(labels.includes('เพื่อน 1 คน'));
+ h.step(60);assert.equal(h.queue.size,0);
+ const now=Date.now();
+ for(let i=0;i<30;i++){
+   h.world.input(h.peer.token,{seq:2+i,x:-1},now+50*i);
+   h.world.tick(now+50*(i+1));
+ }
+ await h.poll();h.step(25);
+ assert.ok(h.run('areaGuide.team&&!areaGuide.ids.length&&areaGuide.reason'));
+ assert.equal(h.row['data-recipient'],undefined);
+ h.world.input(h.peer.token,{seq:32,x:1},now+1500);h.world.tick(now+1550);
+ await h.poll();
+ assert.equal(h.row['data-recipient'],'bloom');
+ assert.ok(h.run('snapshot.progress.mp===40&&!pendingSkill&&sent.every(c=>!c.skill)'));
+ b.onpointerup(touch(1,50,50,'pointerup'));await h.poll();
+ b.onclick({detail:0,pointerId:1,pointerType:'touch'});await h.poll();
+ assert.equal(h.row['data-recipient'],undefined);
+ assert.ok(h.run('!areaGuide&&sent.filter(c=>c.skill).length===1&&snapshot.progress.mp===30'));
+ assert.equal(h.world.state(h.peer.token,now+1550).progress.hp,72);
+ assert.ok(paths.every(path=>!path.includes('previewSlot')));
+});
+
+test('shield highlights the caster too and cannot follow a drag, lost party or interrupted press into a cast',async()=>{
+ const h=await teamControls('shield',100),b=h.spell;
+ const labels=[];
+ h.nodes.map.getContext().fillText=t=>labels.push(t);
+ b.onpointerdown(touch(7));h.step(5);
+ assert.deepEqual(Array.from(h.run('areaGuide.ids')).sort(),['A','peer']);
+ assert.ok(labels.includes('เพื่อน 1 คน + เรา'));
+ b.onpointermove(touch(7,160));assert.equal(h.row['data-recipient'],undefined);
+ b.onpointermove(touch(7));assert.equal(h.row['data-recipient'],'shield');
+ b.onpointerup(touch(7,160,50,'pointerup'));await h.poll();
+ for(const interrupt of [()=>h.status({silence:1}),()=>h.setMP(1),()=>b.onlostpointercapture(touch(7))]){
+   b.onpointerdown(touch(7));assert.ok(h.run('areaGuide.team'));
+   interrupt();h.status();h.setMP(40);
+   b.onpointerup(touch(7));assert.ok(h.run('!skillPress&&!areaGuide&&!pendingSkill'));
+ }
+ b.onpointerdown(touch(7));h.world.leave(h.peer.token);await h.poll();
+ assert.ok(h.run('!areaGuide&&!skillPress'));
+ b.onpointerup(touch(7));await h.poll();
+ assert.equal(h.row['data-recipient'],undefined);
+ assert.ok(h.run('snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
 });
 
 test('a held area spell uses the monster center, previews on existing polls and casts once on release',async()=>{

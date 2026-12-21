@@ -39,61 +39,90 @@ function needsCleanse(ailments){
  return false;
 }
 
-// Reads one confirmed snapshot. A cooldown tick is measured in seconds by the
-// server, including in practice mode. No local timer or cast is scheduled here.
-export function supportStatus(s,skill){
- if(!names.has(skill?.key))return '';
+// The readout and held skill use one confirmed snapshot. Collect candidates
+// in vitals order, but only return them after the whole cast qualifies.
+function supportReason(s,skill,ids){
  if(s.world.map!=='field'&&s.world.map!=='meadow')return 'อยู่ในเมือง';
  if(!s.partyVitals||s.partyVitals.length<2)return 'ต้องมีปาร์ตี้';
  const lock=castBlock(s);
  const lack=mpShortfall(s,skill);
- const reasons=[];
- if(lock)reasons.push(lock);
- if(skill.wait>0)reasons.push(skill.wait.toFixed(1)+' วิ');
- if(lack>0)reasons.push('ขาด '+lack+' MP');
- if(reasons.length)return reasons.join(' · ');
+ if(lock||skill.wait>0||lack){
+   const reasons=[];
+   if(lock)reasons.push(lock);
+   if(skill.wait>0)reasons.push(skill.wait.toFixed(1)+' วิ');
+   if(lack>0)reasons.push('ขาด '+lack+' MP');
+   return reasons.join(' · ');
+ }
 
  // Team spells need a nearby living ally, even when only the caster benefits.
- // Mend excludes the caster. A shield or timed heal skips existing recipients.
- const cleanse=skill.key==='cleanse';
- let near=false,far=false,unknown=false,allies=0,own=false,wounded=false;
+ // Renew and spring tag full bars too, if at least one new target needs a pulse.
+ const {key}=skill;
+ const cleanse=key==='cleanse',mana=key==='spring',periodic=key==='renew'||mana;
+ const buff=periodic||key==='shield'||key==='rally'||key==='ward';
+ let near=false,far=false,unknown=false,deficit=false;
  let outside='';
  for(const [i,v] of s.partyVitals.entries()){
-   if(v.map!==s.world.map||v.hp<=0)continue;
-   const self=v.id===s.self,hurt=v.hp<v.maxHP;
-   const affected=cleanse&&needsCleanse(v.ailments);
-   const tagged=skill.key==='shield'?v.shield:skill.key==='renew'?v.renew:null;
+   if(v.map!==s.world.map||!(v.hp>0))continue;
+   const self=v.id===s.self,missing=mana?v.mp<v.maxMP:v.hp<v.maxHP;
+   if(self&&(key==='mend'||mana))continue;
+   const available=cleanse?needsCleanse(v.ailments):buff?!v[key]:missing;
    if(!self){
      const reach=teamReach(s.compass?.[i]);
      if(reach!=='near'){
        if(reach==='far')far=true;
        else unknown=true;
        // A full-health teammate nearby must not hide an injured one further out.
-       if(!tagged&&(cleanse?affected:hurt||skill.key==='shield')&&(!outside||reach==='far')){
+       if(available&&(!periodic||missing)&&(!outside||reach==='far')){
          outside=reach==='far'?'ไกลเกิน':'ไม่ทราบระยะ';
        }
        continue;
      }
      near=true;
-   }else if(skill.key==='mend')continue;
-   if(tagged||cleanse&&!affected)continue;
-   if(!hurt&&(skill.key==='mend'||skill.key==='bloom'))continue;
-   if(self)own=true;
-   else allies++;
-   if(hurt)wounded=true;
+   }
+   if(!available)continue;
+   ids.push(v.id);
+   if(missing)deficit=true;
  }
- if(outside&&(!(own||allies)||skill.key==='renew'&&!wounded))return outside;
+ if(outside&&(!ids.length||periodic&&!deficit))return outside;
  if(!near)return far?'ไกลเกิน':unknown?'ไม่ทราบระยะ':'ไม่มีเพื่อนใกล้';
- if(!allies&&!own){
+ if(!ids.length){
    if(cleanse)return 'ไม่มีสถานะ';
-   if(skill.key==='shield')return 'มีโล่แล้ว';
-   if(skill.key==='renew')return 'ฟื้นอยู่';
+   if(key==='shield')return 'มีโล่แล้ว';
+   if(periodic)return 'ฟื้นอยู่';
+   if(buff)return 'มีบัฟแล้ว';
    return 'HP เต็ม';
  }
- if(skill.key==='renew'&&!wounded)return 'HP เต็ม';
- if(!allies)return 'พร้อมเฉพาะเรา';
- if(cleanse)return 'พร้อม '+(allies+Number(own))+' คน'+(own?' (รวมเรา)':'');
+ if(periodic&&!deficit)return mana?'MP เต็ม':'HP เต็ม';
+ return '';
+}
+
+export function supportStatus(s,skill){
+ if(!names.has(skill?.key))return '';
+ const ids=[],reason=supportReason(s,skill,ids);
+ if(reason)return reason;
+ const own=ids.includes(s.self);
+ if(own&&ids.length===1)return 'พร้อมเฉพาะเรา';
+ if(skill.key==='cleanse')return 'พร้อม '+ids.length+' คน'+(own?' (รวมเรา)':'');
  return 'พร้อม';
+}
+
+const groupSkills=new Set(['bloom','rally','ward','renew','spring','shield','cleanse']);
+export function supportTargets(s,party,card){
+ const ids=[];
+ if(card?.target!=='party'||!groupSkills.has(card.key))return {ids,reason:'ไม่ใช่สกิลหมู่'};
+ if(!s?.world||!(s.progress?.hp>0)||!(s.progress.mp>=0)||
+    s.skills?.practice&&s.world.map!=='field')return {ids,reason:'ใช้ไม่ได้'};
+ if(!party?.id||!Array.isArray(party.members)||party.members.length<2)return {ids,reason:'ต้องมีปาร์ตี้'};
+ // Party details are cached between social updates. Join by ID, never by
+ // roster index. Direction codes, in contrast, always follow partyVitals.
+ const members=new Set(party.members.map(m=>m.id));
+ if(!members.has(s.self)||members.size!==party.members.length||
+    s.partyVitals?.length!==members.size||s.partyVitals.some(v=>!members.delete(v?.id))){
+   return {ids,reason:'รอข้อมูลทีม'};
+ }
+ const reason=supportReason(s,card,ids);
+ if(reason)ids.length=0;
+ return {ids,reason};
 }
 
 // Reuse a row per visible slot. Only update the strings that changed, even

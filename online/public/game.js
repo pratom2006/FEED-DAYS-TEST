@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge} from './area-guide.js?v=4.65.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.65.0';
-import {derived,supportRange} from './stats.js?v=4.65.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.66.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.66.0';
+import {derived,supportRange} from './stats.js?v=4.66.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.65.0';
-import {walkRelay} from './walk.js?v=4.65.0';
-import {installPing} from './ping.js?v=4.65.0';
-import {motionView} from './motion.js?v=4.65.0';
-import {heroRenderer} from './hero.js?v=4.65.0';
-import {creatureRenderer} from './reactions.js?v=4.65.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.65.0';
+import {receiver} from './wire.js?v=4.66.0';
+import {walkRelay} from './walk.js?v=4.66.0';
+import {installPing} from './ping.js?v=4.66.0';
+import {motionView} from './motion.js?v=4.66.0';
+import {heroRenderer} from './hero.js?v=4.66.0';
+import {creatureRenderer} from './reactions.js?v=4.66.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.66.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -66,7 +66,7 @@ function buffLine(v){
  if(!v)return '';
  const labels=[];
  for(const key in buffNames){
-   if(v[key])labels.push(buffNames[key]+' +'+v[key][0]+'\u202f('+v[key][1]+'\u202fวิ)');
+   if(v[key]?.[1]>0)labels.push(buffNames[key]+' +'+v[key][0]+'\u202f('+v[key][1]+'\u202fวิ)');
  }
  return labels.join(' · ');
 }
@@ -2469,7 +2469,12 @@ function drawParty(s,d,now=renderTime()){
    }
    row.append(detail);
    members.append(row);
-   if(p.id!==s.self){hud.hidden=false;hud.append(row.cloneNode(true))}
+   if(p.id!==s.self){
+     const peer=row.cloneNode(true);
+     peer.setAttribute('data-member',p.id);
+     if(areaGuide?.team&&areaGuide.ids.includes(p.id))peer.setAttribute('data-recipient',areaGuide.key);
+     hud.hidden=false;hud.append(peer);
+   }
  }
  if(stuck)summary.textContent='เดินไม่ได้ '+stuck;
 }
@@ -2998,7 +3003,7 @@ async function poll(run,refresh=false){
    if(settled)finishStats(s.progress);
    if(changed.progress||s.bag||settled||'notice' in changed)progress(s);
    area(s);syncAttackRing(s,!packet.base,elapsed);renderSocial(s);
-   if(skillPress?.area)syncAreaGuide(s,preview===skillPress);
+   if(skillPress?.area||skillPress?.team)syncAreaGuide(s,preview===skillPress);
    if(changed.lineage||s.social||s.lineage?.incoming||s.lineage?.outgoing)renderLineage(s);
    renderTrade(s);renderStalls(s);renderExchange(s);
    if(changed.team)renderTeam(s.team);
@@ -3207,16 +3212,26 @@ strike.onpointerup=strike.onpointercancel=strike.onlostpointercapture=e=>{
 strike.onclick=e=>{if(!e?.detail&&!e?.pointerType&&!(e?.pointerId>0))pressAttack()};
 let areaGuide=null,areaPainted=false;
 function measureAreaLayout(){
- if(!skillPress?.area)return;
+ if(!skillPress?.area&&!skillPress?.team)return;
  skillPress.layout=areaLayout(c,[$('hotbar').parentElement,$('stick'),$('vitals'),$('dock'),
-   $('bossPanel'),$('tracking')?.parentElement,$('travel').parentElement]);
+   $('bossPanel'),$('tracking')?.parentElement,$('travel').parentElement,$('partyHud'),$('supportReady'),
+   $('attack'),$('controlAlert'),$('notice'),$('buffReadout')]);
  if(areaGuide)invalidate();
 }
 window.addEventListener('resize',measureAreaLayout);
 function setAreaGuide(next){
  const old=areaGuide;
  if(old===next||old&&next&&old.slot===next.slot&&old.key===next.key&&old.gap===next.gap&&
-    old.radius===next.radius&&old.ids.length===next.ids.length&&old.ids.every((id,i)=>id===next.ids[i]))return;
+    old.radius===next.radius&&old.team===next.team&&old.reason===next.reason&&
+    old.ids.length===next.ids.length&&old.ids.every((id,i)=>id===next.ids[i]))return;
+ // Rows can also be rebuilt by drawParty during a hold. Never clear a
+ // danger warning, or alter the order of the people under the finger.
+ if(old?.team||next?.team)for(const row of $('partyHud').children){
+   const id=row.getAttribute?.('data-member');
+   if(!id)continue;
+   if(next?.team&&next.ids.includes(id))row.setAttribute('data-recipient',next.key);
+   else row.removeAttribute('data-recipient');
+ }
  areaGuide=next;invalidate();
 }
 function endSkillPress(){
@@ -3224,13 +3239,23 @@ function endSkillPress(){
 }
 function syncAreaGuide(s,confirmed=false){
  const press=skillPress;
- if(!press?.area||!press.over)return setAreaGuide(null);
- const {slot,key,button}=press;
+ if(!press?.area&&!press?.team)return setAreaGuide(null);
+ const {slot,key,button,team}=press;
  const card=s.skills.known.find(k=>k.key===key);
+ const radius=team?card?.range:card?.radius;
  if(!token||away||failures||travel||document.hidden||button.disabled||s.skills.bar[slot]!==key||
-    !(s.progress.hp>0)||castBlockKey(s)||card?.wait||!Number.isSafeInteger(card?.radius)||card.radius<=0||
+    !(s.progress.hp>0)||castBlockKey(s)||card?.wait||!Number.isSafeInteger(radius)||radius<=0||
     mpShortfall(s,card)||missingWeapon(card,localPlayer(s)?.weapon))return endSkillPress();
- if(s.world.map==='meadow'&&intendedTarget(s)!==s.target)return setAreaGuide(null);
+ // Never carry a press into another party or a different training kit.
+ // Distance and recipient status, however, update throughout the hold.
+ if(team){
+   const party=socialData?.party;
+   if(!party||party.id!==press.group||party.members.map(m=>m.id).join('/')!==press.roster||
+      !!s.skills.practice!==press.practice||card.target!=='party')return endSkillPress();
+   if(!press.over)return setAreaGuide(null);
+   return setAreaGuide({slot,key,team,radius,...supportTargets(s,party,card)});
+ }
+ if(!press.over||s.world.map==='meadow'&&intendedTarget(s)!==s.target)return setAreaGuide(null);
  const ids=areaTargets(s,slot,card.radius,confirmed);
  const gap=rangeHint(targetDistance(s),card);
  setAreaGuide(ids.length?{slot,key,radius:card.radius,ids,gap}:null);
@@ -3243,13 +3268,19 @@ function skillButton(b,i){
  b.onpointerdown=e=>{
    if(b.disabled||skillPress||e.button>0||!snapshot||!token||failures||away||travel||document.hidden)return;
    const key=snapshot.skills.bar[i],card=snapshot.skills.known.find(k=>k.key===key);
-   const offensive=attackSkill(card);
+   const offensive=attackSkill(card),party=socialData?.party;
+   const team=!solo&&card?.target==='party'&&snapshot.world.map!=='town'&&party?.members.length>1;
    capture(b,e);skillPress={id:e.pointerId,button:b,slot:i,key,offensive,over:true,
-     area:offensive&&card.radius>0&&snapshot.world.map!=='town'};
-   if(skillPress.area){measureAreaLayout();syncAreaGuide(snapshot)}
+     area:offensive&&card.radius>0&&snapshot.world.map!=='town',team};
+   if(team){
+     skillPress.group=party.id;
+     skillPress.roster=party.members.map(m=>m.id).join('/');
+     skillPress.practice=!!snapshot.skills.practice;
+   }
+   if(skillPress.area||team){measureAreaLayout();syncAreaGuide(snapshot)}
  };
  b.onpointermove=e=>{
-   if(!skillPress?.area||skillPress.id!==e.pointerId||skillPress.button!==b)return;
+   if(!(skillPress?.area||skillPress?.team)||skillPress.id!==e.pointerId||skillPress.button!==b)return;
    const over=insideSkill(b,e);
    if(over===skillPress.over)return;
    skillPress.over=over;syncAreaGuide(snapshot);
@@ -3302,6 +3333,7 @@ function player(p,now){
  const mount=p.pet==='ม้า';
  let seat;
  heroes.support.paint(g,p,x,y,effectsMode,'ground');
+ if(areaGuide?.team&&areaGuide.ids.includes(p.id))paintPartyMarker(g,areaGuide,p);
  if(mount){
    seat=buddies.draw(g,p,now,effectsMode);
    x=seat.x;y=seat.y;
@@ -3407,7 +3439,9 @@ if(go&&go.map===snapshot.world.map){
  ellipse(x,foot,7,3,'#216358');
 }
 heroes.frame(now);creatures.frame(now);buddies.frame(now);
-const areaBadge=areaGuide&&paintAreaGuide(g,areaGuide,areaPoint,camX,camY,c.width,c.height);
+const areaBadge=areaGuide&&(areaGuide.team?
+ paintPartyGuide(g,areaGuide,me,camX,camY,c.width,c.height):
+ paintAreaGuide(g,areaGuide,areaPoint,camX,camY,c.width,c.height));
 areaPainted=!!areaBadge;
 heroes.spells.draw(g,now,me,effectsMode,'ground');
 creatures.boss.ground(g,now,effectsMode);
@@ -3420,7 +3454,10 @@ for(const actor of creatures.compose(actors,poses.active()?poses.actor:null)){
    const {id,kind,x,y}=actor.fall;
    creatures.draw(g,id,kind,x,y,now,effectsMode);
  }else if(actor.spec||actor===snapshot.monster)drawCreature(actor,now);
- else player(actor,now);
+ else{
+   areaBadge?.avoid?.push(actor);
+   player(actor,now);
+ }
 }
 drawDrops(snapshot.drops);
 if(areaBadge)paintAreaBadge(g,areaBadge,skillPress?.layout);
@@ -3763,7 +3800,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.65.0').then(({installPortals})=>{
+ import('./portals.js?v=4.66.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3775,14 +3812,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.65.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.66.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.65.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.65.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.65.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.66.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.66.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.66.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

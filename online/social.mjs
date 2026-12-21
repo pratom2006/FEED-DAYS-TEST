@@ -233,8 +233,8 @@ export function community(notice,store){
         for(const key of ['rally','ward','renew','spring','shield']){
           const b=q.buffs?.[key];
           if(b?.until>now)row[key]=[b.amount,Math.ceil((b.until-now)/1000)];
-          // Renew still blocks a new cast until the world tick settles its last pulse.
-          else if(key==='renew'&&b)row[key]=[b.amount,0];
+          // Periodic spells still block a new cast until the world tick settles the last pulse.
+          else if((key==='renew'||key==='spring')&&b)row[key]=[b.amount,0];
         }
       }
       return row;
