@@ -1,4 +1,4 @@
-import {ailmentPriority,isHPHeal,needsHealGuide} from './stats.js?v=4.77.0';
+import {ailmentPriority,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.78.0';
 
 // Use the same server compass for the party warning, ally picker and spell cues.
 // Code 0 (very close) is valid. A missing direction must never imply reach.
@@ -118,7 +118,7 @@ const groupSkills=new Set(['bloom','rally','ward','renew','spring','shield','cle
 // Use the caster's server-calculated amount, including skill level and INT.
 // Assume all pulses land without other changes to HP or MP.
 // A full bar can still get the tag, but never a +0 label.
-function estimateRecovery(vitals,ids,card,mana){
+function estimateRecovery(vitals,ids,card,mana,self){
  const {key,amount,duration,interval}=card;
  if(!Number.isSafeInteger(amount)||amount<=0)return;
  const ticks=key==='renew'||key==='spring'?Math.floor(duration/interval):1;
@@ -132,8 +132,11 @@ function estimateRecovery(vitals,ids,card,mana){
    if(gain<=0)continue;
    // Bloom's striped segment needs both endpoints, even when two snapshots
    // award the same amount. Keep the numbers local to this hold.
-   if(key==='bloom')gains.push({id:v.id,hp:gain,current:v.hp,maxHP:v.maxHP});
-   else gains.push({id:v.id,[resource]:gain});
+   if(key==='bloom'){
+     const after=v.hp+gain,entry={id:v.id,hp:gain,current:v.hp,maxHP:v.maxHP};
+     if(v.id!==self&&criticalHP({hp:after,maxHP:v.maxHP}))entry.warning=healPercent(after,v.maxHP)+'%';
+     gains.push(entry);
+   }else gains.push({id:v.id,[resource]:gain});
  }
  return gains.length?gains:undefined;
 }
@@ -212,7 +215,7 @@ export function supportTargets(s,party,card,confirmed=true){
  }
  const mana=card.key==='flow'||card.key==='spring';
  // Single-target labels show alternatives until the picker selects one.
- result[mana?'mana':'heals']=estimateRecovery(s.partyVitals,ids,card,mana);
+ result[mana?'mana':'heals']=estimateRecovery(s.partyVitals,ids,card,mana,s.self);
  return result;
 }
 

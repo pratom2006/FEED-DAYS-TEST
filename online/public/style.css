@@ -796,6 +796,15 @@ body:has(#game:not([hidden])){overflow:hidden}
    repeating-linear-gradient(115deg,#30bf91 0 4px,#ceffdf 4px 7px) left/var(--bloom-end,0%) 100% no-repeat,
    #081e29;
 }
+/* Keep the forecast distinct from the pulsing frame for current HP.
+   Trade the compass for a small warning on recipients already in range. */
+#partyHud .partyLine:has([data-bloom-warning]){--guide:#ff9eaa;column-gap:3px}
+#partyHud .partyLine:has([data-bloom-warning]) .partyPointer{display:none}
+#partyHud .partyLine:has([data-bloom-warning]) b:before{content:none}
+#partyHud [data-bloom-warning]:after{
+ content:"! " attr(data-bloom-warning);margin-left:3px;padding:0 3px;border-radius:4px;
+ background:#a31c3c;color:white;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums
+}
 /* The alert stays above a scrolling team list. HP, MP and shields keep their own colors. */
 #socialHud #partyHud:has(.partyAlarm){border-color:#ff977d;min-height:78px;display:block}
 #partyHud .partyAlarm~.partyLine{margin-top:4px}

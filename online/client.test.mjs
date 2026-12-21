@@ -3,7 +3,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide} from './public/stats.js';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
 import {receiver} from './public/wire.js';
@@ -40,7 +40,7 @@ function client(base,inspect,solo){
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.buddyRenderer=buddyRenderer;context.buddyKinds=buddyKinds;
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;context.ailmentLabels=ailmentLabels;
-  Object.assign(context,{lowHP,criticalHP,isHPHeal,needsHealGuide});
+  Object.assign(context,{lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide});
   Object.assign(context,{supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets});
   Object.assign(context,{areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
   context.normalizePetName=normalizePetName;

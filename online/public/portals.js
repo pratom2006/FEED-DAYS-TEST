@@ -1,4 +1,4 @@
-import {townGates} from './town.js?v=4.77.0';
+import {townGates} from './town.js?v=4.78.0';
 
 // Button art is local to each gate. Only the tiny light layers animate,
 // so a stationary player doesn't keep the full map rendering.

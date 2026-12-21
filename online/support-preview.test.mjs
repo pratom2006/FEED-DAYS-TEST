@@ -91,6 +91,36 @@ function gains(before,after,stat='hp'){
  return after.partyVitals.map((v,i)=>({id:v.id,[stat]:v[stat]-before.partyVitals[i][stat]})).filter(v=>v[stat]>0);
 }
 
+test('Bloom warns only for allies still below 15 percent after the actual cast',()=>{
+ const stats={...fresh().stats,VIT:20};
+ const {preview,read,cast}=scene([{hp:1,stats},{hp:10,stats},{hp:12,stats},{hp:13,stats},{hp:199,stats}]);
+ const before=read(),{heals}=preview('bloom',before);
+ assert.deepEqual(heals.map(h=>[h.id,h.warning]),[
+   ['p0',undefined],['p1','14%'],['p2',undefined],['p3',undefined],['p4',undefined]
+ ]);
+ for(const key of ['mend','renew'])assert.ok(preview(key,before).heals.every(v=>!v.warning));
+ cast('bloom');
+ const after=read();
+ assert.deepEqual(after.partyVitals.map(v=>v.hp),[19,28,30,31,200]);
+ assert.equal(after.progress.mp,before.progress.mp-10);
+ assert.equal(preview('bloom').heals,undefined);
+});
+
+test('Bloom compares exact HP before formatting and ignores shields, distant allies and missing data',()=>{
+ const {preview,read}=scene([{},{hp:10},{hp:10},{hp:10},{hp:10}]);
+ const s=read();
+ const change=(hp,maxHP,extra={})=>({...s.partyVitals[1],hp,maxHP,...extra});
+ const warning=(v,code=0)=>preview('bloom',{...s,compass:[0,code,0,0,0],
+   partyVitals:[s.partyVitals[0],v,...s.partyVitals.slice(2)]}).heals.find(h=>h.id===v.id)?.warning;
+ assert.equal(warning(change(131,1000,{shield:[400,9]})),'14%'); // 14.9%
+ assert.equal(warning(change(132,1000)),undefined); // 15%
+ assert.equal(warning(change(1,2000)),'<1%');
+ assert.equal(warning(change(10,200),9),undefined);
+ assert.equal(warning(change(10,200),null),undefined);
+ assert.equal(warning(change(10,200,{map:'town'})),undefined);
+ for(const v of [change(0,200),change(200,200),change(10,undefined)])assert.equal(warning(v),undefined);
+});
+
 test('bloom estimates track INT, individual HP caps and another healer changing HP without changing recipients',()=>{
  const {team:[,b],read,cast,preview}=scene([
    {hp:40,stats:{...fresh().stats,INT:7}},{hp:106,stats:{...fresh().stats,VIT:2}},{hp:70},{}

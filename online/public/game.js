@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.77.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.77.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide} from './stats.js?v=4.77.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.78.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.78.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.78.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.77.0';
-import {walkRelay} from './walk.js?v=4.77.0';
-import {installPing} from './ping.js?v=4.77.0';
-import {motionView} from './motion.js?v=4.77.0';
-import {heroRenderer} from './hero.js?v=4.77.0';
-import {creatureRenderer} from './reactions.js?v=4.77.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.77.0';
+import {receiver} from './wire.js?v=4.78.0';
+import {walkRelay} from './walk.js?v=4.78.0';
+import {installPing} from './ping.js?v=4.78.0';
+import {motionView} from './motion.js?v=4.78.0';
+import {heroRenderer} from './hero.js?v=4.78.0';
+import {creatureRenderer} from './reactions.js?v=4.78.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.78.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -165,11 +165,6 @@ function showHealShield(button,v,map){
  badge.textContent=label;
  badge.hidden=!label;
 }
-// Truncate HP percentages so neither "15%" nor "100%" appears a tick early.
-// Keep positive fractions distinct from a knocked-out ally.
-function mendPercent(hp,max){
- return String(Math.floor(hp*100/max)||'<1');
-}
 function showMendHealth(button,v,gain){
  const bar=button.children[2],forecast=button.children[7],heart=button.children[8];
  const critical=!!v&&criticalHP(v);
@@ -183,7 +178,7 @@ function showMendHealth(button,v,gain){
  // behind it at full precision even when the rounded label is unchanged.
  const fill=gain?after*100/v.maxHP+'% 100%':'';
  if(bar.style.backgroundSize!==fill)bar.style.backgroundSize=fill;
- const percent=gain?mendPercent(after,v.maxHP):'';
+ const percent=gain?healPercent(after,v.maxHP):'';
  const stillCritical=gain&&critical&&criticalHP({hp:after,maxHP:v.maxHP});
  const label=percent?(stillCritical?'ยังวิกฤต ':'หลังฮีล ')+percent+'%':'';
  if(forecast.textContent===label&&forecast.hidden===!percent)return;
@@ -316,7 +311,7 @@ function updatePicker(s,party){
    const visible=selected||heal&&!b.disabled;
    if(visible){
      const bar=b.children[2];
-     const label=heal?(selected?'แนะนำ · ':'HP ')+mendPercent(bar.value,bar.max)+'%':
+     const label=heal?(selected?'แนะนำ · ':'HP ')+healPercent(bar.value,bar.max)+'%':
        'แนะนำ · MP '+Math.min(99,Math.max(Number(lowest>0),Math.round(lowest*100)))+'%';
      if(badge.textContent!==label)badge.textContent=label;
    }
@@ -3345,6 +3340,15 @@ function showPartyPreview(row,id,guide){
  if(guide?.key==='bloom'&&value?.maxHP){
    row.style.setProperty('--bloom-end',100*(value.current+value.hp)/value.maxHP+'%');
  }else if(wasBloom)row.style.removeProperty('--bloom-end');
+ if(value?.warning){
+   bar.setAttribute('data-bloom-warning',value.warning);
+   bar.setAttribute('role','img');
+   bar.setAttribute('aria-label','HP '+value.current+'/'+value.maxHP+' ฟื้น '+value.hp+' หลังฮีลยังวิกฤต '+value.warning);
+ }else if(bar.getAttribute('data-bloom-warning')!=null){
+   bar.removeAttribute('data-bloom-warning');
+   bar.removeAttribute('role');
+   bar.removeAttribute('aria-label');
+ }
  if(value?.mp)bar.setAttribute('data-mana-gain',(guide.key==='spring'?'รวม +':'+')+value.mp+' MP');
  else bar.removeAttribute('data-mana-gain');
  if(value?.shield)bar.setAttribute('data-shield-gain','+'+value.shield+' โล่');
@@ -3360,7 +3364,7 @@ function sameStatuses(a,b){
 }
 function sameGains(a,b){
  return a===b||!!(a&&b&&a.length===b.length&&a.every((h,i)=>h.id===b[i].id&&
-   h.hp===b[i].hp&&h.current===b[i].current&&h.maxHP===b[i].maxHP&&
+   h.hp===b[i].hp&&h.warning===b[i].warning&&h.current===b[i].current&&h.maxHP===b[i].maxHP&&
    h.mp===b[i].mp&&h.shield===b[i].shield&&h.remaining===b[i].remaining&&
    h.amount===b[i].amount&&h.seconds===b[i].seconds&&h.active===b[i].active&&
    sameStatuses(h.statuses,b[i].statuses)));
@@ -4003,7 +4007,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.77.0').then(({installPortals})=>{
+ import('./portals.js?v=4.78.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4015,14 +4019,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.77.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.78.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.77.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.77.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.77.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.78.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.78.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.78.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

@@ -1,5 +1,5 @@
-import {ailmentLabels} from './stats.js?v=4.77.0';
-import {paintAilmentIcon} from './ailment-art.js?v=4.77.0';
+import {ailmentLabels} from './stats.js?v=4.78.0';
+import {paintAilmentIcon} from './ailment-art.js?v=4.78.0';
 
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.
@@ -104,13 +104,18 @@ function gainLabel(g,key,value){
  const prefix=key==='renew'||key==='spring'?'รวม +':'+';
  return value.mp?{label:prefix+value.mp+' MP',color:energy}:{label:prefix+value.hp+' HP',color:healing};
 }
-// The condition renderer reserves one line at a time. Check the middle
-// as well for labels tall enough to straddle an entire row of timers.
+// The condition renderer checks 23 units each side of a line. Sample
+// through tall, scaled warnings so a timer can't slip between checks.
 function clearsTimers(avoidCounter,x,y,top,dx,dy){
  if(!avoidCounter)return true;
  const high=y+6-(dy-10),low=y+6+(dy-10);
- return avoidCounter(x,high,top,dx)===high&&avoidCounter(x,low,top,dx)===low&&
-   (dy<33||avoidCounter(x,y+6,top,dx)===y+6);
+ if(avoidCounter(x,high,top,dx)!==high||avoidCounter(x,low,top,dx)!==low)return false;
+ if(dy<33)return true;
+ const mid=y+6;
+ if(avoidCounter(x,mid,top,dx)!==mid)return false;
+ if(dy<56)return true;
+ const a=(high+mid)/2,b=(mid+low)/2;
+ return avoidCounter(x,a,top,dx)===a&&avoidCounter(x,b,top,dx)===b;
 }
 // Keep the solid edge at the ally's real HP. A thin striped sliver can
 // represent the last point of healing without rounding the bar up to full.
@@ -134,18 +139,24 @@ function paintGains(g,note,layout,avoidCounter){
  const {left,top,width,height,avoid,gains,obstacles,key}=note;
  const boxes=layout?.boxes.slice()??[],scale=layout?.scale??1,labels=[];
  g.save();g.font='bold 17px system-ui';g.textAlign='center';g.textBaseline='middle';
- for(const value of gains){
+ // Reserve the clearest positions for allies who will still need help.
+ // Keep the party order and server data unchanged.
+ const ordered=key==='bloom'&&gains.some(v=>v.warning)?
+   [...gains.filter(v=>v.warning),...gains.filter(v=>!v.warning)]:gains;
+ for(const value of ordered){
    const {id}=value;
    const actor=avoid.find(p=>p.id===id);
    if(!actor)continue;
    const {label,time,color,rows}=gainLabel(g,key,value);
    const bar=key==='bloom'&&value.maxHP?value:null;
+   const warning=bar?.warning?'ยังวิกฤต '+bar.warning:'';
    const x=actor.x-left,y=actor.y-top;
    if(bar&&(x<0||x>width||y<0||y>height))continue;
    // Reserve both lines and a two-digit timer so 10 -> 9 cannot shift the label.
-   let halfHeight=bar?22:time||rows?.length===2?24:14;
+   let halfHeight=warning?35:bar?22:time||rows?.length===2?24:14;
    const length=rows?Math.max(...rows.map(row=>row.width)):(g.measureText?.(label).width??label.length*10);
    let half=Math.max(length,time?(g.measureText?.('เหลือ 00 วิ').width??90):bar?82:0)/2+10;
+   if(warning)half=Math.max(half,(g.measureText?.(warning).width??warning.length*10)/2+12);
    let dx=half*scale+4,dy=halfHeight*scale+4;
    const mid=Math.max(dx,Math.min(width-dx,x)),above=y-60-dy;
    const gap=dx+54;
@@ -203,22 +214,33 @@ function paintGains(g,note,layout,avoidCounter){
    if(layout&&u!==mid)(layout.sides??=new Map()).set(id,Math.sign(u-mid));
    boxes.push({left:u-dx,right:u+dx,top:v-dy,bottom:v+dy});
    // Draw all leaders before their labels so lines never cover digits.
-   labels.push({u,v,label,half,halfHeight,color,time,rows,bar,compact});
+   const palette=warning?urgentHeal:color;
+   labels.push({u,v,label,half,halfHeight,color:palette,time,rows,bar,compact,warning});
    const tx=x-u,ty=y-v;
    if(Math.abs(tx)>25||ty<0||ty>(rows?dy+94:92)){
      g.beginPath();g.moveTo(left+u,top+v);
      g.lineTo(actor.x-Math.sign(tx)*Math.min(24,Math.abs(tx)),actor.y+(ty<0?44:Math.abs(tx)>dx?-19:-60));
-     g.strokeStyle=color.edge;g.lineWidth=3.5;g.stroke();
-     g.strokeStyle=color.rim;g.lineWidth=1.6;g.stroke();
+     g.strokeStyle=palette.edge;g.lineWidth=3.5;g.stroke();
+     g.strokeStyle=palette.rim;g.lineWidth=1.6;g.stroke();
    }
  }
- for(const {u,v,label,half,halfHeight,color:{edge,rim,ink},time,rows,bar,compact} of labels){
+ for(const {u,v,label,half,halfHeight,color:{edge,rim,ink},time,rows,bar,compact,warning} of labels){
    g.save();g.translate(left+u,top+v);g.scale(scale,scale);
    badgePath(g,half,halfHeight);
    g.fillStyle=edge;g.fill();g.lineWidth=2;g.strokeStyle=rim;g.stroke();
-   if(rows)paintCleanse(g,rows);
+   if(warning){
+     g.fillStyle=ink;
+     if(compact){
+       g.fillText('!',10-half,0);
+       g.translate(7,0);paintBloomBar(g,bar,half-7,-4.5);
+     }else{
+       g.fillText(warning,0,-18);
+       g.fillStyle=healing.ink;g.fillText(label,0,5);
+       paintBloomBar(g,bar,half,18);
+     }
+   }else if(rows)paintCleanse(g,rows);
    else if(!compact){g.fillStyle=ink;g.fillText(label,0,bar?-7:time?-9:0)}
-   if(bar)paintBloomBar(g,bar,half,compact?-4.5:5);
+   if(bar&&!warning)paintBloomBar(g,bar,half,compact?-4.5:5);
    if(time){g.font='600 15px system-ui';g.fillStyle=rim;g.fillText(time,0,11)}
    g.restore();
  }
@@ -395,6 +417,7 @@ export function paintAreaGuide(g,guide,point,left,top,width,height){
 }
 
 const healing={edge:'#073f3c',rim:'#45ffb5',ink:'#d4ffec',wash:'#1eed982a'};
+const urgentHeal={edge:'#791633',rim:'#ff99a9',ink:'#fff7ee'};
 const blessing={edge:'#553009',rim:'#ffcc41',ink:'#fff7ce',wash:'#ffca3c29'};
 const attackBuff={edge:'#61270e',rim:'#ffba70',ink:'#fff4de',wash:'#ff93302a'};
 const defenseBuff={edge:'#173565',rim:'#94caff',ink:'#f2f8ff',wash:'#619fff2a'};

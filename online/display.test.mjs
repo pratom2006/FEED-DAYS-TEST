@@ -3,7 +3,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide} from './public/stats.js';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
@@ -49,7 +49,7 @@ function screen(saved,root='public',solo,info=fresh()){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -866,6 +866,70 @@ test('holding Bloom updates both bar endpoints, caps healing and clears without 
  b.onpointermove(touch(1));check(54,18);
  b.onpointercancel(touch(1));cleared();
  assert.ok(h.run('!areaGuide&&!pendingSkill&&sent.every(c=>!c.skill)&&snapshot.progress.mp===40'));
+});
+
+test('the Bloom warning follows damage and other heals mid-hold, then clears on drag and cancel',async()=>{
+ const h=await teamControls('bloom',10),b=h.spell,g=h.nodes.map.getContext();
+ const bar=h.row.children[1],labels=[];
+ g.fillText=text=>labels.push(text);
+ const update=h.run(`hp=>{
+   const partyVitals=snapshot.partyVitals.map(v=>v.id==='peer'?{...v,hp,maxHP:200}:v);
+   syncAreaGuide({...snapshot,partyVitals});
+ }`);
+ const check=(percent,amount=true)=>{
+   h.step(8);
+   assert.equal(bar['data-bloom-warning'],percent);
+   assert.equal(bar.role,percent?'img':undefined);
+   assert.equal(bar['data-heal'],amount?'+18':undefined);
+   if(percent){
+     assert.ok(bar['aria-label'].endsWith('หลังฮีลยังวิกฤต '+percent));
+     assert.ok(labels.includes('ยังวิกฤต '+percent)&&labels.includes('+18 HP'));
+   }else{
+     assert.equal(bar['aria-label'],undefined);
+     assert.ok(!labels.some(v=>String(v).startsWith('ยังวิกฤต')));
+   }
+   labels.length=0;
+ };
+ h.step(8);b.onpointerdown(touch(1));
+ update(10);check('14%');
+ update(12);check(undefined);
+ update(1);check('9%');
+ b.onpointermove(touch(1,160));check(undefined,false);
+ b.onpointermove(touch(1));update(10);check('14%');
+ b.onpointercancel(touch(1));check(undefined,false);
+ assert.ok(h.run('!areaGuide&&snapshot.progress.mp===40&&!pendingSkill&&sent.every(c=>!c.skill)'));
+});
+
+test('a large Bloom warning clears status timers between the center and bottom of the badge',()=>{
+ const g=screen().nodes.map.getContext(),scale=1.75;
+ const me={id:'A',x:220,y:450},peer={id:'B',x:450,y:450};
+ const guide={key:'bloom',ids:['B'],radius:250,heals:[{id:'B',hp:18,current:10,maxHP:200,warning:'14%'}]};
+ const note=paintPartyGuide(g,guide,me,0,0,960,640);
+ note.avoid.push(me,peer);
+ let y,warningY;
+ g.translate=(_,v)=>{y=v};
+ g.fillText=text=>{if(text==='ยังวิกฤต 14%')warningY=y};
+ paintAreaBadge(g,note,{scale,boxes:[]});
+ assert.ok(Number.isFinite(warningY));
+ const timer=warningY+28;
+ warningY=null;
+ paintAreaBadge(g,note,{scale,boxes:[]},(x,v)=>Math.abs(v-6-timer)<23?v-30:v);
+ assert.ok(Number.isFinite(warningY)&&Math.abs(warningY-timer)>35*scale);
+});
+
+test('a compact Bloom warning gets the last free spot without reordering the team',()=>{
+ const g=screen().nodes.map.getContext(),texts=[],stripes=[];
+ g.fillText=t=>texts.push(t);
+ g.fillRect=(x,y,w)=>{if(g.fillStyle==='#c0ffe1')stripes.push(w)};
+ const me={id:'A',x:300,y:320},ids=['B','C'];
+ const heals=[{id:'B',hp:18,current:12,maxHP:200},{id:'C',hp:18,current:10,maxHP:200,warning:'14%'}];
+ const note=paintPartyGuide(g,{key:'bloom',ids,radius:250,heals},me,0,0,960,640);
+ note.avoid.push(me,...ids.map(id=>({id,x:480,y:320})));
+ const boxes=[{left:0,right:960,top:0,bottom:230},{left:0,right:960,top:260,bottom:640},
+   {left:0,right:436,top:230,bottom:260},{left:524,right:960,top:230,bottom:260}];
+ paintAreaBadge(g,note,{scale:1,boxes});
+ assert.deepEqual(texts,['!']);assert.equal(stripes.length,1);
+ assert.deepEqual(heals.map(v=>v.id),['B','C']);
 });
 
 test('Bloom separates stacked allies, keeps a compact stripe in a narrow gap and skips off-screen actors',()=>{
