@@ -2803,6 +2803,78 @@ test('the CC alert clears on suspension, hidden pages, disconnection, travel and
  assert.equal(solo.ui.controlFar.hidden,true);
 });
 
+function mendAfterBloom(){
+ const h=supportScreen(),{s,run,repaint,box}=h;
+ const party=s.social.party;
+ s.progress.hp=s.partyVitals[0].hp=1;
+ Object.assign(s.skills.known[0],{amount:26,target:'ally',range:250});
+ Object.assign(s.partyVitals[1],{hp:28,maxHP:200});
+ for(const [id,hp,maxHP] of [['Cloud',39,325],['Star',30,200]]){
+   party.members.push({id,name:id});
+   s.partyVitals.push({id,hp,maxHP,map:'field'});
+   s.compass.push(0);
+ }
+ const activate=()=>run(`{
+   const skills={...snapshot.skills,known:snapshot.skills.known.map(k=>k.key==='bloom'?{...k,wait:8}:k)};
+   confirmHealing({...snapshot,skills},{type:'cast',key:'bloom',group:'team',practice:true});
+   snapshot.skills=skills;
+ }`);
+ const check=(id,percent)=>{
+   repaint();
+   const row=box.children[0];
+   assert.equal(run('nextMend?.id'),id);
+   if(id){
+     assert.equal(row['data-state'],'followup');
+     const info=row.children[1];
+     assert.equal(info.textContent+info.children.map(el=>el.textContent).join(''),'แนะนำ '+id+' · '+percent+'%');
+   }else assert.ok(box.hidden||row['data-state']!=='followup');
+   assert.ok(run('!pickAlly&&!pendingSkill'));
+ };
+ return {...h,check,activate};
+}
+
+test('the follow-up and manual picker rank actual ratios and preserve party order on ties',()=>{
+ const {s,check,activate}=mendAfterBloom();
+ check();activate();check('Cloud',12);
+ const [,friend,cloud,star]=s.partyVitals;
+ Object.assign(cloud,{hp:41,maxHP:300});friend.hp=27;
+ check('Friend',13); // 13.5% versus 13.67%.
+ friend.hp=28;check('Cloud',13);
+ cloud.hp=42;check('Friend',14); // exact tie
+ s.compass[1]=9;check('Cloud',14);
+ s.compass[2]=null;check('Star',15);
+ star.hp=0;check();
+ friend.map='town';s.compass[1]=0;check();
+ star.hp=star.maxHP;check();
+ s.compass[2]=0;cloud.hp=1;check('Cloud','<1');
+ s.skills.known[1].wait=0;check();
+ s.skills.known[1].wait=6;check(); // an existing cooldown alone cannot re-arm it
+});
+
+test('Mend stays manual while the follow-up respects MP, locks, cooldowns and team changes',()=>{
+ const {s,activate,check}=mendAfterBloom();
+ activate();check('Cloud',12);
+ s.progress.mp=5;check();
+ s.progress.mp=6;s.progress.ailments={silence:1};check();
+ s.progress.ailments={stun:1};check();
+ s.progress.ailments={root:1};check('Cloud',12);
+ s.skills.known[0].wait=.5;check();
+ s.skills.known[0].wait=0;check('Cloud',12);
+ s.social.party.members.pop();check();
+ s.social.party.members.push({id:'Star',name:'Star'});check();
+});
+
+test('a stale cooldown, party change, switched kit or disconnect cannot start or revive a follow-up',()=>{
+ const first=mendAfterBloom();
+ first.s.skills.known[1].wait=4;first.activate();first.check();
+ for(const action of ["state.social.party.id='other'","state.world.map='meadow'",
+     'state.skills.practice=false','state.skills.bar[0]=null','state.progress.hp=0','clearSupport()']){
+   const {activate,check,run}=mendAfterBloom();
+   activate();check('Cloud',12);run(action);check();
+   assert.equal(run('afterBloom'),null);
+ }
+});
+
 test('Bloom count yields to blocked casts, follows the equipped slot and clears on leaving the party',()=>{
  const {s,run,box,repaint,lines}=supportScreen();
  s.partyVitals[1].hp=10;s.partyVitals[1].maxHP=200;

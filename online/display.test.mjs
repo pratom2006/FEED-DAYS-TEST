@@ -813,7 +813,7 @@ test('reach uses exact target hints, stays neutral for unconfirmed or missing ta
 });
 
 async function teamControls(key,hp=54,mp=40){
- const h=await combatControls([key]);
+ const h=await combatControls(Array.isArray(key)?key:[key]);
  const peer=h.world.join('Peer',{id:'peer',info:{...fresh(),hp,mp}});
  h.world.input(peer.token,{seq:1,social:{type:'meetInvite',group:null,peer:'A'}});
  await h.poll();
@@ -826,6 +826,45 @@ async function teamControls(key,hp=54,mp=40){
  h.nodes.partyHud.append(row);
  return {...h,peer,row};
 }
+
+test('the Mend follow-up waits for a confirmed Bloom and a separate manual choice',async()=>{
+ const h=await teamControls(['bloom','mend'],12),b=h.spell;
+ const {supportBox:dialog,supportReady:ready,supportList:list}=h.nodes;
+ dialog.showModal=function(){this.open=true};
+ dialog.close=function(){this.open=false};
+ const row=()=>ready.children.find(r=>r.children[0].textContent==='2 ฮีล');
+ const castCount=()=>h.run("sent.filter(c=>c.skill?.type==='cast').length");
+ b.onpointerdown(touch(1));b.onpointerup(touch(1,50,50,'pointerup'));
+ assert.equal(h.run('nextMend'),null);assert.equal(castCount(),0);
+ await h.poll();
+ assert.equal(row()['data-state'],'followup');
+ const info=row().children[1];
+ assert.equal(info.textContent+info.children.map(el=>el.textContent).join(''),'แนะนำ Peer · 30%');
+ assert.ok(h.run("nextMend.id==='peer'&&!pickAlly&&!pendingSkill&&snapshot.progress.mp===30"));
+ await h.poll();assert.equal(castCount(),1);
+ h.run('useSlot(1)');
+ assert.equal(dialog.open,true);assert.equal(list.children[0]['data-recommended'],'true');
+ h.run('stopPicking()');await h.poll();
+ assert.equal(castCount(),1);assert.equal(row()['data-state'],'followup');
+ h.run('useSlot(1)');
+ const pick=list.children[0];
+ pick.onpointerdown(touch(2));pick.onclick({pointerId:2,pointerType:'touch'});
+ await h.poll();await h.poll();
+ assert.equal(castCount(),2);
+ assert.equal(h.world.state(h.peer.token).progress.hp,56);
+ assert.ok(h.run('!nextMend&&!afterBloom&&!pickAlly&&!pendingSkill&&snapshot.progress.mp===24'));
+ assert.equal(row()['data-state'],'wait');
+});
+
+test('an unsuccessful Bloom or an unavailable Mend never offers a follow-up',async()=>{
+ for(const [keys,hp] of [[['bloom','mend'],100],[['bloom'],11],[['bloom','mend'],99]]){
+   const h=await teamControls(keys,hp);
+   h.run('useSlot(0)');await h.poll();
+   assert.ok(h.run('!nextMend&&!pickAlly&&!pendingSkill'));
+   assert.equal(h.run('snapshot.progress.mp'),hp===100?40:30);
+   assert.ok(h.nodes.supportReady.children.every(row=>row['data-state']!=='followup'));
+ }
+});
 
 test('holding Bloom updates both bar endpoints, caps healing and clears without spending MP',async()=>{
  const h=await teamControls('bloom',54),b=h.spell,g=h.nodes.map.getContext();

@@ -805,6 +805,12 @@ body:has(#game:not([hidden])){overflow:hidden}
  content:"! " attr(data-bloom-warning);margin-left:3px;padding:0 3px;border-radius:4px;
  background:#a31c3c;color:white;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums
 }
+/* Follow-up is informational. Keep the current HP frame and touch target. */
+#partyHud .partyLine[data-mend-next] b{
+ color:#ffecad;background:#513812;border-radius:5px;padding-inline:3px
+}
+#partyHud .partyLine[data-mend-next] b:before{content:"✚ ";color:#ffdf79}
+#partyHud .partyLine[data-mend-next] .partyPointer{display:none}
 /* The alert stays above a scrolling team list. HP, MP and shields keep their own colors. */
 #socialHud #partyHud:has(.partyAlarm){border-color:#ff977d;min-height:78px;display:block}
 #partyHud .partyAlarm~.partyLine{margin-top:4px}
@@ -927,10 +933,10 @@ body:has(#game:not([hidden])){overflow:hidden}
  content:attr(data-heal-gap) " หน่วย";color:#ffe1d7;background:#632339;box-shadow:inset 2px 0 #ff9485
 }
 @media(max-height:960px){
- #partyHud:is([data-cleansing],[data-healing],:has([data-critical],[data-recipient="bloom"])):has(.partyLine:nth-child(4)) .partyLine :is(small,.partyShield){display:none}
+ #partyHud:is([data-cleansing],[data-healing],:has([data-critical],[data-recipient="bloom"],[data-mend-next])):has(.partyLine:nth-child(4)) .partyLine :is(small,.partyShield){display:none}
 }
 @media(min-height:601px) and (max-height:760px) and (orientation:landscape){
- #socialHud #partyHud:is([data-cleansing],[data-healing],:has([data-critical],[data-recipient="bloom"])):not(:has(.partyAlarm)){
+ #socialHud #partyHud:is([data-cleansing],[data-healing],:has([data-critical],[data-recipient="bloom"],[data-mend-next])):not(:has(.partyAlarm)){
    .partyLine small,.partyShield,.partyLine:is([data-cleanse],[data-cleanse-gap]) .partyAilments{display:none}
    &[data-healing] .partyAilments{display:none}
    &:has([data-critical]):not([data-cleansing]) .partyAilments{display:none}
@@ -945,7 +951,7 @@ body:has(#game:not([hidden])){overflow:hidden}
  }
 }
 @media(orientation:portrait),(max-height:600px){
- #socialHud #partyHud:is([data-cleansing],[data-healing],:has([data-critical],[data-recipient="bloom"])):not(:has(.partyAlarm)){
+ #socialHud #partyHud:is([data-cleansing],[data-healing],:has([data-critical],[data-recipient="bloom"],[data-mend-next])):not(:has(.partyAlarm)){
    padding:2px 5px;gap:2px;align-content:start;
    .partyLine{padding:0 2px;line-height:18px;font-size:11px;column-gap:3px;outline:none}
    .partyLine:before,.partyLine:after,.partyLine :is(small,.partyAilments,.partyShield){display:none}
@@ -970,7 +976,7 @@ body:has(#game:not([hidden])){overflow:hidden}
  }
 }
 @media(orientation:landscape) and (max-height:350px){
- #socialHud #partyHud:is([data-cleansing],[data-healing],:has([data-critical],[data-recipient="bloom"])):not(:has(.partyAlarm)){
+ #socialHud #partyHud:is([data-cleansing],[data-healing],:has([data-critical],[data-recipient="bloom"],[data-mend-next])):not(:has(.partyAlarm)){
    padding-block:0;gap:1px;
    .partyLine{line-height:14px}
  }
@@ -1471,7 +1477,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  display:grid;gap:4px;pointer-events:none;font-size:clamp(11px,1.12vw,13px);
  font-weight:650;line-height:1.36;font-variant-numeric:tabular-nums;
 }
-#supportReady:not([hidden]){display:grid;gap:2px}
+#supportReady:not([hidden]){display:grid;gap:2px;min-width:0;grid-template-columns:minmax(0,1fr)}
 #controlAlert:not([hidden]){
  display:flex;align-items:center;gap:5px;padding:4px 6px;border:1px solid #ffb087;
  background:linear-gradient(110deg,#8b2547,#5e1e38);color:#fff6ed;white-space:nowrap;
@@ -1498,6 +1504,10 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #supportReady span{text-align:right;text-wrap:balance}
 #supportReady>div[data-state=ready]{color:#86ffd1;background:#0b3b3ee8}
 #supportReady>div[data-state=warning]{color:#fff4ea;background:#791633f5;box-shadow:inset 3px 0 #ff99a9}
+#supportReady>div[data-state=followup]{background:#4c3415f7;color:#ffe693;box-shadow:inset 3px 0 #ffdc71}
+#supportReady>div[data-state=followup] span{display:flex;min-width:0;white-space:pre}
+#supportReady>div[data-state=followup] i{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+#supportReady>div[data-state=followup] strong{flex:none;font:inherit}
 #supportReady>div[data-state=warning] span{font-weight:750;white-space:nowrap}
 #supportReady>div[data-state=self]{color:#e2cdff;background:#272b4ee8}
 @media(orientation:portrait),(max-width:500px){

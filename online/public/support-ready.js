@@ -1,4 +1,4 @@
-import {ailmentPriority,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.79.0';
+import {ailmentPriority,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.80.0';
 
 // Use the same server compass for the party warning, ally picker and spell cues.
 // Code 0 (very close) is valid. A missing direction must never imply reach.
@@ -237,17 +237,33 @@ export function supportReadout(box,create){
  }
  function updateStatus(row){
    const warning=summary&&row.key==='bloom'&&row.status==='พร้อม';
-   const text=warning?summary:row.status;
-   if(row.info.textContent===text)return;
-   row.info.textContent=text;
-   row.el.setAttribute('data-state',warning?'warning':text==='พร้อมเฉพาะเรา'?'self':text.startsWith('พร้อม')?'ready':'wait');
+   const follow=row.follow&&row.status==='พร้อม';
+   const text=warning?summary:follow?row.follow.name+row.follow.percent:row.status;
+   if(row.text===text)return;
+   row.text=text;
+   // Let only the name shrink on small screens. The percent stays visible
+   // and the full name remains available as text in the manual picker.
+   if(follow){
+     if(!row.name){
+       row.name=create('i');row.percent=create('strong');
+       row.info.textContent='แนะนำ ';
+       row.info.appendChild(row.name);row.info.appendChild(row.percent);
+     }
+     row.name.textContent=row.follow.name;
+     row.percent.textContent=row.follow.percent;
+   }else{
+     if(row.name){row.info.replaceChildren();row.name=row.percent=null}
+     row.info.textContent=text;
+   }
+   row.el.setAttribute('data-state',warning?'warning':follow?'followup':
+     text==='พร้อมเฉพาะเรา'?'self':text.startsWith('พร้อม')?'ready':'wait');
  }
  function previewBloom(value){
    if(value===summary)return;
    summary=value;
    for(const row of rows)if(row.key==='bloom')updateStatus(row);
  }
- function sync(s,party){
+ function sync(s,party,nextMend){
    if(!party||party.members.length<2||!s.skills.bar||!(s.partyVitals?.length>1)||
       s.progress.hp<=0||!['field','meadow'].includes(s.world.map))return clear();
    let count=0;
@@ -269,6 +285,8 @@ export function supportReadout(box,create){
      }
      row.key=key;
      row.status=supportStatus(s,card);
+     row.follow=key==='mend'&&nextMend?
+       {name:nextMend.name,percent:' · '+healPercent(nextMend.hp,nextMend.maxHP)+'%'}:null;
      updateStatus(row);
      if(row.el.hidden)row.el.hidden=false;
    }

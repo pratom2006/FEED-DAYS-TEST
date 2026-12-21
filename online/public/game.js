@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.79.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.79.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.79.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.80.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.80.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.80.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.79.0';
-import {walkRelay} from './walk.js?v=4.79.0';
-import {installPing} from './ping.js?v=4.79.0';
-import {motionView} from './motion.js?v=4.79.0';
-import {heroRenderer} from './hero.js?v=4.79.0';
-import {creatureRenderer} from './reactions.js?v=4.79.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.79.0';
+import {receiver} from './wire.js?v=4.80.0';
+import {walkRelay} from './walk.js?v=4.80.0';
+import {installPing} from './ping.js?v=4.80.0';
+import {motionView} from './motion.js?v=4.80.0';
+import {heroRenderer} from './hero.js?v=4.80.0';
+import {creatureRenderer} from './reactions.js?v=4.80.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.80.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -237,6 +237,48 @@ function pickerButton(button,activate){
    activate();
  };
 }
+// The field and the manual picker rank the same eligible friends. Compare
+// actual HP fractions before truncating and keep party order for ties.
+function lowestMend(s,party){
+ let best;
+ for(const member of party.members){
+   if(member.id===s.self)continue;
+   const slot=s.partyVitals?.findIndex(v=>v.id===member.id);
+   const v=s.partyVitals?.[slot];
+   if(!v||v.map!==s.world.map||teamReach(s.compass?.[slot])!=='near'||
+      !Number.isSafeInteger(v.hp)||!Number.isSafeInteger(v.maxHP)||v.hp<=0||v.hp>=v.maxHP)continue;
+   if(!best||v.hp/v.maxHP<best.hp/best.maxHP)best={id:v.id,name:member.name,hp:v.hp,maxHP:v.maxHP};
+ }
+ return best;
+}
+
+let afterBloom=null,nextMend=null;
+function confirmHealing(s,cmd){
+ if(cmd?.type!=='cast'||(cmd.key!=='bloom'&&cmd.key!=='mend')||!snapshot)return;
+ // A rejected command, a teammate's heal or an old cooldown on reconnect
+ // must never start a recommendation. Cooldown starts only after commit.
+ const before=snapshot.skills.known.find(k=>k.key===cmd.key);
+ const after=s.skills.known.find(k=>k.key===cmd.key);
+ if(!before||before.wait!==0||!(after?.wait>0)||cmd.practice!==!!s.skills.practice)return;
+ afterBloom=null;
+ if(cmd.key!=='bloom'||cmd.group!==socialData?.party?.id||snapshot.world.map!==s.world.map)return;
+ afterBloom={group:cmd.group,map:s.world.map,practice:cmd.practice,
+   roster:socialData.party.members.map(m=>m.id).join('/')};
+}
+function followUpMend(s,party){
+ if(!afterBloom)return null;
+ const {group,map,practice,roster}=afterBloom;
+ if(!party||party.id!==group||s.world.map!==map||!!s.skills.practice!==practice||
+    party.members.map(m=>m.id).join('/')!==roster||!(s.progress.hp>0)||
+    !s.skills.bar.includes('bloom')||!s.skills.bar.includes('mend')||
+    !s.skills.known.some(k=>k.key==='bloom'&&k.wait>0)){
+   afterBloom=null;return null;
+ }
+ const card=s.skills.known.find(k=>k.key==='mend');
+ if(!card||card.wait||!Number.isSafeInteger(card.amount)||card.amount<=0||
+    castBlockKey(s)||mpShortfall(s,card)||travel)return null;
+ return lowestMend(s,party)??null;
+}
 function updatePicker(s,party){
  if(!pickAlly)return;
  const {cmd,map,roster,heal}=pickAlly;
@@ -249,6 +291,7 @@ function updatePicker(s,party){
  updateSelfWarning(s,now);
  pickAlly.risk=heal?activePartyRisk(s,now):0;
  const danger=pickAlly.risk?'⚠ '+attackName(s.bossWarning):'';
+ const suggested=heal?lowestMend(s,party):null;
  let count=0,best=null,lowest=1;
  party.members.forEach(member=>{
    if(member.id===s.self)return;
@@ -302,7 +345,7 @@ function updatePicker(s,party){
      showHealShield(b,v,map);
      showHealEffects(b.children[6],v,map);
    }
-   if(!reason&&value/max<lowest){best=b;lowest=value/max}
+   if(!reason&&(heal?member.id===suggested?.id:value/max<lowest)){best=b;lowest=value/max}
  });
  // Keep the roster stable under a finger even as health and range change.
  for(const b of list.children){
@@ -371,6 +414,8 @@ function showControlAlert(s,party){
  setHidden('controlAlert',false);
 }
 function clearSupport(){
+ afterBloom=nextMend=null;
+ for(const row of $('partyHud').children)if(row.getAttribute?.('data-mend-next')!=null)row.removeAttribute('data-mend-next');
  readiness.clear();
  hideControlAlert();
 }
@@ -378,7 +423,8 @@ function renderSupport(s,d){
  const party=d.party,active=!!s.skills.practice;
  if(solo||away||failures||document.hidden)clearSupport();
  else{
-   readiness.sync(s,party);
+   nextMend=followUpMend(s,party);
+   readiness.sync(s,party,nextMend);
    showControlAlert(s,party);
  }
  const canTry=!!party&&party.members.length>1&&s.world.map==='field';
@@ -2430,7 +2476,7 @@ function drawParty(s,d,now=renderTime()){
  // Invalidate the rows on a kit swap, not on every tenth of a second.
  const cleanse=!!(d.party&&!solo&&(s.world.map==='field'||s.world.map==='meadow')&&
    s.skills?.bar?.includes('cleanse')&&s.skills.known?.some(k=>k.key==='cleanse'));
- const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id,d.party.members,risk,danger,cleanse,s.world.map]):'';
+ const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id,d.party.members,risk,danger,cleanse,s.world.map,nextMend?.id]):'';
  if(key===partyKey)return;
  partyKey=key;partyRisk=risk;
  jump.onclick=goal?()=>rally(goal):null;
@@ -2541,6 +2587,7 @@ function drawParty(s,d,now=renderTime()){
    if(p.id!==s.self){
      const peer=row.cloneNode(true);
      peer.setAttribute('data-member',p.id);
+     if(nextMend?.id===p.id)peer.setAttribute('data-mend-next','');
      if(areaGuide?.team)showPartyPreview(peer,p.id,areaGuide);
      hud.hidden=false;hud.append(peer);
    }
@@ -3068,6 +3115,7 @@ async function poll(run,refresh=false){
    else checkLock(s);
    inFlightAim=undefined;
    if(go&&command.destination===go&&s.walking!==go.id)cancelWalk();
+   confirmHealing(s,command.skill);
    snapshot=s;
    const action=receiveEffects(s);
    refreshScene(s,packet,elapsed,action);
@@ -4008,7 +4056,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.79.0').then(({installPortals})=>{
+ import('./portals.js?v=4.80.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4020,14 +4068,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.79.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.80.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.79.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.79.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.79.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.80.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.80.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.80.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
