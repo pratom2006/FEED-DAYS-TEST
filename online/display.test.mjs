@@ -638,6 +638,65 @@ function checkRange(button,gap){
  assert.ok(button.title.includes('เข้าใกล้อีก '+gap+' หน่วย'));
 }
 
+function checkAttack(button,gap=0){
+ const label='โจมตี กดค้างเพื่อโจมตีต่อเนื่อง'+(gap?' · เข้าใกล้อีก '+gap+' หน่วย':'');
+ assert.equal(button['data-range'],gap?String(gap):'');
+ assert.equal(button['aria-label'],label);
+ assert.equal(button.title,label);
+ assert.equal(button.disabled,false);
+}
+
+test('a held basic attack enters range with no learned spells and stops on release',async()=>{
+ const {attack,run,nodes,poll,world}=await combatControls([]);
+ checkAttack(attack,52);
+ attack.onpointerdown(touch(1));
+ run("keys.add('d')");
+ await poll();
+ assert.equal(run('snapshot.monster.hp'),60);
+ assert.ok(run('sent.at(-1).attack&&sent.at(-1).x===1&&!sent.at(-1).destination'));
+ for(let n=0;n<7;n++)world.tick();
+ await poll();checkAttack(attack,5);
+ assert.equal(run('snapshot.monster.hp'),60);
+ assert.equal(attack['data-down'],'true');
+ world.tick();await poll();
+ assert.equal(nodes.attack,attack);
+ checkAttack(attack);
+ assert.equal(run('snapshot.monster.hp'),50);
+ assert.equal(run('snapshot.progress.mp'),40);
+ attack.onpointerup(touch(1));
+ run('keys.clear()');await poll();
+ assert.ok(run('!sent.at(-1).attack&&held===null'));
+});
+
+test('normal range uses confirmed reach independently of the skill bar and never moves or attacks on its own',async()=>{
+ const {run,attack,spell,poll}=await combatControls(['rush']);
+ const reach=run('n=>{snapshot.progress.attackRange=n;renderSkills(snapshot)}');
+ for(const [range,gap] of [[95,52],[135,12],[240,0],[95,52]]){
+   reach(range);checkAttack(attack,gap);checkRange(spell,57);
+ }
+ for(const n of [undefined,null,-1,0,1.5,'95',Infinity,NaN]){
+   reach(n);checkAttack(attack);
+ }
+ reach(95);await poll();
+ assert.ok(run('!sent.at(-1).attack&&!sent.at(-1).destination&&!sent.at(-1).skill'));
+});
+
+test('stun overrides normal distance while silence, root and insufficient MP leave the cue usable',async()=>{
+ const {attack,run,hide,status,setMP}=await combatControls(['rush']);
+ setMP(0);checkAttack(attack,52);
+ status({silence:2,root:1});checkAttack(attack,52);
+ status({stun:1,silence:1});
+ assert.equal(attack.disabled,true);
+ assert.equal(attack['data-range'],'');
+ assert.match(attack.title,/สตัน/);
+ assert.doesNotMatch(attack['aria-label'],/เข้าใกล้อีก/);
+ status();checkAttack(attack,52);
+ status({},0);checkAttack(attack);
+ status();checkAttack(attack,52);
+ hide(true);checkAttack(attack);
+ assert.ok(run('!held&&!pendingSkill'));
+});
+
 test('training range cues use each attack reach, leave healing and empty slots alone, and stay advisory',async()=>{
  const {buttons,run,nodes,attack,poll,listeners}=await combatControls(['rush','quake','spark','leaf','mend','shield']);
  const [rush,quake]=buttons;
@@ -645,7 +704,8 @@ test('training range cues use each attack reach, leave healing and empty slots a
  assert.equal(run('snapshot.castDistance'),147);
  checkRange(rush,57);checkRange(quake,67);
  assert.deepEqual(buttons.slice(2).map(b=>b['data-slot']),['3','4','5','6','7 +','8 +']);
- for(const b of [...buttons.slice(2),attack]){
+ checkAttack(attack,52);
+ for(const b of buttons.slice(2)){
    assert.ok(!b['data-range']);
    assert.doesNotMatch(b['aria-label'],/เข้าใกล้อีก/);
  }
@@ -659,7 +719,7 @@ test('training range cues use each attack reach, leave healing and empty slots a
 });
 
 test('distance-only deltas keep a live touch, accept exact reach and clear stale hints',async()=>{
- const {run,poll,buttons,nodes,hide}=await combatControls(['rush','spark']);
+ const {run,poll,buttons,nodes,hide,attack}=await combatControls(['rush','spark']);
  const [rush,spark]=buttons;
  const ctx=run('globalThis'),fetch=ctx.fetch;
  let distance=181;
@@ -669,8 +729,10 @@ test('distance-only deltas keep a live touch, accept exact reach and clear stale
    packet.set.castDistance=distance;
    return {...reply,json:async()=>packet};
  };
- await poll();checkRange(rush,91);checkRange(spark,1);
+ await poll();checkRange(rush,91);checkRange(spark,1);checkAttack(attack,86);
  rush.onpointerdown(touch(9));
+ distance=96;await poll();checkAttack(attack,1);
+ distance=95;await poll();checkAttack(attack);checkRange(rush,5);
  distance=91;await poll();checkRange(rush,1);
  assert.equal(spark['data-slot'],'2');
  distance=90;await poll();
@@ -681,7 +743,8 @@ test('distance-only deltas keep a live touch, accept exact reach and clear stale
  assert.equal(run('pendingSkill.key'),'rush');
  run('pendingSkill=null');
  distance=91;await poll();checkRange(rush,1);
- distance=null;await poll();
+ distance=110;await poll();checkAttack(attack,15);
+ distance=null;await poll();checkAttack(attack);
  assert.equal(rush['data-slot'],'1');
  assert.doesNotMatch(rush.title,/เข้าใกล้อีก/);
  distance=91;await poll();checkRange(rush,1);
@@ -691,19 +754,22 @@ test('distance-only deltas keep a live touch, accept exact reach and clear stale
 });
 
 test('meadow range follows a lock instead of the closest living monster and clears on travel',async()=>{
- const {nodes,run,poll,buttons}=await combatControls(['rush','spark']);
+ const {nodes,run,poll,buttons,attack}=await combatControls(['rush','spark']);
  const [rush,spark]=buttons;
  nodes.meadow.onclick();await poll();
  assert.equal(rush['data-slot'],'1'); // Nearest slime is 75 units away.
  run('chooseAim(2)');await poll();
  assert.equal(run('snapshot.target'),2);
+ checkAttack(attack,100);
  checkRange(rush,105);checkRange(spark,15);
  // Re-target before the server replies. Never describe the old target as the new one.
  run('chooseAim(1)');
+ checkAttack(attack);
  assert.ok(!rush['data-range']&&!spark['data-range']);
  assert.doesNotMatch(rush.title,/เข้าใกล้อีก/);
- run('chooseAim(2)');checkRange(rush,105);
+ run('chooseAim(2)');checkRange(rush,105);checkAttack(attack,100);
  nodes.nearest.onclick();
+ checkAttack(attack);
  assert.ok(!rush['data-range']&&!spark['data-range']);
  await poll();
  assert.equal(run('snapshot.target'),null);
@@ -712,6 +778,8 @@ test('meadow range follows a lock instead of the closest living monster and clea
  run('chooseAim(2)');await poll();checkRange(rush,105);
  nodes.travel.onclick();await poll();
  assert.equal(run('snapshot.world.map'),'town');
+ assert.equal(attack.disabled,true);
+ assert.equal(attack['data-range'],'');
  for(const b of [rush,spark]){
    assert.ok(!b['data-range']);
    assert.doesNotMatch(b['aria-label'],/เข้าใกล้อีก/);
@@ -719,13 +787,14 @@ test('meadow range follows a lock instead of the closest living monster and clea
 });
 
 test('repainting the bar cannot revive an old range while a lock or unlock is awaiting confirmation',async()=>{
- const {nodes,run,poll,spell}=await combatControls(['rush','spark']);
+ const {nodes,run,poll,spell,attack}=await combatControls(['rush','spark']);
  nodes.meadow.onclick();await poll();
  for(const next of [1,null]){
    run('chooseAim(2)');await poll();checkRange(spell,105);
    run('chooseAim('+next+')');
    const reply=poll();
    run('useSlot(7)'); // An empty slot opens the book and redraws the buttons.
+   checkAttack(attack);
    assert.ok(!spell['data-range']);
    assert.doesNotMatch(spell['aria-label'],/เข้าใกล้อีก/);
    await reply;
@@ -781,26 +850,30 @@ test('a distant boss lock measures to the boss while individual spells keep thei
  assert.ok(run('snapshot.herd.some(row=>row[0]===snapshot.target&&row[1]===3)'));
  const distance=run('snapshot.castDistance');
  assert.ok(distance>500&&distance<=650);
+ checkAttack(nodes.attack,distance-95);
  checkRange(buttons[0],distance-90);
  checkRange(buttons[1],distance-180);
 });
 
 test('bad or missing distance and a lost connection remove old range cues',async()=>{
- const {buttons:[rush],run}=await combatControls(['rush']);
+ const {buttons:[rush],run,attack}=await combatControls(['rush']);
  const set=run('distance=>{snapshot={...snapshot,castDistance:distance};renderSkills(snapshot)}');
  for(const invalid of [undefined,null,-1,90.1,'147',Number.MAX_SAFE_INTEGER,Infinity,NaN]){
    set(147);checkRange(rush,57);
    set(invalid);
+   checkAttack(attack);
    assert.ok(!rush['data-range']);
    assert.equal(rush['data-slot'],'1');
    assert.doesNotMatch(rush['aria-label'],/เข้าใกล้อีก/);
  }
  set(147);checkRange(rush,57);
  run('snapshot.monster.hp=0;renderSkills(snapshot)');
+ checkAttack(attack);
  assert.ok(!rush['data-range']);
  run('snapshot.monster.hp=60;renderSkills(snapshot)');
  checkRange(rush,57);
  run('disconnected()');
+ checkAttack(attack);
  assert.ok(!rush['data-range']);
  assert.doesNotMatch(rush['aria-label'],/เข้าใกล้อีก/);
 });
@@ -1050,7 +1123,7 @@ test('hotbar locks keep cooldowns and empty slots visible as stun replaces silen
  assert.deepEqual(slots(),['สตัน','2.1','สตัน',...empty]);
  status({silence:1});blocked('silence');
  assert.equal(attack.disabled,false);
- assert.equal(attack['aria-label'],'โจมตี กดค้างเพื่อโจมตีต่อเนื่อง');
+ checkAttack(attack,52);
  status({root:3,slow:4,poison:2});blocked();
  assert.deepEqual(slots(),['1','2.1','3',...empty]);
  assert.equal(buttons[1].disabled,true);

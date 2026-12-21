@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createWorld,CONFIG} from './server.mjs';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
+import {emptyBag} from './loot.mjs';
+import {makeGear} from './gear.mjs';
 import {receiver} from './public/wire.js';
 
 // Compare the decoded wire state to the uncompressed view for this exact
@@ -26,6 +28,7 @@ function game(){
       for(const key of ['herd','bossState','target','targetInRange']){
         assert.deepEqual(view[key],full[key],key+' on frame '+frame.frame);
       }
+      assert.equal(view.castDistance??null,full.castDistance??null,'distance on frame '+frame.frame);
       if(!frame.base&&full.herd)assert.deepEqual(frame.set.herd,full.herd);
       return {view,base:frame.base,changes:frame.set.herd};
     }
@@ -174,17 +177,62 @@ test('attack reach follows the selected monster and sends just one clear when re
   assert.equal(nearest.view.target,null);
   assert.equal(nearest.view.castDistance,null);
   assert.equal(Object.hasOwn(a.packet().set,'castDistance'),false);
-  for(const b of [join('Empty'),join('Heal',0,'leaf'),join('Support',0,'mend')]){
+});
+
+test('normal reach alone drives the shared distance even with an empty or support-only bar',()=>{
+  for(const skill of [undefined,'leaf','mend']){
+    const {join}=game(),b=join('Hero',0,skill);
+    assert.equal(b.poll().view.castDistance,undefined);
     b.input({target:2});
     const view=b.poll().view;
     assert.equal(view.target,2);
-    assert.equal(Object.hasOwn(view,'castDistance'),false);
+    assert.equal(view.castDistance,195);
+    assert.equal(view.castDistance-view.progress.attackRange,100);
+    assert.ok(!Object.hasOwn(b.packet().set,'castDistance'));
+    b.input({target:null});
+    const baseline=b.poll();
+    assert.equal(baseline.base,0);
+    assert.equal(baseline.view.castDistance,undefined);
+  }
+});
+
+test('weapon swaps share the skill distance and remove it once when every attack reaches',()=>{
+  for(const rush of [false,true]){
+    const w=createWorld(),bag=emptyBag(),info=rush?study(fresh(),'rush').info:fresh();
+    bag.equipped.weapon={...makeGear(0,1),id:'sword'};
+    bag.slots[0]={...makeGear(14,1),id:'spear'};
+    bag.slots[1]={...makeGear(15,1),id:'bow'};
+    const {token}=w.join('Tester',{id:'T',bag,info}),client=receiver(),now=Date.now();
+    let seq=0;
+    function poll(from,id){
+      if(id)w.input(token,{seq:++seq,inventory:{type:'equip',from,id,version:seq-1}},now);
+      const params=new URLSearchParams('frame='+client.ack);
+      const packet=JSON.parse(JSON.stringify(w.state(token,now,null,null,params)));
+      const view=client.read(packet);
+      return {view,set:packet.set};
+    }
+    assert.equal(poll().view.castDistance,147);
+    const spear=poll(0,'spear');
+    assert.equal(spear.view.progress.attackRange,135);
+    assert.equal(spear.view.castDistance,147);
+    assert.ok(!Object.hasOwn(spear.set,'castDistance'));
+    const bow=poll(1,'bow');
+    assert.equal(bow.view.progress.attackRange,240);
+    assert.equal(bow.view.castDistance,rush?147:null);
+    assert.equal(Object.hasOwn(bow.set,'castDistance'),!rush);
+    assert.ok(!Object.hasOwn(poll().set,'castDistance'));
+    const sword=poll(0,'sword');
+    assert.equal(sword.view.progress.attackRange,95);
+    assert.equal(sword.view.castDistance,147);
   }
 });
 
 test('the training target uses fractional cast geometry and ignores unequipped attacks',()=>{
   const w=createWorld(),now=Date.now(),info=study(fresh(),'wave').info;
-  const {token}=w.join('Sword',{id:'Sword',info});
+  // The bow can already reach. Isolate the range of the equipped skill.
+  const bag=emptyBag();
+  bag.equipped.weapon={...makeGear(15,1),id:'bow'};
+  const {token}=w.join('Archer',{id:'Archer',info,bag});
   const read=ms=>w.state(token,now+ms);
   assert.equal(read(0).castDistance,147);
   w.input(token,{seq:1,x:.1,y:0},now);
@@ -196,6 +244,6 @@ test('the training target uses fractional cast geometry and ignores unequipped a
   assert.equal(read(150).castDistance,undefined);
   const spare=study(fresh(),'rush').info;
   spare.book.bar[0]=null;
-  const other=w.join('Spare',{id:'Spare',info:spare});
+  const other=w.join('Spare',{id:'Spare',info:spare,bag:structuredClone(bag)});
   assert.equal(w.state(other.token,now+150).castDistance,undefined);
 });

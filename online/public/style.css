@@ -564,6 +564,28 @@ body:has(#game:not([hidden])){overflow:hidden}
  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 16'%3E%3Cpath d='M2 8h10m-5-5 5 5-5 5m23-5H20m5-5-5 5 5 5' fill='none' stroke='%23ffbb62' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") center 14%/62% 31% no-repeat,#3c1c0ada;
  box-shadow:inset 0 0 0 1px #ffaf5d;
 }
+/* Keep the crossed swords recognizable while showing the approach distance.
+   Both layers stay inside the original hit area, including on small phones. */
+#play #attack[data-range]:not([data-range=""]){
+ position:relative;padding:0;letter-spacing:normal;border-color:#ffdfa1;
+ background:linear-gradient(155deg,#854220,#411d0d 80%);
+ box-shadow:inset 0 0 0 2px #f9a24c,0 3px 9px #2e210c55;
+ text-shadow:0 1px 2px #381805;color:#fff3d6;
+}
+#play #attack[data-range]:not([data-range=""]):before{
+ position:absolute;inset:9% 0 46%;display:grid;place-items:center;
+ font-size:calc(.6 * var(--size));line-height:1;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 20'%3E%3Cpath d='M3 10h13m-6-6 6 6-6 6m67-6H64m6-6-6 6 6 6' fill='none' stroke='%23ffbd65' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/87% auto no-repeat;
+}
+#play #attack[data-range]:not([data-range=""]):after{
+ content:attr(data-range);position:absolute;inset:52% 0 10%;display:grid;place-items:center;
+ font-size:clamp(16px,calc(.46 * var(--size)),27px);line-height:1;
+ font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+#play #attack[data-range]:not([data-range=""])[data-down=true]{
+ background:linear-gradient(155deg,#9d5022,#622909 80%);
+ box-shadow:inset 0 0 0 2px #ffca74,0 1px 3px #2e210c55;
+}
 /* Show the missing MP on its own line, leaving room for two digits. */
 #play #hotbar button.learned:disabled[data-blocked-by="mp"]:after{
  white-space:pre;text-align:center;line-height:1.08;

@@ -57,12 +57,14 @@ test('bow range is inclusive at 240, damage is delayed and client overrides cann
     tick((i+1)*50);
   }
   assert.equal(player(state(800)).x,329);
+  assert.equal(state(800).castDistance,241);
   const spoof={attack:true,range:999,attackRange:999,damage:999,cooldown:0,shot:[1,0,570,330,0]};
   assert.equal(player(send(800,spoof)).shot,undefined);
   send(801,{destination:{map:'field',id:2,x:330,y:330}});
   const p=player(tick(851));
   assert.equal(Math.hypot(570-p.x,330-p.y),240);
   const fire=send(851,spoof);
+  assert.equal(fire.castDistance,undefined);
   assert.equal(fire.monster.hp,60);
   assert.ok(Array.isArray(player(fire).shot));
   assert.equal(tick(1011).monster.hp,60);

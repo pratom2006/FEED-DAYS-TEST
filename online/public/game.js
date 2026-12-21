@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.60.1';
-import {derived,supportRange} from './stats.js?v=4.60.1';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.61.0';
+import {derived,supportRange} from './stats.js?v=4.61.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.60.1';
-import {walkRelay} from './walk.js?v=4.60.1';
-import {installPing} from './ping.js?v=4.60.1';
-import {motionView} from './motion.js?v=4.60.1';
-import {heroRenderer} from './hero.js?v=4.60.1';
-import {creatureRenderer} from './reactions.js?v=4.60.1';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.60.1';
+import {receiver} from './wire.js?v=4.61.0';
+import {walkRelay} from './walk.js?v=4.61.0';
+import {installPing} from './ping.js?v=4.61.0';
+import {motionView} from './motion.js?v=4.61.0';
+import {heroRenderer} from './hero.js?v=4.61.0';
+import {creatureRenderer} from './reactions.js?v=4.61.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.61.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -582,15 +582,25 @@ function targetDistance(s){
  if(map!=='meadow'||intendedTarget(s)!==s.target)return 0;
  return s.herd?.some(row=>row[4]>0&&(s.target==null||row[0]===s.target))?d:0;
 }
-function rangeHint(distance,skill){
- return attackSkill(skill)&&Number.isSafeInteger(skill.range)&&skill.range>0&&distance>skill.range
-   ?distance-skill.range:0;
+function approachGap(distance,reach){
+ return Number.isSafeInteger(reach)&&reach>0&&distance>reach?distance-reach:0;
 }
-function showAttackLock(stunned){
+function rangeHint(distance,skill){
+ return attackSkill(skill)?approachGap(distance,skill.range):0;
+}
+function approachText(gap){
+ return gap?' · เข้าใกล้อีก '+gap+' หน่วย':'';
+}
+// A range hint must never cancel a held strike or turn a tap into auto-walk.
+function showAttackCue(stunned,distance=0,reach){
  const button=$('attack'),key=stunned?'stun':'';
- if(button.getAttribute?.('data-blocked-by')===key)return;
+ const gap=stunned?0:approachGap(distance,reach),hint=gap?String(gap):'';
+ if(button.getAttribute?.('data-blocked-by')===key&&button.getAttribute?.('data-range')===hint)return;
+ const label=stunned?'สตัน · โจมตีไม่ได้':'โจมตี กดค้างเพื่อโจมตีต่อเนื่อง'+approachText(gap);
  button.setAttribute('data-blocked-by',key);
- button.setAttribute('aria-label',stunned?'สตัน · โจมตีไม่ได้':'โจมตี กดค้างเพื่อโจมตีต่อเนื่อง');
+ button.setAttribute('data-range',hint);
+ button.setAttribute('aria-label',label);
+ button.title=label;
 }
 // A spell may be on cooldown and blocked at once. Keep the live timer in
 // the center and let the icon identify the additional restriction.
@@ -603,8 +613,7 @@ function skillLabel(b,slot,skill,cause,lack=0,missing='',gap=0){
  const hint=gap&&!blocked&&!time?String(gap):'';
  const label=time||lock||weapon||(lack?'MP\n−'+lack:hint||String(slot));
  b.title=b.textContent+(lock?' · '+lock+' ร่ายไม่ได้':'')+
-   (weapon?' · ต้องถือ'+weapon:'')+(lack?' · ขาด '+lack+' MP':'')+
-   (gap?' · เข้าใกล้อีก '+gap+' หน่วย':'');
+   (weapon?' · ต้องถือ'+weapon:'')+(lack?' · ขาด '+lack+' MP':'')+approachText(gap);
  b.setAttribute('aria-label',b.title);
  b.setAttribute('data-blocked-by',blocked);
  b.setAttribute('data-range',hint);
@@ -616,6 +625,7 @@ function refreshRange(s){
  const distance=targetDistance(s);
  if(displayedDistance===distance||combatLabelsDirty)return;
  const {bar,known}=s.skills,buttons=$('hotbar').children,cause=castBlockKey(s);
+ showAttackCue(cause==='stun',distance,s.progress.attackRange);
  for(let i=0;i<buttons.length;i++){
    const skill=known.find(k=>k.key===bar[i]);
    const gap=rangeHint(distance,skill);
@@ -626,7 +636,7 @@ function refreshRange(s){
 }
 function clearCombatLabels(){
  combatLabelsDirty=true;displayedDistance=0;
- showAttackLock(false);
+ showAttackCue(false);
  const skills=snapshot?.skills;
  if(!skills)return;
  const buttons=$('hotbar').children;
@@ -636,6 +646,7 @@ function renderSkills(s,equipped=localPlayer(s)?.weapon){
  combatLabelsDirty=false;displayedWeapon=equipped;displayedDistance=targetDistance(s);
  const {bar,known}=s.skills;
  const cause=castBlockKey(s);
+ showAttackCue(cause==='stun',displayedDistance,s.progress.attackRange);
  // A touch begun before a stun must not fire when the finger lifts after recovery.
  if(cause){
    skillPress=null;
@@ -1820,7 +1831,6 @@ function area(s){
  setHidden('ailmentReadout',!status);
  updateText('ailmentReadout',status+(reason?' · '+reason:''));
  const blocked=inTown||cause==='stun';
- showAttackLock(cause==='stun');
  if($('attack').disabled!==blocked){
    $('attack').disabled=blocked;
    if(blocked)releaseAttack();
@@ -3563,14 +3573,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.60.1').then(({installUpdates})=>{
+ import('./updates.js?v=4.61.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.60.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.60.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.60.1').then(({paintGarden})=>{
+   import('./hunt.js?v=4.61.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.61.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.61.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

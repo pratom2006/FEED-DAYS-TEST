@@ -45,9 +45,11 @@ test('training: spear reaches exactly 135, other melee attacks stop at 95',()=>{
     const {standAt,input,read}=scene(index);
     assert.equal(read().progress.attackRange,range);
     standAt(range+1);
+    assert.equal(read().castDistance,range+1);
     const spoof={attack:true,weapon:'spear',attackRange:999,range:999};
     assert.equal(input(spoof).monster.hp,60);
     standAt(range);
+    assert.equal(read().castDistance,undefined);
     assert.ok(input({attack:true}).monster.hp<60);
   }
 });
@@ -58,9 +60,11 @@ test('a same-command swap grants or removes spear reach immediately',()=>{
   const swap=(index,version)=>({inventory:{type:'equip',from:0,id:weapon(index).id,version},attack:true});
   const equipped=input(swap(spear,0));
   assert.equal(equipped.progress.attackRange,135);
+  assert.equal(equipped.castDistance,undefined);
   assert.ok(equipped.monster.hp<60);
   const removed=input(swap(sword,1),equipped.progress.cooldown+1);
   assert.equal(removed.progress.attackRange,95);
+  assert.equal(removed.castDistance,120);
   assert.equal(removed.monster.hp,equipped.monster.hp);
 });
 
