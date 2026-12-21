@@ -836,11 +836,12 @@ test('the Mend follow-up waits for a confirmed Bloom and a separate manual choic
  const castCount=()=>h.run("sent.filter(c=>c.skill?.type==='cast').length");
  b.onpointerdown(touch(1));b.onpointerup(touch(1,50,50,'pointerup'));
  assert.equal(h.run('nextMend'),null);assert.equal(castCount(),0);
+ assert.equal(h.run('mendMarkerId'),undefined);
  await h.poll();
  assert.equal(row()['data-state'],'followup');
  const info=row().children[1];
  assert.equal(info.textContent+info.children.map(el=>el.textContent).join(''),'แนะนำ Peer · 30%');
- assert.ok(h.run("nextMend.id==='peer'&&!pickAlly&&!pendingSkill&&snapshot.progress.mp===30"));
+ assert.ok(h.run("nextMend.id==='peer'&&mendMarkerId==='peer'&&!pickAlly&&!pendingSkill&&snapshot.progress.mp===30"));
  await h.poll();assert.equal(castCount(),1);
  h.run('useSlot(1)');
  assert.equal(dialog.open,true);assert.equal(list.children[0]['data-recommended'],'true');
@@ -852,7 +853,7 @@ test('the Mend follow-up waits for a confirmed Bloom and a separate manual choic
  await h.poll();await h.poll();
  assert.equal(castCount(),2);
  assert.equal(h.world.state(h.peer.token).progress.hp,56);
- assert.ok(h.run('!nextMend&&!afterBloom&&!pickAlly&&!pendingSkill&&snapshot.progress.mp===24'));
+ assert.ok(h.run('!nextMend&&!afterBloom&&!mendMarkerId&&!pickAlly&&!pendingSkill&&snapshot.progress.mp===24'));
  assert.equal(row()['data-state'],'wait');
 });
 
@@ -2746,6 +2747,34 @@ test('cleanse clears poison while all five friendly effects stay visible on thei
  `);
  h.step(1);assert.deepEqual(numbers(),[6,7,10,11,13,18]);
  h.step(50);assert.equal(h.queue.size,0);
+});
+
+test('the gold Mend marker redraws once on entry, transfer and exit without polling the canvas',async()=>{
+ const h=screen('60');await h.start();
+ const update=h.run(`(()=>{
+   const owner=snapshot.players[0],peer={...owner,id:'peer',x:230,y:300,name:'Peer'};
+   const other={...owner,id:'other',x:550,y:380,name:'Other'};
+   let draws=0;
+   const paint=g.fill;
+   g.fill=()=>{if(g.fillStyle==='#ffcf45')draws++;paint()};
+   snapshot={...snapshot,social:undefined,players:[owner,peer,other]};
+   refreshScene(snapshot,{base:0,set:{}});
+   return (id,visible=true)=>{
+     draws=0;nextMend=id?{id}:null;
+     syncMendMarker(visible?snapshot:{players:[owner]});
+     return ()=>draws;
+   };
+ })()`);
+ h.step(80);
+ function check(expected,redraw,...args){
+   const before=h.stats.draw,crosses=update(...args);
+   h.step(60);
+   assert.equal(h.stats.draw-before,Number(redraw));
+   assert.equal(crosses(),expected);assert.equal(h.queue.size,0);
+ }
+ check(0,false,null);check(1,true,'peer');check(0,false,'peer');
+ check(1,true,'other');check(0,true,'other',false);check(1,true,'other');
+ check(0,true,null);check(0,false,null);
 });
 
 test('a critical heart wakes the still canvas only on entry and exit, independent of a skill press',async()=>{

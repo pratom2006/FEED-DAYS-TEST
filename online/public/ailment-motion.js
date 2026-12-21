@@ -1,10 +1,10 @@
-import {paintBuff} from './buff-art.js?v=4.80.0';
-import {paintBossTarget} from './target-art.js?v=4.80.0';
-import {paintAilment,paintAilmentIcon,paintCriticalHeart} from './ailment-art.js?v=4.80.0';
+import {paintBuff} from './buff-art.js?v=4.81.0';
+import {paintBossTarget} from './target-art.js?v=4.81.0';
+import {paintAilment,paintAilmentIcon,paintCriticalHeart,paintMendMarker} from './ailment-art.js?v=4.81.0';
 
 // Keep control loss first. Every active condition gets its own counter,
 // but only one body effect competes with the current attack and hit pose.
-import {ailmentPriority as priority,criticalHP} from './stats.js?v=4.80.0';
+import {ailmentPriority as priority,criticalHP} from './stats.js?v=4.81.0';
 const boonKeys=['shield','rally','ward','renew','spring'];
 // Health, mana and protection all come from partyVitals. A partially
 // depleted shield can have the same time remaining as a full one.
@@ -23,6 +23,9 @@ const heartOffsets=[
  [38,103],[-38,103],[0,133],[0,-47],[38,-47],[-38,-47],[76,-47],[-76,-47],
  [0,-79],[38,-79],[-38,-79],[76,-79],[-76,-79]
 ];
+// Stay near the name even when the preferred spot holds a critical heart.
+const mendOffsets=[[0,81],[36,81],[-36,81],[0,107],[36,107],[-36,107],
+ [69,81],[-69,81],[0,139],[46,18],[-46,18],[69,107],[-69,107]];
 function pill(g,x,y,color){
  const left=x-width/2,right=x+width/2;
  g.beginPath();g.moveTo(left+7,y-11);g.lineTo(right-7,y-11);
@@ -38,9 +41,9 @@ function seconds(v,key){
 }
 export function ailmentMotion(){
  const tracks=new Map(),hearts=new Map(),positioned=[],actors=[];
- let self,map,moving=false,target=null;
+ let self,map,moving=false,target=null,mend=null;
  function pause(){
-  positioned.length=actors.length=0;moving=false;target=null;
+  positioned.length=actors.length=0;moving=false;target=null;mend=null;
   for(const t of tracks.values())t.start=-Infinity;
  }
  function clear(){pause();tracks.clear();hearts.clear();self=map=undefined}
@@ -113,7 +116,8 @@ export function ailmentMotion(){
   for(const [id,t] of tracks)if(!t.live){tracks.delete(id);changed=true}
   return changed;
  }
- function frame(now){
+ function frame(now,recommended){
+  mend=recommended&&recommended!==self?{id:recommended,half:16}:null;
   positioned.length=actors.length=0;moving=false;
   for(const heart of hearts.values()){heart.placed=false;heart.cx=undefined}
   if(target){
@@ -133,12 +137,13 @@ export function ailmentMotion(){
    if(mode==='off')target.phase=1;
    if(target.phase<1)moving=true;
   }
-  if(!tracks.size&&!hearts.size)return;
+  if(!tracks.size&&!hearts.size&&!mend)return;
+  if(mend?.id===p.id){mend.x=x;mend.y=y;mend.placed=true}
   const heart=hearts.get(p.id);
   if(heart){heart.x=x;heart.y=y;heart.placed=true}
   const t=tracks.get(p.id);
   // Protect faces and names when the party stands in a vertical line.
-  if(hearts.size||t||p.id===self||p.id===target?.id)actors.push({x,y});
+  if(mend||hearts.size||t||p.id===self||p.id===target?.id)actors.push({x,y});
   if(!t)return;
   t.x=x;t.y=y;t.placed=true;
   // A mount or pet name needs extra space under the rider.
@@ -207,12 +212,30 @@ export function ailmentMotion(){
    return;
   }
  }
+ // This optional cue yields to hearts, boss targets, names and every timer.
+ // Never clamp a hidden teammate to a screen edge or label a nearby actor.
+ function placeMend(left,top,w,h,layout,obstacles){
+  if(!mend?.placed)return;
+  const {x,y}=mend;
+  if(x<left||x>left+w||y<top||y>top+h)return;
+  const side=x-left<w/2?1:-1;
+  for(const [dx,dy] of mendOffsets){
+   const cx=Math.round(x+dx*side),cy=Math.round(y-dy),u=cx-left,v=cy-top;
+   if(u<17||u>w-17||v<17||v>h-19)continue;
+   if(layout?.boxes.some(b=>u+17>b.left&&u-17<b.right&&v+19>b.top&&v-17<b.bottom))continue;
+   if(actors.some(a=>Math.abs(cx-a.x)<(cy<a.y-29?70:41)&&cy>a.y-73&&cy<a.y+35))continue;
+   if(positioned.some(p=>Math.abs(cx-p.cx)<p.half+18&&Math.abs(cy-p.cy)<32))continue;
+   if(obstacles?.some(p=>Math.abs(cx-p.x)<p.half+17&&cy+19>p.top&&cy-17<p.bottom))continue;
+   mend.cx=cx;mend.cy=cy;positioned.push(mend);return;
+  }
+ }
  // Reserve space before laying out timers. Paint after the skill label
  // connectors so a leader pointing at the ally cannot split the heart.
  function paintHearts(g){
   for(const heart of hearts.values())if(heart.cx!==undefined)paintCriticalHeart(g,heart.cx,heart.cy);
+  if(mend?.cx!==undefined)paintMendMarker(g,mend.cx,mend.cy);
  }
- function counters(g,left,top,w,h){
+ function counters(g,left,top,w,h,layout,obstacles){
   // Reserve this marker before arranging condition timers and combat text.
   // Use the rider's rendered position, not the raw movement snapshot.
   if(target?.placed&&target.x>=left&&target.x<=left+w&&target.y>=top&&target.y<=top+h){
@@ -225,7 +248,10 @@ export function ailmentMotion(){
    positioned.push(target);
   }
   for(const heart of hearts.values())placeHeart(heart,left,top,w,h);
-  if(!tracks.size)return;
+  if(tracks.size)drawTimers(g,left,top,w,h);
+  placeMend(left,top,w,h,layout,obstacles);
+ }
+ function drawTimers(g,left,top,w,h){
   g.save();g.font='bold 15px system-ui';g.textAlign='center';
   for(const positive of [false,true]){
    place(g,tracks.get(self),left,top,w,h,positive);

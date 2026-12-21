@@ -5,21 +5,68 @@ import {ailmentMotion} from './public/ailment-motion.js';
 const self={id:'A',x:270,y:230},friend={...self,id:'B'};
 const scene=(own,peer,map='field')=>({self:self.id,world:{map},players:[self,friend],
  progress:{ailments:own},partyVitals:[{id:'A',map,ailments:{poison:9}},{id:'B',map,ailments:peer}]});
-function paint(r,now,mode='full',players=[self,friend]){
- const digits=[],stack=[],marks=[];
+function paint(r,now,mode='full',players=[self,friend],{recommended,layout,obstacles,left=0,top=0}={}){
+ const digits=[],stack=[],marks=[],crosses=[];
  let tx=0,ty=0;
  const g=new Proxy({globalAlpha:1,
    save(){stack.push([this.globalAlpha,tx,ty])},restore(){[this.globalAlpha,tx,ty]=stack.pop()},
+   fill(){if(this.fillStyle==='#ffcf45')crosses.push([tx,ty])},
    fillText(text,x,y){digits.push({text,x:x+tx,y:y+ty})},translate(x,y){tx+=x;ty+=y;marks.push([x,y])}
  },{get:(o,k)=>o[k]??(()=>{})});
- r.frame(now);
+ r.frame(now,recommended);
  for(const p of players)r.body(g,p,p.x,p.y,mode);
  const body=marks.length;
- r.counters(g,0,0,960,640);
+ r.counters(g,left,top,960,640,layout,obstacles);
  r.paintHearts(g);
  assert.equal(stack.length,0);
- return {digits,body,marks};
+ return {digits,body,marks,crosses};
 }
+test('only the recommended visible ally gets a Mend marker at the rendered saddle position',()=>{
+ const r=ailmentMotion(),s=scene(),rider={...friend,x:320,y:290,pet:'ม้า'};
+ Object.assign(s.partyVitals[1],{hp:15,maxHP:100});
+ r.sync(s);
+ for(const mode of ['full','auto','light','off']){
+   const mark=(recommended,players=[self,rider])=>paint(r,0,mode,players,{recommended}).crosses;
+   assert.deepEqual(mark('B'),[[320,209]]);
+   assert.equal(r.active(),false);
+   assert.notEqual(r.avoid(320,215,0,10),215);
+   const c={id:'C',x:610.7,y:362.1};
+   assert.deepEqual(mark('C',[self,rider,c]),[[611,281]]);
+   assert.deepEqual(mark('B',[self]),[]);
+   assert.deepEqual(mark('B',[{...rider,x:-1}]),[]);
+   assert.deepEqual(mark('A'),[]);
+   assert.deepEqual(mark(null),[]);
+   assert.equal(r.avoid(320,215,0,10),215);
+ }
+});
+test('Mend leaves the boss reticle, critical heart and timers in their original positions',()=>{
+ const r=ailmentMotion(),s=markedMeadow(),players=[self,{...friend,x:620,y:320}];
+ Object.assign(s.partyVitals[1],{hp:14,maxHP:100,ailments:{poison:4}});
+ r.sync(s);
+ const plain=paint(r,0,'off',players),withMark=paint(r,0,'off',players,{recommended:'B'});
+ assert.deepEqual(withMark.digits,plain.digits);
+ assert.deepEqual(withMark.marks.slice(0,-1),plain.marks);
+ assert.equal(withMark.crosses.length,1);
+ const [[x,y]]=withMark.crosses;
+ for(const [u,v] of plain.marks)assert.ok(Math.abs(x-u)>=34||Math.abs(y-v)>=32);
+ for(const d of plain.digits)assert.ok(Math.abs(x-d.x+9)>=38||Math.abs(y-d.y+5)>=32);
+ assert.equal(r.active(),false);
+});
+test('Mend avoids HUD in camera space and names and monsters in world space, falling back to the party row',()=>{
+ const r=ailmentMotion(),players=[{...friend,x:580,y:246}];
+ r.sync(scene());
+ const mark=(boxes=[],obstacles=[])=>paint(r,0,'off',players,
+   {recommended:'B',left:50,top:30,layout:{boxes},obstacles}).crosses;
+ assert.deepEqual(mark(),[[580,165]]);
+ const hud=[{left:528,right:540,top:125,bottom:140}];
+ assert.deepEqual(mark(hud),[[544,165]]);
+ const name={x:466,half:80,top:161,bottom:183};
+ assert.deepEqual(mark(hud,[name]),[[616,165]]);
+ const enemy={x:630,half:48,top:95,bottom:210};
+ assert.deepEqual(mark(hud,[name,enemy]),[[544,139]]);
+ assert.deepEqual(mark([{left:0,right:960,top:0,bottom:640}]),[]);
+ assert.deepEqual(mark(),[[580,165]]);
+});
 test('critical hearts use the visible rider position and share space with boss, damage and condition cues',()=>{
  const r=ailmentMotion(),s=markedMeadow();
  Object.assign(s.partyVitals[0],{hp:1,maxHP:100});

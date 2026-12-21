@@ -15,6 +15,23 @@ export function paintCriticalHeart(g,x,y){
  g.lineTo(1,4);g.lineTo(3,-1);g.lineTo(8,-1);stroke(g,'#fffdf5',2);
  g.restore();
 }
+// Stable gold cross and a small downward tip, also readable with effects off.
+export function paintMendMarker(g,x,y){
+ g.save();g.translate(x,y);g.lineJoin=g.lineCap='round';
+ g.beginPath();g.moveTo(-5,10);g.lineTo(0,16);g.lineTo(5,10);
+ g.closePath();g.fillStyle='#472708';g.fill();
+ g.beginPath();g.moveTo(-4,-12);g.lineTo(4,-12);g.lineTo(4,-4);g.lineTo(12,-4);
+ g.lineTo(12,4);g.lineTo(4,4);g.lineTo(4,11);g.lineTo(0,14);
+ g.lineTo(-4,11);g.lineTo(-4,4);g.lineTo(-12,4);g.lineTo(-12,-4);
+ g.lineTo(-4,-4);g.closePath();
+ stroke(g,'#462604',5);stroke(g,'#fff7cf',2.5);
+ g.fillStyle='#ffcf45';g.fill();
+ g.beginPath();g.moveTo(-2,-9);g.lineTo(2,-9);stroke(g,'#fff6c6',2);
+ g.beginPath();g.moveTo(-9,2);g.lineTo(-2,2);g.lineTo(-2,9);
+ g.lineTo(0,11);g.lineTo(2,9);g.lineTo(2,2);g.lineTo(9,2);
+ stroke(g,'#e69418',1.8);
+ g.restore();
+}
 function stroke(g,c,w){
  g.strokeStyle=c;g.lineWidth=w;g.stroke();
 }

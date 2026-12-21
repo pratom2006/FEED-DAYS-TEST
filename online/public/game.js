@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.80.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.80.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.80.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.81.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.81.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.81.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.80.0';
-import {walkRelay} from './walk.js?v=4.80.0';
-import {installPing} from './ping.js?v=4.80.0';
-import {motionView} from './motion.js?v=4.80.0';
-import {heroRenderer} from './hero.js?v=4.80.0';
-import {creatureRenderer} from './reactions.js?v=4.80.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.80.0';
+import {receiver} from './wire.js?v=4.81.0';
+import {walkRelay} from './walk.js?v=4.81.0';
+import {installPing} from './ping.js?v=4.81.0';
+import {motionView} from './motion.js?v=4.81.0';
+import {heroRenderer} from './hero.js?v=4.81.0';
+import {creatureRenderer} from './reactions.js?v=4.81.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.81.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -253,6 +253,7 @@ function lowestMend(s,party){
 }
 
 let afterBloom=null,nextMend=null;
+let mendMarkerId,mendLayout,mendObserver;
 function confirmHealing(s,cmd){
  if(cmd?.type!=='cast'||(cmd.key!=='bloom'&&cmd.key!=='mend')||!snapshot)return;
  // A rejected command, a teammate's heal or an old cooldown on reconnect
@@ -415,6 +416,7 @@ function showControlAlert(s,party){
 }
 function clearSupport(){
  afterBloom=nextMend=null;
+ syncMendMarker();
  for(const row of $('partyHud').children)if(row.getAttribute?.('data-mend-next')!=null)row.removeAttribute('data-mend-next');
  readiness.clear();
  hideControlAlert();
@@ -2677,6 +2679,7 @@ function renderSocial(s){
  renderRewards(d.party?s.rewards:null);
  if(panel.hidden)panel.hidden=false;
  if(desktop&&(s.social||s.partyVitals||partyKey))drawParty(s,d);
+ syncMendMarker(s);
  if(d.invite)updateText('inviteAlert','ชวนเข้าปาร์ตี้ · '+inviteSeconds()+' วิ');
  if($('socialNote').textContent!==s.notice)$('socialNote').textContent=s.notice;
  const peers=panel.open?(s.roster??s.players).filter(q=>q.id!==s.self):[];
@@ -3338,12 +3341,37 @@ strike.onpointerup=strike.onpointercancel=strike.onlostpointercapture=e=>{
 // focus returns. Only keyboard and assistive activations need this fallback.
 strike.onclick=e=>{if(!e?.detail&&!e?.pointerType&&!(e?.pointerId>0))pressAttack()};
 let areaGuide=null,areaPainted=false;
-function measureAreaLayout(){
- if(!skillPress?.area&&!skillPress?.team)return;
- skillPress.layout=areaLayout(c,[$('hotbar').parentElement,$('stick'),$('vitals'),$('dock'),
+function overlayControls(){
+ return [$('hotbar').parentElement,$('stick'),$('vitals'),$('dock'),
    $('gold'),$('pingKey'),$('area')?.parentElement,$('socialKey'),$('meetKey'),$('inviteAlert'),
    $('bossPanel'),$('tracking')?.parentElement,$('travel').parentElement,$('partyHud'),$('supportReady'),
-   $('attack'),$('controlAlert'),$('notice'),$('buffReadout'),$('ailmentReadout')]);
+   $('attack'),$('controlAlert'),$('notice'),$('buffReadout'),$('ailmentReadout')];
+}
+// Observe geometry only while the recommended player is visible. No DOM
+// measurements in the draw loop or continuous redraw for a still cross.
+function measureMendLayout(){
+ if(!mendMarkerId)return;
+ mendLayout=areaLayout(c,overlayControls());
+ invalidate();
+}
+function syncMendMarker(s){
+ const id=nextMend&&s?.players.some(p=>p.id===nextMend.id)?nextMend.id:undefined;
+ if(id===mendMarkerId)return;
+ mendMarkerId=id;
+ if(!id){
+   mendObserver?.disconnect();mendObserver=mendLayout=undefined;
+   invalidate();return;
+ }
+ if(!mendObserver&&window.ResizeObserver){
+   mendObserver=new ResizeObserver(measureMendLayout);
+   for(const el of [c,...overlayControls()])if(el)mendObserver.observe(el);
+ }
+ measureMendLayout();
+}
+window.addEventListener('resize',measureMendLayout);
+function measureAreaLayout(){
+ if(!skillPress?.area&&!skillPress?.team)return;
+ skillPress.layout=areaLayout(c,overlayControls());
  if(areaGuide)invalidate();
 }
 window.addEventListener('resize',measureAreaLayout);
@@ -3580,7 +3608,7 @@ function paintEllipse(ctx,x,y,rx,ry,color){
 }
 function ellipse(x,y,rx,ry,color){paintEllipse(g,x,y,rx,ry,color)}
 function line(x,y,xx,yy,w,color){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke();}function text(t,x,y,color='#fff'){g.font='13px system-ui';g.textAlign='center';g.strokeStyle='#193438';g.lineWidth=3;g.strokeText(t,x,y);g.fillStyle=color;g.fillText(t,x,y);}
-function player(p,now,preview){
+function player(p,now,preview,markerObstacles){
  let {x,y}=p;
  if(snapshot.world.map==='town')y+=15;
  const mount=p.pet==='ม้า';
@@ -3605,14 +3633,20 @@ function player(p,now,preview){
    const ty=seat.py+22>camY+c.height?seat.py-(mount?94:46):seat.py+17;
    g.font='600 12px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#113032';g.fillStyle='#ffebaf';
    g.strokeText(mapPetName,tx,ty,120);g.fillText(mapPetName,tx,ty,120);
+   if(markerObstacles)markerObstacles.push({x:tx,half:62,top:ty-16,bottom:ty+6});
  }
  // Record the drawn name position, including the saddle offset.
  if(preview?.avoid)preview.avoid.push(preview.gains?{id:p.id,x,y}:p);
  const party=socialData?.party;
  const teammate=party?.members.some(member=>member.id===p.id);
  const leader=party?.leader===p.id;
- text((leader?'★ ':'')+'Lv.'+p.level+' '+p.name,x,y-45,
-   leader?'#ffdf91':p.id===snapshot.self?'#c5ffff':teammate?'#9affc4':'#fff');
+ const label=(leader?'★ ':'')+'Lv.'+p.level+' '+p.name;
+ text(label,x,y-45,leader?'#ffdf91':p.id===snapshot.self?'#c5ffff':teammate?'#9affc4':'#fff');
+ // Include the leader and level prefixes, stacked Thai marks and the outline.
+ if(markerObstacles){
+   const half=(g.measureText?.(label)?.width??label.length*9)/2+2;
+   markerObstacles.push({x,half,top:y-61,bottom:y-39});
+ }
 }
 // Use the owner's drawn position in world space. This layer sits under
 // actors, drops and boss warnings, and never participates in hit testing.
@@ -3693,11 +3727,12 @@ if(go&&go.map===snapshot.world.map){
  ellipse(x,foot,11,5,'#a5ffdb');
  ellipse(x,foot,7,3,'#216358');
 }
-heroes.frame(now);creatures.frame(now);buddies.frame(now);
+heroes.frame(now,mendMarkerId);creatures.frame(now);buddies.frame(now);
 const areaBadge=areaGuide&&(areaGuide.team?
  paintPartyGuide(g,areaGuide,me,camX,camY,c.width,c.height):
  paintAreaGuide(g,areaGuide,areaPoint,camX,camY,c.width,c.height));
 areaPainted=!!areaBadge;
+const obstacles=areaBadge?.obstacles??(mendMarkerId?[]:undefined);
 heroes.spells.draw(g,now,me,effectsMode,'ground');
 creatures.boss.ground(g,now,effectsMode);
 if(snapshot.bossWarning||snapshot.bossStagger)bossStatus(snapshot,now);
@@ -3708,14 +3743,17 @@ for(const actor of creatures.compose(actors,poses.active()?poses.actor:null)){
  if(actor.fall){
    const {id,kind,x,y}=actor.fall;
    creatures.draw(g,id,kind,x,y,now,effectsMode);
- }else if(actor.spec||actor===snapshot.monster)drawCreature(actor,now,areaBadge?.obstacles);
- else player(actor,now,areaBadge);
+ }else if(actor.spec||actor===snapshot.monster)drawCreature(actor,now,obstacles);
+ else player(actor,now,areaBadge,mendMarkerId?obstacles:undefined);
 }
 drawDrops(snapshot.drops);
-if(areaBadge&&!areaBadge.gains)paintAreaBadge(g,areaBadge,skillPress?.layout);
+if(areaBadge&&!areaBadge.gains){
+ const badge=paintAreaBadge(g,areaBadge,skillPress?.layout);
+ if(badge&&obstacles)obstacles.push(badge);
+}
 heroes.arrows(g,now,snapshot.herd,snapshot.monster,creatures.point);
 heroes.spells.draw(g,now,me,effectsMode,'impact');
-heroes.conditions.counters(g,camX,camY,c.width,c.height);
+heroes.conditions.counters(g,camX,camY,c.width,c.height,mendLayout,obstacles);
 drawEffects(now,me,areaBadge?.obstacles);
 if(areaBadge?.gains)paintAreaBadge(g,areaBadge,skillPress?.layout,heroes.conditions.avoid);
 heroes.conditions.paintHearts(g);
@@ -4056,7 +4094,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.80.0').then(({installPortals})=>{
+ import('./portals.js?v=4.81.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4068,14 +4106,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.80.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.81.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.80.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.80.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.80.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.81.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.81.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.81.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

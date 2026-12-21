@@ -1,5 +1,5 @@
-import {ailmentLabels} from './stats.js?v=4.80.0';
-import {paintAilmentIcon} from './ailment-art.js?v=4.80.0';
+import {ailmentLabels} from './stats.js?v=4.81.0';
+import {paintAilmentIcon} from './ailment-art.js?v=4.81.0';
 
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.
@@ -327,10 +327,10 @@ export function paintAreaBadge(g,note,layout,avoidCounter){
  g.save();g.font='bold 17px system-ui';g.textAlign='center';g.textBaseline='middle';
  // The skill panel keeps the warning visible. If both lines won't fit,
  // try the original recipient count without painting the gains twice.
- if(!note.bloomSummary||!paintCount(g,note,boxes,scale,avoidCounter,note.bloomSummary)){
-   paintCount(g,note,boxes,scale,avoidCounter);
- }
+ const summary=note.bloomSummary&&paintCount(g,note,boxes,scale,avoidCounter,note.bloomSummary);
+ const bounds=summary||paintCount(g,note,boxes,scale,avoidCounter);
  g.restore();
+ return bounds;
 }
 function paintCount(g,note,boxes,scale,avoidCounter,summary){
  const {x:cx,y:cy,r,label,ink,edge,left,top,width,height}=note;
@@ -383,7 +383,7 @@ function paintCount(g,note,boxes,scale,avoidCounter,summary){
    g.fillStyle=urgentHeal.edge;g.fill();g.lineWidth=1.4;g.strokeStyle=urgentHeal.rim;g.stroke();
    g.fillStyle=urgentHeal.ink;g.fillText(summary,0,0);
  }
- return true;
+ return {x:left+bx,half:dx,top:top+by-dy,bottom:top+by+dy};
 }
 
 function circle(g,x,y,r,edge,rim,ink,wash,dashed){
