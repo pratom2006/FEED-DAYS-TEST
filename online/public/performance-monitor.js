@@ -1,12 +1,14 @@
 // Draw-start intervals on the client's monotonic clock. Only bridge frames
 // when the preceding frame explicitly requested more animation. Never start
 // another animation loop, sample sync latency, or charge time spent paused.
-const historySize=20,threshold=100,windowCount=3,lowRatio=.8;
-export function frameMeter(){
- const history=[],recent=[];
+const historySize=20,eventLimit=10,threshold=100,windowCount=3,lowRatio=.8;
+export function frameMeter(getTiming=()=>null,clock=Date.now){
+ const history=[],recent=[],events=[];
+ let inBurst=false;
  let startStutters=0;
  let previous,start,intervals,rate,reading,stutters=0,worst=0,phase='idle';
  function pause(state='idle'){
+   inBurst=false;
    previous=start=reading=undefined;
    intervals=0;
    // Preserve the chart and session totals, but never use old windows to
@@ -17,8 +19,21 @@ export function frameMeter(){
  }
  function reset(){
    stutters=worst=0;
-   history.length=0;
+   history.length=events.length=0;
    pause(phase==='active'?'waiting':phase);
+ }
+ // Capture timing only at the first delayed draw. Subsequent syncs and
+ // opening the panel later must not change the evidence for this burst.
+ function recordGap(gap){
+   if(inBurst){
+     const first=events[0];
+     events[0]={...first,count:first.count+1,worst:Math.max(first.worst,gap)};
+   }else{
+     if(events.length===eventLimit)events.pop();
+     const at=clock(),cause=gapCause(recent,getTiming());
+     events.unshift({at,cause,count:1,worst:gap});
+     inBurst=true;
+   }
  }
  function frame(now,target,continuing){
    if(rate!==target){
@@ -43,6 +58,8 @@ export function frameMeter(){
        start=now;
        changed=true;
      }
+     if(gap>threshold)recordGap(gap);
+     else inBurst=false;
    }
    if(!continuing){
      changed||=phase!=='idle';
@@ -54,7 +71,7 @@ export function frameMeter(){
    return changed;
  }
  function read(){
-   return {fps:reading,rate,phase,stutters,worst,history:history.slice(),recent:recent.slice()};
+   return {fps:reading,rate,phase,stutters,worst,history:history.slice(),recent:recent.slice(),events:events.slice()};
  }
  return {frame,pause,reset,read};
 }
@@ -85,21 +102,36 @@ const assessments={
  solo:{state:'stable',title:'ภาพค่อนข้างลื่น',advice:'โหมดเล่นคนเดียวประเมินเฉพาะการวาดภาพ'}
 };
 
-// Judge recent symptoms, not lifetime counts. Three slow responses out of
-// five make the median high. Require consistent paired timings to attribute it.
-export function assessPerformance(s,timing){
- if(s.phase==='paused')return assessments.paused;
- if(s.phase!=='active'||s.recent.length<windowCount)return assessments.waiting;
- if(timing&&timing.samples<5)return assessments.waitingPing;
+function frameTrouble(recent){
  let low=0,stalls=0;
- for(const w of s.recent){if(w.low)low++;stalls+=w.stalls}
- const frame=low>=2||stalls>=2;
+ for(const w of recent){if(w.low)low++;stalls+=w.stalls}
+ return low>=2||stalls>=2;
+}
+// Three slow responses out of five make the median high. Require consistent
+// paired timings to attribute it, and avoid assigning blame for mixed signals.
+function slowSync(timing,frame){
  if(timing?.slow>=3){
    if(frame)return assessments.mixed;
    if(timing.server>=3)return assessments.server;
    if(timing.outside>=3)return assessments.network;
    return assessments.latency;
  }
+}
+function gapCause(recent,timing){
+ const frame=recent.length>=windowCount&&frameTrouble(recent);
+ if(timing&&timing.samples<5)return frame?assessments.frame.title:'ข้อมูลยังไม่พอระบุสาเหตุ';
+ const slow=slowSync(timing,frame);
+ if(slow===assessments.network)return 'เครือข่ายอาจหน่วง';
+ if(slow)return slow.title;
+ return frame?assessments.frame.title:'ภาพสะดุดชั่วคราว';
+}
+export function assessPerformance(s,timing){
+ if(s.phase==='paused')return assessments.paused;
+ if(s.phase!=='active'||s.recent.length<windowCount)return assessments.waiting;
+ if(timing&&timing.samples<5)return assessments.waitingPing;
+ const frame=frameTrouble(s.recent);
+ const slow=slowSync(timing,frame);
+ if(slow)return slow;
  if(frame)return assessments.frame;
  return timing?assessments.stable:assessments.solo;
 }
@@ -107,7 +139,7 @@ export function assessPerformance(s,timing){
 // Read the two bounded histories only on request. Keep the clipboard payload
 // independent of the player, the DOM, and raw sync requests.
 export function performanceReport(s,target,selected,effective,ping){
- const lines=['FEED DAYS 4.90.0 · รายงานประสิทธิภาพ',
+ const lines=['FEED DAYS 4.91.0 · รายงานประสิทธิภาพ',
    'FPS '+decimal(s.fps)+' / เป้า '+(target??'—')+' · '+stateLabel(s)];
  const values=s.history.map(row=>row.fps);
  if(values.length){
@@ -126,14 +158,49 @@ export function performanceReport(s,target,selected,effective,ping){
 }
 
 export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipboard.writeText(text)){
- const meter=frameMeter();
+ const meter=frameMeter(()=>getPing()?.timing());
  const panel=get('perfPanel'),pin=get('perfPin'),hud=get('perfHud');
+ const history=get('perfHistory'),list=get('perfEvents');
  const copy=get('perfCopy'),note=get('perfCopyNote'),output=get('perfOutput');
  let generation=0;
  let selected='auto',effective='auto',target;
  function text(id,value){
    const el=get(id);
    if(el.textContent!==value)el.textContent=value;
+ }
+ // A continuing burst commonly changes just the count on the first row.
+ // Reuse the nodes so a struggling device doesn't rebuild the whole panel.
+ const rows=[];
+ function drawHistory(events){
+   text('perfHistoryCount',events.length+' ช่วง');
+   if(!history.open||rows[0]?.event===events[0])return;
+   for(let i=0;i<events.length;i++){
+     const event=events[i];
+     if(!rows[i]){
+       const doc=list.ownerDocument;
+       const item=doc.createElement('li'),time=doc.createElement('time');
+       const stats=doc.createElement('b'),cause=doc.createElement('span');
+       item.append(time,stats,cause);
+       list.append(item);
+       rows.push({time,stats,cause});
+     }
+     const {time,stats,cause,event:prior}=rows[i];
+     if(prior===event)continue;
+     if(prior?.at!==event.at){
+       const date=new Date(event.at);
+       time.dateTime=date.toISOString();
+       time.textContent=date.toTimeString().slice(0,8);
+     }
+     stats.textContent=(event.count>1?event.count+' ครั้ง · สูงสุด ':'')+gapLabel(event.worst);
+     if(prior?.cause!==event.cause)cause.textContent=event.cause;
+     rows[i].event=event;
+   }
+ }
+ function resetMeter(){
+   meter.reset();
+   if(rows.length)list.replaceChildren();
+   rows.length=0;
+   text('perfHistoryCount','0 ช่วง');
  }
  function chart(history){
    // Twenty bars maximum, painted only while the menu is expanded.
@@ -184,6 +251,7 @@ export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipbo
    text('perfTarget',String(target));
    text('perfWorst',gapLabel(s.worst));
    analysis(s,getPing());
+   drawHistory(s.events);
    chart(s.history);
  }
  function settings(rate,mode,detail){
@@ -235,13 +303,14 @@ export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipbo
  function clear(){
    clearCopy();
    hud.hidden=true;
-   panel.open=pin.checked=false;
-   meter.reset();
+   history.open=panel.open=pin.checked=false;
+   resetMeter();
  }
+ history.ontoggle=()=>{if(panel.open&&history.open)drawHistory(meter.read().events)};
  panel.ontoggle=()=>{if(!panel.open)clearCopy();paint()};
  panel.onkeydown=e=>{if(e.key===' ')e.stopPropagation()};
  pin.onchange=()=>{hud.hidden=!pin.checked;paint()};
- get('perfReset').onclick=()=>{clearCopy();meter.reset();getPing()?.reset();paint()};
+ get('perfReset').onclick=()=>{clearCopy();resetMeter();getPing()?.reset();paint()};
  clear();
  return {frame,settings,pause,clear,network};
 }

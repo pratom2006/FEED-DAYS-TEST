@@ -1805,6 +1805,18 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #perfDiagnosis{display:block;color:var(--signal);font-size:16px;margin:3px 0 1px}
 #perfAdvice{display:block;color:#e6f4f5;font-size:13px}
 #perfPanel p{margin:7px 0 4px;line-height:1.45;color:#bad3d5;font-size:12px}
+#perfHistory{border-top:1px solid #b2e2df26;margin-top:9px}
+#perfHistory summary{color:#ebffff;font-size:14px}
+#perfHistoryCount{display:inline-block;color:#ffda8a;background:#493d2b;border-radius:12px;padding:1px 9px;margin-left:4px;font-size:12px}
+#perfEvents{margin:0;padding:0;list-style:none}
+#perfEvents li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px;
+ margin-bottom:5px;border-radius:9px;padding:8px 10px;background:#14373f;line-height:1.4;font-size:13px}
+#perfEvents time{color:#b9dedd;font-weight:600}
+#perfEvents b{color:#ffda8a;font-weight:600}
+#perfEvents span{flex-basis:100%;color:#eefafa;font-size:14px}
+#perfEvents li:first-child{box-shadow:inset 3px 0 #89f4d1;background:#1a4047}
+#perfEvents:empty~#perfGuide,#perfEvents:not(:empty)~#perfEmpty{display:none}
+#perfPanel #perfHistory p{margin:0 0 10px}
 .perfTools{border-top:1px solid #b2e2df26;padding:6px 0 8px;flex-wrap:wrap}
 .perfTools label,.perfTools button{min-height:42px;cursor:pointer;font-size:14px}
 #perfPin{width:20px;height:20px;margin:0;accent-color:#79e7c6}

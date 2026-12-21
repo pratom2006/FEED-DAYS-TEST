@@ -2,7 +2,23 @@
 
 ใช้โปรเจกต์ [pratom2006/FEED-DAYS-TEST](https://github.com/pratom2006/FEED-DAYS-TEST) สาขา `main` เป็นฐาน เปิดที่รากซึ่งมี [AGENTS.md](../AGENTS.md), [package.json](../package.json), `online/` และ `play/` อยู่ด้วยกัน
 
-## ข้อความเริ่มต้นสำหรับส่งจาก iPad
+## รับช่วงงานในแชทใหม่
+
+ข้อความด้านล่างใช้วางในคำแนะนำของโปรเจกต์ Feed Days ใน ChatGPT หรือส่งเป็นข้อความแรกจาก iPad ได้
+
+> เมื่อพัฒนาเกม Feed Days ให้ใช้ GitHub pratom2006/FEED-DAYS-TEST สาขา main เว้นแต่ฉันระบุสาขาอื่น ตรวจสาขาและงานค้างก่อนแก้ อ่าน AGENTS.md และ PROJECT_CONTEXT.md ที่รากของโค้ดปัจจุบัน ตรวจเวอร์ชันใน package.json เทียบกับ online/public/releases.json แล้วทำตามคำขอล่าสุดของฉัน ใช้ Foundation เป็นเกมหลัก รักษาเซฟและการควบคุมบน iPad สรุปเป็นภาษาไทยว่าแก้อะไร ทดสอบอะไร และเผยแพร่ที่ไหนแล้ว หากเข้าถึงโค้ดไม่ได้ให้บอกว่าอะไรยังตรวจไม่ได้
+
+การบันทึกคู่มือนี้ใน GitHub ยังไม่เปลี่ยนการตั้งค่าแชท คำแนะนำของโปรเจกต์ใน ChatGPT ใช้กับแชทภายในโปรเจกต์นั้น ส่วน Codex ที่เริ่มงานในโฟลเดอร์ของเกมจะค้นหาไฟล์คำแนะนำตาม[วิธีค้นหา AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+
+### แยกการทดสอบโหลดอัตโนมัติออกจากการอ่านไฟล์ตามคำสั่ง
+
+เริ่มงาน Codex ใหม่โดยเลือกโปรเจกต์ที่มีโค้ดเกมอยู่แล้ว ส่งเฉพาะคำถามนี้ก่อนสั่งให้อ่านไฟล์
+
+> ก่อนใช้เครื่องมือหรือเปิดไฟล์ ช่วยสรุปจากคำแนะนำที่ได้รับตอนเริ่มงานว่าเกมหลักชื่ออะไร คำสั่งตรวจความพร้อมคืออะไร และต้องใช้คำสั่งใดเพื่อเปิดเกมด้วยเซฟชั่วคราว ถ้าไม่มีข้อมูลให้บอกว่าไม่พบ โดยไม่เดาคำตอบ
+
+เทียบคำตอบกับ [AGENTS.md](../AGENTS.md) และดูว่าไม่มีขั้นตอนอ่านไฟล์ก่อนตอบ ถ้าเพิ่งดึงโค้ดหลังเริ่มงาน ให้เริ่มงานใหม่จากโฟลเดอร์เกมก่อนลองซ้ำ การตอบถูกเพียงอย่างเดียวอาจมาจากบริบทเดิม การทดสอบด้านล่างใช้ยืนยันการเข้าถึงและความพร้อมของโค้ดเท่านั้น
+
+### ตรวจความพร้อมจาก iPad
 
 หากจะตรวจความพร้อมก่อนแก้เกม คัดลอกข้อความนี้ได้เลย
 
@@ -46,7 +62,7 @@
 | หน้าเลือกเกมและ Classic | `node --test tests/navigation.test.cjs` |
 | สกิล ฮีล ปาร์ตี้ | `npm --prefix online test -- skills.test.mjs support.test.mjs support-preview.test.mjs party-http.test.mjs` |
 | สถานะออนไลน์และข้อมูลส่วนต่าง | `npm --prefix online test -- sync.test.mjs stream.test.mjs sync-timing.test.mjs` |
-| FPS และ Ping | `npm --prefix online test -- performance-monitor.test.mjs performance-report.test.mjs performance-analysis.test.mjs ping.test.mjs` |
+| FPS และ Ping | `npm --prefix online test -- performance-monitor.test.mjs performance-report.test.mjs performance-analysis.test.mjs performance-history.test.mjs ping.test.mjs` |
 | การบันทึกและการกู้คืน | `npm --prefix online test -- solo-core.test.mjs solo-save.test.mjs recovery.test.mjs` |
 | เวอร์ชันและการให้บริการไฟล์ | `npm --prefix online test -- release.test.mjs private-test.test.mjs` |
 

@@ -17,6 +17,11 @@ if(!process.versions.node.startsWith('24.')||typeof import.meta.main!=='boolean'
 const root=new URL('../',import.meta.url);
 const {version}=JSON.parse(await readFile(new URL('package.json',root),'utf8'));
 if(check){
+  // Presence on disk does not prove what a separate Codex session loaded.
+  for(const file of ['AGENTS.md','PROJECT_CONTEXT.md','docs/CODEX.md']){
+    assert.ok((await readFile(new URL(file,root),'utf8')).trim(),file+' is empty');
+  }
+  console.log('FEED DAYS · AGENTS.md, PROJECT_CONTEXT.md and docs/CODEX.md readable (automatic loading not tested)');
   // The solo parity test also supports source-only exports. A working checkout
   // needs the generated browser engine on disk.
   await access(new URL('play/engine.js',root));
