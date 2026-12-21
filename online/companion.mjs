@@ -20,10 +20,10 @@ export function rememberOpponent(p,mode,monster,now){
   p[key]=monster.hp>0?{monster,life:monster.life,until:now+6000}:null;
 }
 
-export function companionTarget(p,now,meadow,training){
+export function companionTarget(p,now,zone,training){
   const mode=modeOf(p.active);
   if(mode==='gather')return null;
-  if(mode==='auto')return p.map==='meadow'?meadow.pick(p):training;
+  if(mode==='auto')return zone?zone.pick(p):training;
   const focus=mode==='assist'?p.assistFocus:p.guardFocus;
   // A respawn reuses the monster object. Never retaliate against a new life.
   if(!focus||now>=focus.until||focus.life!==focus.monster.life||!focus.monster.hp)return null;
@@ -72,7 +72,7 @@ export function setCompanionOption(p,cmd,save){
 
 // Apply to the same draft as the basic hit. Only the caller can publish the
 // damage, healing, protection and visuals, after all rewards are committed.
-export function companionAttack(p,m,now,meadow,before){
+export function companionAttack(p,m,now,zone,before){
   const pet=p.active;
   const skill=pet.autoSkill===true&&now>=(pet.skillReady??0)?abilityOf(pet):null;
   const power=skill?attributes(pet).attack:0;
@@ -104,7 +104,7 @@ export function companionAttack(p,m,now,meadow,before){
       if(!m.spec||modeOf(pet)!=='auto')break;
       result.radius=120;
       before.extra=[];
-      for(const other of meadow.nearby(m,result.radius).slice(0,2)){
+      for(const other of zone.nearby(m,result.radius).slice(0,2)){
         before.extra.push([other,other.hp]);
         const amount=Math.min(other.hp,power);
         other.hp-=amount;

@@ -18,7 +18,7 @@ test('TEST and Pages use the same release manifest, build numbers and optional u
  assert.match(read('../index.html'),/id="homeUpdates"/);
  assert.match(read('public/index.html'),/id="gameUpdates"/);
  assert.match(read('public/index.html'),/id="lobbyUpdates"/);
- for(const asset of ['releases.json','updates.js','updates.css','garden.js','meet.js','hunt.js','index.html','game.js','hero.js','hero-gait.js','hero-guard.js','guard-art.js','skill-art.js','area-guide.js','adaptive-effects.js','performance-monitor.js','cast-history.js','skill-motion.js','support-art.js','support-motion.js','support-ready.js','ailment-art.js','target-art.js','ailment-motion.js','buff-art.js','boss-art.js','charge-art.js','boss-motion.js','petnames.js','petprofile.js','town.js','portals.js','motion.js','herd-motion.js','buddy-motion.js','buddy-art.js','walk.js','ping.js','performance-timeline.js','wire.js']){
+ for(const asset of ['releases.json','updates.js','updates.css','garden.js','cove-landscape.js','cove-creatures.js','meet.js','hunt.js','index.html','game.js','hero.js','hero-gait.js','hero-guard.js','guard-art.js','skill-art.js','area-guide.js','adaptive-effects.js','performance-monitor.js','cast-history.js','skill-motion.js','support-art.js','support-motion.js','support-ready.js','ailment-art.js','target-art.js','ailment-motion.js','buff-art.js','boss-art.js','charge-art.js','boss-motion.js','petnames.js','petprofile.js','town.js','portals.js','motion.js','herd-motion.js','buddy-motion.js','buddy-art.js','walk.js','ping.js','performance-timeline.js','wire.js']){
    const res=await fetch(root+(asset==='index.html'?'/':'/'+asset)+'?v='+clientVersion);
    assert.equal(res.status,200,asset);
    assert.equal(res.headers.get('cache-control'),'no-store');

@@ -10,7 +10,7 @@ const retry='บันทึกวิชาไม่ได้ · ยังไม
 export function lineageSession(social,notice,registry,learn){
   let offer=null,nextInvite=0;
   function roll(m,members,random){
-    if(!m.boss||m.kind!==3||registry().owner||random()>=.05)return;
+    if(!m.boss||m.kind!==3||m.map!=='meadow'||registry().owner||random()>=.05)return;
     return members.length===1?members[0]:members[Math.floor(random()*members.length)];
   }
   const original=p=>registry().owner===p.id&&registry().learned&&learned(p)?.role==='original';

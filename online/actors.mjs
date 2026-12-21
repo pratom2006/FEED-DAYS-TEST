@@ -16,7 +16,7 @@ export function actorViews(players){
       if(now-q.lastSeen>presenceWindow)continue;
       // Count active heroes in the existing pass, without disclosing who is
       // in a different map or including any coordinates in the counts.
-      if(population)population[q.map]++;
+      if(population)population[q.map]=(population[q.map]??0)+1;
       if(q.map!==map)continue;
       const moving=!!(q.vx||q.vy),attacking=now<q.swingUntil;
       const pet=q.active?.name??null,weapon=q.bag.equipped?.weapon?.weapon??'none';

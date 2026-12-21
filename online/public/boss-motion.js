@@ -1,5 +1,6 @@
-import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=4.92.0';
-import {paintBossWarning,paintBossImpact,paintMoonWarning,paintMoonImpact} from './boss-art.js?v=4.92.0';
+import {isWildMap} from './stats.js?v=4.93.0';
+import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=4.93.0';
+import {paintBossWarning,paintBossImpact,paintMoonWarning,paintMoonImpact} from './boss-art.js?v=4.93.0';
 
 // The server decides whether the hero is in range and when the wave lands.
 // Interpolate the gold clock between packets. Never turn a timer into a hit.
@@ -20,7 +21,7 @@ export function bossMotion(){
  function clearCue(){cue=null;running=false}
  function clear(){clearCue();phase2=false}
  function sync(s,hidden,now,rtt=0){
-   if(hidden||s.world.map!=='meadow'||!s.bossState?.[2])return clear();
+   if(hidden||!isWildMap(s.world.map)||!s.bossState?.[2])return clear();
    // HP controls the appearance. Only the server can start a second ring.
    phase2=s.bossState[2]>0&&s.bossState[2]*2<=s.world.species?.[3]?.hp;
    const w=s.bossWarning,i=s.bossImpact,d=s.bossStagger;

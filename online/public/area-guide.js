@@ -1,5 +1,5 @@
-import {ailmentLabels} from './stats.js?v=4.92.0';
-import {paintAilmentIcon} from './ailment-art.js?v=4.92.0';
+import {isWildMap,ailmentLabels} from './stats.js?v=4.93.0';
+import {paintAilmentIcon} from './ailment-art.js?v=4.93.0';
 
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.
@@ -18,7 +18,7 @@ function estimatedIds(s,radius){
 
 export function areaTargets(s,slot,radius,confirmed){
  if(s.world.map==='field')return s.monster?.hp>0?[0]:[];
- if(s.world.map!=='meadow')return [];
+ if(!isWildMap(s.world.map))return [];
  if(!confirmed)return estimatedIds(s,radius);
  const hint=s.areaPreview;
  if(!Array.isArray(hint)||hint.length<2||hint.length>6||hint[0]!==slot||

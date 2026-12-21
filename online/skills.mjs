@@ -1,3 +1,4 @@
+import {wildMap} from './meadow.mjs';
 import {combat} from './gear.mjs';
 import {supportRange} from './public/stats.js';
 
@@ -150,7 +151,7 @@ export function cast(p,monster,cmd,now){
     if(amount<=0)return {error:'HP เต็มแล้ว'};
     p.info.hp+=amount;
   }else{
-    if(!['field','meadow'].includes(p.map)||!monster?.hp)return {error:'ไม่มีเป้าหมาย'};
+    if((p.map!=='field'&&!wildMap(p.map))||!monster?.hp)return {error:'ไม่มีเป้าหมาย'};
     if(Math.hypot(p.x-monster.x,p.y-monster.y)>s.range)return {error:'เข้าใกล้เป้าหมายอีกนิด'};
     power=potency(s,p.info,attr);
     amount=Math.min(monster.hp,power);

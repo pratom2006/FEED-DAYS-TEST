@@ -118,9 +118,9 @@ export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeNa
       !!invite,party?.id,party?.leader,party?.pending,party?.members.map(p=>p.id)]);
    if(stamp===last)return;
    last=stamp;
-   for(const id of ['town','field','meadow']){
+   for(const id of ['town','field','meadow','cove']){
      const tile=el('meet-'+id);
-     tile.textContent=s.population[id]+' คน';
+     tile.textContent=(s.population[id]??0)+' คน';
      tile.parentElement.classList.toggle('current',id===map);
    }
    el('meetMap').textContent='รายชื่อใน'+placeName(map);

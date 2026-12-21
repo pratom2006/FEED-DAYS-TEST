@@ -206,7 +206,7 @@ export function community(notice,store){
   function huntRange(g,m,now){
     const members=g.ids.filter(id=>{
       const q=online.get(id);
-      return q?.map==='meadow'&&eligible(q,m,now);
+      return q&&q.map===m.map&&eligible(q,m,now);
     });
     return {members,near:members.length};
   }

@@ -32,7 +32,7 @@ export function advanceCharge(run,boss,local,now,strike){
  boss.x=x+(tx-x)*t;boss.y=y+(ty-y)*t;
  const pending=[],positions=new Map();
  for(const p of local.values()){
-   if(p.map!=='meadow'||hit.has(p.id))continue;
+   if(p.map!==(boss.map??'meadow')||hit.has(p.id))continue;
    // Distance to the relative-motion segment catches a fast crossing even
    // when neither endpoint on its own would have connected.
    const prev=last.get(p)??p;

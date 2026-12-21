@@ -1,10 +1,10 @@
-import {paintBuff} from './buff-art.js?v=4.92.0';
-import {paintBossTarget} from './target-art.js?v=4.92.0';
-import {paintAilment,paintAilmentIcon,paintCriticalHeart,paintMendMarker} from './ailment-art.js?v=4.92.0';
+import {paintBuff} from './buff-art.js?v=4.93.0';
+import {paintBossTarget} from './target-art.js?v=4.93.0';
+import {paintAilment,paintAilmentIcon,paintCriticalHeart,paintMendMarker} from './ailment-art.js?v=4.93.0';
 
 // Keep control loss first. Every active condition gets its own counter,
 // but only one body effect competes with the current attack and hit pose.
-import {ailmentPriority as priority,criticalHP} from './stats.js?v=4.92.0';
+import {isWildMap,ailmentPriority as priority,criticalHP} from './stats.js?v=4.93.0';
 const boonKeys=['shield','rally','ward','renew','spring'];
 // Health, mana and protection all come from partyVitals. A partially
 // depleted shield can have the same time remaining as a full one.
@@ -53,7 +53,7 @@ export function ailmentMotion(){
   const previous=target;
   const changed=syncTimers(s,hidden);
   const id=s.bossTarget;
-  const hero=!hidden&&map==='meadow'&&s.bossState?.[2]>0&&!s.bossStagger&&id&&
+  const hero=!hidden&&isWildMap(map)&&s.bossState?.[2]>0&&!s.bossStagger&&id&&
     (id===self||s.partyVitals?.some(v=>v.id===id&&v.map===map&&v.hp>0))&&
     s.players.find(q=>q.id===id);
   const locked=s.bossWarning?.kind==='charge'||s.bossImpact?.kind==='charge';

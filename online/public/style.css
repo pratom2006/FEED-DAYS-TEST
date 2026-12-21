@@ -1060,6 +1060,13 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #testFooter{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
 #testFooter a{color:#205f50;font-weight:600;text-decoration:none;padding:10px 0}
 #lobby #grid{grid-template-columns:1fr 1fr}#grid button{padding:7px;font-size:14px}
+#play .actions #cove{background:#094453ed;border-color:#82e7de;color:#dcfff5}
+#menus #coveMenu:not([hidden]){display:flex;gap:10px;align-items:center;text-align:left;width:100%;padding:9px 12px;margin:10px 0;border:1px solid #76e4d6;border-radius:14px;color:#fff;background:linear-gradient(110deg,#11576b,#08776f)}
+#coveMenu svg{width:44px;flex:none}
+#coveMenu b{font-size:17px}
+#coveMenu small{display:block;color:#c1f6f1;font-size:12px}
+#coveMenu strong{margin-left:auto;font-size:13px;color:#ffebaf;white-space:nowrap}
+#coveMenu:active{filter:brightness(1.12)}
 #menus #gameUpdates{display:block;width:100%;margin:12px 0;border-color:#b7e8d780;background:#235c55;color:#eafff6}
 #menus #gameUpdates[hidden],#lobby [hidden],#testHeader [hidden]{display:none!important}
 @media(max-width:720px){
@@ -1088,7 +1095,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #meetBox .meetTop,#meetBox .meetActions{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #meetBox h2,#meetBox h3{margin:0;font-size:21px;color:#143f36}
 #meetBox h3{font-size:16px}
-#meetBox .meetCounts{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px;margin-top:14px}
+#meetBox .meetCounts{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:14px}
 #meetBox .meetCounts div{background:#eef4ec;color:#446458;padding:11px 2px;border-radius:12px;text-align:center;font-size:13px}
 #meetBox .meetCounts strong{display:block;font-size:18px}
 #meetBox .meetCounts .current{background:#206052;color:#fffef6}
@@ -1742,15 +1749,27 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
      bottom:calc(var(--foot) + 42px);padding:2px 4px
    }
  }
- #play:has(#supportReady:not([hidden])) #bossPanel:not([hidden])~.arena .hud{
+ #play #bossPanel:not([hidden])~.arena .hud{
    display:grid;gap:0;text-align:right
  }
+ #play #bossPanel:not([hidden])~.arena .hud span,
  #play:has(#supportReady:not([hidden])) .hud span{font-size:10px;line-height:14px;padding:0 4px}
 }
 @media (orientation:landscape) and (min-width:501px) and (max-width:730px) and (max-height:540px){
  #play:has(#supportReady:not([hidden])) #bossPanel:not([hidden])~.feedback{left:calc(var(--pad) + 164px)}
 }
 
+/* Outside a party the full-width target row reaches 240px when locked.
+   Leave the arrival point clear of the two chat buttons on short phones. */
+@media (orientation:portrait){
+ #play:has(#bossPanel:not([hidden])):has(#partyHud[hidden]):has(#supportReady[hidden]){
+   #socialHud{top:245px}
+   .world .hud{top:max(0px,calc(245px + 50% - 50dvh))}
+   @media (max-height:720px){
+     #socialHud #meetKey{margin-right:75px}
+   }
+ }
+}
 /* Short portrait phones have only a narrow strip of visible terrain.
    Keep the camera centered in that strip, clear of both rows of skills.
    These offsets stay fixed as buffs expire or the party alarm changes. */
@@ -1763,10 +1782,12 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
      #tracking:not([hidden]){min-width:0;max-width:100%}
      #focusName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
      #tracking[data-hint]{display:none}
-     #notice{bottom:149px}
+     #notice{bottom:calc(var(--foot) + 172px)}
    }
    #supportStack{bottom:calc(100% + 6px)}
-   .controls{left:var(--pad);bottom:calc(var(--foot) + 95px);width:76px;transform:none}
+   /* Stack both destinations below the notice and above the joystick. */
+   .controls{left:var(--pad);bottom:calc(var(--foot) + 86px);width:76px;transform:none}
+   .actions button{padding-inline:4px;white-space:nowrap}
    #bossPanel:not([hidden])~.arena .hud{
      top:max(0px,calc(50% - 50dvh + 266px))
    }

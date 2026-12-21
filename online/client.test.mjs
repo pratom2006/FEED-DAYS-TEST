@@ -1,3 +1,4 @@
+import {paintCove} from './public/cove-landscape.js';
 import {installMonitor} from './public/performance-monitor.js';
 import {adaptiveEffects} from './public/adaptive-effects.js';
 import {castHistory} from './public/cast-history.js';
@@ -6,7 +7,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
+import {isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
 import {receiver} from './public/wire.js';
@@ -47,11 +48,11 @@ function client(base,inspect,solo){
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;context.ailmentLabels=ailmentLabels;
   Object.assign(context,{lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide});
   Object.assign(context,{supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets});
-  Object.assign(context,{installMonitor,adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
+  Object.assign(context,{isWildMap,isCombatMap,placeName,paintCove,installMonitor,adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
   context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:area-guide|adaptive-effects|performance-monitor|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:cove-landscape|area-guide|adaptive-effects|performance-monitor|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;
@@ -1513,7 +1514,7 @@ async function partyInMeadow(t,prepareHero,inspect){
    inspect?.(ctx);
    const element=ctx.document.createElement;
    ctx.document.createElement=()=>({...element(),append(...nodes){this.children.push(...nodes)}});
-   for(const id of ['town','field','meadow'])c['meet-'+id].parentElement={classList:{toggle(){}}};
+   for(const id of ['town','field','meadow','cove'])c['meet-'+id].parentElement={classList:{toggle(){}}};
    c.meetList.replaceChildren=function(...kids){this.children=kids};
    c.meetBox.showModal=function(){this.open=true};
    c.meetBox.close=function(){this.open=false};
@@ -1528,7 +1529,7 @@ async function partyInMeadow(t,prepareHero,inspect){
    vm.runInContext('mountSocial()',ctx);
    c.huntBox.close=c.meetBox.close;
    c.huntBox.showModal=c.meetBox.showModal;
-   const hunt=readFileSync('public/hunt.js','utf8').replace(/^export /gm,'');
+   const hunt=readFileSync('public/hunt.js','utf8').replace(/^import .*?;|^export /gm,'');
    vm.runInContext('(()=>{'+hunt+'\n attachHunt({installHunt});})()',ctx);
    return c;
  }
@@ -1616,6 +1617,37 @@ test('two touch clients invite and accept in นัดพบ, see the countdown 
  assert.equal(b.area.textContent,'ทุ่งแสงจันทร์');
  b.meetClose.onclick();
  assert.equal(b.meetList.children.length,0);assert.equal(b.meetLeader.textContent,'');
+});
+
+test('a touch party changes hunting grounds and follows a boss marker in the cove',async t=>{
+ const contexts=[];
+ const {a,b}=await partyInMeadow(t,null,ctx=>contexts.push(ctx));
+ b.meetKey.onclick();
+ assert.equal(b['meet-cove'].textContent,'0 คน');
+ a.cove.onclick();
+ await waitFor(()=>b.meetRally.textContent.includes('อ่าวแก้วคราม'));
+ assert.equal(b['meet-cove'].textContent,'1 คน');
+ assert.equal(b.area.textContent,'ทุ่งแสงจันทร์');
+ b.meetRally.onclick();
+ await waitFor(()=>b.area.textContent==='อ่าวแก้วคราม');
+ for(const c of [a,b]){
+   assert.ok(c.cove.hidden&&c.coveMenu.hidden&&!c.meadow.hidden);
+   assert.match(c.bossName.textContent,/ราชันปูไพลิน/);
+   assert.equal(c.bossHealth.max,900);
+   c.huntKey.onclick();
+   assert.match(c.huntTeam.textContent,/อ่าวแก้วคราม/);
+ }
+ a.huntBoss.onclick();
+ await waitFor(()=>b.huntMove.hidden===false);
+ assert.match(b.huntName.textContent,/ราชันปูไพลิน/);
+ b.huntMove.onclick();
+ assert.equal(vm.runInContext('go.map',contexts[1]),'cove');
+ await waitFor(()=>b.huntQuick.textContent==='หยุดเดิน');
+ a.huntClose.onclick();
+ a.meadow.onclick();
+ await waitFor(()=>a.area.textContent==='ทุ่งแสงจันทร์');
+ assert.match(a.bossName.textContent,/ราชันกวางจันทรา/);
+ assert.ok(!a.cove.hidden&&!a.coveMenu.hidden&&a.meadow.hidden);
 });
 
 test('two touch clients learn lunar from a protected scroll and consent to teaching in town',async t=>{
@@ -2014,7 +2046,7 @@ test('party badges update independently and the hunt separates cleansing, shield
  run('snapshot=state;socialData=state.social');
  const repaint=()=>run('drawParty(snapshot,socialData);renderSupport(snapshot,socialData)');
  const badge=()=>ui.partyHud.children[0].children.find(c=>c.className==='partyShield');
- const js=readFileSync('public/hunt.js','utf8').replace(/^export /gm,'');
+ const js=readFileSync('public/hunt.js','utf8').replace(/^import .*?;|^export /gm,'');
  run('(()=>{'+js+'\n attachHunt({installHunt});})()');
  partyVitals[1].shield=[14,9];
  partyVitals[1].ailments={silence:3,slow:2};

@@ -1,3 +1,4 @@
+import {wildMap} from './meadow.mjs';
 // Temporary, server-timed effects on a character in this map. None of these
 // timers belongs to the skill book or a character's persistent progression.
 import {ailmentLabels} from './public/stats.js';
@@ -31,11 +32,11 @@ export function inflict(p,key,now){
 // Count strikes that actually reached HP. Rotation is per victim and species,
 // independent of other players, and does not advance on a failed combat save.
 export function meadowAilment(p,m,now){
-  if(p.map!=='meadow'||(!m.boss&&m.kind!==2))return;
-  const hits=p.statusHits??={wolf:0,deer:0};
-  const n=m.boss?++hits.deer:++hits.wolf;
+  if(!wildMap(p.map)||(!m.boss&&m.kind!==2))return;
+  const hits=p.statusHits??={aggressive:0,boss:0};
+  const n=m.boss?++hits.boss:++hits.aggressive;
   if(n%3!==0)return;
-  const key=m.boss?bossOrder[(n/3-1)%bossOrder.length]:'poison';
+  const key=m.boss?bossOrder[(n/3-1)%bossOrder.length]:p.map==='cove'?'slow':'poison';
   if(inflict(p,key,now))return key;
 }
 

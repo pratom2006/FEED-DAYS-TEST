@@ -1,8 +1,9 @@
+import {isWildMap,placeName} from './stats.js?v=4.93.0';
 // One optional online control. The server owns marks, range, movement,
 // confirmed damage and rewards. UI actions only send intent.
 const arrows=['→','↘','↓','↙','←','↖','↑','↗'];
 export function huntView(s,party){
- if(!party||s?.world?.map!=='meadow')return null;
+ if(!party||!isWildMap(s?.world?.map))return null;
  const h=s.hunt,me=s.players.find(p=>p.id===s.self);
  if(!me)return null;
  const active=h?.status==='active',finished=h&&!active;
@@ -81,7 +82,7 @@ export function installHunt({state,team,onOpen,send,walk,stop,walking,awardLabel
    if(!box.open)return;
    rendered={group:party.id,serial:h?.serial,selected:v.selected?.[0]};
    set('huntHeading',done?(won?'ทีมพิชิตเป้าหมายแล้ว':'สิ้นสุดการล่า'):active?'เป้าหมายร่วม':'ล่าบอส');
-   set('huntTeam','ทุ่งแสงจันทร์ · '+(done?'ทีมเมื่อจบศึก ':'ปาร์ตี้ ')+(h?.roster??party.members).length+' คน');
+   set('huntTeam',placeName(s.world.map)+' · '+(done?'ทีมเมื่อจบศึก ':'ปาร์ตี้ ')+(h?.roster??party.members).length+' คน');
    set('huntName',v.name);
    set('huntHP',v.hp+' / '+v.maxHP+' HP');
    const meter=el('huntBar');
@@ -124,7 +125,7 @@ export function installHunt({state,team,onOpen,send,walk,stop,walking,awardLabel
  }
  function approach(){
    const s=state(),p=team(),h=s?.hunt;
-   if(!p||s.world.map!=='meadow'||h?.status!=='active')return;
+   if(!p||!isWildMap(s.world.map)||h?.status!=='active')return;
    if(walking()){stop();update(s);return}
    const view=huntView(s,p);
    if(!view)return;

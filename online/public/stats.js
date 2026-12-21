@@ -1,3 +1,7 @@
+// Roaming monsters and team hunts share the same rules on both wild maps.
+export const isWildMap=map=>map==='meadow'||map==='cove';
+export const isCombatMap=map=>map==='field'||isWildMap(map);
+export const placeName=id=>({town:'เมือง',field:'ลานฝึก',meadow:'ทุ่งแสงจันทร์',cove:'อ่าวแก้วคราม'}[id]||'แผนที่');
 // Provisional training balance. Only the server changes these values.
 export const rules = Object.freeze({xp:25,gold:5,points:10,hit:10,counter:4});
 // The compass and team spells share this inclusive radius, in world units.

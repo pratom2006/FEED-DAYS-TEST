@@ -1,4 +1,4 @@
-import {ailmentPriority,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.92.0';
+import {isCombatMap,ailmentPriority,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.93.0';
 
 // Use the same server compass for the party warning, ally picker and spell cues.
 // Code 0 (very close) is valid. A missing direction must never imply reach.
@@ -41,7 +41,7 @@ function needsCleanse(ailments){
 // The readout and held skill use one confirmed snapshot. Collect candidates
 // in vitals order, but only return them after the whole cast qualifies.
 function supportReason(s,skill,ids,covered){
- if(s.world.map!=='field'&&s.world.map!=='meadow')return 'อยู่ในเมือง';
+ if(!isCombatMap(s.world.map))return 'อยู่ในเมือง';
  if(!s.partyVitals||s.partyVitals.length<2)return 'ต้องมีปาร์ตี้';
  const lock=castBlock(s);
  const lack=mpShortfall(s,skill);
@@ -265,7 +265,7 @@ export function supportReadout(box,create){
  }
  function sync(s,party,nextMend){
    if(!party||party.members.length<2||!s.skills.bar||!(s.partyVitals?.length>1)||
-      s.progress.hp<=0||!['field','meadow'].includes(s.world.map))return clear();
+      s.progress.hp<=0||!isCombatMap(s.world.map))return clear();
    let count=0;
    for(const [i,key] of s.skills.bar.entries()){
      if(!names.has(key))continue;

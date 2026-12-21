@@ -19,6 +19,7 @@
 ## ไล่โค้ดตามงาน
 
 - **โลกและการต่อสู้** เริ่มที่ `createWorld` ใน [server.mjs](online/server.mjs) แล้วตามไปที่ [meadow.mjs](online/meadow.mjs), [skills.mjs](online/skills.mjs), [support.mjs](online/support.mjs) และ [ailments.mjs](online/ailments.mjs) ปุ่มโจมตีปกติแยกจากสกิล 8 ช่อง บางสกิลต้องใช้อาวุธที่กำหนด
+- **พื้นที่ล่า** ทุ่งแสงจันทร์และอ่าวแก้วครามแยกฝูงมอนสเตอร์ ตัวนับเวลา และรหัสเป้าหมายใน [meadow.mjs](online/meadow.mjs) ฝั่งเบราว์เซอร์ตรวจประเภทแผนที่ใน [stats.js](online/public/stats.js) ฉากอ่าวและมอนสเตอร์อยู่ใน [cove-landscape.js](online/public/cove-landscape.js) และ [cove-creatures.js](online/public/cove-creatures.js) ทดสอบการย้ายแผนที่พร้อมเซฟและปาร์ตี้ใน [cove.test.mjs](online/cove.test.mjs)
 - **ปาร์ตี้และบอส** ดู [social.mjs](online/social.mjs), [hunt.mjs](online/hunt.mjs) และ [rewards.mjs](online/rewards.mjs) ปาร์ตี้รองรับ 5 คน ระวังการแสดงผลเมื่อยืนรวมกัน ระบบแนะนำการฮีลช่วยเลือกเป้าหมาย ผู้เล่นเป็นคนกดสกิล
 - **สัตว์และอุปกรณ์** ดู [stable.mjs](online/stable.mjs), [companion.mjs](online/companion.mjs), [pets.mjs](online/pets.mjs), [gear.mjs](online/gear.mjs) และ [forge.mjs](online/forge.mjs) ตัวละครเลือกสัตว์ที่ใช้งานได้ทีละตัว รวมสัตว์ขี่
 - **เซฟและการซื้อขาย** ตรวจ [stable.mjs](online/stable.mjs), [ledger.mjs](online/ledger.mjs), [trade.mjs](online/trade.mjs) และ [exchange.mjs](online/exchange.mjs) ทดสอบข้อมูลเก่าและคำสั่งซ้ำก่อนเปลี่ยนรูปแบบเซฟ ห้ามเชื่อถือของหรือยอดเงินจากเซฟเบราว์เซอร์ในการเล่นออนไลน์

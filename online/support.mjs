@@ -1,3 +1,4 @@
+import {wildMap} from './meadow.mjs';
 import {advance,practiceBar,teamCard,teamKeys} from './skills.mjs';
 import {activeAilments,ailmentLabels,inflict} from './ailments.mjs';
 import {derived,supportRange} from './public/stats.js';
@@ -22,7 +23,7 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
     return mana?stats.maxMP-q.info.mp:stats.maxHP-q.info.hp;
   }
   function publish(p,applied,now,key){
-    if(p.map==='meadow')recordAssist?.(p,applied,now);
+    if(wildMap(p.map))recordAssist?.(p,applied,now);
     for(const {q,kind,amount} of applied){
       if(q!==p)effect(q,q,now,amount,kind,key);
       effect(p,q,now,amount,kind,key);
@@ -110,8 +111,8 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
     const bar=practice?practiceBar(p):p.info.book?.bar;
     if(cmd.type!=='cast'||practice!==(cmd.practice??false)||!Number.isInteger(slot)||slot<0||slot>=8||!bar||
        bar[slot]!==key||!teamKeys.includes(key))return reject('ตรวจสอบชุดและช่องสกิล');
-    if(!['field','meadow'].includes(p.map)||p.info.hp<=0||practice&&p.map!=='field')
-      return reject('ใช้สกิลทีมที่ลานฝึกหรือทุ่งแสงจันทร์');
+    if((p.map!=='field'&&!wildMap(p.map))||p.info.hp<=0||practice&&p.map!=='field')
+      return reject('ใช้สกิลทีมที่ลานฝึก ทุ่งแสงจันทร์ หรืออ่าวแก้วคราม');
     const s=teamCard(p,key,now);
     if(!s)return reject('ยังไม่ได้เรียนสกิลนี้');
     if(s.wait)return reject('สกิลกำลังฟื้น');
@@ -153,7 +154,7 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
       const record=info.book.known[key];
       record.ready=ready;
       // Field ailments are self-inflicted drills, even when the healer uses a learned spell.
-      if(!cleanse||p.map==='meadow')advance(record,1);
+      if(!cleanse||wildMap(p.map))advance(record,1);
     }
     if(!s.duration&&!cleanse)for(const {q,amount} of applied){
       const draft=changes.get(q)??{...q.info};

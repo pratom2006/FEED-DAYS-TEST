@@ -1,18 +1,19 @@
-import {installMonitor} from './performance-monitor.js?v=4.92.0';
-import {adaptiveEffects} from './adaptive-effects.js?v=4.92.0';
-import {castHistory} from './cast-history.js?v=4.92.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.92.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.92.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.92.0';
+import {paintCove} from './cove-landscape.js?v=4.93.0';
+import {installMonitor} from './performance-monitor.js?v=4.93.0';
+import {adaptiveEffects} from './adaptive-effects.js?v=4.93.0';
+import {castHistory} from './cast-history.js?v=4.93.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.93.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.93.0';
+import {isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.93.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.92.0';
-import {walkRelay} from './walk.js?v=4.92.0';
-import {installPing} from './ping.js?v=4.92.0';
-import {motionView} from './motion.js?v=4.92.0';
-import {heroRenderer} from './hero.js?v=4.92.0';
-import {creatureRenderer} from './reactions.js?v=4.92.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.92.0';
+import {receiver} from './wire.js?v=4.93.0';
+import {walkRelay} from './walk.js?v=4.93.0';
+import {installPing} from './ping.js?v=4.93.0';
+import {motionView} from './motion.js?v=4.93.0';
+import {heroRenderer} from './hero.js?v=4.93.0';
+import {creatureRenderer} from './reactions.js?v=4.93.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.93.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -151,7 +152,7 @@ function personalWarningTenths(s,now){
  // "inside" describes the viewer. The target lock and the party mask
  // describe different things and can both be absent during a real hazard.
  const w=s.bossWarning;
- return w?.inside===true&&s.world.map==='meadow'&&s.bossState?.[2]>0&&!away&&!failures&&!document.hidden?
+ return w?.inside===true&&isWildMap(s.world.map)&&s.bossState?.[2]>0&&!away&&!failures&&!document.hidden?
    creatures.boss.warningTenths(now,w):0;
 }
 function personalLock(s,tenths){
@@ -425,7 +426,7 @@ function movementLock(v){
 }
 function controlledAlly(s,v){
  if(!v||!v.id||v.id===s.self||v.map!==s.world.map||!(v.hp>0)||!v.ailments)return false;
- if(v.map!=='field'&&v.map!=='meadow')return false;
+ if(!isCombatMap(v.map))return false;
  return !!movementLock(v)||activeControl(v.ailments.silence);
 }
 function hideControlAlert(){
@@ -435,7 +436,7 @@ function hideControlAlert(){
 const compassWords=['ขวา','ขวาล่าง','ล่าง','ซ้ายล่าง','ซ้าย','ซ้ายบน','บน','ขวาบน'];
 function showControlAlert(s,party){
  if(!party||party.members.length<3||!s.partyVitals||!(s.progress.hp>0)||
-    (s.world.map!=='field'&&s.world.map!=='meadow'))return hideControlAlert();
+    !isCombatMap(s.world.map))return hideControlAlert();
  let total=0,near=0,seen=0,arrows='',directions='';
  // Compass entries use the vitals order. A stale or missing bearing never
  // puts a teammate in range, even if they were nearby in the last snapshot.
@@ -752,7 +753,7 @@ function targetDistance(s){
  if(!Number.isSafeInteger(d)||d<=0||d>999||!(s.progress.hp>0))return 0;
  if(map==='field')return s.monster?.hp>0?d:0;
  // Hide the previous target's number until the requested lock is confirmed.
- if(map!=='meadow'||intendedTarget(s)!==s.target)return 0;
+ if(!isWildMap(map)||intendedTarget(s)!==s.target)return 0;
  return s.herd?.some(row=>row[4]>0&&(s.target==null||row[0]===s.target))?d:0;
 }
 function approachGap(distance,reach){
@@ -1197,7 +1198,7 @@ function petCard(c,h){
 
 function renderPets(s){
  const h=s.hatch,m=s.monster;
- $('hunt').textContent=s.world.map==='meadow'?'ทุ่งแสงจันทร์ · ล่าราชันกวางจันทราเพื่อลุ้นไข่':m?(m.boss?'ราชาสไลม์ · มีโอกาสได้ไข่':'สไลม์ '+m.count+'/4 ก่อนราชาสไลม์ปรากฏ'):'ไปลานฝึกเพื่อหาไข่จากราชาสไลม์';
+ $('hunt').textContent=isWildMap(s.world.map)?placeName(s.world.map)+' · ล่า'+s.world.species[3].name+'เพื่อลุ้นไข่':m?(m.boss?'ราชาสไลม์ · มีโอกาสได้ไข่':'สไลม์ '+m.count+'/4 ก่อนราชาสไลม์ปรากฏ'):'ไปลานฝึกเพื่อหาไข่จากราชาสไลม์';
  $('hatch').textContent=!h?'ตู้ฟักว่าง':h.name+' · '+(h.wait?Math.floor(h.wait/60)+':'+String(h.wait%60).padStart(2,'0'):'ฟักแล้ว');
  $('claim').hidden=!h||h.wait>0;
  const c=s.team.find(c=>c.active);
@@ -1563,7 +1564,14 @@ function chooseAim(id){
  aim=id;
  if(snapshot){refreshRange(snapshot);syncWeaponReach(snapshot)}
 }
-$('meadow').onclick=()=>{if(snapshot){travel='meadow';reset()}};
+function visitWild(map){
+ if(!snapshot||map===snapshot.world.map||travel||away||failures)return;
+ travel=map;
+ reset();
+ desktop?.closeAll();
+}
+$('meadow').onclick=()=>visitWild('meadow');
+$('cove').onclick=$('coveMenu').onclick=()=>visitWild('cove');
 $('nearest').onclick=()=>chooseAim(null);
 function tapMap(e){
  if(!snapshot||failures||travel)return;
@@ -1571,7 +1579,7 @@ function tapMap(e){
  const x=(e.clientX-r.left)*c.width/r.width+camX,y=(e.clientY-r.top)*c.height/r.height+camY;
  const hit=snapshot.drops.find(d=>d.near&&Math.hypot(d.x-x,d.y-y)<30);
  if(hit){enqueue({type:'take',id:hit.id});return}
- if(snapshot.world.map==='meadow'){
+ if(isWildMap(snapshot.world.map)){
    let distance=42,choice=null;
    for(const [id,kind,mx,my] of snapshot.herd){
      // On a slow link the last confirmed position may be outside the
@@ -2010,8 +2018,10 @@ function area(s){
  if(!inTown)setHidden('commerce',true);
  else if(shop&&!moving&&($('commerce').hidden||marketKey!==revision+'/'+s.progress.gold))renderCommerce();
  if($('receipt').textContent!==s.notice)$('receipt').textContent=s.notice;
- const wild=s.world.map==='meadow';
- setHidden('meadow',wild);
+ const wild=isWildMap(s.world.map);
+ setHidden('meadow',s.world.map==='meadow');
+ setHidden('cove',s.world.map!=='meadow');
+ setHidden('coveMenu',s.world.map==='cove');
  setHidden('tracking',!wild);
  setHidden('bossPanel',!wild);
  if(!wild)clearBossLock();
@@ -2044,7 +2054,7 @@ function area(s){
      'เป้าเดิมหายไป · เลือกใหม่หรือกดตีตัวใกล้สุด':'เป้าหมายใกล้สุด · แตะมอนสเตอร์เพื่อล็อก');
    if($('nearest').disabled!==!row)$('nearest').disabled=!row;
  }
- updateText('area',inTown?'เมือง':wild?'ทุ่งแสงจันทร์':'ลานฝึก');
+ updateText('area',placeName(s.world.map));
  const active=s.progress.ailments,status=ailmentLine(active);
  const inField=s.world.map==='field'||wild;
  showStickLock(inField&&s.progress.hp>0&&!away&&!failures&&!document.hidden?movementLock(s.progress):'');
@@ -2468,7 +2478,6 @@ function renderRoster(team,resetScroll=false){
 }
 
 let socialData=null,socialOrder=null,recipient=null,socialKey='',unread=0,lastChat='';
-const placeName=id=>({town:'เมือง',field:'ลานฝึก',meadow:'ทุ่งแสงจันทร์'}[id]||'แผนที่');
 let socialPage='messages',partyChannel=null,partyKey='',chatDrafts=new Map(),chatPause=null;
 function socialTab(page){
  socialPage=page;
@@ -2530,12 +2539,12 @@ let partyRisk=0;
 // A boss target can dodge its attack. Never infer exposure from the target lock.
 function activePartyRisk(s,now){
  const mask=s.partyDanger;
- return s.bossWarning&&s.world.map==='meadow'&&s.bossState?.[2]>0&&
+ return s.bossWarning&&isWildMap(s.world.map)&&s.bossState?.[2]>0&&
    Number.isInteger(mask)&&mask>0&&mask<2**(s.partyVitals?.length??0)&&creatures.boss.warningActive(now)?mask:0;
 }
 function exposedAlly(s,risk,slot){
  const v=s.partyVitals?.[slot];
- return !!v&&v.id!==s.self&&v.map==='meadow'&&v.hp>0&&!!(risk&(1<<slot));
+ return !!v&&v.id!==s.self&&v.map===s.world.map&&v.hp>0&&!!(risk&(1<<slot));
 }
 function attackName(warning){
  return warning.kind==='charge'?'แนวพุ่ง':warning.kind==='moon'?'วงแหวน':'วงกระทืบ';
@@ -2583,7 +2592,7 @@ function drawParty(s,d,now=renderTime()){
  const danger=risk?'⚠ '+attackName(s.bossWarning):'';
  // Range is independent of the cooldown and MP shown above the hotbar.
  // Invalidate the rows on a kit swap, not on every tenth of a second.
- const cleanse=!!(d.party&&!solo&&(s.world.map==='field'||s.world.map==='meadow')&&
+ const cleanse=!!(d.party&&!solo&&isCombatMap(s.world.map)&&
    s.skills?.bar?.includes('cleanse')&&s.skills.known?.some(k=>k.key==='cleanse'));
  const key=d.party?JSON.stringify([s.self,s.partyVitals,s.compass,d.party.leader,d.party.id,d.party.members,risk,danger,cleanse,s.world.map,nextMend?.id]):'';
  if(key===partyKey)return;
@@ -2981,7 +2990,7 @@ $('powerSave').onchange=()=>{
 };
 function sceneRate(now){
  const s=snapshot;
- if(!powerSave||s.world.map!=='meadow')return fps;
+ if(!powerSave||!isWildMap(s.world.map))return fps;
  // Check before the old frame deadline so a new touch or a boss cue
  // wakes on the next refresh. Keep full speed through gaps in attacks.
  if(pointer!==null||keys.size||press||go||aim!==undefined||inFlightAim!==undefined||
@@ -3199,7 +3208,7 @@ function releaseAttack(){
 const lifeOf=(s,id)=>s.lives?.[id]??1;
 function guardCombat(command){
  const hit=command.skill?offensiveCast(command.skill):command.attack;
- if(snapshot?.world.map==='meadow'){
+ if(isWildMap(snapshot?.world.map)){
    if(Number.isInteger(command.target))command.targetLife=lifeOf(snapshot,command.target);
    else if(hit&&command.target===undefined&&snapshot.target!=null){
      command.expectTarget=snapshot.target;
@@ -3215,7 +3224,7 @@ function checkLock(s){
    cancelOffensiveCast();
    return;
  }
- if(snapshot?.world.map!=='meadow'||s.world.map!=='meadow')return;
+ if(snapshot?.world.map!==s.world.map||!isWildMap(s.world.map))return;
  // A selection tapped during this request belongs to the *next* sync.
  // Validate it against the old frame before replacing that frame.
  const id=intendedTarget(snapshot);
@@ -3322,7 +3331,7 @@ async function poll(run,refresh=false){
    inFlightAim=command.target;
    // Only ask for exact area targets on a regular sync while aiming. Tie
    // the reply to this finger press, even if the same slot is tapped twice.
-   const preview=skillPress?.over&&(skillPress.area&&snapshot?.world.map==='meadow'||
+   const preview=skillPress?.over&&(skillPress.area&&isWildMap(snapshot?.world.map)||
      skillPress.team&&wantsSupportRange(snapshot,skillPress.key))?skillPress:null;
    if(command.skill?.type==='cast')skillHistory.sent(command.skill,command.seq);
    const packet=await sync(query+'&dropDelta=1&motionDelta=1&herdDelta=1'+
@@ -3486,7 +3495,7 @@ function reachState(s,radius){
  }
  const distance=targetDistance(s);
  if(distance>radius)return 'far';
- if(s.world.map==='meadow'&&s.target==null&&!distance){
+ if(isWildMap(s.world.map)&&s.target==null&&!distance){
    // No distance is also sent when the nearest monster is outside the
    // visible herd. Only check for a candidate here, allowing for rounding
    // of both endpoints. The server's distance above decides close calls.
@@ -3499,7 +3508,7 @@ function syncWeaponReach(s){
  if(!weaponGuide)return;
  const radius=s?.progress.attackRange;
  if(away||document.hidden||travel||failures||strike.disabled||!Number.isSafeInteger(radius)||radius<=0||
-    !(s.progress.hp>0)||!['field','meadow'].includes(s.world.map))return clearWeaponReach();
+    !(s.progress.hp>0)||!isCombatMap(s.world.map))return clearWeaponReach();
  const state=reachState(s,radius);
  if(weaponGuide.radius===radius&&weaponGuide.state===state)return;
  weaponGuide.radius=radius;weaponGuide.state=state;invalidate();
@@ -3776,7 +3785,7 @@ function syncAreaGuide(s,confirmed=false){
    if(card.target==='ally'&&!targets.heals&&!targets.mana&&!targets.outside)return setAreaGuide(null);
    return setAreaGuide({slot,key,team,radius,...targets});
  }
- if(!press.over||s.world.map==='meadow'&&intendedTarget(s)!==s.target)return setAreaGuide(null);
+ if(!press.over||isWildMap(s.world.map)&&intendedTarget(s)!==s.target)return setAreaGuide(null);
  const ids=areaTargets(s,slot,card.radius,confirmed);
  const gap=rangeHint(targetDistance(s),card);
  setAreaGuide(ids.length?{slot,key,radius:card.radius,ids,gap}:null);
@@ -3871,7 +3880,7 @@ const nameTiles=new Map();
 function text(label,x,y,color='#fff',hit=0){
  const font=hit===23?'bold 23px system-ui':hit?'bold 18px system-ui':'13px system-ui';
  const baseline=hit?32:21;
- if(snapshot?.world?.map==='meadow'&&g.measureText){
+ if(isWildMap(snapshot?.world?.map)&&g.measureText){
    const key=hit+'/'+color+'/'+label;
    let tile=nameTiles.get(key);
    if(!tile){
@@ -4004,12 +4013,15 @@ if(snapshot.world.map==='town'){
 }else{
  if(!field){
    field=document.createElement('canvas');
-   field.width=c.width;field.height=c.height;
    field.zone=snapshot.world.map;
-   (field.zone==='meadow'?paintMeadow:paintField)(field.getContext('2d'));
+   // The coast is one continuous shoreline. The other fields repeat a screen-sized tile.
+   const coast=field.zone==='cove';
+   field.width=coast?snapshot.world.width:c.width;
+   field.height=coast?snapshot.world.height:c.height;
+   (coast?paintCove:field.zone==='meadow'?paintMeadow:paintField)(field.getContext('2d'));
  }
- for(let y=Math.floor(camY/c.height)*c.height;y<camY+c.height;y+=c.height)
-   for(let x=Math.floor(camX/c.width)*c.width;x<camX+c.width;x+=c.width)g.drawImage(field,x,y);
+ for(let y=Math.floor(camY/field.height)*field.height;y<camY+c.height;y+=field.height)
+   for(let x=Math.floor(camX/field.width)*field.width;x<camX+c.width;x+=field.width)g.drawImage(field,x,y);
  drawWeaponReach(me,now);
 }
 if(go&&go.map===snapshot.world.map){
@@ -4356,7 +4368,7 @@ function attachHunt({installHunt}){
    state:()=>snapshot,team:()=>socialData?.party,
    onOpen:()=>{reset();desktop?.closeAll()},
    send:cmd=>{
-     if(huntOrder||!token||failures||away||travel||snapshot?.world.map!=='meadow')return false;
+     if(huntOrder||!token||failures||away||travel||!isWildMap(snapshot?.world.map))return false;
      huntOrder=cmd;
      return true;
    },
@@ -4364,7 +4376,7 @@ function attachHunt({installHunt}){
    walk:(h,party)=>{
      if(huntOrder||travelBlock()||snapshot?.hunt?.serial!==h.serial)return false;
      reset();aim=undefined;
-     go={id:++tapSerial,map:'meadow',mark:h.serial,group:party.id,x:h.x,y:h.y};
+     go={id:++tapSerial,map:snapshot.world.map,mark:h.serial,group:party.id,x:h.x,y:h.y};
      invalidate();return true;
    }
  });
@@ -4385,7 +4397,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.92.0').then(({installPortals})=>{
+ import('./portals.js?v=4.93.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4397,14 +4409,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.92.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.93.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.92.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.92.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.92.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.93.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.93.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.93.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
