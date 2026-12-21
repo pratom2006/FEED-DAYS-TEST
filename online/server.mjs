@@ -18,7 +18,7 @@ import {bondReward} from './bond.mjs';
 import {bind,cast,skillView,teamKeys} from './skills.mjs';
 import {partySupport} from './support.mjs';
 import {activeAilments,afflicted,immobilized,meadowAilment,tickAilments,ailmentLabels} from './ailments.mjs';
-import {attackRange} from './public/stats.js';
+import {attackRange,isHPHeal,needsHealGuide} from './public/stats.js';
 import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
 import {rules,fresh,spend,spendPlan,reward} from './progress.mjs';
@@ -97,17 +97,19 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
    if(!card||card.wait||p.info.mp<card.mp||
       (card.weapon&&card.weapon!==p.bag.equipped?.weapon?.weapon)||
       afflicted(p,'stun',now)||afflicted(p,'silence',now))return;
-   if(card.key==='cleanse'){
-     // Index the private hints like the compass. Never send an offscreen
-     // actor's coordinates or calculate a distance for a healthy ally.
+   const cleanse=card.key==='cleanse';
+   if(cleanse||isHPHeal(card.key)){
+     // Index private distances like the compass. HP already travels in
+     // partyVitals. Never include another actor's coordinates.
      const rows=result.partyVitals;
      if(!rows||p.s.away)return;
+     const field=cleanse?'cleanseGaps':'healGaps';
      for(const [i,v] of rows.entries()){
-       if(!v.ailments||result.compass[i]<9)continue;
+       if(result.compass[i]<9||!(cleanse?v.ailments:needsHealGuide(v,card.key)))continue;
        const q=social.teammate(p,v.id,now);
        if(!q)continue;
        const gap=Math.ceil(Math.hypot(q.x-p.x,q.y-p.y)-card.range);
-       if(gap>0)(result.cleanseGaps??=[slot,...rows.map(()=>0)])[i+1]=gap;
+       if(gap>0)(result[field]??=[slot,...rows.map(()=>0)])[i+1]=gap;
      }
      return;
    }
@@ -837,7 +839,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.72.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.73.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

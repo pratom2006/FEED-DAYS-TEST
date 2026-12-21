@@ -429,6 +429,68 @@ test('unavailable or stale cleanse data cannot produce a direction hint',()=>{
  }
 });
 
+test('heal hints rank exact HP ratios before rounding and never add distant friends to a cast',()=>{
+ for(const [key,slot] of [['mend',0],['bloom',1],['renew',5]]){
+   const {team:[a,b,c],practice,send,tick,frame,preview,cast}=scene([
+     {},{hp:31},{hp:34,stats:{...fresh().stats,VIT:2}},{hp:84}
+   ]);
+   practice(a);
+   for(let i=0;i<30;i++){send(b,{x:-1});send(c,{x:1});tick()}
+   const {s}=frame(slot),guide=preview(key,s);
+   assert.deepEqual(s.healGaps,[slot,0,5,5,0]);
+   // 34/110 is lower than 31/100 even though both display as 31%.
+   assert.deepEqual(guide.outside,[{id:'p2',code:9,gap:5,percent:31},{id:'p1',code:13,gap:5,percent:31}]);
+   assert.deepEqual(guide.heals,[{id:'p3',hp:16}]);
+   assert.deepEqual(guide.ids,key==='mend'?[]:key==='renew'?['p0','p3']:['p3']);
+   cast(key,a,key==='mend'?'p3':undefined);
+   if(key==='renew')tick(2000);
+   const after=frame(slot).s;
+   assert.deepEqual(gains(s,after),[{id:'p3',hp:key==='renew'?5:16}]);
+   assert.equal(after.healGaps,null); // Cooldown.
+ }
+});
+
+test('only HP strictly below one third generates a requested heal delta, which clears on entry or release',()=>{
+ const {team:[a,b,c],practice,send,tick,frame,preview}=scene([
+   {mp:10},{hp:35,stats:{...fresh().stats,VIT:1}},{hp:1,stats:{...fresh().stats,VIT:40}}
+ ]);
+ practice(a);
+ for(let i=0;i<30;i++){send(b,{x:-1});send(c,{x:1});tick()}
+ // Idle, cleanse, insufficient MP for renew, MP regen, and invalid slot queries.
+ for(const slots of [[],[4],[5],[6],[1,1],['01']])assert.doesNotMatch(JSON.stringify(frame(...slots).packet),/healGaps/);
+ const {packet,s}=frame(1);
+ assert.deepEqual(packet.set.healGaps,[1,0,0,5]);
+ assert.deepEqual(preview('bloom',s),{ids:[],reason:'ไกลเกิน',outside:[{id:'p2',code:9,gap:5,percent:1}]});
+ assert.doesNotMatch(JSON.stringify(frame(1).packet),/healGaps/);
+ assert.equal(frame().packet.set.healGaps,null);
+ assert.deepEqual(frame(0).packet.set.healGaps,[0,0,0,5]);
+ send(c,{x:-1});tick();
+ const near=frame(0);
+ assert.equal(near.packet.set.healGaps,null);
+ assert.equal(preview('mend',near.s).outside,undefined);
+ assert.deepEqual(preview('mend',near.s).heals,[{id:'p2',hp:26}]);
+});
+
+test('active renew suppresses only repeat renew hints and stale heal hints never survive a blocked cast',()=>{
+ const {team:[a,b,c],practice,send,tick,cast,frame,preview,party,drill}=scene([{},{hp:15},{},{}]);
+ practice(a,false);
+ for(let i=0;i<45;i++){send(b,{x:-1});send(c,{x:-1});tick()}
+ cast('renew',b);
+ const active=frame(5).s;
+ assert.ok(active.partyVitals[1].renew);
+ assert.equal(active.healGaps,undefined);
+ assert.equal(frame(4).s.healGaps,undefined); // MP transfer.
+ const {s}=frame(0);
+ assert.deepEqual(preview('mend',s).outside,[{id:'p1',code:13,gap:106,percent:15}]);
+ assert.equal(supportTargets(s,party,card(s,'mend'),false).outside,undefined);
+ for(const healGaps of [null,[1,0,106,0,0],[0,0,106],[0,0,-1,0,0],[0,0,1.5,0,0],[0,0,'106',0,0]]){
+   assert.equal(preview('mend',{...s,healGaps}).outside,undefined);
+ }
+ assert.equal(preview('mend',{...s,progress:{...s.progress,mp:5}}).outside,undefined);
+ drill(a,'silence');
+ assert.equal(frame(0).packet.set.healGaps,null);
+});
+
 test('an existing shield or stat boost never hides newly eligible recipients',()=>{
  for(const key of ['shield','rally','ward']){
    const {team:[,b,c],send,tick,check,cast}=scene([{}, {}, {}],'meadow');

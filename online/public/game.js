@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.72.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.72.0';
-import {derived,supportRange,ailmentLabels} from './stats.js?v=4.72.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.73.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.73.0';
+import {derived,supportRange,ailmentLabels,lowHP,isHPHeal,needsHealGuide} from './stats.js?v=4.73.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.72.0';
-import {walkRelay} from './walk.js?v=4.72.0';
-import {installPing} from './ping.js?v=4.72.0';
-import {motionView} from './motion.js?v=4.72.0';
-import {heroRenderer} from './hero.js?v=4.72.0';
-import {creatureRenderer} from './reactions.js?v=4.72.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.72.0';
+import {receiver} from './wire.js?v=4.73.0';
+import {walkRelay} from './walk.js?v=4.73.0';
+import {installPing} from './ping.js?v=4.73.0';
+import {motionView} from './motion.js?v=4.73.0';
+import {heroRenderer} from './hero.js?v=4.73.0';
+import {creatureRenderer} from './reactions.js?v=4.73.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.73.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -2427,7 +2427,7 @@ function drawParty(s,d,now=renderTime()){
      row.setAttribute('data-mana','true');
      row.style.setProperty('--energy',Math.max(0,Math.min(100,100*v.mp/v.maxMP))+'%');
    }
-   if(v.hp*3<v.maxHP)row.classList.add('low');
+   if(lowHP(v))row.classList.add('low');
    row.append(name,hp);
    if(exposedAlly(s,risk,slot)){
      row.setAttribute('data-danger','on');
@@ -2991,7 +2991,7 @@ async function poll(run,refresh=false){
    // Only ask for exact area targets on a regular sync while aiming. Tie
    // the reply to this finger press, even if the same slot is tapped twice.
    const preview=skillPress?.over&&(skillPress.area&&snapshot?.world.map==='meadow'||
-     skillPress.team&&skillPress.key==='cleanse')?skillPress:null;
+     skillPress.team&&wantsSupportRange(snapshot,skillPress.key))?skillPress:null;
    const packet=await sync(query+'&dropDelta=1&motionDelta=1&herdDelta=1'+
      (preview?'&previewSlot='+preview.slot:''),command,sample);
    if(run!==epoch)return;
@@ -3247,12 +3247,20 @@ function showCleansePreview(el,value){
  if(value?.statuses)el.setAttribute('data-cleanse',value.statuses.map(key=>ailmentLabels[key]).join(' '));
  else el.removeAttribute('data-cleanse');
 }
-function showCleanseGap(row,id,guide){
+function wantsSupportRange(s,key){
+ // Watch low allies on both sides of the rim so crossing it needs no extra poll.
+ return key==='cleanse'||isHPHeal(key)&&s.partyVitals?.some(v=>
+   v.id!==s.self&&v.map===s.world.map&&needsHealGuide(v,key));
+}
+function showSupportGap(row,id,guide){
  const cue=guide?.outside?.find(v=>v.id===id);
- const text=cue?partyArrow(cue.code)+' อีก '+cue.gap+' หน่วย':null;
- if((row.getAttribute?.('data-cleanse-gap')??null)===text)return;
- if(text)row.setAttribute('data-cleanse-gap',text);
- else row.removeAttribute('data-cleanse-gap');
+ const heal=cue?.percent!=null;
+ const key=heal?'data-heal-gap':'data-cleanse-gap',other=heal?'data-cleanse-gap':'data-heal-gap';
+ if(row.getAttribute?.(other)!=null)row.removeAttribute(other);
+ const text=cue?partyArrow(cue.code)+(heal?' '+cue.percent+'% ·':'')+' อีก '+cue.gap+(heal?'':' หน่วย'):null;
+ if((row.getAttribute?.(key)??null)===text)return;
+ if(text)row.setAttribute(key,text);
+ else row.removeAttribute(key);
 }
 function showBuffPreview(el,key,buff){
  if(buff?.active===undefined){
@@ -3277,7 +3285,7 @@ function showPartyPreview(row,id,guide){
  else row.removeAttribute('data-shield-active');
  showBuffPreview(bar,guide?.key,value);
  showCleansePreview(row,value);
- showCleanseGap(row,id,guide);
+ showSupportGap(row,id,guide);
 }
 function sameStatuses(a,b){
  return a===b||!!(a&&b&&a.length===b.length&&a.every((key,i)=>key===b[i]));
@@ -3299,10 +3307,11 @@ function setAreaGuide(next){
  if(sameTargets&&old.outside&&old.outside.length===next.outside?.length&&
     old.outside.every((v,i)=>v.id===next.outside[i].id)){
    // A moving ally changes the arrow and number, not the roster geometry.
-   if(old.outside.every((v,i)=>v.code===next.outside[i].code&&v.gap===next.outside[i].gap))return;
+   if(old.outside.every((v,i)=>v.code===next.outside[i].code&&v.gap===next.outside[i].gap&&
+     v.percent===next.outside[i].percent&&v.name===next.outside[i].name))return;
    for(const row of $('partyHud').children){
      const id=row.getAttribute?.('data-member');
-     if(id)showCleanseGap(row,id,next);
+     if(id)showSupportGap(row,id,next);
    }
    areaGuide=next;invalidate();return;
  }
@@ -3319,6 +3328,11 @@ function setAreaGuide(next){
    else $('level').removeAttribute('data-own-shield');
  }
  if(old?.buffs||next?.buffs)showBuffPreview($('level'),next?.key,next?.buffs?.find(v=>v.id===snapshot.self));
+ if(old?.outside&&isHPHeal(old.key)||next?.outside&&isHPHeal(next.key)){
+   if(next?.outside&&isHPHeal(next.key))$('partyHud').setAttribute('data-healing','');
+   else $('partyHud').removeAttribute('data-healing');
+   if(next)measureAreaLayout();
+ }
  if(old?.key==='cleanse'||next?.key==='cleanse'){
    showCleansePreview($('ailmentReadout'),next?.cleanses?.find(v=>v.id===snapshot.self));
    if(next?.key==='cleanse'){
@@ -3359,7 +3373,7 @@ function syncAreaGuide(s,confirmed=false){
    for(const cue of targets.outside??[]){
      cue.name=party.members.find(m=>m.id===cue.id)?.name||'เพื่อน';
    }
-   if(card.target==='ally'&&!targets.heals&&!targets.mana)return setAreaGuide(null);
+   if(card.target==='ally'&&!targets.heals&&!targets.mana&&!targets.outside)return setAreaGuide(null);
    return setAreaGuide({slot,key,team,radius,...targets});
  }
  if(!press.over||s.world.map==='meadow'&&intendedTarget(s)!==s.target)return setAreaGuide(null);
@@ -3915,7 +3929,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.72.0').then(({installPortals})=>{
+ import('./portals.js?v=4.73.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3927,14 +3941,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.72.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.73.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.72.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.72.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.72.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.73.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.73.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.73.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

@@ -886,21 +886,25 @@ body:has(#game:not([hidden])){overflow:hidden}
 #play #ailmentReadout:not([hidden])[data-cleanse],#partyHud .partyLine[data-cleanse] .partyAilments{
  color:#eefffd;background:#073644;border-color:#79fff1;box-shadow:inset 3px 0 #79fff1;
 }
-/* A distant ally has an amber bearing, never the mint recipient marker. */
-#partyHud .partyLine[data-cleanse-gap] :is(.partyPointer,.supportReach){display:none}
-#partyHud .partyLine[data-cleanse-gap]:before{
+/* Far allies share a compass layout. Keep them distinct from recipients. */
+#partyHud .partyLine:is([data-cleanse-gap],[data-heal-gap]) :is(.partyPointer,.supportReach){display:none}
+#partyHud .partyLine:is([data-cleanse-gap],[data-heal-gap]):before{
  content:attr(data-cleanse-gap);grid-column:1/-1;grid-row:2;position:static;
  width:auto;height:auto;padding:1px 5px;border-radius:5px;white-space:nowrap;font-variant-emoji:text;
  background:#50320f;color:#ffdc89;font-weight:750;font-variant-numeric:tabular-nums
 }
-#partyHud .partyLine[data-cleanse-gap]{padding-bottom:6px}
-#partyHud .partyLine[data-cleanse-gap]:after{bottom:0}
+#partyHud .partyLine:is([data-cleanse-gap],[data-heal-gap]){padding-bottom:6px}
+#partyHud .partyLine:is([data-cleanse-gap],[data-heal-gap]):after{bottom:0}
+#partyHud .partyLine[data-heal-gap]:before{
+ content:attr(data-heal-gap) " หน่วย";color:#ffe1d7;background:#632339;box-shadow:inset 2px 0 #ff9485
+}
 @media(max-height:960px){
- #partyHud[data-cleansing]:has(.partyLine:nth-child(4)) .partyLine :is(small,.partyShield){display:none}
+ #partyHud:is([data-cleansing],[data-healing]):has(.partyLine:nth-child(4)) .partyLine :is(small,.partyShield){display:none}
 }
 @media(min-height:601px) and (max-height:760px) and (orientation:landscape){
- #socialHud #partyHud[data-cleansing]:not(:has(.partyAlarm)){
+ #socialHud #partyHud:is([data-cleansing],[data-healing]):not(:has(.partyAlarm)){
    .partyLine small,.partyShield,.partyLine:is([data-cleanse],[data-cleanse-gap]) .partyAilments{display:none}
+   &[data-healing] .partyAilments{display:none}
    .partyLine[data-cleanse]:before{
      content:"ล้าง " attr(data-cleanse);grid-column:1/-1;grid-row:2;
      position:static;width:auto;height:auto;padding:1px 4px;border-radius:6px;
@@ -911,11 +915,14 @@ body:has(#game:not([hidden])){overflow:hidden}
  }
 }
 @media(orientation:portrait),(max-height:600px){
- #socialHud #partyHud[data-cleansing]:not(:has(.partyAlarm)){
+ #socialHud #partyHud:is([data-cleansing],[data-healing]):not(:has(.partyAlarm)){
    padding:2px 5px;gap:2px;align-content:start;
    .partyLine{padding:0 2px;line-height:18px;font-size:11px;column-gap:3px;outline:none}
    .partyLine:before,.partyLine:after,.partyLine :is(.partyAilments,.partyShield){display:none}
    .partyLine:has(.partyAilments) b{color:#ffcd9b}
+   &[data-healing] .partyLine :is(.partyPointer,small),&[data-healing] .partyLine b:before{display:none}
+   &[data-healing] .partyLine[data-recipient]{box-shadow:inset 0 -1px var(--guide)}
+   .partyLine[data-heal-gap]:before{content:attr(data-heal-gap)}
    .partyLine[data-cleanse]{background:#073644;border-radius:4px;box-shadow:inset 0 -1px var(--guide)}
    .partyLine[data-cleanse] b{color:#f3ffff}
    .partyLine[data-cleanse] b:before,.partyLine[data-cleanse] .partyPointer,.partyLine[data-cleanse]>span{display:none}
@@ -923,14 +930,14 @@ body:has(#game:not([hidden])){overflow:hidden}
      content:attr(data-cleanse);display:block;position:static;width:auto;height:auto;background:none;
      color:#88fff3;font-weight:700;white-space:nowrap
    }
-   .partyLine[data-cleanse-gap]>span{display:none}
-   .partyLine[data-cleanse-gap]:before{
+   .partyLine:is([data-cleanse-gap],[data-heal-gap])>span{display:none}
+   .partyLine:is([data-cleanse-gap],[data-heal-gap]):before{
      display:block;grid-column:2;grid-row:1;padding:0 3px;line-height:inherit
    }
  }
 }
 @media(orientation:landscape) and (max-height:350px){
- #socialHud #partyHud[data-cleansing]:not(:has(.partyAlarm)){
+ #socialHud #partyHud:is([data-cleansing],[data-healing]):not(:has(.partyAlarm)){
    padding-block:0;gap:1px;
    .partyLine{line-height:14px}
  }

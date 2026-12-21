@@ -1,6 +1,6 @@
 import {motion,encodeMoves,encodeHerd} from './public/wire.js';
 const margin=128;
-const fields=['self','world','population','bagVersion','progress','partyVitals','compass','cleanseGaps','hunt','rewards','notice','walking','fx','bossState','bossWarning','bossImpact','bossStagger','bossTarget','partyDanger','herd','lives','target','targetInRange','castDistance','monster','team','hatch','trade','skills','lineage'];
+const fields=['self','world','population','bagVersion','progress','partyVitals','compass','cleanseGaps','healGaps','hunt','rewards','notice','walking','fx','bossState','bossWarning','bossImpact','bossStagger','bossTarget','partyDanger','herd','lives','target','targetInRange','castDistance','monster','team','hatch','trade','skills','lineage'];
 const compactFields=fields.filter(key=>key!=='herd');
 const once=['bag','shop','market','exchange','areaPreview'];
 function overlap(previous,next){
@@ -95,7 +95,7 @@ export function sender(){
       const value=JSON.stringify(s[key]);
       if(!base||encoded[key]!==value){
         // JSON drops undefined. A disappearing cue needs one explicit clear.
-        const clear=base&&value===undefined&&(key==='bossWarning'||key==='bossImpact'||key==='bossStagger'||key==='bossTarget'||key==='partyDanger'||key==='castDistance'||key==='cleanseGaps');
+        const clear=base&&value===undefined&&(key==='bossWarning'||key==='bossImpact'||key==='bossStagger'||key==='bossTarget'||key==='partyDanger'||key==='castDistance'||key==='cleanseGaps'||key==='healGaps');
         out.set[key]=clear?null:s[key];encoded[key]=value;
       }
     }

@@ -1,5 +1,5 @@
-import {ailmentLabels} from './stats.js?v=4.72.0';
-import {paintAilmentIcon} from './ailment-art.js?v=4.72.0';
+import {ailmentLabels} from './stats.js?v=4.73.0';
+import {paintAilmentIcon} from './ailment-art.js?v=4.73.0';
 
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.
@@ -184,11 +184,15 @@ function paintBearings(g,note,boxes,scale,avoidCounter){
  const {left,top,width,height,r,avoid,obstacles}=note;
  g.save();g.font='bold 16px system-ui';g.textBaseline='middle';
  const measure=text=>g.measureText?.(text).width??text.length*9;
- for(const {code,gap,name} of note.outside){
+ for(const {code,gap,name,percent} of note.outside){
    const angle=(code-9)*Math.PI/4,ux=Math.cos(angle),uy=Math.sin(angle);
+   const hp=percent!=null?percent+'%':'';
+   const edge=hp?'#551d32':'#432b13',rim=hp?'#ff9485':'#ffcb63';
    const distance='อีก '+gap+' หน่วย';
-   // Keep the box steady when crossing 100 or 10 units.
-   const body=Math.min(116,Math.max(measure(name),measure('อีก 888 หน่วย'),measure(distance)));
+   // Keep both lines steady as HP and distance change. Reserve separate
+   // space for the percentage so long names never squeeze the digits.
+   const reserve=hp?measure('88%')+8:0;
+   const body=Math.min(hp?136:116,Math.max(measure(name)+reserve,measure('อีก 888 หน่วย'),measure(distance)));
    const half=(body+52)/2,dx=half*scale+5,dy=24*scale+5;
    const stride=2*(Math.abs(uy)*dx+Math.abs(ux)*dy);
    const free=(x,y)=>{
@@ -225,14 +229,19 @@ function paintBearings(g,note,boxes,scale,avoidCounter){
    boxes.push({left:u-dx,right:u+dx,top:v-dy,bottom:v+dy});
    g.save();g.translate(spot.x,spot.y);g.scale(scale,scale);
    badgePath(g,half,24);
-   g.fillStyle='#432b13';g.fill();g.lineWidth=2;g.strokeStyle='#ffcb63';g.stroke();
+   g.fillStyle=edge;g.fill();g.lineWidth=2;g.strokeStyle=rim;g.stroke();
    g.save();g.translate(21-half,0);g.rotate(angle);
    g.beginPath();g.ellipse(0,0,14,14,0,0,Math.PI*2);
-   g.fillStyle='#ffcb63';g.fill();
+   g.fillStyle=rim;g.fill();
    g.beginPath();g.moveTo(-8,0);g.lineTo(8,0);g.moveTo(1,-7);g.lineTo(8,0);g.lineTo(1,7);
-   g.lineWidth=3.5;g.lineCap=g.lineJoin='round';g.strokeStyle='#442713';g.stroke();g.restore();
-   g.textAlign='center';g.fillStyle='#ffedce';g.fillText(name,16,-10,body);
-   g.fillStyle='#ffda85';g.fillText(distance,16,10,body);
+   g.lineWidth=3.5;g.lineCap=g.lineJoin='round';g.strokeStyle=edge;g.stroke();g.restore();
+   g.textAlign='center';g.fillStyle=hp?'#fff6f1':'#ffedce';
+   const nameWidth=Math.min(measure(name),body-reserve);
+   g.fillText(name,16-reserve/2,-10,body-reserve);
+   if(hp){
+     g.fillStyle='#ffb9ad';g.fillText(hp,20+nameWidth/2,-10,reserve-8);
+   }
+   g.fillStyle=hp?'#ffe1d7':'#ffda85';g.fillText(distance,16,10,body);
    g.restore();
  }
  g.restore();

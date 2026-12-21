@@ -3,7 +3,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {derived,supportRange,ailmentLabels} from './public/stats.js';
+import {derived,supportRange,ailmentLabels,lowHP,isHPHeal,needsHealGuide} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
@@ -49,7 +49,7 @@ function screen(saved,root='public',solo,info=fresh()){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,ailmentLabels,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,ailmentLabels,lowHP,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -943,7 +943,7 @@ test('the MP label moves away from the meeting button when the canvas is scaled'
  assert.equal(h.row.children[1]['data-mana-gain'],'+3 MP');
 });
 
-test('hold bloom marks only the hurt ally, follows compass updates, and casts once with no preview request',async()=>{
+test('hold bloom with no low HP ally follows the compass and casts once without requesting distances',async()=>{
  const h=await teamControls('bloom'),b=h.spell;
  const g=h.nodes.map.getContext(),ellipse=g.ellipse,fillText=g.fillText,labels=[],circles=[];
  g.ellipse=(x,y,w,r,...args)=>{if(w===250&&r===250)circles.push([x,y]);ellipse(x,y,w,r,...args)};
@@ -974,6 +974,47 @@ test('hold bloom marks only the hurt ally, follows compass updates, and casts on
  assert.ok(h.run('!areaGuide&&sent.filter(c=>c.skill).length===1&&snapshot.progress.mp===30'));
  assert.equal(h.world.state(h.peer.token,now+1550).progress.hp,72);
  assert.ok(paths.every(path=>!path.includes('previewSlot')));
+});
+
+test('low HP bearings follow live HP and distance, then yield to heal estimates without auto-casting',async()=>{
+ for(const [key,amount] of [['mend','+26'],['bloom','+18'],['renew','รวม +25']]){
+   const h=await teamControls(key,21),b=h.spell,g=h.nodes.map.getContext();
+   const labels=[],queries=[],cue=()=>h.row['data-heal-gap'];
+   const ctx=h.run('globalThis'),send=ctx.fetch;
+   ctx.fetch=(url,opts)=>{queries.push(new URL(url,'http://localhost').searchParams.get('previewSlot'));return send(url,opts)};
+   g.fillText=text=>labels.push(text);
+   const now=Date.now();
+   for(let i=0;i<30;i++){
+     h.world.input(h.peer.token,{seq:2+i,x:-1},now+50*i);
+     h.world.tick(now+50*(i+1));
+   }
+   h.step(8);b.onpointerdown(touch(3));await h.poll();h.step(10);
+   assert.equal(cue(),'← 21% · อีก 5');
+   assert.ok(labels.includes('Peer')&&labels.includes('21%')&&labels.includes('อีก 5 หน่วย'));
+   assert.equal(h.row['data-recipient'],undefined);
+   assert.equal(h.row.children[1]['data-heal'],undefined);
+   assert.equal(h.nodes.partyHud['data-healing'],'');
+   // Damage, recovery or a new cast can change the display without either player moving.
+   const update=h.run(`hp=>{
+     const partyVitals=snapshot.partyVitals.map(v=>v.id===snapshot.self?v:{...v,hp});
+     syncAreaGuide({...snapshot,partyVitals},true);
+   }`);
+   labels.length=0;update(9);h.step(8);
+   assert.equal(cue(),'← 9% · อีก 5');assert.ok(labels.includes('9%'));
+   update(34);assert.equal(cue(),undefined);assert.equal(h.nodes.partyHud['data-healing'],undefined);
+   update(21);assert.ok(cue());
+   b.onpointermove(touch(3,160));assert.equal(cue(),undefined);
+   b.onpointermove(touch(3));assert.equal(cue(),undefined);
+   await h.poll();assert.ok(cue());
+   h.world.input(h.peer.token,{seq:32,x:1},now+1500);h.world.tick(now+1550);
+   labels.length=0;await h.poll();h.step(10);
+   assert.equal(cue(),undefined);assert.equal(h.row.children[1]['data-heal'],amount);
+   assert.equal(h.row['data-recipient'],key==='mend'?undefined:key);
+   assert.ok(!labels.some(v=>String(v).startsWith('อีก ')));
+   b.onpointercancel(touch(3));await h.poll();
+   assert.deepEqual(queries,['0','0','0',null]);
+   assert.ok(h.run('!areaGuide&&!pickAlly&&snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
+ }
 });
 
 test('Cleanse bearings track all eight sectors and remaining travel without adding a remote recipient',async()=>{

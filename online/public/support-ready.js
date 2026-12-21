@@ -1,4 +1,4 @@
-import {ailmentPriority} from './stats.js?v=4.72.0';
+import {ailmentPriority,isHPHeal,needsHealGuide} from './stats.js?v=4.73.0';
 
 // Use the same server compass for the party warning, ally picker and spell cues.
 // Code 0 (very close) is valid. A missing direction must never imply reach.
@@ -133,18 +133,28 @@ function estimateRecovery(vitals,ids,card,mana){
  }
  return gains.length?gains:undefined;
 }
-function outsideCleanse(s,card){
- const gaps=s.cleanseGaps;
+function outsideSupport(s,card){
+ const cleanse=card.key==='cleanse';
+ const gaps=cleanse?s.cleanseGaps:s.healGaps;
  if(!Array.isArray(gaps)||gaps.length!==s.partyVitals.length+1||
     !Number.isInteger(gaps[0])||gaps[0]<0||gaps[0]>7||s.skills?.bar?.[gaps[0]]!==card.key)return;
  const outside=[];
  for(const [i,v] of s.partyVitals.entries()){
    const gap=gaps[i+1],code=s.compass?.[i];
    if(!Number.isSafeInteger(gap)||gap<=0||teamReach(code)!=='far'||v.id===s.self||
-      v.map!==s.world.map||!(v.hp>0)||!needsCleanse(v.ailments))continue;
-   outside.push({id:v.id,code,gap});
+      v.map!==s.world.map||!(v.hp>0))continue;
+   if(cleanse){
+     if(needsCleanse(v.ailments))outside.push({id:v.id,code,gap});
+   }else if(needsHealGuide(v,card.key)){
+     outside.push({id:v.id,code,gap,ratio:100*v.hp/v.maxHP});
+   }
  }
- return outside.length?outside:undefined;
+ if(!outside.length)return;
+ if(cleanse)return outside;
+ // Allocate scarce label space by actual HP fraction, without reordering
+ // the roster. A living ally below half a percent must still read 1%.
+ return outside.sort((a,b)=>a.ratio-b.ratio).map(({id,code,gap,ratio})=>
+   ({id,code,gap,percent:Math.max(1,Math.round(ratio))}));
 }
 export function supportTargets(s,party,card,confirmed=true){
  const ids=[];
@@ -180,30 +190,26 @@ export function supportTargets(s,party,card,confirmed=true){
    if(gains.length)result[shield?'shields':'buffs']=gains;
    return result;
  }
- if(card.key==='cleanse'&&(!reason||reason==='ไกลเกิน')){
+ const outside=confirmed&&(!reason||reason==='ไกลเกิน')&&
+   (card.key==='cleanse'||isHPHeal(card.key))&&outsideSupport(s,card);
+ const result={ids:reason||single?[]:ids,reason};
+ if(outside)result.outside=outside;
+ if(reason)return result;
+ if(card.key==='cleanse'){
    // The compass, recipients and visible conditions must all come from
    // the same snapshot. Do not infer an effect from an old animation.
-   const result={ids:reason?[]:ids,reason};
-   if(!reason){
-     result.cleanses=[];
-     for(const v of s.partyVitals){
-       if(!ids.includes(v.id))continue;
-       const statuses=ailmentPriority.filter(key=>activeControl(v.ailments[key]));
-       result.cleanses.push({id:v.id,statuses});
-     }
+   result.cleanses=[];
+   for(const v of s.partyVitals){
+     if(!ids.includes(v.id))continue;
+     const statuses=ailmentPriority.filter(key=>activeControl(v.ailments[key]));
+     result.cleanses.push({id:v.id,statuses});
    }
-   const outside=confirmed&&outsideCleanse(s,card);
-   if(outside)result.outside=outside;
    return result;
  }
- if(reason)return {ids:[],reason};
  const mana=card.key==='flow'||card.key==='spring';
- if(single||mana||card.key==='bloom'||card.key==='renew'){
-   // Single-target labels show alternatives until the picker selects one.
-   const gains=estimateRecovery(s.partyVitals,ids,card,mana);
-   return {ids:single?[]:ids,reason,[mana?'mana':'heals']:gains};
- }
- return {ids,reason};
+ // Single-target labels show alternatives until the picker selects one.
+ result[mana?'mana':'heals']=estimateRecovery(s.partyVitals,ids,card,mana);
+ return result;
 }
 
 // Reuse a row per visible slot. Only update the strings that changed, even

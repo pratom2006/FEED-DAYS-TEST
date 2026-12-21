@@ -2,6 +2,10 @@
 export const rules = Object.freeze({xp:25,gold:5,points:10,hit:10,counter:4});
 // The compass and team spells share this inclusive radius, in world units.
 export const supportRange=250;
+// The roster warning and the optional healing compass share this threshold.
+export const lowHP=v=>Number.isSafeInteger(v.hp)&&Number.isSafeInteger(v.maxHP)&&v.hp*3<v.maxHP;
+export const isHPHeal=key=>key==='mend'||key==='bloom'||key==='renew';
+export const needsHealGuide=(v,key)=>v.hp>0&&lowHP(v)&&(key!=='renew'||!v.renew);
 // Server notices, cleanse previews and condition counters share the same
 // names and ordering. Put effects that prevent action or movement first.
 export const ailmentLabels=Object.freeze({
