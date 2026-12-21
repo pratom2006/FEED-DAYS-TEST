@@ -1,5 +1,5 @@
-import {spellKeys} from './wire.js?v=4.67.0';
-import {paintSkill} from './skill-art.js?v=4.67.0';
+import {spellKeys} from './wire.js?v=4.68.0';
+import {paintSkill} from './skill-art.js?v=4.68.0';
 
 // Only a cast's primary target carries a code. A multi-target cast paints
 // a single field while every hit keeps its individual damage label.

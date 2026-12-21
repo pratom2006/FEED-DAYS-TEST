@@ -767,7 +767,17 @@ body:has(#game:not([hidden])){overflow:hidden}
 #partyHud .partyLine:is([data-recipient="bloom"],[data-recipient="renew"]){--guide:#65ffd0}
 #partyHud .partyLine:is([data-recipient="spring"],[data-recipient="cleanse"]){--guide:#7fe3ff}
 #partyHud .partyLine[data-recipient] b:before{content:"◆ ";color:var(--guide)}
-#partyHud .partyLine [data-heal]:before{content:attr(data-heal);font-weight:750;color:#83ffcc;background:#083932;border-radius:5px;padding:0 3px;margin-right:3px;font-variant-numeric:tabular-nums}
+#partyHud .partyLine :is([data-heal],[data-mana-gain]):before{font-weight:750;border-radius:5px;padding:0 3px;margin-right:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#partyHud .partyLine [data-heal]:before{content:attr(data-heal);color:#83ffcc;background:#083932}
+#partyHud .partyLine [data-mana-gain]:before{content:attr(data-mana-gain);color:#abedff;background:#123d60}
+/* The blue amount identifies recipients. Leave room for their names and HP. */
+#partyHud .partyLine:has([data-mana-gain]){column-gap:3px}
+#partyHud .partyLine:has([data-mana-gain]) b:before{content:none}
+@media(max-width:940px),(orientation:portrait){
+ #partyHud .partyLine:has([data-mana-gain]) .partyPointer:not(.far){display:none}
+ #partyHud .partyLine [data-mana-gain]{font-size:11px}
+ #partyHud .partyLine [data-mana-gain]:before{padding-inline:2px;margin-right:2px}
+}
 .partyLine[data-mana]{padding-bottom:12px}
 .partyLine[data-mana]:after{bottom:5px}
 .partyLine[data-mana]:before{content:"";position:absolute;bottom:0;left:0;width:100%;height:3px;border-radius:4px;background:linear-gradient(90deg,#7ccaff var(--energy),#081e29 var(--energy))}
@@ -1063,7 +1073,8 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #supportList button:disabled{opacity:1;color:#52685e;background:#eef0eb;border-color:#dce2d8;--tone:#819d91}
 #supportList button:enabled:active{background:#c6ead9}
 #supportList strong{overflow-wrap:anywhere}
-#supportList small{grid-area:2/2;justify-self:end;font-size:13px;white-space:nowrap}
+#supportList small{grid-area:2/2;justify-self:end;font-size:13px;white-space:nowrap;color:inherit}
+#supportBox[data-skill=flow] #supportList button:enabled small{color:#07546b;font-weight:650}
 #supportList em{grid-area:1/2;justify-self:end;font-size:12px;line-height:20px;padding:1px 8px;background:var(--tone);color:#fff;font-style:normal;font-weight:650;border-radius:10px}
 #supportList button[data-recommended=true]{box-shadow:inset 0 0 0 1px var(--tone);border-color:var(--tone)}
 #supportList em[hidden]{display:none}

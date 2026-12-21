@@ -812,9 +812,9 @@ test('reach uses exact target hints, stays neutral for unconfirmed or missing ta
  assert.equal(state({target:1,targetInRange:true,herd:[]}),'neutral');
 });
 
-async function teamControls(key,hp=54){
+async function teamControls(key,hp=54,mp=40){
  const h=await combatControls([key]);
- const peer=h.world.join('Peer',{id:'peer',info:{...fresh(),hp}});
+ const peer=h.world.join('Peer',{id:'peer',info:{...fresh(),hp,mp}});
  h.world.input(peer.token,{seq:1,social:{type:'meetInvite',group:null,peer:'A'}});
  await h.poll();
  h.run("socialSend('join',{key:socialData.invite.key})");
@@ -872,6 +872,55 @@ test('healing estimates repaint for HP changes without changing recipients and c
    assert.equal(badge(),undefined);assert.ok(h.run('!areaPainted&&!pendingSkill&&!pickAlly'));
    await h.poll();assert.ok(h.run('snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
  }
+});
+
+test('MP previews follow the ally MP bar, clear on drag and never charge for holding',async()=>{
+ for(const key of ['flow','spring']){
+   const h=await teamControls(key,54,0),b=h.spell,bar=h.row.children[1];
+   const labels=[],prefix=key==='spring'?'รวม +':'+';
+   h.nodes.map.getContext().fillText=t=>labels.push(t);
+   const check=gain=>{
+     h.step(8);
+     const text=gain?prefix+gain+' MP':undefined;
+     assert.equal(bar['data-mana-gain'],text);
+     assert.equal(bar['data-heal'],undefined);
+     assert.equal(labels.find(t=>/\+\d+ (MP|HP)$/.test(t)),text);
+     labels.length=0;
+   };
+   const update=h.run(`mp=>{
+     const partyVitals=snapshot.partyVitals.map(v=>v.id==='peer'?{...v,mp}:v);
+     snapshot={...snapshot,partyVitals};
+     syncAreaGuide(snapshot);
+   }`);
+   h.step(8);b.onpointerdown(touch(1));check(10);
+   assert.deepEqual(Array.from(h.run('areaGuide.ids')),key==='flow'?[]:['peer']);
+   h.step(60);assert.equal(h.queue.size,0);labels.length=0;
+   update(37);check(3);
+   update(40);check(0);
+   update(37);check(3);
+   b.onpointermove(touch(1,160));check(0);
+   b.onpointermove(touch(1));check(3);
+   b.onpointercancel(touch(1));check(0);
+   await h.poll();
+   assert.ok(h.run('!areaGuide&&!pickAlly&&!pendingSkill&&snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
+ }
+});
+
+test('the MP label moves away from the meeting button when the canvas is scaled',async()=>{
+ const h=await teamControls('flow',100,37),g=h.nodes.map.getContext();
+ let point,shown;
+ g.translate=(x,y)=>{point={x,y}};
+ g.fillText=text=>{if(text==='+3 MP')shown=point};
+ h.step(8);h.spell.onpointerdown(touch(1));h.step(8);
+ assert.ok(shown);
+ const original=shown;
+ // controls() displays the canvas at half size with a (10,20) offset.
+ const left=10+(shown.x-h.run('camX'))/2-20,top=20+(shown.y-h.run('camY'))/2-14;
+ h.nodes.meetKey.getBoundingClientRect=()=>({left,top,width:40,height:28,right:left+40,bottom:top+28});
+ shown=null;h.run('measureAreaLayout()');h.step(8);
+ assert.ok(shown);
+ assert.ok(Math.abs(shown.x-original.x)>40||Math.abs(shown.y-original.y)>28);
+ assert.equal(h.row.children[1]['data-mana-gain'],'+3 MP');
 });
 
 test('hold bloom marks only the hurt ally, follows compass updates, and casts once with no preview request',async()=>{

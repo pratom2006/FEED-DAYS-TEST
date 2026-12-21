@@ -57,7 +57,7 @@ function supportReason(s,skill,ids){
  // Team spells need a nearby living ally, even when only the caster benefits.
  // Renew and spring tag full bars too, if at least one new target needs a pulse.
  const {key}=skill;
- const cleanse=key==='cleanse',mana=key==='spring',periodic=key==='renew'||mana;
+ const cleanse=key==='cleanse',mana=key==='spring'||key==='flow',periodic=key==='renew'||key==='spring';
  const buff=periodic||key==='shield'||key==='rally'||key==='ward';
  let near=false,far=false,unknown=false,deficit=false;
  let outside='';
@@ -71,7 +71,7 @@ function supportReason(s,skill,ids){
      if(reach!=='near'){
        if(reach==='far')far=true;
        else unknown=true;
-       // A full-health teammate nearby must not hide an injured one further out.
+       // A full bar nearby must not hide an eligible teammate further out.
        if(available&&(!periodic||missing)&&(!outside||reach==='far')){
          outside=reach==='far'?'ไกลเกิน':'ไม่ทราบระยะ';
        }
@@ -90,7 +90,7 @@ function supportReason(s,skill,ids){
    if(key==='shield')return 'มีโล่แล้ว';
    if(periodic)return 'ฟื้นอยู่';
    if(buff)return 'มีบัฟแล้ว';
-   return 'HP เต็ม';
+   return mana?'MP เต็ม':'HP เต็ม';
  }
  if(periodic&&!deficit)return mana?'MP เต็ม':'HP เต็ม';
  return '';
@@ -108,26 +108,27 @@ export function supportStatus(s,skill){
 
 const groupSkills=new Set(['bloom','rally','ward','renew','spring','shield','cleanse']);
 // Use the caster's server-calculated amount, including skill level and INT.
-// Renew assumes the player stays in range for all pulses, with no intervening
-// damage or heals. A full bar can still get the tag, but never a +0 label.
-function estimateHeals(vitals,ids,card){
+// Assume all pulses land without other changes to HP or MP.
+// A full bar can still get the tag, but never a +0 label.
+function estimateRecovery(vitals,ids,card,mana){
  const {key,amount,duration,interval}=card;
  if(!Number.isSafeInteger(amount)||amount<=0)return;
- const ticks=key==='renew'?Math.floor(duration/interval):1;
+ const ticks=key==='renew'||key==='spring'?Math.floor(duration/interval):1;
  const total=amount*ticks;
  if(!Number.isSafeInteger(total)||total<=0)return;
- const heals=[];
+ const resource=mana?'mp':'hp',limit=mana?'maxMP':'maxHP',gains=[];
  for(const v of vitals){
-   if(!ids.includes(v.id)||!Number.isSafeInteger(v.hp)||!Number.isSafeInteger(v.maxHP))continue;
-   const hp=Math.min(total,v.maxHP-v.hp);
-   if(hp>0)heals.push({id:v.id,hp});
+   if(!ids.includes(v.id)||!Number.isSafeInteger(v[resource])||v[resource]<0||
+      !Number.isSafeInteger(v[limit]))continue;
+   const gain=Math.min(total,v[limit]-v[resource]);
+   if(gain>0)gains.push({id:v.id,[resource]:gain});
  }
- return heals.length?heals:undefined;
+ return gains.length?gains:undefined;
 }
 export function supportTargets(s,party,card){
  const ids=[];
- const mend=card?.key==='mend'&&card.target==='ally';
- if(!mend&&(card?.target!=='party'||!groupSkills.has(card.key)))return {ids,reason:'ไม่ใช่สกิลหมู่'};
+ const single=card?.target==='ally'&&(card.key==='mend'||card.key==='flow');
+ if(!single&&(card?.target!=='party'||!groupSkills.has(card.key)))return {ids,reason:'ไม่ใช่สกิลหมู่'};
  if(!s?.world||!(s.progress?.hp>0)||!(s.progress.mp>=0)||
     s.skills?.practice&&s.world.map!=='field')return {ids,reason:'ใช้ไม่ได้'};
  if(!party?.id||!Array.isArray(party.members)||party.members.length<2)return {ids,reason:'ต้องมีปาร์ตี้'};
@@ -140,10 +141,11 @@ export function supportTargets(s,party,card){
  }
  const reason=supportReason(s,card,ids);
  if(reason)return {ids:[],reason};
- if(mend||card.key==='bloom'||card.key==='renew'){
-   // Mend previews alternatives. Only the picker selects an actual target.
-   const heals=estimateHeals(s.partyVitals,ids,card);
-   return {ids:mend?[]:ids,reason,heals};
+ const mana=card.key==='flow'||card.key==='spring';
+ if(single||mana||card.key==='bloom'||card.key==='renew'){
+   // Single-target labels show alternatives until the picker selects one.
+   const gains=estimateRecovery(s.partyVitals,ids,card,mana);
+   return {ids:single?[]:ids,reason,[mana?'mana':'heals']:gains};
  }
  return {ids,reason};
 }

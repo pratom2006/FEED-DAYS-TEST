@@ -59,14 +59,16 @@ function badgePath(g,w,h){
 
 // Lay out previews in canvas coordinates, never in the server snapshot.
 // Keep the party list as a second readout when a hero is under a control.
-function paintHeals(g,note,layout,avoidCounter){
- const {left,top,width,height,avoid,heals,obstacles,key}=note;
+function paintGains(g,note,layout,avoidCounter){
+ const {left,top,width,height,avoid,gains,obstacles,key}=note;
+ const mana=key==='flow'||key==='spring',prefix=key==='renew'||key==='spring'?'รวม +':'+';
+ const {edge,rim,ink}=mana?energy:healing;
  const boxes=layout?.boxes.slice()??[],scale=layout?.scale??1,labels=[];
  g.save();g.font='bold 17px system-ui';g.textAlign='center';g.textBaseline='middle';
- for(const {id,hp} of heals){
+ for(const {id,hp,mp} of gains){
    const actor=avoid.find(p=>p.id===id);
    if(!actor)continue;
-   const label=(key==='renew'?'รวม +':'+')+hp+' HP';
+   const label=prefix+(mana?mp+' MP':hp+' HP');
    const half=(g.measureText?.(label).width??label.length*10)/2+10;
    const dx=half*scale+4,dy=14*scale+4;
    const x=actor.x-left,y=actor.y-top;
@@ -104,15 +106,15 @@ function paintHeals(g,note,layout,avoidCounter){
    if(Math.abs(tx)>25||ty<0||ty>92){
      g.beginPath();g.moveTo(left+u,top+v);
      g.lineTo(actor.x-Math.sign(tx)*Math.min(24,Math.abs(tx)),actor.y+(ty<0?44:Math.abs(tx)>dx?-19:-60));
-     g.strokeStyle='#083f37';g.lineWidth=3.5;g.stroke();
-     g.strokeStyle='#96ffd2';g.lineWidth=1.6;g.stroke();
+     g.strokeStyle=edge;g.lineWidth=3.5;g.stroke();
+     g.strokeStyle=rim;g.lineWidth=1.6;g.stroke();
    }
  }
  for(const {u,v,label,half} of labels){
    g.save();g.translate(left+u,top+v);g.scale(scale,scale);
    badgePath(g,half,14);
-   g.fillStyle='#063933';g.fill();g.lineWidth=2;g.strokeStyle='#77ffbf';g.stroke();
-   g.fillStyle='#c2ffe2';g.fillText(label,0,0);g.restore();
+   g.fillStyle=edge;g.fill();g.lineWidth=2;g.strokeStyle=rim;g.stroke();
+   g.fillStyle=ink;g.fillText(label,0,0);g.restore();
  }
  g.restore();
  return boxes;
@@ -122,7 +124,7 @@ function paintHeals(g,note,layout,avoidCounter){
 // circle, then the upper edge, then either side if the hotbar is in the way.
 export function paintAreaBadge(g,note,layout,avoidCounter){
  const {x:cx,y:cy,r,label,ink,edge,left,top,width,height}=note;
- const boxes=note.heals?paintHeals(g,note,layout,avoidCounter):layout?.boxes??[];
+ const boxes=note.gains?paintGains(g,note,layout,avoidCounter):layout?.boxes??[];
  if(!label)return;
  const scale=layout?.scale??1;
  g.save();g.font='bold 17px system-ui';g.textAlign='center';g.textBaseline='middle';
@@ -212,9 +214,10 @@ function partyColors(key){
 // The party compass is measured from the caster, even for skills that
 // exclude them. Never move the circle to the first eligible teammate.
 export function paintPartyGuide(g,guide,me,left,top,width,height){
- const {key,ids,radius:r,reason,heals}=guide,{x,y}=me;
- const note={x,y,r,left,top,width,height,avoid:[],key,heals,obstacles:heals?[]:undefined};
- if(key==='mend')return note;
+ const {key,ids,radius:r,reason}=guide,{x,y}=me;
+ const gains=guide.heals??guide.mana;
+ const note={x,y,r,left,top,width,height,avoid:[],key,gains,obstacles:gains?[]:undefined};
+ if(key==='mend'||key==='flow')return note;
  const {edge,rim,ink,wash}=ids.length?partyColors(key):empty;
  circle(g,x,y,r,edge,rim,ink,wash,!ids.length);
  const own=ids.includes(me.id),friends=ids.length-Number(own);

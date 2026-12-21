@@ -53,7 +53,7 @@ function scene(stats,map='field'){
    assert.equal(before.progress.mp-after.progress.mp,ids.length?card(before,key).mp:0,key);
  }
  return {team,send,tick,read,preview,cast,check,party,elapse:ms=>now+=ms,
-   practice:p=>send(p,{skill:{type:'practice',enabled:true,cleanse:true,group}}),
+   practice:(p,cleanse=true)=>send(p,{skill:{type:'practice',enabled:true,cleanse,group}}),
    drill:(p,status)=>send(p,{skill:{type:'drill',status,group}})};
 }
 
@@ -81,8 +81,8 @@ test('a wounded caster needs a nearby living ally even for self-only bloom',()=>
  assert.deepEqual(preview('bloom').ids,[]);
 });
 
-function gains(before,after){
- return after.partyVitals.map(({id,hp},i)=>({id,hp:hp-before.partyVitals[i].hp})).filter(v=>v.hp>0);
+function gains(before,after,stat='hp'){
+ return after.partyVitals.map((v,i)=>({id:v.id,[stat]:v[stat]-before.partyVitals[i][stat]})).filter(v=>v[stat]>0);
 }
 
 test('bloom estimates track INT, individual HP caps and another healer changing HP without changing recipients',()=>{
@@ -134,6 +134,57 @@ test('estimates exclude active renew tags, blocked casts and non-healing skills'
  for(const key of ['mend','bloom','renew'])assert.deepEqual(preview(key,blocked).heals??[],[]);
 });
 
+test('flow previews only selectable allies, caps at each MP limit and restores only the chosen ally',()=>{
+ const {team:[a],read,practice,cast,preview}=scene([
+   {mp:30},{mp:14},{mp:43,stats:{...fresh().stats,INT:2}},{hp:10}
+ ]);
+ practice(a,false);
+ const before=read(),{ids,mana}=preview('flow',before);
+ assert.equal(before.skills.bar[4],'flow');
+ assert.deepEqual(ids,[]);
+ assert.deepEqual(mana,[{id:'p1',mp:10},{id:'p2',mp:3}]);
+ cast('flow',a,'p2');
+ const after=read();
+ assert.deepEqual(gains(before,after,'mp'),[mana[1]]);
+ assert.equal(after.progress.mp,20);
+ assert.deepEqual(preview('flow',after).mana??[],[]); // On cooldown, p1 still needs MP.
+});
+
+test('spring re-estimates after a transfer and matches five pulses, with no zero label for a full ally',()=>{
+ const {team:[,b],read,practice,cast,preview,tick}=scene([{mp:20},{mp:18},{mp:21},{}]);
+ practice(b,false);
+ assert.deepEqual(preview('spring').mana,[{id:'p1',mp:10},{id:'p2',mp:10}]);
+ cast('flow',b,'p2');
+ const before=read(),{ids,mana}=preview('spring',before);
+ assert.deepEqual(ids,['p1','p2','p3']);
+ assert.deepEqual(mana,[{id:'p1',mp:10},{id:'p2',mp:9}]);
+ cast('spring');
+ const started=read();
+ assert.deepEqual(started.partyVitals.filter(v=>v.spring).map(v=>v.id),ids);
+ assert.deepEqual(gains(before,started,'mp'),[]);
+ for(let i=0;i<5;i++)tick(2000);
+ const after=read();
+ assert.deepEqual(gains(before,after,'mp'),mana);
+ assert.equal(after.progress.mp,8);
+});
+
+test('MP estimates disappear when allies leave range or casting is blocked',()=>{
+ const {team:[a,b],practice,drill,preview,send,tick,read}=scene([{},{mp:0}]);
+ practice(a,false);
+ for(const key of ['flow','spring'])assert.deepEqual(preview(key).mana,[{id:'p1',mp:10}]);
+ for(let i=0;i<30;i++){send(b,{x:-1});tick()}
+ for(const key of ['flow','spring'])assert.deepEqual(preview(key).mana??[],[]);
+ send(b,{x:1});tick();send(b,{});
+ drill(a,'silence');
+ assert.ok(read().progress.ailments.silence);
+ const low=scene([{mp:9},{mp:0}]);
+ low.practice(low.team[0],false);
+ for(const key of ['flow','spring']){
+   assert.deepEqual(preview(key).mana??[],[]);
+   assert.deepEqual(low.preview(key).mana??[],[]);
+ }
+});
+
 test('an existing shield or stat boost never hides newly eligible recipients',()=>{
  for(const key of ['shield','rally','ward']){
    const {team:[,b,c],send,tick,check,cast}=scene([{}, {}, {}],'meadow');
@@ -158,6 +209,7 @@ test('only a deficit among new periodic recipients enables the party cast',()=>{
    const due=read();
    assert.equal(due.partyVitals[2][key][1],0);
    assert.deepEqual(preview(key,due).ids,[]);
+   if(key==='spring')assert.deepEqual(preview(key,due).mana??[],[]);
    check(key,[]);
    tick(0);
    check(key,key==='renew'?['p0','p2']:['p2']);
