@@ -185,6 +185,55 @@ test('MP estimates disappear when allies leave range or casting is blocked',()=>
  }
 });
 
+test('shield preview distinguishes remaining protection from a leveled cast and never refreshes old pools',()=>{
+ const veteran=study(fresh(),'shield').info;
+ veteran.book.known.shield.level=7;
+ const {team:[,b,c],practice,drill,send,tick,preview,cast,read}=scene([veteran,{},{}]);
+ send(c,{travel:'town'});
+ practice(b);cast('shield',b);drill(b,'poison');tick(2000);
+ const current=[{id:'p0',remaining:18},{id:'p1',remaining:15}];
+ assert.deepEqual(preview('shield'),{ids:[],reason:'มีโล่แล้ว',shields:current});
+ cast('shield');
+ assert.equal(read().progress.mp,40);
+ send(c,{travel:'field'});
+ const before=read(),{ids,shields}=preview('shield',before);
+ assert.deepEqual(ids,['p2']);
+ assert.deepEqual(shields,[{id:'p2',shield:20},...current]);
+ cast('shield');
+ const after=read();
+ assert.deepEqual(after.partyVitals.map(v=>v.shield),[[18,10],[15,10],[shields[0].shield,12]]);
+ assert.equal(before.progress.mp-after.progress.mp,10);
+ assert.equal(preview('shield',after).shields,undefined); // Caster cooldown.
+});
+
+test('slot eight changes from protected to eligible at expiry, including the caster',()=>{
+ const {team:[a,b],read,practice,cast,preview,tick}=scene([{mp:10},{}]);
+ practice(a);cast('shield',b);tick(11999);
+ assert.equal(read().skills.bar[7],'shield');
+ assert.deepEqual(preview('shield').shields,[{id:'p0',remaining:18},{id:'p1',remaining:18}]);
+ tick(1);
+ const {ids,shields}=preview('shield');
+ assert.deepEqual(ids,['p0','p1']);
+ assert.deepEqual(shields,[{id:'p0',shield:18},{id:'p1',shield:18}]);
+ cast('shield');
+ const after=read();
+ assert.equal(after.progress.mp,0);
+ assert.deepEqual(after.partyVitals.map(v=>({id:v.id,shield:v.shield[0]})),shields);
+});
+
+test('shield estimates omit distant allies and disappear when the caster cannot cast',()=>{
+ const {team:[a,b,c],practice,cast,send,tick,drill,preview}=scene([{}, {}, {}]);
+ practice(a);send(c,{travel:'town'});cast('shield',b);send(c,{travel:'field'});
+ for(let i=0;i<45;i++){send(c,{x:-1});tick()}
+ assert.deepEqual(preview('shield'),{ids:[],reason:'ไกลเกิน',
+   shields:[{id:'p0',remaining:18},{id:'p1',remaining:18}]});
+ for(let i=0;i<45;i++){send(c,{x:1});send(b,{x:-1});tick()}
+ assert.deepEqual(preview('shield').shields,[{id:'p2',shield:18},{id:'p0',remaining:18}]);
+ drill(a,'silence');
+ assert.equal(preview('shield').shields,undefined);
+ assert.equal(scene([{mp:9},{}]).preview('shield').shields,undefined);
+});
+
 test('an existing shield or stat boost never hides newly eligible recipients',()=>{
  for(const key of ['shield','rally','ward']){
    const {team:[,b,c],send,tick,check,cast}=scene([{}, {}, {}],'meadow');

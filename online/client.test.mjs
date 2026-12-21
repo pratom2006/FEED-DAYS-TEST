@@ -28,7 +28,7 @@ function client(base,inspect,solo){
   function element(){
     return {style:{},children:[],value:'',append(b){this.children.push(b)},
       appendChild(b){this.append(b);return b},replaceChildren(){this.children=[]},
-      setAttribute(k,v){this[k]=v},focus(){},getContext(){return {}}};
+      setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]},focus(){},getContext(){return {}}};
   }
   const html=readFileSync('public/index.html','utf8');
   const els=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],element()]));

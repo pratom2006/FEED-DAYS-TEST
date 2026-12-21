@@ -41,6 +41,9 @@ with sync_playwright() as pw:
     p.tap('.townGate[data-map="meadow"] span')
     p.locator('#area').filter(has_text='ทุ่งแสงจันทร์').wait_for()
     assert not p.locator('#townGates').is_visible()
+    # Let the server's arrival message expire before measuring idle DOM writes.
+    # Its four mirrors clear together, sometimes inside the two-second sample.
+    p.locator('#notice:empty').wait_for(state='attached')
     measure('meadow')
     p.evaluate("""Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))""")
     measure('hidden')

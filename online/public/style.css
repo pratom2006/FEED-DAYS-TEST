@@ -767,16 +767,18 @@ body:has(#game:not([hidden])){overflow:hidden}
 #partyHud .partyLine:is([data-recipient="bloom"],[data-recipient="renew"]){--guide:#65ffd0}
 #partyHud .partyLine:is([data-recipient="spring"],[data-recipient="cleanse"]){--guide:#7fe3ff}
 #partyHud .partyLine[data-recipient] b:before{content:"◆ ";color:var(--guide)}
-#partyHud .partyLine :is([data-heal],[data-mana-gain]):before{font-weight:750;border-radius:5px;padding:0 3px;margin-right:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#partyHud .partyLine :is([data-heal],[data-mana-gain],[data-shield-gain]):before{font-weight:750;border-radius:5px;padding:0 3px;margin-right:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #partyHud .partyLine [data-heal]:before{content:attr(data-heal);color:#83ffcc;background:#083932}
 #partyHud .partyLine [data-mana-gain]:before{content:attr(data-mana-gain);color:#abedff;background:#123d60}
-/* The blue amount identifies recipients. Leave room for their names and HP. */
-#partyHud .partyLine:has([data-mana-gain]){column-gap:3px}
-#partyHud .partyLine:has([data-mana-gain]) b:before{content:none}
+#partyHud .partyLine [data-shield-gain]:before{content:attr(data-shield-gain);color:#ffe591;background:#553009}
+#partyHud .partyLine[data-shield-active] .partyShield{color:#d3e4ef;background:#253847}
+/* The colored amount identifies recipients. Leave room for their names and HP. */
+#partyHud .partyLine:has([data-mana-gain],[data-shield-gain]){column-gap:3px}
+#partyHud .partyLine:has([data-mana-gain],[data-shield-gain]) b:before{content:none}
 @media(max-width:940px),(orientation:portrait){
- #partyHud .partyLine:has([data-mana-gain]) .partyPointer:not(.far){display:none}
- #partyHud .partyLine [data-mana-gain]{font-size:11px}
- #partyHud .partyLine [data-mana-gain]:before{padding-inline:2px;margin-right:2px}
+ #partyHud .partyLine:has([data-mana-gain],[data-shield-gain]) .partyPointer:not(.far){display:none}
+ #partyHud .partyLine :is([data-mana-gain],[data-shield-gain]){font-size:11px}
+ #partyHud .partyLine :is([data-mana-gain],[data-shield-gain]):before{padding-inline:2px;margin-right:2px}
 }
 .partyLine[data-mana]{padding-bottom:12px}
 .partyLine[data-mana]:after{bottom:5px}
@@ -1246,6 +1248,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 .vitalFoot{position:absolute;inset:calc(100% + 3px) 0 auto;display:flex;align-items:center;justify-content:space-between;gap:3px}
 #play #vitals :is(#who,#level){line-height:19px}
 #play #vitals #level{white-space:nowrap}
+#play #level[data-own-shield]:before{content:attr(data-own-shield);margin-right:5px;padding:0 4px;border-radius:5px;background:#553009;color:#ffe591;font-size:12px;font-weight:750}
 #pingKey:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:none;white-space:nowrap;border-radius:16px;min-height:28px;background:var(--glass);border:var(--edge);pointer-events:auto;padding:3px 6px;font-size:11px;color:#c2dbdf;position:relative}
 #pingKey::after{content:"";position:absolute;inset:-3px 0 -1px}
 #pingKey svg{width:13px;height:12px;stroke:currentColor;stroke-width:3}

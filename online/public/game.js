@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.68.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.68.0';
-import {derived,supportRange} from './stats.js?v=4.68.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.69.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.69.0';
+import {derived,supportRange} from './stats.js?v=4.69.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.68.0';
-import {walkRelay} from './walk.js?v=4.68.0';
-import {installPing} from './ping.js?v=4.68.0';
-import {motionView} from './motion.js?v=4.68.0';
-import {heroRenderer} from './hero.js?v=4.68.0';
-import {creatureRenderer} from './reactions.js?v=4.68.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.68.0';
+import {receiver} from './wire.js?v=4.69.0';
+import {walkRelay} from './walk.js?v=4.69.0';
+import {installPing} from './ping.js?v=4.69.0';
+import {motionView} from './motion.js?v=4.69.0';
+import {heroRenderer} from './hero.js?v=4.69.0';
+import {creatureRenderer} from './reactions.js?v=4.69.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.69.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -3239,29 +3239,43 @@ function measureAreaLayout(){
  if(areaGuide)invalidate();
 }
 window.addEventListener('resize',measureAreaLayout);
+function partyGains(guide){
+ return guide?.heals??guide?.mana??guide?.shields;
+}
 function showPartyPreview(row,id,guide){
  if(guide?.team&&guide.ids.includes(id))row.setAttribute('data-recipient',guide.key);
  else row.removeAttribute('data-recipient');
- const value=(guide?.heals??guide?.mana)?.find(h=>h.id===id),bar=row.children[1];
+ const value=partyGains(guide)?.find(h=>h.id===id),bar=row.children[1];
  if(value?.hp)bar.setAttribute('data-heal',(guide.key==='renew'?'รวม +':'+')+value.hp);
  else bar.removeAttribute('data-heal');
  if(value?.mp)bar.setAttribute('data-mana-gain',(guide.key==='spring'?'รวม +':'+')+value.mp+' MP');
  else bar.removeAttribute('data-mana-gain');
+ if(value?.shield)bar.setAttribute('data-shield-gain','+'+value.shield+' โล่');
+ else bar.removeAttribute('data-shield-gain');
+ if(value?.remaining)row.setAttribute('data-shield-active','true');
+ else row.removeAttribute('data-shield-active');
 }
 function sameGains(a,b){
- return a===b||!!(a&&b&&a.length===b.length&&a.every((h,i)=>h.id===b[i].id&&h.hp===b[i].hp&&h.mp===b[i].mp));
+ return a===b||!!(a&&b&&a.length===b.length&&a.every((h,i)=>h.id===b[i].id&&
+   h.hp===b[i].hp&&h.mp===b[i].mp&&h.shield===b[i].shield&&h.remaining===b[i].remaining));
 }
 function setAreaGuide(next){
  const old=areaGuide;
  if(old===next||old&&next&&old.slot===next.slot&&old.key===next.key&&old.gap===next.gap&&
     old.radius===next.radius&&old.team===next.team&&old.reason===next.reason&&
     old.ids.length===next.ids.length&&old.ids.every((id,i)=>id===next.ids[i])&&
-    sameGains(old.heals??old.mana,next.heals??next.mana))return;
+    sameGains(partyGains(old),partyGains(next)))return;
  // Rows can also be rebuilt by drawParty during a hold. Never clear a
  // danger warning, or alter the order of the people under the finger.
  if(old?.team||next?.team)for(const row of $('partyHud').children){
    const id=row.getAttribute?.('data-member');
    if(id)showPartyPreview(row,id,next);
+ }
+ // The caster has no party row. Keep their own gain visible on small maps.
+ if(old?.shields||next?.shields){
+   const own=next?.shields?.find(v=>v.id===snapshot.self)?.shield;
+   if(own)$('level').setAttribute('data-own-shield','+'+own+' โล่');
+   else $('level').removeAttribute('data-own-shield');
  }
  areaGuide=next;invalidate();
 }
@@ -3284,6 +3298,11 @@ function syncAreaGuide(s,confirmed=false){
    if(!party||party.id!==press.group||party.members.map(m=>m.id).join('/')!==press.roster||
       !!s.skills.practice!==press.practice||!teamPreviewCard(card))return endSkillPress();
    if(!press.over)return setAreaGuide(null);
+   // A shield appearing or expiring adds or removes a whole line in the
+   // roster. Only remeasure on those transitions, never on countdown ticks.
+   const shieldRows=s.partyVitals?.reduce((mask,v,i)=>v?.shield?mask|(1<<i):mask,0)??0;
+   if(press.shieldRows!==undefined&&press.shieldRows!==shieldRows)measureAreaLayout();
+   press.shieldRows=shieldRows;
    const targets=supportTargets(s,party,card);
    if(card.target==='ally'&&!targets.heals&&!targets.mana)return setAreaGuide(null);
    return setAreaGuide({slot,key,team,radius,...targets});
@@ -3838,7 +3857,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.68.0').then(({installPortals})=>{
+ import('./portals.js?v=4.69.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3850,14 +3869,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.68.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.69.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.68.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.68.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.68.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.69.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.69.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.69.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

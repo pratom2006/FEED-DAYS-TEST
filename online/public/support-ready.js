@@ -41,7 +41,7 @@ function needsCleanse(ailments){
 
 // The readout and held skill use one confirmed snapshot. Collect candidates
 // in vitals order, but only return them after the whole cast qualifies.
-function supportReason(s,skill,ids){
+function supportReason(s,skill,ids,covered){
  if(s.world.map!=='field'&&s.world.map!=='meadow')return 'อยู่ในเมือง';
  if(!s.partyVitals||s.partyVitals.length<2)return 'ต้องมีปาร์ตี้';
  const lock=castBlock(s);
@@ -79,7 +79,14 @@ function supportReason(s,skill,ids){
      }
      near=true;
    }
-   if(!available)continue;
+   if(!available){
+     // Only collect current shields after map, life and reach checks.
+     // They are informative, never recipients of a replacement shield.
+     if(covered&&Number.isSafeInteger(v.shield?.[0])&&v.shield[0]>0&&v.shield[1]>0){
+       covered.push({id:v.id,remaining:v.shield[0]});
+     }
+     continue;
+   }
    ids.push(v.id);
    if(missing)deficit=true;
  }
@@ -139,7 +146,17 @@ export function supportTargets(s,party,card){
     s.partyVitals?.length!==members.size||s.partyVitals.some(v=>!members.delete(v?.id))){
    return {ids,reason:'รอข้อมูลทีม'};
  }
- const reason=supportReason(s,card,ids);
+ const covered=card.key==='shield'?[]:null;
+ const reason=supportReason(s,card,ids,covered);
+ if(covered){
+   // Give new recipients first choice of space above the party. When no one
+   // can gain a shield, keep nearby protection visible without promising a cast.
+   const recipients=reason?[]:ids;
+   const shields=Number.isSafeInteger(card.amount)&&card.amount>0?
+     recipients.map(id=>({id,shield:card.amount})):[];
+   if(!reason||covered.some(v=>v.id!==s.self))shields.push(...covered);
+   return shields.length?{ids:recipients,reason,shields}:{ids:recipients,reason};
+ }
  if(reason)return {ids:[],reason};
  const mana=card.key==='flow'||card.key==='spring';
  if(single||mana||card.key==='bloom'||card.key==='renew'){

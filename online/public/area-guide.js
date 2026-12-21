@@ -35,7 +35,7 @@ function star(g,x,y,size,ink,edge){
  g.closePath();g.strokeStyle=edge;g.lineWidth=2.6;g.stroke();g.fillStyle=ink;g.fill();
 }
 
-// Sample the controls only on press or resize, never during a canvas frame.
+// Sample on press, resize or changes in shield rows, never during a canvas frame.
 export function areaLayout(canvas,controls){
  const map=canvas.getBoundingClientRect?.();
  if(!map?.width||!map.height)return;
@@ -62,13 +62,13 @@ function badgePath(g,w,h){
 function paintGains(g,note,layout,avoidCounter){
  const {left,top,width,height,avoid,gains,obstacles,key}=note;
  const mana=key==='flow'||key==='spring',prefix=key==='renew'||key==='spring'?'รวม +':'+';
- const {edge,rim,ink}=mana?energy:healing;
  const boxes=layout?.boxes.slice()??[],scale=layout?.scale??1,labels=[];
  g.save();g.font='bold 17px system-ui';g.textAlign='center';g.textBaseline='middle';
- for(const {id,hp,mp} of gains){
+ for(const {id,hp,mp,shield,remaining} of gains){
    const actor=avoid.find(p=>p.id===id);
    if(!actor)continue;
-   const label=prefix+(mana?mp+' MP':hp+' HP');
+   const color=remaining?empty:shield?blessing:mana?energy:healing;
+   const label=remaining?'มีโล่ '+remaining:shield?'+'+shield+' โล่':prefix+(mana?mp+' MP':hp+' HP');
    const half=(g.measureText?.(label).width??label.length*10)/2+10;
    const dx=half*scale+4,dy=14*scale+4;
    const x=actor.x-left,y=actor.y-top;
@@ -101,16 +101,16 @@ function paintGains(g,note,layout,avoidCounter){
    if(layout&&u!==mid)(layout.sides??=new Map()).set(id,Math.sign(u-mid));
    boxes.push({left:u-dx,right:u+dx,top:v-dy,bottom:v+dy});
    // Draw all leaders before their labels so lines never cover digits.
-   labels.push({u,v,label,half});
+   labels.push({u,v,label,half,color});
    const tx=x-u,ty=y-v;
    if(Math.abs(tx)>25||ty<0||ty>92){
      g.beginPath();g.moveTo(left+u,top+v);
      g.lineTo(actor.x-Math.sign(tx)*Math.min(24,Math.abs(tx)),actor.y+(ty<0?44:Math.abs(tx)>dx?-19:-60));
-     g.strokeStyle=edge;g.lineWidth=3.5;g.stroke();
-     g.strokeStyle=rim;g.lineWidth=1.6;g.stroke();
+     g.strokeStyle=color.edge;g.lineWidth=3.5;g.stroke();
+     g.strokeStyle=color.rim;g.lineWidth=1.6;g.stroke();
    }
  }
- for(const {u,v,label,half} of labels){
+ for(const {u,v,label,half,color:{edge,rim,ink}} of labels){
    g.save();g.translate(left+u,top+v);g.scale(scale,scale);
    badgePath(g,half,14);
    g.fillStyle=edge;g.fill();g.lineWidth=2;g.strokeStyle=rim;g.stroke();
@@ -215,7 +215,7 @@ function partyColors(key){
 // exclude them. Never move the circle to the first eligible teammate.
 export function paintPartyGuide(g,guide,me,left,top,width,height){
  const {key,ids,radius:r,reason}=guide,{x,y}=me;
- const gains=guide.heals??guide.mana;
+ const gains=guide.heals??guide.mana??guide.shields;
  const note={x,y,r,left,top,width,height,avoid:[],key,gains,obstacles:gains?[]:undefined};
  if(key==='mend'||key==='flow')return note;
  const {edge,rim,ink,wash}=ids.length?partyColors(key):empty;
@@ -238,7 +238,12 @@ export function paintPartyMarker(g,guide,p){
  g.translate(0,17);
  g.beginPath();g.ellipse(0,0,12,12,0,0,2*Math.PI);
  g.fillStyle=edge;g.fill();g.strokeStyle=rim;g.lineWidth=2.5;g.stroke();
- if(color===energy)star(g,0,0,8,ink,edge);
+ if(guide.key==='shield'){
+   g.beginPath();g.moveTo(0,-8);g.lineTo(7,-5);
+   g.quadraticCurveTo(7,5,0,9);g.quadraticCurveTo(-7,5,-7,-5);g.closePath();
+   g.fillStyle=rim;g.fill();g.strokeStyle=ink;g.lineWidth=1.5;g.stroke();
+   star(g,0,-1,4,ink,edge);
+ }else if(color===energy)star(g,0,0,8,ink,edge);
  else{
    g.beginPath();
    if(color===healing){

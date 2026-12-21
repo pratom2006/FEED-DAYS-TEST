@@ -31,7 +31,7 @@ function screen(saved,root='public',solo,info=fresh()){
     strokeText(){},fillText(t){if(t==='สไลม์ทดสอบ')stats.monsters++}};
    return {width:960,height:640,children:[],style:{},getContext:()=>ctx,
      append(el){this.children.push(el)},appendChild(el){this.append(el);return el},
-     replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v}};
+     replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
  }
  for(const [tag,key] of readFileSync(root+'/index.html','utf8').matchAll(/<[^<>]*\sid="([^"]+)"[^<>]*>/g)){
    nodes[key]=node();
@@ -956,6 +956,61 @@ test('hold bloom marks only the hurt ally, follows compass updates, and casts on
  assert.ok(paths.every(path=>!path.includes('previewSlot')));
 });
 
+test('a held shield distinguishes new and remaining points and updates on absorption and expiry',async()=>{
+ const h=await teamControls('shield',100),b=h.spell,g=h.nodes.map.getContext();
+ const labels=new Map(),bar=h.row.children[1];
+ let reads=0;
+ h.nodes.partyHud.getBoundingClientRect=()=>{
+   reads++;
+   return {left:10,top:20,width:100,height:50,right:110,bottom:70};
+ };
+ g.fillText=text=>labels.set(text,g.fillStyle);
+ const update=h.run(`(peer,own)=>{
+   const partyVitals=snapshot.partyVitals.map(v=>{
+     const shield=v.id==='peer'?peer:own;
+     return {...v,shield:shield?[shield,5]:undefined};
+   });
+   snapshot={...snapshot,partyVitals};
+   syncAreaGuide(snapshot);
+ }`);
+ h.step(8);b.onpointerdown(touch(7));h.step(8);
+ assert.equal(reads,1);
+ const gold=labels.get('+18 โล่');
+ assert.ok(gold);
+ assert.equal(h.nodes.level['data-own-shield'],'+18 โล่');
+ assert.equal(bar['data-shield-gain'],'+18 โล่');
+ assert.equal(bar['data-heal'],undefined);
+ assert.equal(bar['data-mana-gain'],undefined);
+ labels.clear();update(18);h.step(8);
+ assert.equal(reads,2); // The new row increases the HUD height.
+ assert.deepEqual(Array.from(h.run('areaGuide.ids')),['A']);
+ assert.equal(bar['data-shield-gain'],undefined);
+ assert.equal(h.row['data-recipient'],undefined);
+ assert.equal(h.row['data-shield-active'],'true');
+ assert.equal(labels.get('+18 โล่'),gold);
+ const current=labels.get('มีโล่ 18');
+ assert.ok(current);assert.notEqual(current,gold);
+ labels.clear();update(15);h.step(8);
+ assert.equal(reads,2); // Absorption only changes a number.
+ assert.equal(labels.get('มีโล่ 15'),current);
+ assert.ok(!labels.has('มีโล่ 18'));
+ labels.clear();update(15,12);h.step(8);
+ assert.equal(h.nodes.level['data-own-shield'],undefined);
+ assert.ok(labels.has('มีโล่แล้ว')&&!labels.has('+18 โล่'));
+ assert.equal(labels.get('มีโล่ 12'),current);
+ h.step(60);assert.equal(h.queue.size,0);
+ labels.clear();update(15,12);h.step(8);assert.equal(labels.size,0);
+ update(0,12);h.step(8);
+ assert.deepEqual(Array.from(h.run('areaGuide.ids')),['peer']);
+ assert.equal(h.row['data-shield-active'],undefined);
+ assert.equal(bar['data-shield-gain'],'+18 โล่');
+ assert.equal(labels.get('+18 โล่'),gold);
+ b.onpointercancel(touch(7));h.step(5);
+ assert.equal(bar['data-shield-gain'],undefined);
+ assert.equal(h.nodes.level['data-own-shield'],undefined);
+ assert.ok(h.run('!areaGuide&&!pendingSkill&&snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
+});
+
 test('shield highlights the caster too and cannot follow a drag, lost party or interrupted press into a cast',async()=>{
  const h=await teamControls('shield',100),b=h.spell;
  const labels=[];
@@ -964,6 +1019,7 @@ test('shield highlights the caster too and cannot follow a drag, lost party or i
  assert.deepEqual(Array.from(h.run('areaGuide.ids')).sort(),['A','peer']);
  assert.ok(labels.includes('เพื่อน 1 คน + เรา'));
  b.onpointermove(touch(7,160));assert.equal(h.row['data-recipient'],undefined);
+ assert.equal(h.nodes.level['data-own-shield'],undefined);
  b.onpointermove(touch(7));assert.equal(h.row['data-recipient'],'shield');
  b.onpointerup(touch(7,160,50,'pointerup'));await h.poll();
  for(const interrupt of [()=>h.status({silence:1}),()=>h.setMP(1),()=>b.onlostpointercapture(touch(7))]){
