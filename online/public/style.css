@@ -1584,7 +1584,8 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
    top:max(0px,calc(232px + 50% - 50dvh));
  }
  #play:has(#supportReady:not([hidden])) #bossPanel:not([hidden])~.arena .hud{
-   top:max(0px,calc(304px + 50% - 50dvh));
+   top:max(0px,calc(330px + 50% - 50dvh));
+   span{line-height:14px;padding-block:1px}
  }
  #play:has(#supportReady:not([hidden])) .hud span{font-size:11px;padding:3px 5px}
 }
@@ -1657,4 +1658,78 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  #play.inTown #socialHud{top:134px;width:55px;gap:3px;left:8px}
  #play.inTown #socialHud button{min-height:36px;padding:4px;font-size:12px}
  #play.inTown #socialHud svg{display:none}
+}
+
+/* A boss alert must leave four HP rows visible while the player holds a
+   spell. Keep the alarm title, and show danger and range on the same row
+   as each name. The full party panel still has all status and MP details. */
+@media (orientation:portrait),(max-height:760px){
+ #play:has(#supportReady:not([hidden])) #socialHud #partyHud:has(.partyAlarm):not([data-cleansing]){
+   display:grid;align-content:start;min-height:0;max-height:var(--party-room,110px);
+   padding:2px 4px;gap:2px;
+   .partyAlarm{padding:1px 4px;top:-2px;display:block;margin:0 -2px}
+   .partyAtRisk,.partyPointer,small,.partyShield,.partyAilments{display:none}
+   .partyLine{
+     padding:0 2px;margin:0;outline:none;line-height:18px;font-size:11px;
+     column-gap:2px;grid-template-columns:minmax(0,1fr) auto auto
+   }
+   .partyLine>span:nth-child(2){grid-row:1;grid-column:3;white-space:nowrap}
+   .partyLine:before,.partyLine:after{display:none}
+   .partyLine[data-recipient="bloom"]:after{display:block;bottom:0;height:2px}
+   .partyLine[data-recipient]:not([data-mend-next]) b:before{display:none}
+   .partyLine[data-danger]{padding-left:5px;background:#77243b;box-shadow:inset 3px 0 #ffbf62}
+   .partyDanger{display:block;grid-column:2;grid-row:1;padding:0;font-size:0;border:0;align-self:center}
+   .supportReach{padding:0 2px;font-size:0;vertical-align:middle}
+   .supportReach:before{content:attr(data-short);font-size:10px;line-height:13px}
+   .partyLine[data-immobile] .partyDanger:before{font-size:10px;vertical-align:middle}
+   .partyLine:is([data-cleanse-gap],[data-heal-gap])>span{display:none}
+   .partyLine:is([data-cleanse-gap],[data-heal-gap]):before{
+     display:block;grid-column:2/-1;grid-row:1;padding:0 3px;line-height:inherit
+   }
+   .criticalFrame{inset:0 -1px;border-radius:5px;border-width:1px}
+ }
+}
+@media (orientation:landscape) and (max-height:400px){
+ /* Share the chat row on the shortest screens, above the joystick. */
+ #play:has(#supportReady:not([hidden])){
+   --stick-size:min(clamp(92px,14vw,146px),max(92px,calc(100dvh - var(--foot) - 212px)))
+ }
+ #play:has(#supportReady:not([hidden])) #socialHud #partyHud:has(.partyAlarm):not([data-cleansing]){
+   padding-block:0;gap:1px;
+   .partyLine{line-height:14px}
+   .partyAlarm{position:absolute;top:7px;right:2px;padding:2px 4px}
+   .partyAlarmHeading span{display:none}
+ }
+}
+@media (orientation:landscape){
+ #play:has(#supportReady:not([hidden])) #bossPanel:not([hidden])~.feedback{
+   transform:none;top:68px;left:25%;right:25%;width:auto;gap:3px;
+   #huntDock:not([hidden]){flex:0 1 auto}
+   #tracking:not([hidden]){flex:0 1 auto;min-width:0;padding:2px 4px;gap:3px}
+   #tracking[data-hint]{display:none}
+   #notice{
+     position:fixed;left:calc(var(--pad) + var(--stick-size) + 3vw);
+     right:calc(var(--right) + 6 * clamp(44px,5vw,60px) + 36px);bottom:calc(var(--foot) + 45px)
+   }
+ }
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:501px){
+ #play:has(#supportReady:not([hidden])) #bossPanel:not([hidden])~.feedback{
+   left:calc(var(--pad) + 205px);right:calc(var(--right) + 55px);gap:2px;
+   :is(#huntDock,#tracking):not([hidden]){flex:0 1 auto}
+   #tracking:not([hidden]){flex:1 1 162px}
+   #focusName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+   #nearest{position:static}
+   #notice{
+     top:auto;width:auto;left:calc(var(--pad) + var(--stick-size) + 2vw + 6px);right:calc(var(--right) + 270px);
+     bottom:calc(var(--foot) + 42px);padding:2px 4px
+   }
+ }
+ #play:has(#supportReady:not([hidden])) #bossPanel:not([hidden])~.arena .hud{
+   display:grid;gap:0;text-align:right
+ }
+ #play:has(#supportReady:not([hidden])) .hud span{font-size:10px;line-height:14px;padding:0 4px}
+}
+@media (orientation:landscape) and (min-width:501px) and (max-width:730px) and (max-height:540px){
+ #play:has(#supportReady:not([hidden])) #bossPanel:not([hidden])~.feedback{left:calc(var(--pad) + 164px)}
 }

@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.82.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.82.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.82.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.83.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.83.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.83.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.82.0';
-import {walkRelay} from './walk.js?v=4.82.0';
-import {installPing} from './ping.js?v=4.82.0';
-import {motionView} from './motion.js?v=4.82.0';
-import {heroRenderer} from './hero.js?v=4.82.0';
-import {creatureRenderer} from './reactions.js?v=4.82.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.82.0';
+import {receiver} from './wire.js?v=4.83.0';
+import {walkRelay} from './walk.js?v=4.83.0';
+import {installPing} from './ping.js?v=4.83.0';
+import {motionView} from './motion.js?v=4.83.0';
+import {heroRenderer} from './hero.js?v=4.83.0';
+import {creatureRenderer} from './reactions.js?v=4.83.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.83.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -1978,6 +1978,10 @@ function area(s){
    if(meter.max!==boss.hp)meter.max=boss.hp;
    if(meter.value!==hp)meter.value=hp;
    const far=row&&!(s.targetInRange??(Math.hypot(row[2]-me.x,row[3]-me.y)<=s.progress.attackRange));
+   // The idle targeting hint competes with boss telegraphs. Preserve
+   // active target information and the lost-target message.
+   const hint=!row&&renderTime()>=lostUntil&&!!focus;
+   $('tracking').toggleAttribute?.('data-hint',hint);
    updateText('focusName',row?spec.name+' · '+spec.mood+' · HP '+row[4]+'/'+spec.hp+
      (far?' · เดินเข้าใกล้เพื่อโจมตีปกติ':''):renderTime()<lostUntil?
      'เป้าเดิมหายไป · เลือกใหม่หรือกดตีตัวใกล้สุด':'เป้าหมายใกล้สุด · แตะมอนสเตอร์เพื่อล็อก');
@@ -2498,6 +2502,7 @@ function drawParty(s,d,now=renderTime()){
    s.skills?.bar?.includes('cleanse')&&s.skills.known?.some(k=>k.key==='cleanse'));
  const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id,d.party.members,risk,danger,cleanse,s.world.map,nextMend?.id]):'';
  if(key===partyKey)return;
+ const alarmChanged=!!risk!==!!partyRisk;
  partyKey=key;partyRisk=risk;
  jump.onclick=goal?()=>rally(goal):null;
  const hud=$('partyHud'),members=$('partyMembers');
@@ -2613,6 +2618,8 @@ function drawParty(s,d,now=renderTime()){
    }
  }
  if(stuck)summary.textContent='เดินไม่ได้ '+stuck;
+ // A boss alarm can move the party panel while the same spell is held.
+ if(alarmChanged&&areaGuide?.team)measureAreaLayout();
 }
 function channelKey(){
  return recipient?'to/'+recipient.id:partyChannel?'party/'+partyChannel:'map';
@@ -4112,7 +4119,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.82.0').then(({installPortals})=>{
+ import('./portals.js?v=4.83.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4124,14 +4131,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.82.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.83.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.82.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.82.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.82.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.83.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.83.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.83.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
