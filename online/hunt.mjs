@@ -149,7 +149,9 @@ export function partyHunts(social,zone){
       const share=win?.shares.get(p.id);
       row.xp=share?.xp??0;row.gold=share?.gold??0;
       if(share?.award)row.award={...share.award};
+      if(share?.bonusAward)row.bonusAward={...share.bonusAward};
       if(win?.owner===p.id&&win.drop)row.drop=win.drop;
+      if(win?.bonusOwner===p.id&&win.bonusDrop)row.bonusDrop=win.bonusDrop;
     }
     return row;
   }

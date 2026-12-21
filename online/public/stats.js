@@ -4,6 +4,12 @@ export const isCombatMap=map=>map==='field'||isWildMap(map);
 export const placeName=id=>({town:'เมือง',field:'ลานฝึก',meadow:'ทุ่งแสงจันทร์',cove:'อ่าวแก้วคราม'}[id]||'แผนที่');
 // Provisional training balance. Only the server changes these values.
 export const rules = Object.freeze({xp:25,gold:5,points:10,hit:10,counter:4});
+// One additional roll per Sapphire Crab King, shared by the whole party.
+export const crabDropChance=.1;
+export const crabGear=Object.freeze([
+  Object.freeze({slot:'ring',name:'แหวนก้ามไพลิน',icon:'💍',tier:4,atk:5,def:0,crabGear:true}),
+  Object.freeze({slot:'armor',name:'เกราะกระดองไพลิน',icon:'🛡️',tier:4,atk:0,def:5,crabGear:true})
+]);
 // The compass and team spells share this inclusive radius, in world units.
 export const supportRange=250;
 // The roster warning and the optional healing compass share this threshold.

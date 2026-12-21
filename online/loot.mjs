@@ -7,6 +7,7 @@ import {rollGear,gearStats} from './gear.mjs';
 import {randomUUID} from 'node:crypto';
 import {wildMap} from './meadow.mjs';
 import {derived} from './progress.mjs';
+import {crabGear,crabDropChance} from './public/stats.js';
 
 export const limits = Object.freeze({slots:80, range:75, ownerMs:60000, lifeMs:180000, chance:0.4});
 const items = [
@@ -21,22 +22,35 @@ const allowed=(p,d,now)=>p.map===d.map && now<d.expire &&
 
 export function createLoot(save,random=Math.random,market,withTeam=true){
   const ground=new Map();
-  function roll(m){
+  function regularDrop(m){
     if(random()>=limits.chance)return;
     const roll=random(),id=randomUUID();
     const gear=(roll>=.25&&roll<.5)||(roll>=.7&&roll<.9);
     const template=m.boss?egg(roll):roll>=.01&&roll<.05?petGear(roll):roll>=.05&&roll<.25?scroll(random,withTeam):gear?rollGear(random):items[roll<.5?0:roll<.9?1:2];
     return {...template,id};
   }
+  function rollDrops(m){
+    const first=regularDrop(m),items=first?[first]:[];
+    // Keep the egg roll intact and leave all other encounters' RNG untouched.
+    if(m.boss&&m.map==='cove'&&m.kind===3){
+      const r=random();
+      const gear=crabGear.find((_,i)=>r<(i+1)*crabDropChance);
+      if(gear)items.push({...gear,id:randomUUID()});
+    }
+    return items;
+  }
   function place(p,m,now,item){
-    const id=item.id,angle=ground.size%8*Math.PI/4;
+    // Keep the two touch targets apart when an egg and gear land together.
+    const steps=m.boss&&m.map==='cove'?4:8;
+    const id=item.id,angle=ground.size%steps*2*Math.PI/steps;
     ground.set(id,{map:p.map,item,x:Math.round(m.x+32*Math.cos(angle)),y:Math.round(m.y+32*Math.sin(angle)),
       owner:p.id,unlock:now+limits.ownerMs,expire:now+limits.lifeMs});
     return item.name;
   }
   function drop(p,m,now){
-    const item=roll(m);
-    if(item)return place(p,m,now,item);
+    const items=rollDrops(m);
+    for(const item of items)place(p,m,now,item);
+    return items[0]?.name;
   }
   function expire(now){
     for(const [id,d] of ground)if(now>=d.expire)ground.delete(id);
@@ -52,6 +66,7 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
       if(d.map!==p.map||now>=d.expire)continue;
       if(wild&&(d.x<left-pad||d.x>left+960+pad||d.y<top-pad||d.y>top+640+pad))continue;
       drops.push({id:d.item.id,name:d.item.name,icon:d.item.icon,x:d.x,y:d.y,
+        ...(d.item.crabGear?{crabSlot:d.item.slot}:{}),
         locked:p.id!==d.owner&&now<d.unlock,near:allowed(p,d,now)});
     }
     const result={drops,bagVersion:p.bagVersion};
@@ -76,7 +91,7 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
     const equipped={...p.bag.equipped};
     if(cmd.type==='take'){
       if(p.map==='town')return;
-      let full=false;
+      let full=false,special;
       for(const [id,d] of ground){
         if(cmd.id!==undefined&&id!==cmd.id)continue;
         if(!allowed(p,d,now))continue;
@@ -84,10 +99,11 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
         const i=slots.indexOf(null);
         if(i<0){full=true;break}
         slots[i]=d.item;
+        if(d.item.crabGear)special=d.item;
         taken.push(id);
       }
       if(!taken.length)return full?'กระเป๋าเต็ม':'ไม่มีของที่เก็บได้ในระยะ';
-      message='เก็บแล้ว '+taken.length+' ชิ้น'+(full?' · กระเป๋าเต็ม':'');
+      message='เก็บแล้ว '+taken.length+' ชิ้น'+(special?' · '+special.name:'')+(full?' · กระเป๋าเต็ม':'');
     }else{
       if(cmd.version!==p.bagVersion)return 'กระเป๋าเปลี่ยนแล้ว ลองอีกครั้ง';
       if(['deposit','withdraw','buy','sell'].includes(cmd.type)){
@@ -149,5 +165,5 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
     for(const id of taken)ground.delete(id);
     return message;
   }
-  return {drop,roll,place,expire,view,action};
+  return {drop,rollDrops,place,expire,view,action};
 }

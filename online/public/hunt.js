@@ -1,4 +1,4 @@
-import {isWildMap,placeName} from './stats.js?v=4.94.0';
+import {isWildMap,placeName} from './stats.js?v=4.95.0';
 // One optional online control. The server owns marks, range, movement,
 // confirmed damage and rewards. UI actions only send intent.
 const arrows=['→','↘','↓','↙','←','↖','↑','↗'];
@@ -110,7 +110,8 @@ export function installHunt({state,team,onOpen,send,walk,stop,walking,awardLabel
    hide('huntStats',!h);
    if(h){
      scores(h,party,s);
-     const item=h.award?awardLabel(h.award):h.drop?h.drop+' · เก็บที่พื้น':'';
+     const item=h.award?[h.award,h.bonusAward].filter(Boolean).map(awardLabel).join('\n'):
+       [h.drop,h.bonusDrop].filter(Boolean).map(name=>name+' · เก็บที่พื้น').join('\n');
      const result=h.inRange?'คุณได้รับ '+h.xp+' EXP · '+h.gold+' Gold'+(item?'\n'+item:''):'คุณอยู่นอกระยะตอนเป้าหมายล้ม';
      set('huntReward',done?(won?result:''):
        h.inRange?'คุณอยู่ในระยะแบ่ง EXP':'คุณอยู่นอกระยะแบ่ง EXP');

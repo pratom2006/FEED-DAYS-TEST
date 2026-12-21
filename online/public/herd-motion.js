@@ -1,4 +1,4 @@
-import {isWildMap} from './stats.js?v=4.94.0';
+import {isWildMap} from './stats.js?v=4.95.0';
 // Display coordinates only. Never edit the six-column herd used as the
 // next delta baseline. Every segment ends at a position the server supplied.
 const stride=[19,23,34,52];

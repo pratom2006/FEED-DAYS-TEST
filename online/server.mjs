@@ -318,12 +318,17 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    }
    for(const [q,g] of grants){
      const {drops}=g;
-     const label=(items,action)=>items.length?' · '+action+' '+(items.length===1?items[0].name:items.length+' ชิ้น'):'';
+     const label=(items,action)=>{
+       if(!items.length)return '';
+       const showNames=items.length===1||(items.length===2&&g.crabTarget!==undefined);
+       return ' · '+action+' '+(showNames?items.map(d=>d.name).join(' + '):items.length+' ชิ้น');
+     };
      const note=label(drops.filter(d=>!d.ground),'เข้ากระเป๋า')+
        label(drops.filter(d=>!d.shared),'ดรอป')+
        label(drops.filter(d=>d.shared&&d.ground),'กระเป๋าเต็ม เก็บก่อน 60 วิ');
      notice(q,now,(q===winner?'ได้รับตำรา Unique · เปิดคลังสกิลเพื่อเรียน · ':'')+(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
        (g.bond?.promotion?g.bond.promotion+' · ':'')+'+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
+     if(g.crabTarget!==undefined)q.message.crabTarget=g.crabTarget;
    }
    return true;
  }
@@ -504,7 +509,12 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   if(Object.hasOwn(cmd,'expectTarget')){
     if(selecting||!area||!Number.isInteger(cmd.expectTarget)||p.target!==cmd.expectTarget||
        !area.select(p,cmd.expectTarget,cmd.targetLife)){
-      return blocked(p,now,reportCast,'เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่');
+      const reason='เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่';
+      // A held normal attack can arrive just after a teammate lands the kill.
+      // Still reject it, without erasing the just-awarded equipment notice.
+      if(cmd.attack&&!cmd.skill&&Number.isInteger(cmd.expectTarget)&&
+         p.message?.crabTarget===cmd.expectTarget&&p.message.until>now)return skipped(reportCast,reason);
+      return blocked(p,now,reportCast,reason);
     }
   }else if(area&&selecting){
     if(!area.select(p,cmd.target,cmd.targetLife)){
@@ -861,7 +871,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.94.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.95.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -958,7 +968,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','cove-landscape','cove-creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','area-guide','adaptive-effects','performance-monitor','performance-timeline','cast-history','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','portals','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','cove-landscape','cove-creatures','crab-gear','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','area-guide','adaptive-effects','performance-monitor','performance-timeline','cast-history','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','portals','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

@@ -1067,6 +1067,16 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #coveMenu small{display:block;color:#c1f6f1;font-size:12px}
 #coveMenu strong{margin-left:auto;font-size:13px;color:#ffebaf;white-space:nowrap}
 #coveMenu:active{filter:brightness(1.12)}
+#crabGuide{border:1px solid #5798bc;border-radius:15px;padding:0 13px;margin:10px 0;background:linear-gradient(135deg,#173854,#132837);color:#d8ebfa}
+#crabGuide summary{padding:12px 0;font-weight:700;font-size:15px;color:#bdeaff}
+#crabGuide p{font-size:13px;line-height:1.55;margin:8px 0 12px}
+#crabItems>div{display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:10px;background:#081c2c80;border:1px solid #8fbded44;padding:9px;border-radius:11px;margin-bottom:6px}
+#crabItems b{font-size:14px;line-height:1.5;color:#f3f9ff}
+#crabItems small{display:block;font-weight:500;color:#b8dcf5;font-size:12px}
+#crabItems strong{color:#ffde89;font-size:16px}
+canvas.crabIcon{display:block;width:40px;height:40px;margin:auto;background:none;pointer-events:none}
+#bagSlots .crabIcon{width:34px;height:34px}
+#gear .crabIcon{width:24px;height:24px}
 #menus #gameUpdates{display:block;width:100%;margin:12px 0;border-color:#b7e8d780;background:#235c55;color:#eafff6}
 #menus #gameUpdates[hidden],#lobby [hidden],#testHeader [hidden]{display:none!important}
 @media(max-width:720px){
@@ -1204,10 +1214,10 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #rewardList li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;padding:9px 11px;border-radius:11px;background:#12363f;overflow-wrap:anywhere}
 #rewardList li+li{margin-top:5px}
 #rewardList span:nth-child(2){color:#ffe0a2;font-weight:650}
-#rewardList span:nth-child(3){flex-basis:100%;font-size:13px;color:#c5dedf}
-#rewardList .received{background:#16483f}
-#rewardList .received span:last-child{color:#aef6d6}
-#rewardList .onGround span:last-child{color:#ffcd9c}
+#rewardList span:nth-child(n+3){flex-basis:100%;font-size:13px;color:#c5dedf}
+#rewardList li.received{background:#16483f}
+#rewardList li span.received{background:none;color:#aef6d6}
+#rewardList li span.onGround{color:#ffcd9c}
 #partyRewards details{margin:2px 0;padding:0;background:none;border:0}
 #partyRewards summary{cursor:pointer;min-height:44px;padding:11px 2px;color:#adf0da}
 #partyRewards details p{margin:0 0 8px;color:#d4e5e7}
@@ -1802,6 +1812,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
      #focusName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
      #tracking[data-hint]{display:none}
      #notice{bottom:calc(var(--foot) + 172px)}
+     &:has(#huntKey.won) #notice{position:static}
    }
    #supportStack{bottom:calc(100% + 6px)}
    /* Stack both destinations below the notice and above the joystick. */

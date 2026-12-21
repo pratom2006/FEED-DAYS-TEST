@@ -1,14 +1,18 @@
-import {ailmentMotion} from './ailment-motion.js?v=4.94.0';
-import {supportMotion} from './support-motion.js?v=4.94.0';
-import {skillMotion} from './skill-motion.js?v=4.94.0';
-import {paintGuard} from './guard-art.js?v=4.94.0';
+import {ailmentMotion} from './ailment-motion.js?v=4.95.0';
+import {supportMotion} from './support-motion.js?v=4.95.0';
+import {skillMotion} from './skill-motion.js?v=4.95.0';
+import {paintGuard} from './guard-art.js?v=4.95.0';
 import {paintWeaponFX,paintImpact} from './combat-fx.js';
-import {heroGait} from './hero-gait.js?v=4.94.0';
+import {heroGait} from './hero-gait.js?v=4.95.0';
 // Shared appearance bits. No item IDs or inventory data leave the server.
 export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
+// Keep the original presence bits even for the sapphire variants.
+const shellArmor=1<<10,clawRing=1<<11;
 export function appearance(gender,equipment){
  let mask=gender==='หญิง'?1:0;
  if(equipment)for(let i=0;i<slots.length;i++)if(equipment[slots[i]])mask|=2<<i;
+ if(equipment?.armor?.crabGear)mask|=shellArmor;
+ if(equipment?.ring?.crabGear)mask|=clawRing;
  return mask;
 }
 export function direction(dx,dy){
@@ -114,7 +118,8 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
  const bob=(lift?-1.7:0)+(heavy?.bob??(heavy?[0,1,-1,2,1][attack]:0)),lean=heavy?.lean??(heavy?[0,-1,-3,4,2][attack]:thrust?[0,0,-2,4,1][attack]:casting?[0,-1,-1.5,2.5,.5][attack]:attack>=3?2:0);
  const pose=thrust?thrustPose(dir,attack):casting?castPose(dir,attack):null;
  const ink='#302634',skin='#ffd3aa',hair=girl?'#693d40':'#413145',shine=girl?'#ab6050':'#715164';
- const leather='#955139',trim='#ffc86a',cloth=armor?'#884b37':'#fff9df',jade='#218580';
+ const shell=look&shellArmor,sapphire='#2668dd',gold='#ffd34b',ice='#65ecff';
+ const leather='#955139',trim='#ffc86a',cloth=shell?sapphire:armor?'#884b37':'#fff9df',jade='#218580';
  function fill(color,w=1.25,edge=ink){
   g.fillStyle=color;g.fill();if(w){g.lineWidth=w;g.strokeStyle=edge;g.stroke()}
  }
@@ -194,6 +199,20 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   }
   limb(0,-3,0,3,2.5,leather);
  }
+ function shoulderPlate(x,y,w,h){
+  if(!shell){oval(x,y,w,h,cloth);return}
+  const s=x<0?-1:1;
+  poly(sapphire,x-3*s,y-2,x+2*s,y-3,x+5*s,y-5,x+4*s,y+2,x,y+4,x-3*s,y+2);
+  line(x-1.6*s,y-1,x+2*s,y-1.8,1.4,ice);
+  line(x,y+2.7,x+3*s,y+1.3,1.5,gold);
+ }
+ function ring(x,y,r){
+  if(look&clawRing){
+   oval(x,y,2.3,2.2,gold,.7);
+   oval(x,y,1.55,1.5,sapphire,0);
+   oval(x-.5,y-.6,.7,.7,ice,0);
+  }else if(look&128)oval(x,y,r,r,trim,.5);
+ }
  function twoHands(){
   const {x,y,tilt,right,left}=heavy;
   for(const s of [-1,1]){
@@ -201,7 +220,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
    const pull=bow&&s===1&&(attack===2||attack===3)?9:0;
    const ex=(ax+hx)/2-dy*s*2-dx*pull,ey=(ay+hy)/2+3-dy*pull*.35;
    limb(ax,ay,ex,ey,4.7,skin);limb(ex,ey,hx,hy,4.6,look&8?leather:skin);
-   oval(ax,ay,3.7,3.2,cloth);
+   shoulderPlate(ax,ay,3.7,3.2);
    if(look&8)oval(ex,ey,2.9,2.2,trim);
   }
   g.save();g.translate(x,y);g.rotate(bow?heavy.angle:tilt);
@@ -237,7 +256,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   g.restore();
   if(bow&&(attack===1||attack===2))paintArrow(g,...heavy.tip,heavy.angle);
   for(const [hx,hy] of [left,right])oval(hx,hy,2.9,2.9,skin,1);
-  if(look&128)oval(right[0],right[1],1.2,1.2,trim,.5);
+  ring(right[0],right[1],1.2);
  }
  // Right hand projects to viewer left when facing south.
  function arm(right){
@@ -264,11 +283,11 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
   }
   const shoulder=ox*7,sy=-9+oy*2;
   limb(shoulder,sy,x,y,4.8,look&8?leather:skin);
-  oval(shoulder,sy,3.9,3.6,cloth);
+  shoulderPlate(shoulder,sy,3.9,3.6);
   if(look&8)oval(x,y-2,3.2,2,trim);
   oval(x,y,3,2.9,skin);
   if(!right&&!dual)return;
-  if(right&&look&128)oval(x-1,y,1.3,1.3,trim,.5);
+  if(right)ring(x-1,y,1.3);
   if(weapon==='none')return;
   g.save();g.translate(x,y);
   const tilt=back?1:profile?dx:dx<0?-1:dx>0?1:-1;
@@ -317,20 +336,24 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
    oval(0,4,1.7,1.7,trim,.8);
   }
   oval(0,0,2.6,2.3,skin,.9);g.restore();
-  if(right&&look&128)oval(x-1,y,1.3,1.3,trim,.5);
+  if(right)ring(x-1,y,1.3);
  }
  function hands(right){
   const paint=heavy?twoHands:()=>arm(right);
   if(!layers){paint();return}
   const movingGrip=attack&&(heavy||pose||(dual?right!==left:right))?0:step;
-  const mask=heavy||right?140:12;
+  const mask=12|shellArmor|(heavy||right?128|clawRing:0);
   const key=['hands',look&mask,weapon,dir,movingGrip,attack,left,right,accents].join('/');
   part(key,true,paint);
  }
  function torso(){
  oval(0,-4,8.1,9.7,cloth);
  poly(cloth,-6,-9,6,-9,8,2,-8,2);
- if(armor){line(-5,-8,5,0,2,trim);line(5,-8,-5,0,2,trim)}
+ if(shell){
+  poly('#203284',-7,-6,0,-3,7,-6,6,0,-6,0);
+  for(const s of [-1,1])line(s*6,-8,dx*4,-3,1.8,gold);
+  if(back||!(look&64))oval(dx*4,-4,1.7,2.2,ice,.8);
+ }else if(armor){line(-5,-8,5,0,2,trim);line(5,-8,-5,0,2,trim)}
  limb(-6,1,6,1,2.4,'#63343a');oval(dx*4,1,1.7,1.7,trim,.7);
  if(!back&&look&64){line(-4,-9,dx*4,-4,1.3,trim);line(4,-9,dx*4,-4,1.3,trim);oval(dx*4,-4,2,2,'#52e4cb',.8)}
  }
@@ -378,7 +401,7 @@ export function paintHero(g,look,weapon,dir,walk,attack,mounted=false,left=false
  if(heavy&&back)hands();
  if(!heavy&&(profile||back))hands(farRight);
  if(!heavy&&back&&!profile)hands(!farRight);
- if(layers)part('body/'+[look&68,dir].join('/'),false,torso);
+ if(layers)part('body/'+[look&(68|shellArmor),dir].join('/'),false,torso);
  else torso();
  if(back)wearCloak();
  if(!heavy&&!profile&&!back)hands(false);

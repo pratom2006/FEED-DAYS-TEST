@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {slots,appearance,direction,heroRenderer} from './public/hero.js';
+import {slots,appearance,direction,heroRenderer,paintHero} from './public/hero.js';
 import {actorViews} from './actors.mjs';
 import {sender} from './stream.mjs';
 import {receiver} from './public/wire.js';
@@ -20,7 +20,34 @@ test('equipment changes propagate to nearby players without inventory data or re
  const changed=tick();assert.equal(changed.meta.length,1);assert.ok(!JSON.stringify(changed).includes('private-pants'));
  const actor=c.read(changed).players[1];assert.equal(actor.look,17);assert.equal(actor.weapon,'staff');
  const idle=tick();assert.equal(idle.meta,undefined);c.read(idle);
+ b.bag.equipped={armor:{},ring:{}};
+ const ordinary=c.read(tick()).players[1].look;
+ assert.equal(ordinary,1|4|128);
+ b.bag.equipped.armor={id:'private-shell',crabGear:true};
+ b.bag.equipped.ring={id:'private-ring',crabGear:true};
+ const sapphire=tick();
+ assert.equal(sapphire.meta.length,1);
+ assert.doesNotMatch(JSON.stringify(sapphire),/private-|crabGear/);
+ assert.equal(c.read(sapphire).players[1].look,ordinary|1024|2048);
  b.bag.equipped={};assert.equal(c.read(tick()).players[1].look,1);
+});
+test('sapphire gear replaces only the affected layers in the crowd cache',()=>{
+ function keys(weapon,armor,ring){
+  const look=appearance('ชาย',{armor:{crabGear:armor},ring:{crabGear:ring}});
+  const keys=[];
+  paintHero(surface(),look,weapon,2,0,0,false,false,true,(_,key,large,paint)=>{
+   keys.push(key);paint(surface());
+  });
+  return keys;
+ }
+ for(const weapon of ['none','sword','bow']){
+  const base=keys(weapon,false,false);
+  const changed=next=>next.filter((k,i)=>k!==base[i]).map(k=>k.split('/')[0]);
+  assert.deepEqual(changed(keys(weapon,true,false)),weapon==='bow'?['body','hands']:['body','hands','hands']);
+  const ring=keys(weapon,false,true);
+  assert.deepEqual(changed(ring),['hands']);
+  assert.notEqual(ring.at(-1),base.at(-1));
+ }
 });
 test('swing clock survives new snapshots, stops at rest and frames are shared',()=>{
  let n=0;

@@ -1,19 +1,20 @@
-import {paintCove} from './cove-landscape.js?v=4.94.0';
-import {installMonitor} from './performance-monitor.js?v=4.94.0';
-import {adaptiveEffects} from './adaptive-effects.js?v=4.94.0';
-import {castHistory} from './cast-history.js?v=4.94.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.94.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.94.0';
-import {isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.94.0';
+import {paintCrabGear} from './crab-gear.js?v=4.95.0';
+import {paintCove} from './cove-landscape.js?v=4.95.0';
+import {installMonitor} from './performance-monitor.js?v=4.95.0';
+import {adaptiveEffects} from './adaptive-effects.js?v=4.95.0';
+import {castHistory} from './cast-history.js?v=4.95.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.95.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.95.0';
+import {crabGear,crabDropChance,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.95.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.94.0';
-import {walkRelay} from './walk.js?v=4.94.0';
-import {installPing} from './ping.js?v=4.94.0';
-import {motionView} from './motion.js?v=4.94.0';
-import {heroRenderer} from './hero.js?v=4.94.0';
-import {creatureRenderer} from './reactions.js?v=4.94.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.94.0';
+import {receiver} from './wire.js?v=4.95.0';
+import {walkRelay} from './walk.js?v=4.95.0';
+import {installPing} from './ping.js?v=4.95.0';
+import {motionView} from './motion.js?v=4.95.0';
+import {heroRenderer} from './hero.js?v=4.95.0';
+import {creatureRenderer} from './reactions.js?v=4.95.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.95.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -1221,6 +1222,43 @@ function renderPets(s){
 $('move').onclick=()=>{moving=!moving;paintBag()};
 const parts={weapon:'อาวุธ',head:'หมวก',armor:'เกราะ',arms:'แขน',pants:'กางเกง',feet:'รองเท้า',neck:'สร้อย',ring:'แหวน',cape:'ผ้าคลุม',wings:'ปีก'};
 const rarity=['','ทั่วไป','พิเศษ','หายาก','มหากาพย์','ตำนาน'];
+const crabIcons=new Map();
+function crabIcon(slot){
+ if(!crabIcons.has(slot)){
+   const icon=document.createElement('canvas');
+   icon.width=icon.height=96;
+   paintCrabGear(icon.getContext('2d'),slot,48,48,94);
+   crabIcons.set(slot,icon);
+ }
+ return crabIcons.get(slot);
+}
+function showItemIcon(node,it,empty='',label=''){
+ if(!it?.crabGear){
+   node.textContent=(it?.icon??empty)+label;
+   return;
+ }
+ if(node.firstElementChild?.dataset.crabSlot===it.slot)return;
+ const icon=document.createElement('canvas');
+ icon.width=icon.height=96;icon.className='crabIcon';icon.dataset.crabSlot=it.slot;
+ icon.setAttribute('aria-hidden','true');
+ icon.getContext('2d').drawImage(crabIcon(it.slot),0,0);
+ node.replaceChildren(icon);
+ if(label)node.append(label.trim());
+}
+$('crabShare').hidden=!!solo;
+$('crabGuide').ontoggle=()=>{
+ const list=$('crabItems');
+ if(!$('crabGuide').open||list.children.length)return;
+ for(const it of crabGear){
+   const row=document.createElement('div'),title=document.createElement('b');
+   const stats=document.createElement('small'),chance=document.createElement('strong');
+   showItemIcon(row,it);
+   title.textContent=it.name;
+   stats.textContent=rarity[it.tier]+' · '+(it.atk?'โจมตี +'+it.atk:'ป้องกัน +'+it.def);
+   chance.textContent=crabDropChance*100+'%';
+   title.append(stats);row.append(title,chance);list.append(row);
+ }
+};
 let worn=null;
 function affixText(a){
  return (a.stat==='atk'?'โจมตี':'ป้องกัน')+' +'+a.value;
@@ -1234,7 +1272,7 @@ for(const mode of ['upgrade','star','reroll']){
 function previewSmith(it){
  const q=it.offers[smithMode],stats=it.total;
  $('forgeName').textContent=it.name;
- $('forgeIcon').textContent=it.icon;
+ showItemIcon($('forgeIcon'),it);
  $('forgeLevel').textContent=rarity[it.tier]+'  ·  +'+(it.plus??0)+'  ·  ★'+(it.stars??0);
  $('forgeGold').textContent=snapshot.progress.gold+' Gold';
  for(const mode of ['upgrade','star','reroll'])$(mode).setAttribute('aria-pressed',String(mode===smithMode));
@@ -1313,7 +1351,7 @@ function renderSmith(it){
 }
 function describe(it){
  if(it.total)return it.name+' +'+(it.plus??0)+' ★'+(it.stars??0)+' · '+rarity[it.tier]+
-   ' · โจมตี '+it.total.atk+' ป้องกัน '+it.total.def+
+   ' · โจมตี '+it.total.atk+' ป้องกัน '+it.total.def+(it.crabGear?' · เฉพาะราชันปูไพลิน':'')+
    (it.affixes?' · '+it.affixes.map(affixText).join(' / '):'');
  if(it.egg)return it.name+' · ฟัก '+it.minutes+' นาที';
  if(it.petSlot)return it.name+' · '+({weapon:'โจมตี +3',armor:'ป้องกัน +2',charm:'โจมตีเร็วขึ้น'})[it.petSlot];
@@ -1335,8 +1373,10 @@ function gearDifference(next,old){
  return ['atk','def'].map(key=>sum(next,key)-sum(old,key));
 }
 function dress(gear,it){
- for(const layer of $('doll').querySelectorAll('[data-part]')){
-   layer.style.display=gear[layer.dataset.part]?'':'none';
+ for(const layer of $('doll').querySelectorAll('[data-part],[data-crab]')){
+   const {part,crab}=layer.dataset;
+   const equipped=gear[part||crab];
+   layer.style.display=equipped&&!!equipped.crabGear===!!crab?'':'none';
  }
  const weaponLayers={staff:'wand',dagger:'knife',dual:'twins',greatsword:'greatBlade',spear:'spearBlade',bow:'willowBow',sword:'blade'};
  const shown=weaponLayers[gear.weapon?.weapon]??'blade';
@@ -1375,7 +1415,7 @@ function renderGear(){
      b.setAttribute('aria-label',name+' '+(item?describe(item):'ว่าง'));
    }
    b.disabled=!item||moving;
-   b.textContent=(item?.icon??'—')+(desktop?'\n':' ')+name;
+   showItemIcon(b,item,'—',(desktop?'\n':' ')+name);
    b.className=item?'tier'+item.tier:'';
    b.setAttribute('aria-pressed',String(worn===slot));
    b.onclick=()=>{worn=slot;selected=null;paintBag()};
@@ -1513,7 +1553,7 @@ function paintBag(){
  $('move').textContent=moving?'ยกเลิก':'ย้าย';
  bag.slots.forEach((it,i)=>{
    const b=$('bagSlots').children[i]||$('bagSlots').appendChild(document.createElement('button'));
-   b.textContent=it?.icon||String(i+1);
+   showItemIcon(b,it,String(i+1));
    if(desktop){
      b.dataset.upgrade=it?.plus?'+'+it.plus:'';
      b.title=it?describe(it):'ช่อง '+(i+1);
@@ -1577,7 +1617,12 @@ function tapMap(e){
  if(!snapshot||failures||travel)return;
  const r=c.getBoundingClientRect();
  const x=(e.clientX-r.left)*c.width/r.width+camX,y=(e.clientY-r.top)*c.height/r.height+camY;
- const hit=snapshot.drops.find(d=>d.near&&Math.hypot(d.x-x,d.y-y)<30);
+ let hit,closest=30;
+ for(const d of snapshot.drops){
+   if(!d.near)continue;
+   const distance=Math.hypot(d.x-x,d.y-y);
+   if(distance<closest){hit=d;closest=distance}
+ }
  if(hit){enqueue({type:'take',id:hit.id});return}
  if(isWildMap(snapshot.world.map)){
    let distance=42,choice=null;
@@ -1615,6 +1660,12 @@ c.onclick=e=>{if(!e.detail)tapMap(e)};
 function drawDrops(drops){
  for(const d of drops){
    ellipse(d.x,d.y+9,13,5,'#17352666');
+   if(d.crabSlot&&!d.locked){
+     ellipse(d.x,d.y,17,17,d.near?'#ffdf93':'#adf1ff');
+     ellipse(d.x,d.y,15,15,'#16294c');
+     g.drawImage(crabIcon(d.crabSlot),d.x-14,d.y-14,28,28);
+     continue;
+   }
    ellipse(d.x,d.y,13,13,d.locked?'#52615a':d.near?'#ffda80':'#fff1c2');
    g.textAlign='center';g.font='17px system-ui';
    g.fillText(d.locked?'🔒':d.icon,d.x,d.y+6);
@@ -2809,15 +2860,16 @@ function renderRewards(rows){
  $('rewardEmpty').hidden=rows.length>0;
  for(const row of rows){
    const item=document.createElement('li');
-   const line=text=>{
+   const line=(text,style='')=>{
      const node=document.createElement('span');
-     node.textContent=text;item.appendChild(node);
+     node.textContent=text;node.className=style;item.appendChild(node);
    };
    line(row.mob+' · '+row.count+' คน');
    line(row.xp+' EXP · '+row.gold+' Gold');
-   if(row.award){
-     line(awardLabel(row.award));
-     item.className=row.award.ground?'onGround':row.award.mine?'received':'';
+   for(const award of [row.award,row.bonusAward]){
+     if(!award)continue;
+     line(awardLabel(award),award.ground?'onGround':award.mine?'received':'');
+     if(award.mine&&!award.ground)item.className='received';
    }
    list.appendChild(item);
  }
@@ -4305,7 +4357,7 @@ function mountWindows(){
    w.style.top=Math.max(0,Math.min(innerHeight-w.offsetHeight-4,y))+'px';
  }
  function hide(id){
-   if(id==='menus')$('netPanel').open=$('castHistory').open=$('perfPanel').open=false;
+   if(id==='menus')$('crabGuide').open=$('netPanel').open=$('castHistory').open=$('perfPanel').open=false;
    if(id==='outfit'&&!savingStats){draft={};statMessage=''}
    if(id==='spellbook')chosen=null;
    const {box,key,node}=windows.get(id);
@@ -4397,7 +4449,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.94.0').then(({installPortals})=>{
+ import('./portals.js?v=4.95.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4409,14 +4461,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.94.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.95.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.94.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.94.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.94.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.95.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.95.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.95.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

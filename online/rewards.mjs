@@ -1,5 +1,5 @@
 // One draft per attack, including every monster defeated by an area skill.
-// Keep the three independent queues local until the database has committed.
+// Keep the independent queues local until the database has committed.
 export function rewardBatch(group,loot,random){
   const turns={...group?.turns},grants=new Map(),ground=[];
   function next(key,eligible){
@@ -32,21 +32,28 @@ export function rewardBatch(group,loot,random){
       grants.set(p,g);
     }
     // Only an actual drop consumes a turn. A lone recipient keeps normal pickup.
-    const item=loot.roll(m);
-    if(!item)return {shares};
-    const owner=shared?next(m.boss?'boss':'normal',eligible):killer;
-    const grant=grants.get(owner),slot=shared?grant.bag.slots.indexOf(null):-1;
-    if(slot<0){
-      ground.push({owner,m,item});
-    }else{
-      if(grant.bag===owner.bag)grant.bag={...owner.bag,slots:owner.bag.slots.slice()};
-      grant.bag.slots[slot]=item;
+    const result={shares};
+    for(const item of loot.rollDrops(m)){
+      const queue=item.crabGear?'crab':m.boss?'boss':'normal';
+      const owner=shared?next(queue,eligible):killer;
+      const grant=grants.get(owner),slot=shared?grant.bag.slots.indexOf(null):-1;
+      if(slot<0){
+        ground.push({owner,m,item});
+      }else{
+        if(grant.bag===owner.bag)grant.bag={...owner.bag,slots:owner.bag.slots.slice()};
+        grant.bag.slots[slot]=item;
+      }
+      if(item.crabGear)grant.crabTarget=m.id;
+      grant.drops.push({name:item.name,shared,ground:slot<0});
+      // Keep the original single-drop fields for existing clients and hunts.
+      const bonus=!!result.drop;
+      if(shared)for(const [id,row] of shares){
+        row[bonus?'bonusAward':'award']={name:item.name,owner:owner.name,mine:id===owner.id,ground:slot<0};
+      }
+      if(bonus){result.bonusOwner=owner.id;result.bonusDrop=item.name}
+      else{result.owner=owner.id;result.drop=item.name}
     }
-    grant.drops.push({name:item.name,shared,ground:slot<0});
-    if(shared)for(const [id,row] of shares){
-      row.award={name:item.name,owner:owner.name,mine:id===owner.id,ground:slot<0};
-    }
-    return {shares,owner:owner.id,drop:item.name};
+    return result;
   }
   function publish(now){
     if(group)group.turns=turns;

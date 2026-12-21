@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.94.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.94.0"><link rel="stylesheet" href="./updates.css?v=4.94.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.94.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.95.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.95.0"><link rel="stylesheet" href="./updates.css?v=4.95.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.95.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
 <div class="testScene"><canvas width="1000" height="760" id="testGarden" aria-hidden="true"></canvas></div>
 <div class="testCard">
 <div class="testMode">เซิร์ฟเวอร์ทดสอบ · ออนไลน์</div>
@@ -70,6 +70,13 @@
  <span><b>อ่าวแก้วคราม</b><small>ตามล่าราชันปูไพลิน</small></span>
  <strong>เดินทาง ›</strong>
 </button>
+<details id="crabGuide">
+ <summary>ของดรอปเฉพาะราชันปูไพลิน</summary>
+ <div id="crabItems"></div>
+ <p>อ่าวแก้วคราม · สุ่มอุปกรณ์ได้สูงสุด 1 ชิ้นต่อการปราบบอส 1 ครั้ง แยกจากการสุ่มไข่สัตว์เลี้ยง</p>
+ <p id="crabShare">ปาร์ตี้หมุนเวียนผู้รับในระยะ 250 หน่วย แยกคิวจากไข่ ถ้ากระเป๋าเต็ม ของจะตกที่พื้น</p>
+ <p>ของบนพื้นให้เจ้าของเก็บก่อน 60 วินาที และหายเมื่อครบ 3 นาที</p>
+</details>
 <details id="perfPanel">
 <summary>ประสิทธิภาพเกม</summary>
 <div class="perfReadings">
@@ -148,7 +155,7 @@
 <textarea id="pingOutput" readonly hidden rows="6" aria-label="ผล Ping สำหรับคัดลอก"></textarea>
 <p>ปุ่ม Ping แสดงค่ากลาง 5 รอบล่าสุด สถิติด้านบนใช้ไม่เกิน 60 รอบต่อรายการ โดย 95% ของรอบใช้เวลาไม่เกินค่า P95</p>
 <p>จับเวลาตั้งแต่ส่งจนอ่านข้อมูลเกมเสร็จ ส่วนอื่นรวมเครือข่าย เวลารอ และงานบนเครื่อง เมื่อไม่มีเวลาจากเซิร์ฟเวอร์จะแสดงขีด</p>
-</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.94.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้" aria-describedby="effectsHint"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label>
+</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.95.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้" aria-describedby="effectsHint"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label>
 <div id="effectsHint">
  <strong id="effectsStatus" role="status">อัตโนมัติ · ปกติ</strong>
  <small>เมื่อ FPS ตก เกมจะลดเอฟเฟกต์ชั่วคราว วงเตือนบอสและแถบ HP เพื่อนยังแสดงครบ</small>
@@ -175,7 +182,7 @@
 <ol id="rewardList"></ol>
 <details><summary>วิธีแบ่งรางวัล</summary>
 <p>อยู่ในแผนที่เดียวกันและห่างจากเป้าที่ล้มไม่เกิน 250 หน่วย ผู้มีสิทธิ์ตั้งแต่ 2 คนขึ้นไปจะแบ่ง EXP และ Gold ส่วนเศษ Gold จะผลัดกันรับ</p>
-<p>สุ่มผู้รับคนแรกแล้ววนตามลำดับเข้าทีม ของจากบอสและมอนสเตอร์ทั่วไปใช้คนละคิว ถ้าไม่มีของดรอป คิวจะไม่ขยับ</p>
+<p>สุ่มผู้รับคนแรกแล้ววนตามลำดับเข้าทีม แยกคิวของมอนสเตอร์ทั่วไป ไข่บอส และอุปกรณ์ราชันปูไพลิน ถ้าไม่มีของดรอป คิวจะไม่ขยับ</p>
 <p>ไอเทมเข้ากระเป๋าอัตโนมัติ หากเต็ม ของจะตกที่พื้นให้เจ้าของเก็บก่อน 60 วินาทีและหายเมื่อครบ 3 นาที ประวัตินี้จะล้างเมื่อคุณออกจากปาร์ตี้</p>
 </details></section>
 <p class="muted">ชวนได้จากหน้าต่างนัดพบหรือแท็บเพื่อน ลูกศรชี้ไปหาสมาชิกในแผนที่เดียวกัน</p></section>
@@ -239,8 +246,27 @@
 <path d="M60 119L39 155Q33 170 47 170L70 142M120 119L141 155Q147 170 133 170L110 142"/>
 <path fill="#f4f8ff" d="M68 105L45 131L60 142L64 138L61 155H119L116 138L120 142L135 131L112 105Z"/>
 <g data-part="armor" fill="url(#leather)"><path d="M60 111L90 123L120 111L117 159H63Z"/><path d="M65 129L90 143L115 129M65 150H115" stroke="#ffcd79"/><path fill="#ffd47e" d="M82 146H98V156H82Z"/></g>
+<g data-crab="armor" fill="#2668dd">
+ <path d="M58 111L90 121L122 111L115 144L120 158L90 165L60 158L65 144Z"/>
+ <path fill="#203284" d="M63 134L90 143L117 134L115 145L90 154L65 145Z"/>
+ <path stroke="none" fill="#ffd34b" d="M63 148L90 157L117 148L119 156L90 163L61 156ZM66 113L90 139L114 113L105 134L90 147L75 134Z"/>
+ <g id="crabShoulder">
+  <path fill="#ffd34b" d="M67 111L49 116L39 132L60 142L72 128Z"/>
+  <path d="M68 107L48 115L39 108L44 128L61 135L72 123Z"/>
+  <path fill="#65ecff" stroke="none" d="M67 110L49 117L42 112L49 123L58 119L65 124Z"/>
+  <path fill="#203284" stroke="none" d="M46 125L62 125L68 122L61 133Z"/>
+ </g>
+ <use href="#crabShoulder" transform="translate(180) scale(-1 1)"/>
+ <path fill="#257fea" stroke="#ffd34b" d="M90 134L99 144L90 155L81 144Z"/>
+ <path fill="#7dffff" stroke="none" d="M90 136V144H83Z"/>
+</g>
 <path data-part="arms" fill="url(#leather)" d="M47 137L61 147L51 162L36 153ZM133 137L119 147L129 162L144 153Z"/>
 <circle data-part="ring" cx="138" cy="164" r="5" fill="#fff6be" stroke="#fbaf53"/>
+<g data-crab="ring" transform="translate(137 163) rotate(-25)">
+ <path fill="#ffd34b" stroke-width="1.5" d="M-10-6L-4-2H4L10-6L9 3L0 8L-9 3Z"/>
+ <path fill="#2372e9" stroke="#ffd34b" stroke-width="1.8" d="M0-10L7-2L0 6L-7-2Z"/>
+ <path fill="#a3ffff" stroke="none" d="M0-8V-2H-6Z"/>
+</g>
 <g data-part="neck" stroke="#ffdc88"><path fill="none" d="M70 112Q90 150 110 112"/><path fill="#62edee" d="M90 125L96 132L90 141L84 132Z"/></g>
 <ellipse cx="90" cy="70" rx="51" ry="46"/>
 <path fill="url(#hair)" d="M41 98Q15 44 56 23Q100-3 133 32Q157 54 137 97L128 67Q106 63 96 45L100 66Q86 64 78 51Q71 69 49 74Z"/>
@@ -491,4 +517,4 @@
 <p class="huntRules">เมื่อมีผู้รับรางวัลในระยะ 250 หน่วยอย่างน้อย 2 คน ทีมจะแบ่ง EXP และ Gold แล้วผลัดกันรับของ ดูย้อนหลังได้ที่ ปาร์ตี้ → รางวัลปาร์ตี้</p>
 <button id="huntClear" type="button" hidden>ยกเลิกเป้าทีม</button>
 </dialog>
-<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.94.0"></script></body></html>
+<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.95.0"></script></body></html>
