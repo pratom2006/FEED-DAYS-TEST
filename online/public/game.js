@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.59.0';
-import {derived,supportRange} from './stats.js?v=4.59.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.60.0';
+import {derived,supportRange} from './stats.js?v=4.60.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.59.0';
-import {walkRelay} from './walk.js?v=4.59.0';
-import {installPing} from './ping.js?v=4.59.0';
-import {motionView} from './motion.js?v=4.59.0';
-import {heroRenderer} from './hero.js?v=4.59.0';
-import {creatureRenderer} from './reactions.js?v=4.59.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.59.0';
+import {receiver} from './wire.js?v=4.60.0';
+import {walkRelay} from './walk.js?v=4.60.0';
+import {installPing} from './ping.js?v=4.60.0';
+import {motionView} from './motion.js?v=4.60.0';
+import {heroRenderer} from './hero.js?v=4.60.0';
+import {creatureRenderer} from './reactions.js?v=4.60.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.60.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -24,10 +24,11 @@ function sendSkill(command){
  pendingSkill=command;
  if(offensiveCast(command))wakeCombat();
 }
-function offensiveCast(cmd){
- if(cmd?.type!=='cast')return false;
- const skill=snapshot?.skills?.known?.find(k=>k.key===cmd.key);
+function attackSkill(skill){
  return !!skill&&!skill.target&&skill.category!=='รักษา';
+}
+function offensiveCast(cmd){
+ return cmd?.type==='cast'&&attackSkill(snapshot?.skills?.known?.find(k=>k.key===cmd.key));
 }
 function cancelOffensiveCast(){
  if(offensiveCast(pendingSkill))pendingSkill=null;
@@ -572,7 +573,19 @@ function renderBook(bar,known,practice){
  }
  list.scrollTop=top;
 }
-let combatLabelsDirty=false,displayedWeapon;
+let combatLabelsDirty=false,displayedWeapon,displayedDistance=0;
+function targetDistance(s){
+ const d=s.castDistance,map=s.world.map;
+ if(!Number.isSafeInteger(d)||d<=0||d>999||!(s.progress.hp>0))return 0;
+ if(map==='field')return s.monster?.hp>0?d:0;
+ // Hide the previous target's number until the requested lock is confirmed.
+ if(map!=='meadow'||aim!==undefined&&aim!==s.target)return 0;
+ return s.herd?.some(row=>row[4]>0&&(s.target==null||row[0]===s.target))?d:0;
+}
+function rangeHint(distance,skill){
+ return attackSkill(skill)&&Number.isSafeInteger(skill.range)&&skill.range>0&&distance>skill.range
+   ?distance-skill.range:0;
+}
 function showAttackLock(stunned){
  const button=$('attack'),key=stunned?'stun':'';
  if(button.getAttribute?.('data-blocked-by')===key)return;
@@ -581,21 +594,38 @@ function showAttackLock(stunned){
 }
 // A spell may be on cooldown and blocked at once. Keep the live timer in
 // the center and let the icon identify the additional restriction.
-function skillLabel(b,slot,skill,cause,lack=0,missing=''){
+function skillLabel(b,slot,skill,cause,lack=0,missing='',gap=0){
  const lock=skill&&cause?conditions[cause][0]:'';
  const time=skill?.wait?skill.wait.toFixed(1):'';
  const weapon=weaponNames[missing];
  // Keep all reasons in the accessible name, and one readable cue on the button.
  const blocked=lock?cause:time?'':missing||(lack?'mp':'');
- const label=time||lock||weapon||(lack?'MP\n−'+lack:String(slot));
+ const hint=gap&&!blocked&&!time?String(gap):'';
+ const label=time||lock||weapon||(lack?'MP\n−'+lack:hint||String(slot));
  b.title=b.textContent+(lock?' · '+lock+' ร่ายไม่ได้':'')+
-   (weapon?' · ต้องถือ'+weapon:'')+(lack?' · ขาด '+lack+' MP':'');
+   (weapon?' · ต้องถือ'+weapon:'')+(lack?' · ขาด '+lack+' MP':'')+
+   (gap?' · เข้าใกล้อีก '+gap+' หน่วย':'');
  b.setAttribute('aria-label',b.title);
  b.setAttribute('data-blocked-by',blocked);
+ b.setAttribute('data-range',hint);
  b.setAttribute('data-slot',skill?label:slot+' +');
 }
+// Moving a target only updates attack captions. Leave touch capture, queued
+// attacks, the spellbook and the buttons themselves intact.
+function refreshRange(s){
+ const distance=targetDistance(s);
+ if(displayedDistance===distance||combatLabelsDirty)return;
+ const {bar,known}=s.skills,buttons=$('hotbar').children,cause=castBlockKey(s);
+ for(let i=0;i<buttons.length;i++){
+   const skill=known.find(k=>k.key===bar[i]);
+   const gap=rangeHint(distance,skill);
+   if(gap===rangeHint(displayedDistance,skill))continue;
+   skillLabel(buttons[i],i+1,skill,cause,mpShortfall(s,skill),missingWeapon(skill,displayedWeapon),gap);
+ }
+ displayedDistance=distance;
+}
 function clearCombatLabels(){
- combatLabelsDirty=true;
+ combatLabelsDirty=true;displayedDistance=0;
  showAttackLock(false);
  const skills=snapshot?.skills;
  if(!skills)return;
@@ -603,7 +633,7 @@ function clearCombatLabels(){
  for(let i=0;i<buttons.length;i++)skillLabel(buttons[i],i+1,skills.known.find(k=>k.key===skills.bar[i]),'');
 }
 function renderSkills(s,equipped=localPlayer(s)?.weapon){
- combatLabelsDirty=false;displayedWeapon=equipped;
+ combatLabelsDirty=false;displayedWeapon=equipped;displayedDistance=targetDistance(s);
  const {bar,known}=s.skills;
  const cause=castBlockKey(s);
  // A touch begun before a stun must not fire when the finger lifts after recovery.
@@ -628,7 +658,7 @@ function renderSkills(s,equipped=localPlayer(s)?.weapon){
    b.disabled=!!skill&&(!!skill.wait||!!cause||!!missing||lack>0);
    b.className=skill?'learned':'empty';
    b.setAttribute('data-skill',skill?.key||'');
-   skillLabel(b,i+1,skill,cause,lack,missing);
+   skillLabel(b,i+1,skill,cause,lack,missing,rangeHint(displayedDistance,skill));
    if(skill)b.style.setProperty?.('--remaining',Math.min(100,skill.wait*100000/skill.cooldown)+'%');
    skillButton(b,i);
  }
@@ -1297,6 +1327,7 @@ function chooseAim(id){
  }
  lostUntil=0;
  aim=id;
+ if(snapshot)refreshRange(snapshot);
 }
 $('meadow').onclick=()=>{if(snapshot){travel='meadow';reset()}};
 $('nearest').onclick=()=>chooseAim(null);
@@ -2892,6 +2923,7 @@ async function poll(run,refresh=false){
    // one-shot payload and may not be present on the next frame.
    if(combatLabelsDirty||changed.skills||changed.progress||changed.world||me?.weapon!==displayedWeapon)
      renderSkills(s,me?.weapon);
+   else refreshRange(s);
    if(s.bag||changed.drops)inventory(s);
    const settled=savingStats&&(command.spend||(!allocation&&!retry));
    if(settled)finishStats(s.progress);
@@ -3522,14 +3554,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.59.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.60.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.59.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.59.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.59.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.60.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.60.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.60.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

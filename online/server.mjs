@@ -75,6 +75,21 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
    trades.close(players.get(token),Date.now());
    return players.delete(token);
  }
+ // All offensive spells use the same target and integral reach. One rounded-up
+ // distance preserves the inclusive cast boundary without sending per-slot data.
+ function castDistance(p,skills){
+   if(p.info.hp<=0||p.map==='town'||skills.practice)return;
+   let shortest=Infinity;
+   for(const card of skills.known){
+     if(!card.target&&card.category!=='รักษา'&&card.range<shortest&&skills.bar.includes(card.key))
+       shortest=card.range;
+   }
+   if(shortest===Infinity)return;
+   const m=p.map==='meadow'?meadow.castTarget(p):training;
+   if(!m?.hp)return;
+   const distance=Math.hypot(p.x-m.x,p.y-m.y);
+   if(distance>shortest)return Math.ceil(distance);
+ }
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
 const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq,p.lastSeen);players.set(token,p);social.join(p);return {token,id:p.id};}
@@ -719,6 +734,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),companion:companionView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{life:monster.life,boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   const distance=castDistance(p,result.skills);
+   if(distance!==undefined)result.castDistance=distance;
    buddyEvents(p,now,result,params?.has('frame'));
    if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
@@ -764,7 +781,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.59.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.60.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

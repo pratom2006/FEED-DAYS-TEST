@@ -1,6 +1,6 @@
 import {motion,encodeMoves,encodeHerd} from './public/wire.js';
 const margin=128;
-const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','bossWarning','bossImpact','bossStagger','bossTarget','partyDanger','herd','lives','target','targetInRange','monster','team','hatch','trade','skills','lineage'];
+const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','bossWarning','bossImpact','bossStagger','bossTarget','partyDanger','herd','lives','target','targetInRange','castDistance','monster','team','hatch','trade','skills','lineage'];
 const compactFields=fields.filter(key=>key!=='herd');
 const once=['bag','shop','market','exchange'];
 function overlap(previous,next){
@@ -91,8 +91,8 @@ export function sender(){
     for(const key of herdDelta?compactFields:fields){
       const value=JSON.stringify(s[key]);
       if(!base||encoded[key]!==value){
-        // JSON drops undefined. A disappearing boss cue needs one explicit clear.
-        const clear=base&&value===undefined&&(key==='bossWarning'||key==='bossImpact'||key==='bossStagger'||key==='bossTarget'||key==='partyDanger');
+        // JSON drops undefined. A disappearing cue needs one explicit clear.
+        const clear=base&&value===undefined&&(key==='bossWarning'||key==='bossImpact'||key==='bossStagger'||key==='bossTarget'||key==='partyDanger'||key==='castDistance');
         out.set[key]=clear?null:s[key];encoded[key]=value;
       }
     }

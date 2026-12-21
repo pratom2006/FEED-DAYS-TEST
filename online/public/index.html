@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.59.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.59.0"><link rel="stylesheet" href="./updates.css?v=4.59.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.59.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.60.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.60.0"><link rel="stylesheet" href="./updates.css?v=4.60.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.60.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
 <div class="testScene"><canvas width="1000" height="760" id="testGarden" aria-hidden="true"></canvas></div>
 <div class="testCard">
 <div class="testMode">เซิร์ฟเวอร์ทดสอบ · ออนไลน์</div>
@@ -27,6 +27,7 @@
 <li>เห็น<b>ดาวสีทอง</b>บนปุ่มโจมตีแปลว่าสตัน หายแล้วให้กดตีใหม่ ถ้าเห็น<b>รูปคำพูดขีดทับ</b>บนสกิลแปลว่าใบ้ ยังตีปกติได้ ตัวเลขใต้รูปบอกว่าสกิลเหลือคูลดาวน์กี่วินาที</li>
 <li>ถ้าช่องสกิลขึ้น <b>MP −2</b> แปลว่าขาดอีก 2 แต้ม ให้เพื่อนช่วยฟื้น MP หรือกลับเมืองไปพัก เมื่อแต้มพอให้กดสกิลใหม่</li>
 <li>ถ้าช่องสกิลขึ้น <b>ดาบ</b> หรือ <b>ไม้เท้า</b> ให้สวมอาวุธที่ระบุในกระเป๋า คลื่นดาบใช้ดาบมือเดียว ดาวตกใช้ไม้เท้า สลับอาวุธได้ระหว่างต่อสู้โดยคูลดาวน์ยังนับต่อ</li>
+<li>ตัวเลขใต้<b>ลูกศรสีส้ม</b>บนปุ่มสกิลโจมตีบอกว่าต้องเข้าใกล้ศัตรูอีกกี่หน่วย เมื่อถึงระยะ ลูกศรจะหายไป กดสกิลได้ระหว่างวิ่ง</li>
 <li>ถ้าได้ตำรา <b>จันทราถล่ม</b> จากบอส ให้เปิด <b>สกิล → วิชา Unique</b> เพื่อเรียน แล้วกลับเมืองมายืนใกล้เพื่อนร่วมปาร์ตี้ เลือกผู้รับวิชาแล้วกด <b>ส่งคำเชิญ</b> ให้เพื่อนตอบรับภายใน 30 วินาที</li>
 </ol></details><span id="networkResult" role="status"></span></div>
 <div id="heroes" hidden><div id="grid"></div>
@@ -62,7 +63,7 @@
 <textarea id="pingOutput" readonly hidden rows="6" aria-label="ผล Ping สำหรับคัดลอก"></textarea>
 <p>ปุ่ม Ping แสดงค่ากลาง 5 รอบล่าสุด สถิติด้านบนใช้ไม่เกิน 60 รอบต่อรายการ โดย 95% ของรอบใช้เวลาไม่เกินค่า P95</p>
 <p>จับเวลาตั้งแต่ส่งจนอ่านข้อมูลเกมเสร็จ ส่วนอื่นรวมเครือข่าย เวลารอ และงานบนเครื่อง เมื่อไม่มีเวลาจากเซิร์ฟเวอร์จะแสดงขีด</p>
-</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.59.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
+</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.60.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
 <details hidden id="socialPanel" data-page="messages"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
 <nav id="socialTabs"><button data-to="messages">แชต</button><button data-to="nearby">ในแผนที่</button><button data-to="friends">เพื่อน</button><button data-to="group">ปาร์ตี้</button></nav>
 <div id="socialRequests" class="bagTools"></div>
@@ -398,4 +399,4 @@
 <p class="huntRules">เมื่อมีผู้รับรางวัลในระยะ 250 หน่วยอย่างน้อย 2 คน ทีมจะแบ่ง EXP และ Gold แล้วผลัดกันรับของ ดูย้อนหลังได้ที่ ปาร์ตี้ → รางวัลปาร์ตี้</p>
 <button id="huntClear" type="button" hidden>ยกเลิกเป้าทีม</button>
 </dialog>
-<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.59.0"></script></body></html>
+<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.60.0"></script></body></html>

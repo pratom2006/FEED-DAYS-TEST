@@ -166,16 +166,25 @@ export function createMeadow(){
    if(!m?.hp||distance(p,m)>650||(life!==undefined&&life!==m.life))return false;
    p.target=id;return true;
  }
- function pick(p){
-   const chosen=mobs[p.target-1];
-   if(chosen?.hp&&distance(p,chosen)<=650)return chosen;
-   p.target=null;
+ function nearest(p){
    let best=null,min=Infinity;
    for(const m of mobs)if(m.hp){
      const d=(m.x-p.x)**2+(m.y-p.y)**2;
      if(d<min){best=m;min=d}
    }
    return best;
+ }
+ function pick(p){
+   const chosen=mobs[p.target-1];
+   if(chosen?.hp&&distance(p,chosen)<=650)return chosen;
+   p.target=null;
+   return nearest(p);
+ }
+ // Reading a range hint must neither select a monster nor disclose one
+ // outside the camera. A failed explicit lock never previews another enemy.
+ function castTarget(p){
+   const m=p.target==null?nearest(p):mobs[p.target-1];
+   if(m?.hp&&inView(p,m)&&(p.target==null||distance(p,m)<=650))return m;
  }
  function hit(m,p){
    if(m.boss&&!m.hp)resetBoss();
@@ -269,5 +278,5 @@ export function createMeadow(){
    return {herd,lives,targetInRange,...attackView(p,now),bossState:[Math.round(boss.x),Math.round(boss.y),boss.hp,
      Math.max(0,Math.ceil((boss.reviveAt-now)/1000))],target:p.target??null};
  }
- return {select,pick,hit,tick,view,nearby,inView,markable,approachStep,bossTarget,partyDanger};
+ return {select,pick,castTarget,hit,tick,view,nearby,inView,markable,approachStep,bossTarget,partyDanger};
 }

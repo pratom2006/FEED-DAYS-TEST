@@ -156,3 +156,46 @@ test('a boss chase, kill and respawn agree with the independent map-wide boss ti
   assert.deepEqual(alive.bossState.slice(2),[600,0]);
   assert.deepEqual(alive.herd.find(([id])=>id===37),[37,3,960,440,600,false]);
 });
+
+test('attack reach follows the selected monster and sends just one clear when returning to nearest',()=>{
+  const {join}=game(),a=join('Fighter',0,'rush');
+  assert.equal(a.poll().view.castDistance,undefined); // nearest is 75 away
+  a.input({target:2});
+  const locked=a.poll().view;
+  assert.equal(locked.target,2);
+  assert.equal(locked.castDistance,195); // ceil(hypot(184,64))
+  assert.equal(Object.hasOwn(a.packet().set,'castDistance'),false);
+  const recovered=a.poll(); // the previous packet was never acknowledged
+  assert.equal(recovered.base,0);
+  assert.equal(recovered.view.castDistance,195);
+  a.input({target:null});
+  const nearest=a.poll();
+  assert.ok(nearest.base);
+  assert.equal(nearest.view.target,null);
+  assert.equal(nearest.view.castDistance,null);
+  assert.equal(Object.hasOwn(a.packet().set,'castDistance'),false);
+  for(const b of [join('Empty'),join('Heal',0,'leaf'),join('Support',0,'mend')]){
+    b.input({target:2});
+    const view=b.poll().view;
+    assert.equal(view.target,2);
+    assert.equal(Object.hasOwn(view,'castDistance'),false);
+  }
+});
+
+test('the training target uses fractional cast geometry and ignores unequipped attacks',()=>{
+  const w=createWorld(),now=Date.now(),info=study(fresh(),'wave').info;
+  const {token}=w.join('Sword',{id:'Sword',info});
+  const read=ms=>w.state(token,now+ms);
+  assert.equal(read(0).castDistance,147);
+  w.input(token,{seq:1,x:.1,y:0},now);
+  w.tick(now+50);
+  w.tick(now+100);
+  // 145.035... is still out of reach despite rounding to 145 on screen.
+  assert.equal(read(100).castDistance,146);
+  w.tick(now+150);
+  assert.equal(read(150).castDistance,undefined);
+  const spare=study(fresh(),'rush').info;
+  spare.book.bar[0]=null;
+  const other=w.join('Spare',{id:'Spare',info:spare});
+  assert.equal(w.state(other.token,now+150).castDistance,undefined);
+});

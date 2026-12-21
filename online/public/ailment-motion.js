@@ -1,6 +1,6 @@
-import {paintBuff} from './buff-art.js?v=4.59.0';
-import {paintBossTarget} from './target-art.js?v=4.59.0';
-import {paintAilment,paintAilmentIcon} from './ailment-art.js?v=4.59.0';
+import {paintBuff} from './buff-art.js?v=4.60.0';
+import {paintBossTarget} from './target-art.js?v=4.60.0';
+import {paintAilment,paintAilmentIcon} from './ailment-art.js?v=4.60.0';
 
 // Keep control loss first. Every active condition gets its own counter,
 // but only one body effect competes with the current attack and hit pose.

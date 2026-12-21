@@ -629,8 +629,163 @@ async function combatControls(keys=['spark','leaf','mend']){
  return {...h,attack,buttons,spell,blocked,setMP};
 }
 
+function checkRange(button,gap){
+ assert.equal(button['data-range']??'',String(gap));
+ assert.equal(button['data-slot'],String(gap));
+ assert.equal(button['data-blocked-by'],'');
+ assert.equal(button.disabled,false);
+ assert.equal(button.title,button['aria-label']);
+ assert.ok(button.title.includes('เข้าใกล้อีก '+gap+' หน่วย'));
+}
+
+test('training range cues use each attack reach, leave healing and empty slots alone, and stay advisory',async()=>{
+ const {buttons,run,nodes,attack,poll,listeners}=await combatControls(['rush','quake','spark','leaf','mend','shield']);
+ const [rush,quake]=buttons;
+ // Starting distance is just over 146. The AoE radius of Quake is not its cast reach.
+ assert.equal(run('snapshot.castDistance'),147);
+ checkRange(rush,57);checkRange(quake,67);
+ assert.deepEqual(buttons.slice(2).map(b=>b['data-slot']),['3','4','5','6','7 +','8 +']);
+ for(const b of [...buttons.slice(2),attack]){
+   assert.ok(!b['data-range']);
+   assert.doesNotMatch(b['aria-label'],/เข้าใกล้อีก/);
+ }
+ const before=run('snapshot.progress.mp');
+ listeners.keydown({key:'1'});await poll();
+ assert.equal(run('sent.at(-1).skill.key'),'rush');
+ assert.equal(run('snapshot.progress.mp'),before);
+ checkRange(rush,57);
+ assert.equal(nodes.hotbar.children[0],rush);
+ assert.equal(run('snapshot.skills.known[0].wait'),0);
+});
+
+test('distance-only deltas keep a live touch, accept exact reach and clear stale hints',async()=>{
+ const {run,poll,buttons,nodes,hide}=await combatControls(['rush','spark']);
+ const [rush,spark]=buttons;
+ const ctx=run('globalThis'),fetch=ctx.fetch;
+ let distance=181;
+ ctx.fetch=async(...args)=>{
+   const reply=await fetch(...args),packet=await reply.json();
+   assert.ok(packet.base&&!packet.set.skills&&!packet.set.progress&&!packet.set.world);
+   packet.set.castDistance=distance;
+   return {...reply,json:async()=>packet};
+ };
+ await poll();checkRange(rush,91);checkRange(spark,1);
+ rush.onpointerdown(touch(9));
+ distance=91;await poll();checkRange(rush,1);
+ assert.equal(spark['data-slot'],'2');
+ distance=90;await poll();
+ assert.equal(nodes.hotbar.children[0],rush);
+ assert.equal(rush['data-slot'],'1');
+ assert.ok(!rush['data-range']&&run('skillPress&&!pendingSkill'));
+ rush.onpointerup(touch(9));
+ assert.equal(run('pendingSkill.key'),'rush');
+ run('pendingSkill=null');
+ distance=91;await poll();checkRange(rush,1);
+ distance=null;await poll();
+ assert.equal(rush['data-slot'],'1');
+ assert.doesNotMatch(rush.title,/เข้าใกล้อีก/);
+ distance=91;await poll();checkRange(rush,1);
+ hide(true);
+ assert.ok(!rush['data-range']);
+ assert.doesNotMatch(rush['aria-label'],/เข้าใกล้อีก/);
+});
+
+test('meadow range follows a lock instead of the closest living monster and clears on travel',async()=>{
+ const {nodes,run,poll,buttons}=await combatControls(['rush','spark']);
+ const [rush,spark]=buttons;
+ nodes.meadow.onclick();await poll();
+ assert.equal(rush['data-slot'],'1'); // Nearest slime is 75 units away.
+ run('chooseAim(2)');await poll();
+ assert.equal(run('snapshot.target'),2);
+ checkRange(rush,105);checkRange(spark,15);
+ // Re-target before the server replies. Never describe the old target as the new one.
+ run('chooseAim(1)');
+ assert.ok(!rush['data-range']&&!spark['data-range']);
+ assert.doesNotMatch(rush.title,/เข้าใกล้อีก/);
+ run('chooseAim(2)');checkRange(rush,105);
+ nodes.nearest.onclick();
+ assert.ok(!rush['data-range']&&!spark['data-range']);
+ await poll();
+ assert.equal(run('snapshot.target'),null);
+ assert.equal(rush['data-slot'],'1');
+ assert.ok(!rush['data-range']&&!spark['data-range']);
+ run('chooseAim(2)');await poll();checkRange(rush,105);
+ nodes.travel.onclick();await poll();
+ assert.equal(run('snapshot.world.map'),'town');
+ for(const b of [rush,spark]){
+   assert.ok(!b['data-range']);
+   assert.doesNotMatch(b['aria-label'],/เข้าใกล้อีก/);
+ }
+});
+
+test('a distant boss lock measures to the boss while individual spells keep their own reach',async()=>{
+ const {nodes,run,poll,buttons,world}=await combatControls(['rush','spark']);
+ nodes.meadow.onclick();await poll();
+ // Enter the boss selection radius, keeping the closer slimes alive.
+ run("keys.add('d')");
+ for(let n=0;n<3;n++){
+   await poll();
+   for(let i=0;i<8;i++)world.tick();
+ }
+ run("keys.delete('d');chooseAim(snapshot.herd.find(row=>row[1]===3)[0])");
+ await poll();
+ assert.ok(run('snapshot.herd.some(row=>row[0]===snapshot.target&&row[1]===3)'));
+ const distance=run('snapshot.castDistance');
+ assert.ok(distance>500&&distance<=650);
+ checkRange(buttons[0],distance-90);
+ checkRange(buttons[1],distance-180);
+});
+
+test('bad or missing distance and a lost connection remove old range cues',async()=>{
+ const {buttons:[rush],run}=await combatControls(['rush']);
+ const set=run('distance=>{snapshot={...snapshot,castDistance:distance};renderSkills(snapshot)}');
+ for(const invalid of [undefined,null,-1,90.1,'147',Number.MAX_SAFE_INTEGER,Infinity,NaN]){
+   set(147);checkRange(rush,57);
+   set(invalid);
+   assert.ok(!rush['data-range']);
+   assert.equal(rush['data-slot'],'1');
+   assert.doesNotMatch(rush['aria-label'],/เข้าใกล้อีก/);
+ }
+ set(147);checkRange(rush,57);
+ run('snapshot.monster.hp=0;renderSkills(snapshot)');
+ assert.ok(!rush['data-range']);
+ run('snapshot.monster.hp=60;renderSkills(snapshot)');
+ checkRange(rush,57);
+ run('disconnected()');
+ assert.ok(!rush['data-range']);
+ assert.doesNotMatch(rush['aria-label'],/เข้าใกล้อีก/);
+});
+
+test('cooldown, CC, weapon and mana precede range while accessible names carry the shortfall',async()=>{
+ const {buttons,setMP,status,run}=await combatControls(['wave','rush']);
+ const [wave,rush]=buttons;
+ const check=(b,reason,gap)=>{
+   assert.equal(b['data-blocked-by'],reason);
+   assert.ok(!b['data-range']);
+   assert.equal(b.disabled,true);
+   assert.equal(b.title,b['aria-label']);
+   assert.ok(b.title.includes('เข้าใกล้อีก '+gap+' หน่วย'));
+ };
+ check(wave,'sword',2);
+ setMP(0);check(wave,'sword',2);check(rush,'mp',57);
+ assert.match(wave.title,/ต้องถือดาบ.*ขาด 7 MP/s);
+ status({silence:1});check(rush,'silence',57);
+ run('snapshot.skills.known[1].wait=1.2');
+ status({stun:1});check(rush,'stun',57);
+ assert.equal(rush['data-slot'],'1.2');
+ status();check(rush,'',57);
+ run('snapshot.skills.known[1].wait=0');
+ setMP(4);checkRange(rush,57);
+ status({},0);
+ assert.ok(!rush['data-range']);
+ assert.doesNotMatch(rush.title,/เข้าใกล้อีก/);
+});
+
 async function weaponControls(){
  const h=await combatControls(['wave','star','spark']);
+ // Move one step into sword range to isolate weapon availability.
+ h.run("keys.add('d')");await h.poll();h.world.tick();
+ h.run('keys.clear()');await h.poll();
  const [wave,star,spark]=h.buttons;
  star.getBoundingClientRect=spark.getBoundingClientRect=wave.getBoundingClientRect;
  const equip=h.run(`weapon=>{
