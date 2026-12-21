@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.83.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.83.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.83.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.84.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.84.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.84.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.83.0';
-import {walkRelay} from './walk.js?v=4.83.0';
-import {installPing} from './ping.js?v=4.83.0';
-import {motionView} from './motion.js?v=4.83.0';
-import {heroRenderer} from './hero.js?v=4.83.0';
-import {creatureRenderer} from './reactions.js?v=4.83.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.83.0';
+import {receiver} from './wire.js?v=4.84.0';
+import {walkRelay} from './walk.js?v=4.84.0';
+import {installPing} from './ping.js?v=4.84.0';
+import {motionView} from './motion.js?v=4.84.0';
+import {heroRenderer} from './hero.js?v=4.84.0';
+import {creatureRenderer} from './reactions.js?v=4.84.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.84.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -103,8 +103,10 @@ function teamCast(s,skill,slot){
  $('supportBox').setAttribute('data-skill',skill.key);
  $('supportTitle').textContent=skill.name;
  $('supportHint').textContent=supportDetails(skill)[0]+' · ใช้ '+skill.mp+' MP · ระยะ '+skill.range;
- $('supportBox').showModal();
  updatePicker(s,party);
+ // Populate before opening so the browser can size and focus the dialog once.
+ // Validation in updatePicker can also cancel a stale press.
+ if(pickAlly)$('supportBox').showModal();
 }
 function clearSelfWarning(){
  setHidden('supportSelf',true);
@@ -253,7 +255,7 @@ function lowestMend(s,party){
 }
 
 let afterBloom=null,nextMend=null;
-let mendMarkerId,mendLayout,mendObserver,mendButton;
+let mendMarkerId,markerLayout,markerObserver,mendButton;
 function confirmHealing(s,cmd){
  if(cmd?.type!=='cast'||(cmd.key!=='bloom'&&cmd.key!=='mend')||!snapshot)return;
  // A rejected command, a teammate's heal or an old cooldown on reconnect
@@ -347,13 +349,18 @@ function updatePicker(s,party){
    const [name,detail,bar]=b.children;
    const stat=mana?'MP':'HP';
    const gain=reason?0:Math.min(skill.amount,max-value);
-   if(name.textContent!==member.name)name.textContent=member.name;
+   if(name.textContent!==member.name){
+     name.textContent=member.name;
+     bar.setAttribute('aria-label',stat+' '+member.name);
+   }
    const line=reason||stat+' '+value+'/'+max+' · +'+gain;
    if(detail.textContent!==line)detail.textContent=line;
-   bar.hidden=v?.map!==map||!hasVitals;
-   bar.max=hasVitals?max:1;bar.value=hasVitals?value:0;
-   bar.setAttribute('aria-label',stat+' '+member.name);
-   b.disabled=!!reason;
+   const hidden=v?.map!==map||!hasVitals,cap=hasVitals?max:1,amount=hasVitals?value:0;
+   if(bar.hidden!==hidden)bar.hidden=hidden;
+   if(bar.max!==cap)bar.max=cap;
+   // An untouched progress element is indeterminate even though value is 0.
+   if(bar.value!==amount||bar.position===-1)bar.value=amount;
+   if(b.disabled!==!!reason)b.disabled=!!reason;
    // Exposure and healing eligibility are independent. A friend at full HP
    // or out of range can still be in the attack, even while the button is disabled.
    if(heal){
@@ -762,6 +769,9 @@ function showAttackCue(stunned,distance=0,reach){
 }
 // A spell may be on cooldown and blocked at once. Keep the live timer in
 // the center and let the icon identify the additional restriction.
+function skillAttribute(b,key,value){
+ if(b.getAttribute?.(key)!==value)b.setAttribute(key,value);
+}
 function skillLabel(b,slot,skill,cause,lack=0,missing='',gap=0){
  const lock=skill&&cause?conditions[cause][0]:'';
  const time=skill?.wait?skill.wait.toFixed(1):'';
@@ -770,12 +780,13 @@ function skillLabel(b,slot,skill,cause,lack=0,missing='',gap=0){
  const blocked=lock?cause:time?'':missing||(lack?'mp':'');
  const hint=gap&&!blocked&&!time?String(gap):'';
  const label=time||lock||weapon||(lack?'MP\n−'+lack:hint||String(slot));
- b.title=b.textContent+(lock?' · '+lock+' ร่ายไม่ได้':'')+
+ const title=b.textContent+(lock?' · '+lock+' ร่ายไม่ได้':'')+
    (weapon?' · ต้องถือ'+weapon:'')+(lack?' · ขาด '+lack+' MP':'')+approachText(gap);
- b.setAttribute('aria-label',b.title);
- b.setAttribute('data-blocked-by',blocked);
- b.setAttribute('data-range',hint);
- b.setAttribute('data-slot',skill?label:slot+' +');
+ if(b.title!==title)b.title=title;
+ skillAttribute(b,'aria-label',title);
+ skillAttribute(b,'data-blocked-by',blocked);
+ skillAttribute(b,'data-range',hint);
+ skillAttribute(b,'data-slot',skill?label:slot+' +');
 }
 // Moving a target only updates attack captions. Leave touch capture, queued
 // attacks, the spellbook and the buttons themselves intact.
@@ -810,8 +821,9 @@ function renderSkills(s,equipped=localPlayer(s)?.weapon){
    endSkillPress();
    if(pendingSkill?.type==='cast')pendingSkill=null;
  }
- $('rest').hidden=s.world.map!=='town';
- $('rest').disabled=s.progress.mp>=s.progress.maxMP;
+ setHidden('rest',s.world.map!=='town');
+ const rested=s.progress.mp>=s.progress.maxMP;
+ if($('rest').disabled!==rested)$('rest').disabled=rested;
  for(let i=0;i<8;i++){
    const b=$('hotbar').children[i]||$('hotbar').appendChild(document.createElement('button'));
    const skill=known.find(k=>k.key===bar[i]);
@@ -824,13 +836,19 @@ function renderSkills(s,equipped=localPlayer(s)?.weapon){
    }
    const title=skill?(i+1)+' '+skill.name+'\n'+(skill.wait?skill.wait.toFixed(1)+' วิ':skill.mp+' MP'):(i+1)+'  +';
    if(b.textContent!==title)b.textContent=title;
-   b.disabled=!!skill&&(!!skill.wait||!!cause||!!missing||lack>0);
+   const disabled=!!skill&&(!!skill.wait||!!cause||!!missing||lack>0);
+   if(b.disabled!==disabled)b.disabled=disabled;
    if(skillPress?.button===b&&(b.disabled||skillPress.key!==bar[i]))endSkillPress();
-   b.className=skill?'learned':'empty';
-   b.setAttribute('data-skill',skill?.key||'');
+   const css=skill?'learned':'empty';
+   if(b.className!==css)b.className=css;
+   skillAttribute(b,'data-skill',skill?.key||'');
    skillLabel(b,i+1,skill,cause,lack,missing,rangeHint(displayedDistance,skill));
-   if(skill)b.style.setProperty?.('--remaining',Math.min(100,skill.wait*100000/skill.cooldown)+'%');
-   skillButton(b,i);
+   if(skill){
+     const remaining=Math.min(100,skill.wait*100000/skill.cooldown)+'%';
+     if(b.style.getPropertyValue?.('--remaining')!==remaining)b.style.setProperty?.('--remaining',remaining);
+   }
+   // Slots are permanent. Each handler resolves the currently equipped skill on press.
+   if(!b.onpointerdown)skillButton(b,i);
  }
  const signature=JSON.stringify([!!s.skills.practice,chosen,bar,known.map(k=>[k.key,k.level,k.xp,k.amount,k.role])]);
  if(signature===skillSignature)return;
@@ -2483,13 +2501,33 @@ function exposedAlly(s,risk,slot){
 function attackName(warning){
  return warning.kind==='charge'?'แนวพุ่ง':warning.kind==='moon'?'วงแหวน':'วงกระทืบ';
 }
+// Both views share one set of formatted values. Timers and bar changes
+// shouldn't replace the boss alarm, the Cleanse range badge or a held preview.
+let partyLayoutKey='';
+function refreshPartyLine(row,values){
+ const hp=row.children[1];
+ if(hp.textContent!==values.hp){
+   hp.textContent=values.hp;
+   row.style.setProperty('--life',values.life);
+ }
+ if(values.energy&&row.style.getPropertyValue?.('--energy')!==values.energy)
+   row.style.setProperty('--energy',values.energy);
+ for(const item of row.children){
+   const text=item.className==='partyDetail'?values.detail:item.className==='partyShield'?values.shield:
+     item.className==='partyAilments'?values.status:undefined;
+   if(text===undefined)continue;
+   // The ailments label may have a range icon before the final text node.
+   const label=item.lastChild??item;
+   if(label.textContent!==text)label.textContent=text;
+ }
+}
 function drawParty(s,d,now=renderTime()){
  if(!d.party&&!partyKey)return;
  const goal=rallyGoal(s,d.party),jump=$('partyRally');
- jump.hidden=!goal;
+ if(jump.hidden!==!goal)jump.hidden=!goal;
  if(goal){
    const blocked=travelBlock();
-   jump.disabled=!!blocked;
+   if(jump.disabled!==!!blocked)jump.disabled=!!blocked;
    updateText('partyRally',blocked||'ตามหัวหน้าไป'+placeName(goal.map));
  }
  // Match the bit to the vitals ID, even if the social roster is reordered.
@@ -2500,26 +2538,55 @@ function drawParty(s,d,now=renderTime()){
  // Invalidate the rows on a kit swap, not on every tenth of a second.
  const cleanse=!!(d.party&&!solo&&(s.world.map==='field'||s.world.map==='meadow')&&
    s.skills?.bar?.includes('cleanse')&&s.skills.known?.some(k=>k.key==='cleanse'));
- const key=d.party?JSON.stringify([s.partyVitals,s.compass,d.party.leader,d.party.id,d.party.members,risk,danger,cleanse,s.world.map,nextMend?.id]):'';
+ const key=d.party?JSON.stringify([s.self,s.partyVitals,s.compass,d.party.leader,d.party.id,d.party.members,risk,danger,cleanse,s.world.map,nextMend?.id]):'';
  if(key===partyKey)return;
  const alarmChanged=!!risk!==!!partyRisk;
+ const hadParty=!!partyKey;
  partyKey=key;partyRisk=risk;
  jump.onclick=goal?()=>rally(goal):null;
  const hud=$('partyHud'),members=$('partyMembers');
- hud.replaceChildren();members.replaceChildren();
- hud.hidden=true;
- if(!d.party)return;
- let alarm,summary,stuck=0,seen=0;
+ if(!d.party){
+   hud.replaceChildren();members.replaceChildren();hud.hidden=true;
+   partyLayoutKey='';return;
+ }
+ const lines=[];
+ let seen=0;
  for(const p of d.party.members){
    const slot=s.partyVitals?.findIndex(x=>x.id===p.id);
    const v=s.partyVitals?.[slot];
    if(!v||!v.id||(seen&(1<<slot)))continue;
    seen|=1<<slot;
+   const code=s.compass?.[slot],direction=bearingLabel(code),buffs=buffLine(v);
+   const status=ailmentLine(v.ailments),exposed=exposedAlly(s,risk,slot);
+   const layout={id:p.id,name:p.name,code,exposed,immobile:exposed&&!!movementLock(v),
+     control:controlledAlly(s,v),low:lowHP(v),critical:p.id!==s.self&&criticalHP(v),
+     mana:v.maxMP>0,shield:!!v.shield,ailments:!!status,
+     reach:cleanse&&v.id!==s.self&&v.hp>0&&v.map===s.world.map};
+   const values={hp:v.hp+'/'+v.maxHP,life:Math.max(0,Math.min(100,100*v.hp/v.maxHP))+'%',
+     energy:layout.mana?Math.max(0,Math.min(100,100*v.mp/v.maxMP))+'%':'',
+     status,shield:shieldText(v),detail:'Lv. '+v.level+' · '+placeName(v.map)+(direction?' · '+direction:'')+
+       (v.mp!=null?' · MP '+v.mp+'/'+v.maxMP:'')+(buffs?' · '+buffs:'')};
+   lines.push({layout,values,direction});
+ }
+ // Reuse by position only after checking the ordered, resolved member IDs.
+ const layoutKey=JSON.stringify([s.self,d.party.id,d.party.leader,danger,nextMend?.id,lines.map(line=>line.layout)]);
+ if(hadParty&&partyLayoutKey===layoutKey){
+   let peer=hud.children[0]?.className==='partyAlarm'?1:0;
+   for(const [i,line] of lines.entries()){
+     refreshPartyLine(members.children[i],line.values);
+     if(line.layout.id!==s.self)refreshPartyLine(hud.children[peer++],line.values);
+   }
+   return;
+ }
+ partyLayoutKey=layoutKey;
+ hud.replaceChildren();members.replaceChildren();
+ let alarm,summary,stuck=0,peers=0;
+ for(const {layout:p,values,direction} of lines){
    const row=document.createElement('span');
    row.className='partyLine';
-   if(controlledAlly(s,v))row.setAttribute('data-control','on');
+   if(p.control)row.setAttribute('data-control','on');
    const name=document.createElement('b'),hp=document.createElement('span'),detail=document.createElement('small');
-   const code=s.compass?.[slot],direction=bearingLabel(code);
+   const {code,immobile}=p;
    name.textContent=(d.party.leader===p.id?'★ ':'')+p.name;
    if(direction){
      const pointer=document.createElement('i');
@@ -2528,22 +2595,19 @@ function drawParty(s,d,now=renderTime()){
      pointer.setAttribute('aria-label',direction);
      name.prepend(pointer);
    }
-   hp.textContent=v.hp+'/'+v.maxHP;
-   const buffs=buffLine(v);
-   detail.textContent='Lv. '+v.level+' · '+placeName(v.map)+(direction?' · '+direction:'')+
-     (v.mp!=null?' · MP '+v.mp+'/'+v.maxMP:'')+(buffs?' · '+buffs:'');
-   row.style.setProperty('--life',Math.max(0,Math.min(100,100*v.hp/v.maxHP))+'%');
-   if(v.maxMP>0){
+   hp.textContent=values.hp;
+   detail.className='partyDetail';detail.textContent=values.detail;
+   row.style.setProperty('--life',values.life);
+   if(p.mana){
      row.setAttribute('data-mana','true');
-     row.style.setProperty('--energy',Math.max(0,Math.min(100,100*v.mp/v.maxMP))+'%');
+     row.style.setProperty('--energy',values.energy);
    }
-   if(lowHP(v))row.classList.add('low');
+   if(p.low)row.classList.add('low');
    row.append(name,hp);
-   if(exposedAlly(s,risk,slot)){
+   if(p.exposed){
      row.setAttribute('data-danger','on');
      // A single trapped friend matters even when the team CC banner is off.
      // Clearing the effect does not mean the player has left the attack area.
-     const immobile=movementLock(v);
      if(immobile){
        row.setAttribute('data-immobile','on');
        stuck++;
@@ -2579,11 +2643,10 @@ function drawParty(s,d,now=renderTime()){
      alarm.append(line);
    }
    // Small screens hide the extra details, so keep remaining protection visible separately.
-   const status=ailmentLine(v.ailments);
-   if(status){
+   if(p.ailments){
      const badge=document.createElement('span');
-     badge.className='partyAilments';badge.textContent=status;
-     if(cleanse&&v.id!==s.self&&v.hp>0&&v.map===s.world.map){
+     badge.className='partyAilments';badge.textContent=values.status;
+     if(p.reach){
        const range=reachBadge(code);
        range.setAttribute('data-skill','cleanse');
        range.setAttribute('aria-label','ระยะชำระล้าง '+supportRange+' หน่วย · '+range.textContent);
@@ -2591,13 +2654,13 @@ function drawParty(s,d,now=renderTime()){
      }
      row.append(badge);
    }
-   if(v.shield){
+   if(p.shield){
      const badge=document.createElement('span');
-     badge.className='partyShield';badge.textContent=shieldText(v);
+     badge.className='partyShield';badge.textContent=values.shield;
      row.append(badge);
    }
    row.append(detail);
-   if(p.id!==s.self&&criticalHP(v)){
+   if(p.critical){
      row.setAttribute('data-critical','on');
      const frame=document.createElement('i');
      frame.className='criticalFrame';
@@ -2614,9 +2677,10 @@ function drawParty(s,d,now=renderTime()){
      peer.setAttribute('data-member',p.id);
      if(nextMend?.id===p.id)peer.setAttribute('data-mend-next','');
      if(areaGuide?.team)showPartyPreview(peer,p.id,areaGuide);
-     hud.hidden=false;hud.append(peer);
+     peers++;hud.append(peer);
    }
  }
+ if(hud.hidden!==!peers)hud.hidden=!peers;
  if(stuck)summary.textContent='เดินไม่ได้ '+stuck;
  // A boss alarm can move the party panel while the same spell is held.
  if(alarmChanged&&areaGuide?.team)measureAreaLayout();
@@ -2704,7 +2768,6 @@ function renderSocial(s){
  renderRewards(d.party?s.rewards:null);
  if(panel.hidden)panel.hidden=false;
  if(desktop&&(s.social||s.partyVitals||partyKey))drawParty(s,d);
- syncMendMarker(s);
  if(d.invite)updateText('inviteAlert','ชวนเข้าปาร์ตี้ · '+inviteSeconds()+' วิ');
  if($('socialNote').textContent!==s.notice)$('socialNote').textContent=s.notice;
  const peers=panel.open?(s.roster??s.players).filter(q=>q.id!==s.self):[];
@@ -2822,7 +2885,10 @@ function frame(now){
  frameId=null;
  if(!snapshot||away||document.hidden)return;
  const step=1000/fps;
- if(due!==null&&now<due-0.5){invalidate();return}
+ // At 30 FPS a long UI task may deliver a nominally early refresh after
+ // our deadline. In that case draw now instead of losing another refresh.
+ // Keep animation times and the next deadline on the original rAF clock.
+ if(due!==null&&now<due-0.5&&(fps!==30||renderTime()<due-0.5)){invalidate();return}
  // Keep fractional deadlines for 45 FPS on a 60 Hz display. Skip missed frames.
  due=due===null||now-due>=step?now+step:due+step;
  draw(now);
@@ -3170,6 +3236,8 @@ async function poll(run,refresh=false){
    if(go?.mark&&(s.hunt?.serial!==go.mark||s.hunt?.status!=='active'))cancelWalk();
    meeting?.update(s);huntUI?.update(s);
    updateText('who',me?.name||'');
+   // Include the final hunt controls and map population in the first measurement.
+   syncMendMarker(s);
  }catch(e){
    if(run!==epoch)return;
    if(e.message==='401'){
@@ -3369,37 +3437,49 @@ let areaGuide=null,areaPainted=false;
 function overlayControls(){
  return [$('hotbar').parentElement,$('stick'),$('vitals'),$('dock'),
    $('gold'),$('pingKey'),$('area')?.parentElement,$('socialKey'),$('meetKey'),$('inviteAlert'),
-   $('bossPanel'),$('tracking')?.parentElement,$('travel').parentElement,$('partyHud'),$('supportReady'),
+   $('bossPanel'),$('tracking'),$('huntDock'),$('travel').parentElement,$('socialHud'),$('partyHud'),$('supportReady'),
    $('attack'),$('controlAlert'),$('notice'),$('buffReadout'),$('ailmentReadout')];
 }
-// Observe geometry only while the recommended player is visible. No DOM
-// measurements in the draw loop or continuous redraw for a still cross.
-function measureMendLayout(){
- if(!mendMarkerId)return;
- mendLayout=areaLayout(c,overlayControls());
- invalidate();
+// Share a single measurement across party timers, the gold cross and held
+// skills. ResizeObserver runs after layout, including when a panel opens
+// or hides. No forced reflow per frame, cooldown tick or alarm transition.
+function measureMarkers(){
+ if(!markerObserver&&!mendMarkerId&&!heroes.conditions.hasMarkers())return;
+ markerLayout=areaLayout(c,overlayControls());
+ if(skillPress?.area||skillPress?.team)measureAreaLayout();
+ if(mendMarkerId||heroes.conditions.hasMarkers())invalidate();
 }
 function syncMendMarker(s){
  const id=nextMend&&s?.players.some(p=>p.id===nextMend.id)?nextMend.id:undefined;
- if(id===mendMarkerId)return;
+ const changed=id!==mendMarkerId;
  mendMarkerId=id;
- if(!id){
-   mendObserver?.disconnect();mendObserver=mendLayout=undefined;
-   invalidate();return;
+ if(changed)invalidate();
+ const team=s?.world?.map!=='town'&&s?.partyVitals?.length>1;
+ if(!s||away||failures||document.hidden||!(team||id||heroes.conditions.hasMarkers())){
+   markerObserver?.disconnect();markerObserver=markerLayout=undefined;
+   return;
  }
- if(!mendObserver&&window.ResizeObserver){
-   mendObserver=new ResizeObserver(measureMendLayout);
-   for(const el of [c,...overlayControls()])if(el)mendObserver.observe(el);
+ if(!markerObserver&&window.ResizeObserver){
+   markerObserver=new window.ResizeObserver(measureMarkers);
+   for(const el of [c,...overlayControls()])if(el)markerObserver.observe(el);
+   // A reconnect can enter a fight with counters visible before the first
+   // observer callback. Seed their geometry once to avoid a one-frame jump.
+   if(id||heroes.conditions.hasMarkers())measureMarkers();
  }
- measureMendLayout();
+ if(!markerObserver&&(changed||!markerLayout&&heroes.conditions.hasMarkers()))measureMarkers();
 }
-window.addEventListener('resize',measureMendLayout);
 function measureAreaLayout(){
  if(!skillPress?.area&&!skillPress?.team)return;
- skillPress.layout=areaLayout(c,overlayControls());
+ // Keep the side preference local to this press, even if the HUD resizes.
+ skillPress.layout=markerObserver&&markerLayout?
+   {...markerLayout,sides:skillPress.layout?.sides}:areaLayout(c,overlayControls());
  if(areaGuide)invalidate();
 }
-window.addEventListener('resize',measureAreaLayout);
+window.addEventListener('resize',()=>{
+ if(markerObserver)return; // canvas and controls are already observed
+ if(mendMarkerId||heroes.conditions.hasMarkers())measureMarkers();
+ else measureAreaLayout();
+});
 function partyGains(guide){
  return guide?.heals??guide?.mana??guide?.shields??guide?.buffs??guide?.cleanses;
 }
@@ -3632,14 +3712,54 @@ function paintEllipse(ctx,x,y,rx,ry,color){
  ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();
 }
 function ellipse(x,y,rx,ry,color){paintEllipse(g,x,y,rx,ry,color)}
-function line(x,y,xx,yy,w,color){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke();}function text(t,x,y,color='#fff'){g.font='13px system-ui';g.textAlign='center';g.strokeStyle='#193438';g.lineWidth=3;g.strokeText(t,x,y);g.fillStyle=color;g.fillText(t,x,y);}
+function line(x,y,xx,yy,w,color){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke();}
+function paintLabel(ctx,label,x,y,color,font,hit){
+ ctx.font=font;ctx.textAlign='center';ctx.strokeStyle=hit?'#182738':'#193438';ctx.lineWidth=hit?4:3;
+ ctx.strokeText(label,x,y);ctx.fillStyle=color;ctx.fillText(label,x,y);
+}
+// Names and floating damage text repeat across most combat frames. Render
+// once per label, font and color, preserving Thai vowel marks and pixel alignment.
+// At most 48 small transparent tiles, with no per-frame text measurement.
+const nameTiles=new Map();
+function text(label,x,y,color='#fff',hit=0){
+ const font=hit===23?'bold 23px system-ui':hit?'bold 18px system-ui':'13px system-ui';
+ const baseline=hit?32:21;
+ if(snapshot?.world?.map==='meadow'&&g.measureText){
+   const key=hit+'/'+color+'/'+label;
+   let tile=nameTiles.get(key);
+   if(!tile){
+     if(nameTiles.size>=48){
+       const oldest=nameTiles.keys().next().value;
+       tile=nameTiles.get(oldest);nameTiles.delete(oldest);
+     }else tile=document.createElement('canvas');
+     const ctx=tile.getContext('2d');
+     ctx.font=font;ctx.textAlign='center';
+     const m=ctx.measureText(label);
+     const half=Math.ceil(Math.max(m.width/2,m.actualBoundingBoxLeft||0,m.actualBoundingBoxRight||0)+4);
+     tile.width=half*2;tile.height=hit?46:32;
+     paintLabel(ctx,label,half,baseline,color,font,hit);
+     nameTiles.set(key,tile);
+   }
+   g.drawImage(tile,Math.round(x)-tile.width/2,Math.round(y)-baseline);
+   return tile.width/2;
+ }
+ paintLabel(g,label,x,y,color,font,hit);
+ return (g.measureText?.(label)?.width??label.length*9)/2+2;
+}
 function player(p,now,preview,markerObstacles){
  let {x,y}=p;
  if(snapshot.world.map==='town')y+=15;
  const mount=p.pet==='ม้า';
  let seat;
  heroes.support.paint(g,p,x,y,effectsMode,'ground');
- if(areaGuide?.team&&areaGuide.ids.includes(p.id))paintPartyMarker(g,areaGuide,p);
+ if(areaGuide?.team&&areaGuide.ids.includes(p.id)){
+   paintPartyMarker(g,areaGuide,p);
+   if(markerObstacles){
+     const side=['rally','ward','cleanse'].includes(areaGuide.key);
+     const cy=y+(side?14:31);
+     markerObstacles.push({x:x+(side?35:0),half:14,top:cy-14,bottom:cy+14});
+   }
+ }
  if(mount){
    seat=buddies.draw(g,p,now,effectsMode);
    x=seat.x;y=seat.y;
@@ -3666,10 +3786,9 @@ function player(p,now,preview,markerObstacles){
  const teammate=party?.members.some(member=>member.id===p.id);
  const leader=party?.leader===p.id;
  const label=(leader?'★ ':'')+'Lv.'+p.level+' '+p.name;
- text(label,x,y-45,leader?'#ffdf91':p.id===snapshot.self?'#c5ffff':teammate?'#9affc4':'#fff');
+ const half=text(label,x,y-45,leader?'#ffdf91':p.id===snapshot.self?'#c5ffff':teammate?'#9affc4':'#fff');
  // Include the leader and level prefixes, stacked Thai marks and the outline.
  if(markerObstacles){
-   const half=(g.measureText?.(label)?.width??label.length*9)/2+2;
    markerObstacles.push({x,half,top:y-61,bottom:y-39});
  }
 }
@@ -3757,7 +3876,8 @@ const areaBadge=areaGuide&&(areaGuide.team?
  paintPartyGuide(g,areaGuide,me,camX,camY,c.width,c.height):
  paintAreaGuide(g,areaGuide,areaPoint,camX,camY,c.width,c.height));
 areaPainted=!!areaBadge;
-const obstacles=areaBadge?.obstacles??(mendMarkerId?[]:undefined);
+const markers=mendMarkerId||heroes.conditions.hasMarkers();
+const obstacles=areaBadge?.obstacles??(markers?[]:undefined);
 heroes.spells.draw(g,now,me,effectsMode,'ground');
 creatures.boss.ground(g,now,effectsMode);
 if(snapshot.bossWarning||snapshot.bossStagger)bossStatus(snapshot,now);
@@ -3769,7 +3889,7 @@ for(const actor of creatures.compose(actors,poses.active()?poses.actor:null)){
    const {id,kind,x,y}=actor.fall;
    creatures.draw(g,id,kind,x,y,now,effectsMode);
  }else if(actor.spec||actor===snapshot.monster)drawCreature(actor,now,obstacles);
- else player(actor,now,areaBadge,mendMarkerId?obstacles:undefined);
+ else player(actor,now,areaBadge,markers?obstacles:undefined);
 }
 drawDrops(snapshot.drops);
 if(areaBadge&&!areaBadge.gains){
@@ -3778,7 +3898,7 @@ if(areaBadge&&!areaBadge.gains){
 }
 heroes.arrows(g,now,snapshot.herd,snapshot.monster,creatures.point);
 heroes.spells.draw(g,now,me,effectsMode,'impact');
-heroes.conditions.counters(g,camX,camY,c.width,c.height,mendLayout,obstacles);
+heroes.conditions.counters(g,camX,camY,c.width,c.height,markerLayout,obstacles);
 drawEffects(now,me,areaBadge?.obstacles);
 if(areaBadge?.gains)paintAreaBadge(g,areaBadge,skillPress?.layout,heroes.conditions.avoid);
 heroes.conditions.paintHearts(g);
@@ -3838,7 +3958,7 @@ function paintMeadow(ctx){
 // IDs increase per session. Repeated network baselines must not replay effects.
 let floating=[],lastEffect=0,fxMap=null;
 function receiveEffects(s){
- if(fxMap!==s.world.map){heroes.clear();floating=[];fxMap=s.world.map}
+ if(fxMap!==s.world.map){heroes.clear();nameTiles.clear();floating=[];fxMap=s.world.map}
  let breathAt=null,action;
  for(const [id,at,x,y,amount,kind,radius,hitCode,recipient] of s.fx??[]){
    // Name a dragon cast once. Nearby targets still show their individual damage.
@@ -3967,8 +4087,6 @@ function drawEffects(now,me,obstacles){
    const label=companion&&!f.secondary?companion[0]+f.amount+(companion[2]||''):
      absorbed?'โล่รับ '+f.amount:f.kind==='cleanse'?'ล้าง '+f.amount+' สถานะ':
      (crit?'คริติคอล! ':unit||f.kind==='heal'?'+':'−')+f.amount+(unit||'');
-   g.font='bold '+(crit?23:18)+'px system-ui';g.textAlign='center';
-   g.lineWidth=4;g.strokeStyle='#182738';g.fillStyle=color;
    const tx=Math.max(camX+margin,Math.min(camX+c.width-margin,x));
    // Mount guard, party shield and lost HP may all resolve on one hit.
    const lane=f.kind==='horseBlock'?48:absorbed?24:f.kind==='petHeal'?-50:companion&&!f.secondary?-26:0;
@@ -3981,7 +4099,7 @@ function drawEffects(now,me,obstacles){
    ty=heroes.conditions.avoid(tx,ty,camY,half);
    if(guarded||f.support)ty=effectRow(rows??=[],tx,ty,half);
    if(obstacles)obstacles.push({x:tx,half,top:ty-19,bottom:ty+7});
-   g.strokeText(label,tx,ty);g.fillText(label,tx,ty);
+   text(label,tx,ty,color,crit?23:18);
  }
  g.globalAlpha=1;
 }
@@ -4119,7 +4237,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.83.0').then(({installPortals})=>{
+ import('./portals.js?v=4.84.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4131,14 +4249,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.83.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.84.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.83.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.83.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.83.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.84.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.84.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.84.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

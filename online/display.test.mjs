@@ -3032,3 +3032,66 @@ test('a target-only delta redraws a stationary scene and keeps phase and HP on t
  assert.equal(h.nodes.bossPanel['data-focus'],'');
  h.step(6);assert.equal(h.queue.size,0);
 });
+
+test('party markers use one layout snapshot until an observed panel changes size',async()=>{
+ const h=screen();await h.start();
+ const win=h.run('window'),map=h.nodes.map;
+ let reads=0,resize,closed=false;
+ map.getBoundingClientRect=()=>{reads++;return {left:0,top:0,width:960,height:640}};
+ win.ResizeObserver=class{
+   constructor(fn){resize=fn}
+   observe(){}
+   disconnect(){closed=true}
+ };
+ h.run(`nextMend={id:snapshot.players[0].id};syncMendMarker(snapshot)`);
+ assert.equal(reads,1);
+ h.run(`skillPress={team:true};for(let i=0;i<8;i++){syncMendMarker(snapshot);measureAreaLayout()}`);
+ assert.equal(reads,1);
+ h.nodes.supportReady.getBoundingClientRect=()=>({left:600,right:800,top:410,bottom:495,width:200,height:85});
+ resize();
+ assert.equal(reads,2);
+ assert.ok(h.run('skillPress.layout.boxes.some(b=>b.left===600&&b.bottom===495)'));
+ h.run('endSkillPress();clearSupport()');
+ assert.ok(closed);assert.equal(h.run('markerLayout'),undefined);
+});
+
+test('a stable meadow label is rasterized once and the tile pool stays bounded',async()=>{
+ const h=screen();await h.start();
+ let renders=0,blits=0;
+ const {document}=h.run('globalThis'),create=document.createElement;
+ document.createElement=tag=>{
+   const el=create(tag),ctx=el.getContext();
+   ctx.measureText=()=>({width:80,actualBoundingBoxLeft:42,actualBoundingBoxRight:43});
+   ctx.fillText=()=>renders++;
+   return el;
+ };
+ const g=h.nodes.map.getContext();
+ g.measureText=()=>{throw Error('unexpected world canvas measurement')};
+ g.drawImage=tile=>{blits++;assert.equal(tile.width,94)};
+ const draw=h.run(`snapshot={...snapshot,world:{map:'meadow'}};(name,color)=>text(name,122,80,color)`);
+ for(let i=0;i<40;i++)assert.equal(draw('ราชันกวางจันทรา','#fff'),47);
+ assert.equal(renders,1);assert.equal(blits,40);
+ draw('ราชันกวางจันทรา','#ffe98d');
+ assert.equal(renders,2);
+ const initial=h.layers.length;
+ for(let i=0;i<130;i++)draw('เพื่อน '+i,'#fff');
+ assert.equal(h.run('nameTiles.size'),48);
+ assert.equal(h.layers.length-initial,46);
+});
+
+test('a late refresh meets the 30 FPS deadline without scheduling an extra frame',async()=>{
+ const h=screen('30');await h.start();h.step(6);
+ const before=h.stats.draw;
+ h.run('due=renderTime()+1000/60;invalidate()');
+ h.step(1);
+ assert.equal(h.stats.draw,before);
+ assert.equal(h.queue.size,1);
+ // The callback still carries the previous refresh timestamp after a busy frame.
+ const [id,callback]=h.queue.entries().next().value;
+ h.queue.delete(id);
+ const deadline=h.run('due');
+ callback(deadline-1000/60);
+ assert.equal(h.stats.draw,before+1);
+ assert.ok(Math.abs(h.run('due')-deadline-1000/30)<.001);
+ assert.equal(h.queue.size,0);
+});

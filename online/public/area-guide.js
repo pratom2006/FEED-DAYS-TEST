@@ -1,5 +1,5 @@
-import {ailmentLabels} from './stats.js?v=4.83.0';
-import {paintAilmentIcon} from './ailment-art.js?v=4.83.0';
+import {ailmentLabels} from './stats.js?v=4.84.0';
+import {paintAilmentIcon} from './ailment-art.js?v=4.84.0';
 
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.

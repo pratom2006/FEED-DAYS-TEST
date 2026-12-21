@@ -3614,3 +3614,67 @@ test('cancel and suspension clear the Mend self warning and Flow never shows it'
  selfWarning(run);
  assert.equal(run('pendingSkill'),null);
 });
+
+test('party resource and timer deltas keep both sets of rows, the boss alarm and Cleanse badges intact',()=>{
+ const {s,sync,hud,panel,alarm,vitals}=dangerHud();
+ s.compass=[-1,0,1,2,3];
+ s.skills={bar:['cleanse'],known:[{key:'cleanse'}]};
+ const ally=vitals[1];
+ Object.assign(ally,{hp:12,renew:[5,8]});
+ sync();
+ const original=[...hud.children,...panel.children];
+ const peer=hud.children[1],friend=panel.children[1];
+ const badge=(row,key)=>row.children.find(e=>e.className===key);
+ const ailments=badge(peer,'partyAilments'),reach=ailments.children[0];
+ // A real prepended element leaves the status text in a separate text node.
+ ailments.lastChild={textContent:ailments.textContent};
+ const frame=badge(peer,'criticalFrame');
+ assert.equal(reach['data-skill'],'cleanse');
+ assert.ok(frame);
+ Object.assign(ally,{hp:11,mp:27,shield:[9,7],renew:[5,7],ailments:{slow:2}});
+ sync(200);
+ assert.equal(alarm(),original[0]);
+ for(const [i,row] of [...hud.children,...panel.children].entries())assert.equal(row,original[i]);
+ assert.equal(badge(peer,'criticalFrame'),frame);
+ assert.equal(ailments.children[0],reach);
+ assert.match(ailments.lastChild.textContent,/สโลว์\s*2\s*วิ/);
+ for(const row of [peer,friend]){
+   assert.equal(row.children[1].textContent,'11/100');
+   assert.match(badge(row,'partyDetail').textContent,/MP 27\/40.*HP \+5.*7\s*วิ/);
+   assert.match(badge(row,'partyShield').textContent,/โล่ 9.*7\s*วิ/);
+ }
+ // A different member in that seat must not inherit a shield or critical frame.
+ const members=s.social.party.members;
+ [members[1],members[4]]=[members[4],members[1]];
+ sync(250);
+ assert.equal(hud.children[1]['data-member'],'p4');
+ assert.equal(badge(hud.children[1],'criticalFrame'),undefined);
+ assert.equal(badge(hud.children[1],'partyShield'),undefined);
+ assert.equal(hud.children[4]['data-member'],'p1');
+ assert.equal(hud.children[4].children[1].textContent,'11/100');
+ assert.equal(hud.children[4]['data-danger'],'on');
+});
+
+test('Mend and Flow leave progress bars untouched when only status timers change',()=>{
+ for(const slot of [0,1]){
+   const {update,vitals,rows}=healPicker(slot);
+   const writes=[];
+   function watch(element,key){
+     let value=element[key];
+     Object.defineProperty(element,key,{get(){return value},set(next){value=next;writes.push(key)}});
+   }
+   for(const b of rows){
+     watch(b,'disabled');
+     for(const key of ['hidden','max','value','aria-label'])watch(b.children[2],key);
+   }
+   const ally=vitals.find(v=>v.id==='p1');
+   ally.shield=[13,7];ally.ailments={slow:2};
+   update(100);update(200);
+   assert.deepEqual(writes,[]);
+   if(slot)ally.mp=0;else ally.hp=70;
+   update(300);
+   assert.deepEqual(writes,['value']);
+   assert.equal(rows[0].children[2].value,slot?0:70);
+   assert.equal(rows[0].children[2]['aria-label'],(slot?'MP':'HP')+' ปุย');
+ }
+});

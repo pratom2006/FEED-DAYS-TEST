@@ -252,3 +252,93 @@ test('the static marker stays on screen, with space for timers and damage text',
    assert.equal(r.active(),false);
  }
 });
+
+test('a slowed teammate avoids a skill panel in camera space without losing a tick',()=>{
+ const r=ailmentMotion(),s=scene(null,{slow:3});
+ const left=212,top=75,p={...friend,x:left+642,y:top+396};
+ const args={left,top,layout:{boxes:[{left:644,right:872,top:434,bottom:532}]},
+   obstacles:[{x:p.x,half:60,top:p.y-170,bottom:p.y-38}]};
+ r.sync(s);
+ assert.ok(r.hasMarkers());
+ for(const time of [0,170,2000]){
+   const {digits}=paint(r,time,'off',[p],args);
+   assert.equal(digits.length,1);
+   const d=digits[0],x=d.x-9,y=d.y-5;
+   assert.equal(d.text,'3');
+   assert.ok(x+20<=left+644&&y>p.y);
+   assert.ok(Math.abs(p.x-x)<40);
+ }
+ const blocked={...args,layout:{boxes:[{left:0,right:960,top:0,bottom:640}]}};
+ assert.deepEqual(paint(r,2200,'off',[p],blocked).digits,[]);
+ assert.equal(paint(r,2300,'off',[p],args).digits[0].text,'3');
+ r.sync(scene());assert.ok(!r.hasMarkers());
+});
+
+test('buffs wrap as one group in a narrow opening without dropping shield points',()=>{
+ const r=ailmentMotion(),s=scene();
+ Object.assign(s.partyVitals[1],{shield:[18,11],rally:[5,12],ward:[4,13]});
+ r.sync(s);
+ const layout={boxes:[{left:0,right:221,top:0,bottom:640},{left:319,right:960,top:0,bottom:640}]};
+ const {digits}=paint(r,10,'off',[friend],{layout});
+ assert.deepEqual(digits.map(d=>d.text),['18','11','12','13']);
+ assert.ok(digits.every(d=>d.x>=221&&d.x<=319));
+ assert.equal(digits[0].y,digits[1].y);
+ assert.equal(digits[2].y,digits[0].y+26);
+ assert.equal(digits[3].y,digits[2].y);
+});
+
+test('crowded hearts, conditions and buffs share free bands around a boss and HUD',()=>{
+ const r=ailmentMotion(),s=scene({slow:3},{root:2});
+ Object.assign(s.partyVitals[1],{hp:10,maxHP:100,ward:[3,12]});
+ const players=[{...self,x:455,y:330},{...friend,x:465,y:330}];
+ const boss={x:457,half:80,top:182,bottom:267};
+ const layout={boxes:[{left:0,right:310,top:0,bottom:640},{left:440,right:960,top:350,bottom:430}]};
+ r.sync(s);
+ const {digits,marks}=paint(r,20,'off',players,{layout,obstacles:[boss]});
+ assert.deepEqual(digits.map(d=>d.text),['3','2','12']);
+ const boxes=digits.map((d,i)=>[d.x-(i===2?8:9),d.y-5,20]);
+ boxes.push([...marks.at(-1),16]);
+ for(const [i,[x,y,half]] of boxes.entries()){
+   assert.ok(x-half>310);
+   assert.ok(x+half<=440||y+13<=350||y-13>=430);
+   assert.ok(Math.abs(x-boss.x)>=half+boss.half||y+13<=boss.top||y-13>=boss.bottom);
+   for(const [a,b,w] of boxes.slice(0,i))assert.ok(Math.abs(x-a)>=w+half||Math.abs(y-b)>=25);
+ }
+});
+
+test('timer tiles move without repainting but refresh on server ticks, absorption and wrapping',()=>{
+ const r=ailmentMotion(),s=scene(null,{slow:3});
+ Object.assign(s.partyVitals[1],{shield:[18,11],rally:[5,12],ward:[4,13]});
+ const writes=[],draws=[],tiles=[];
+ const ownerDocument={createElement(tag){
+   assert.equal(tag,'canvas');
+   const ctx=new Proxy({fillText(value){writes.push(value)}},{get:(o,k)=>o[k]??(()=>{})});
+   const tile={getContext:()=>ctx};
+   tiles.push(tile);return tile;
+ }};
+ const g={canvas:{ownerDocument},save(){},restore(){},drawImage(tile,x,y){draws.push([tile,x,y])}};
+ function draw(x=270,boxes=[]){
+   r.frame(100);r.body(g,friend,x,230,'off');
+   r.counters(g,0,0,960,640,{boxes});
+ }
+ r.sync(s);draw();
+ assert.deepEqual(writes,['3','18','11','12','13']);
+ writes.length=0;draw(280);
+ assert.equal(draws.length,4);
+ assert.equal(draws[2][1]-draws[0][1],10);
+ assert.deepEqual(writes,[]);
+ const narrow=[{left:0,right:221,top:0,bottom:640},{left:319,right:960,top:0,bottom:640}];
+ draw(270,narrow);
+ assert.deepEqual(writes,['18','11','12','13']);
+ assert.equal(draws.at(-1)[0].height,52);
+ writes.length=0;
+ const updated=structuredClone(s);
+ updated.partyVitals[1].shield=[9,11];
+ updated.partyVitals[1].ailments.slow=2;
+ r.sync(updated);draw();
+ assert.deepEqual(writes,['2','9','11','12','13']);
+ assert.equal(draws.at(-1)[0].height,26);
+ assert.equal(tiles.length,2);
+ r.sync(scene());draw();
+ assert.equal(draws.length,8);
+});
