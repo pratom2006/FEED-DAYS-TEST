@@ -143,7 +143,7 @@ function verify(text,{frames,times,fps,target,count,state,fx,analysis,title,advi
  if(analysis==='network')assert.match(advice,/เครือข่าย/);
  if(analysis==='frame'||analysis==='mixed')assert.match(advice,/เอฟเฟกต์/);
  const expected=[
-   'FEED DAYS 4.96.0 · รายงานประสิทธิภาพ',
+   'FEED DAYS 4.97.0 · รายงานประสิทธิภาพ',
    'FPS '+fps+' / เป้า '+target+' · '+state,
    'FPS '+recent.length+' ช่วงล่าสุด · เฉลี่ย '+mean.toFixed(1)+' · ต่ำสุด '+Math.min(...recent).toFixed(1),
    'สะดุด '+count+' ครั้ง (>100 ms) · ห่างสุด '+ms(Math.max(...gaps)),

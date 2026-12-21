@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {slots,appearance,direction,heroRenderer,paintHero} from './public/hero.js';
+import {slots,appearance,sapphireLook,direction,heroRenderer,paintHero} from './public/hero.js';
 import {actorViews} from './actors.mjs';
 import {sender} from './stream.mjs';
 import {receiver} from './public/wire.js';
+import {crabGear} from './public/stats.js';
 // The character blit and the independent trail share the destination canvas.
 const surface=(drawImage=()=>{})=>new Proxy({drawImage,globalAlpha:1},{get:(o,k)=>o[k]??(()=>{})});
 test('all eight directions and every wearable has its own bit',()=>{
@@ -23,8 +24,8 @@ test('equipment changes propagate to nearby players without inventory data or re
  b.bag.equipped={armor:{},ring:{}};
  const ordinary=c.read(tick()).players[1].look;
  assert.equal(ordinary,1|4|128);
- b.bag.equipped.armor={id:'private-shell',crabGear:true};
- b.bag.equipped.ring={id:'private-ring',crabGear:true};
+ b.bag.equipped.armor={...crabGear[1],id:'private-shell'};
+ b.bag.equipped.ring={...crabGear[0],id:'private-ring'};
  const sapphire=tick();
  assert.equal(sapphire.meta.length,1);
  assert.doesNotMatch(JSON.stringify(sapphire),/private-|crabGear/);
@@ -33,7 +34,7 @@ test('equipment changes propagate to nearby players without inventory data or re
 });
 test('sapphire gear replaces only the affected layers in the crowd cache',()=>{
  function keys(weapon,armor,ring){
-  const look=appearance('ชาย',{armor:{crabGear:armor},ring:{crabGear:ring}});
+  const look=appearance('ชาย',{armor:armor?crabGear[1]:{},ring:ring?crabGear[0]:{}});
   const keys=[];
   paintHero(surface(),look,weapon,2,0,0,false,false,true,(_,key,large,paint)=>{
    keys.push(key);paint(surface());
@@ -48,6 +49,37 @@ test('sapphire gear replaces only the affected layers in the crowd cache',()=>{
   assert.deepEqual(changed(ring),['hands']);
   assert.notEqual(ring.at(-1),base.at(-1));
  }
+});
+test('sapphire glints require canonical pieces, respect the viewer and share one sprite',()=>{
+ const [ring,armor]=crabGear;
+ const look=appearance('หญิง',{ring,armor,wings:{}});
+ assert.equal(sapphireLook(look),true);
+ let made=0;
+ const r=heroRenderer(()=>{made++;return {getContext:()=>surface()}});
+ const self={id:'me',look},peer={id:'friend',look};
+ r.sync([self,peer],0,self.id);
+ const marks=[],g=surface((_,x,y,size)=>marks.push([x,y,size,g.globalAlpha]));
+ g.globalAlpha=.7;
+ function draw(p,mode,n,still=false,now=150){
+  marks.length=0;
+  assert.equal(r.sparkles(g,p,60,80,now,mode,still),n>0&&!still);
+  assert.equal(marks.length,n);
+  assert.equal(g.globalAlpha,.7);
+  assert.ok(marks.every(([,y,size,alpha])=>y>45&&y<97&&size<=17&&alpha>=0&&alpha<=.7));
+  return marks.slice();
+ }
+ for(const gear of [{},{ring},{armor},{armor,ring:{...ring,slot:'armor'}},{ring,armor:{...armor,name:'เกราะหนัง'}}]){
+  draw({...peer,look:appearance('ชาย',gear)},'full',0);
+ }
+ draw(peer,'light',0);draw(self,'off',0);draw(peer,'off',0);
+ assert.equal(made,0);
+ draw(self,'light',2);
+ for(const p of [self,peer]){
+  assert.notDeepEqual(draw(p,'auto',4),draw(p,'full',4,false,650));
+  assert.deepEqual(draw(p,'auto',2,true),draw(p,'full',2,true,650));
+ }
+ assert.equal(r.active(650),false);
+ assert.equal(made,1);
 });
 test('swing clock survives new snapshots, stops at rest and frames are shared',()=>{
  let n=0;

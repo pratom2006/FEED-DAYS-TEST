@@ -1,9 +1,10 @@
-import {ailmentMotion} from './ailment-motion.js?v=4.96.0';
-import {supportMotion} from './support-motion.js?v=4.96.0';
-import {skillMotion} from './skill-motion.js?v=4.96.0';
-import {paintGuard} from './guard-art.js?v=4.96.0';
+import {ailmentMotion} from './ailment-motion.js?v=4.97.0';
+import {supportMotion} from './support-motion.js?v=4.97.0';
+import {skillMotion} from './skill-motion.js?v=4.97.0';
+import {paintGuard} from './guard-art.js?v=4.97.0';
 import {paintWeaponFX,paintImpact} from './combat-fx.js';
-import {heroGait} from './hero-gait.js?v=4.96.0';
+import {heroGait} from './hero-gait.js?v=4.97.0';
+import {crabGear,wearsSapphire} from './stats.js?v=4.97.0';
 // Shared appearance bits. No item IDs or inventory data leave the server.
 export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
 // Keep the original presence bits even for the sapphire variants.
@@ -11,9 +12,13 @@ const shellArmor=1<<10,clawRing=1<<11;
 export function appearance(gender,equipment){
  let mask=gender==='หญิง'?1:0;
  if(equipment)for(let i=0;i<slots.length;i++)if(equipment[slots[i]])mask|=2<<i;
- if(equipment?.armor?.crabGear)mask|=shellArmor;
- if(equipment?.ring?.crabGear)mask|=clawRing;
+ if(wearsSapphire(equipment,crabGear[1]))mask|=shellArmor;
+ if(wearsSapphire(equipment,crabGear[0]))mask|=clawRing;
  return mask;
+}
+// Both the wearer and observers read the same public appearance bits.
+export function sapphireLook(look){
+ return (look&(shellArmor|clawRing))===(shellArmor|clawRing);
 }
 export function direction(dx,dy){
  return dx||dy?(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8:2;
@@ -451,18 +456,61 @@ export function weaponDetail(mode,rank){
  if(mode==='full')return 2;
  return rank<=3?2:rank<=11?1:0;
 }
+// A single four-point jewel, shared across all poses and all players.
+// The dark blue edge also keeps the white core legible on bright sand.
+function sapphireSprite(make){
+ const tile=make();
+ tile.width=tile.height=32;
+ const g=tile.getContext('2d');
+ g.translate(16,16);
+ for(const [r,color] of [[16,'#337cff21'],[12,'#38bcff46'],[9,'#74ecff69']]){
+  g.beginPath();g.ellipse(0,0,r,r,0,0,Math.PI*2);
+  g.fillStyle=color;g.fill();
+ }
+ function star(w,h,c,color){
+  g.beginPath();g.moveTo(0,-h);
+  g.lineTo(c,-c);g.lineTo(w,0);g.lineTo(c,c);g.lineTo(0,h);
+  g.lineTo(-c,c);g.lineTo(-w,0);g.lineTo(-c,-c);g.closePath();
+  g.fillStyle=color;g.fill();
+ }
+ star(13,16,5,'#155bd4');
+ star(11,14,3.8,'#6ff4ff');
+ star(7,11,2.3,'#fff');
+ return tile;
+}
+// Alternate the two sides, keeping the entire drift below the nameplate.
+const glints=[[-22,-10],[22,4],[18,-15],[-17,11]];
 // Bounded cache shared across players with the same appearance and pose.
 export function heroRenderer(make){
  const cache=new Map(),parts=new Map(),swings=new Map(),flights=new Map();
  const gait=heroGait(),spells=skillMotion(),support=supportMotion(),conditions=ailmentMotion();
- let layered=false,viewer;
+ let layered=false,viewer,jewel;
+ function sparkles(g,p,x,y,now,mode,still){
+  if(!sapphireLook(p.look)||mode==='off'||(mode==='light'&&p.id!==viewer))return false;
+  jewel??=sapphireSprite(make);
+  const alpha=g.globalAlpha;
+  const count=still||mode==='light'?2:glints.length;
+  // Keep the phase stable over sync and map refreshes without tracking particles.
+  const phase=now/2850+(String(p.id).charCodeAt(0)%17)/17;
+  for(let i=0;i<count;i++){
+   const t=still ? .5 : (phase+i/count)%1;
+   const pulse=Math.sin(Math.PI*t);
+   const size=(7+10*pulse)*(i<2?1:.78);
+   const sx=x+glints[i][0]+(i%2?1:-1)*3*pulse;
+   const sy=y+glints[i][1]-12*t;
+   g.globalAlpha=alpha*pulse*pulse*(still ? .58 : .91);
+   g.drawImage(jewel,sx-size/2,sy-size/2,size,size);
+  }
+  g.globalAlpha=alpha;
+  return !still;
+ }
  function pause(){
   conditions.pause();support.clear();spells.pause();gait.clear();
   // Keep the identities until sync so a fast resume cannot replay the same strike.
   for(const s of swings.values()){s.start=-Infinity;s.pending=false}
   for(const f of flights.values())f.start=-Infinity;
  }
- function clear(){conditions.clear();support.clear();spells.clear();cache.clear();parts.clear();swings.clear();flights.clear();gait.clear();layered=false}
+ function clear(){conditions.clear();support.clear();spells.clear();cache.clear();parts.clear();swings.clear();flights.clear();gait.clear();layered=false;jewel=null}
  // Reuse the oldest canvas on eviction. The two pools together hold at
  // most 128 × 112² + 192 × 48² RGBA pixels, regardless of session duration.
  function blit(g,key,large,paint,x=0,y=0){
@@ -607,5 +655,5 @@ export function heroRenderer(make){
   for(const {start,shot} of flights.values())if(now-start<160+shot[4])return true;
   return false;
  }
- return {draw,arrows,impact,spells,support,conditions,sync,frame,active,pause,clear,contactDelay:weaponContactDelay};
+ return {draw,sparkles,arrows,impact,spells,support,conditions,sync,frame,active,pause,clear,contactDelay:weaponContactDelay};
 }

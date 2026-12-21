@@ -6,7 +6,7 @@ import {castHistory} from './public/cast-history.js';
 import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './public/area-guide.js';
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
-import {heroRenderer} from './public/hero.js';
+import {appearance,heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
 import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
 import {fresh} from './progress.mjs';
@@ -201,6 +201,49 @@ test('ping discards late replies and excludes resume and reconnect syncs',async(
  await sample();
  assert.equal(ui.pingSamples.textContent,'1');
  assert.equal(h.timers.size,1);
+});
+
+test('sapphire shimmer wakes a quiet map only while visible and follows the saddle',async()=>{
+ const h=screen(),marks=[];
+ const look=appearance('ชาย',{ring:crabGear[0],armor:crabGear[1]});
+ h.nodes.map.getContext().drawImage=(tile,x,y,w,d)=>{
+   if(tile.width===32&&tile.height===32)marks.push([x+w/2,y+d/2,w]);
+ };
+ await h.start();h.step(10);
+ const requests=h.stats.requests;
+ assert.equal(h.run('glintTimer'),null);
+ const change=value=>{
+   marks.length=0;
+   h.run("snapshot.players=[{...snapshot.players[0],look:"+value+"}];refreshScene(snapshot,{base:0})");
+   h.step(10);
+ };
+ change(look);
+ assert.equal(marks.length,4);assert.equal(h.queue.size,0);
+ const first=marks.splice(0),wake=h.timers.get(h.run('glintTimer'));
+ assert.equal(wake.delay,80);assert.equal(h.timers.size,2);
+ wake();h.step(10);
+ assert.notDeepEqual(marks,first);assert.equal(marks.length,4);
+ assert.equal(h.timers.size,2);assert.equal(h.stats.requests,requests);
+ change(0);
+ assert.equal(marks.length,0);assert.equal(h.run('glintTimer'),null);
+ assert.equal(h.timers.size,1);assert.equal(h.queue.size,0);
+ const pose=overrides=>{
+   marks.length=0;
+   h.run("player({...snapshot.players[0],look:"+look+","+overrides+"},500)");
+   return marks.slice();
+ };
+ const standing=pose("pet:null");
+ assert.equal(standing.length,4);
+ assert.deepEqual(pose("pet:'ม้า'"),standing.map(([x,y,w])=>[x,y-14,w]));
+ assert.deepEqual(pose('x:2000'),[]);
+ change(look);
+ const menu=h.nodes.effectsMode;
+ menu.value='off';menu.onchange();h.step(10);
+ assert.equal(h.run('glintTimer'),null);
+ menu.value='auto';menu.onchange();h.step(10);
+ assert.ok(h.run('glintTimer'));
+ h.hide(true);
+ assert.equal(h.run('glintTimer'),null);assert.equal(h.queue.size,0);
 });
 
 test('four shared idle sprites replace map portraits, leaving roster SVG and idle scheduling intact',async()=>{

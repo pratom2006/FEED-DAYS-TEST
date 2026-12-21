@@ -1,20 +1,20 @@
-import {paintCrabGear} from './crab-gear.js?v=4.96.0';
-import {paintCove} from './cove-landscape.js?v=4.96.0';
-import {installMonitor} from './performance-monitor.js?v=4.96.0';
-import {adaptiveEffects} from './adaptive-effects.js?v=4.96.0';
-import {castHistory} from './cast-history.js?v=4.96.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.96.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.96.0';
-import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.96.0';
+import {paintCrabGear} from './crab-gear.js?v=4.97.0';
+import {paintCove} from './cove-landscape.js?v=4.97.0';
+import {installMonitor} from './performance-monitor.js?v=4.97.0';
+import {adaptiveEffects} from './adaptive-effects.js?v=4.97.0';
+import {castHistory} from './cast-history.js?v=4.97.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.97.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.97.0';
+import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.97.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.96.0';
-import {walkRelay} from './walk.js?v=4.96.0';
-import {installPing} from './ping.js?v=4.96.0';
-import {motionView} from './motion.js?v=4.96.0';
-import {heroRenderer} from './hero.js?v=4.96.0';
-import {creatureRenderer} from './reactions.js?v=4.96.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.96.0';
+import {receiver} from './wire.js?v=4.97.0';
+import {walkRelay} from './walk.js?v=4.97.0';
+import {installPing} from './ping.js?v=4.97.0';
+import {motionView} from './motion.js?v=4.97.0';
+import {heroRenderer} from './hero.js?v=4.97.0';
+import {creatureRenderer} from './reactions.js?v=4.97.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.97.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -3054,6 +3054,9 @@ $('effectsMode').onchange=()=>{
 const rateKey='feed-days.fps';
 const validRate=v=>[30,45,60].includes(Number(v))?Number(v):30;
 let fps=30,frameId=null,due=null,animated=false,actors=[],field=null,away=!!document.hidden;
+const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+reducedMotion?.addEventListener?.('change',invalidate);
+let glinting=false,glintTimer=null;
 try{fps=validRate(window.localStorage.getItem(rateKey))}catch{}
 $('fps').value=String(fps);
 $('fps').onchange=()=>{
@@ -3089,7 +3092,11 @@ function sceneRate(now){
     s.strikes?.length||s.reactions?.length||heroes.conditions.hasMarkers())activeUntil=now+1000;
  return now<activeUntil?fps:15;
 }
+function stopGlintTimer(){
+ if(glintTimer!==null){clearTimeout(glintTimer);glintTimer=null}
+}
 function invalidate(){
+ stopGlintTimer();
  if(snapshot&&!failures&&!away&&!document.hidden&&frameId===null)frameId=requestAnimationFrame(frame);
 }
 function frame(now){
@@ -3115,12 +3122,18 @@ function frame(now){
     (weaponGuide&&!holdingAttack()));
  monitor.frame(drawStart,rate,continuous);
  if(continuous)invalidate();
- else quality.rest();
+ else{
+   quality.rest();
+   // A quiet map only needs a few samples of the slow shimmer. A real
+   // scene change or touch immediately supersedes this one shared wakeup.
+   if(glinting)glintTimer=setTimeout(invalidate,80);
+ }
 }
 function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
+ stopGlintTimer();
  inFlightAim=undefined;
  clearWeaponReach();
  // A visible disconnect freezes the last frame behind the reconnect panel.
@@ -4014,6 +4027,12 @@ function player(p,now,preview,markerObstacles){
    ellipse(x,foot,25,9,'#86e9ffc9');
    ellipse(x,foot,22,7,'#28617ac4');
  }
+ // Use the interpolated pose (including the saddle offset), behind the
+ // hero, healing guides and status labels. Offscreen gear never wakes idle.
+ if(x>=camX-36&&x<=camX+c.width+36&&y>=camY-20&&y<=camY+c.height+36){
+   const still=reducedMotion?.matches||(effectsMode==='auto'&&renderEffects==='light');
+   if(heroes.sparkles(g,p,x,y,now,effectsMode,still))glinting=true;
+ }
  heroes.draw(g,p,x,y,now,renderEffects,creatures.guardFor(p,renderEffects));
  heroes.support.paint(g,p,x,y,renderEffects,'aura');
  heroes.conditions.body(g,p,x,y,renderEffects);
@@ -4074,6 +4093,7 @@ function areaPoint(id){
  return row&&{kind:row[1],x:row[2],y:row[3]};
 }
 function draw(now){if(!snapshot)return;
+glinting=false;
 const owner=snapshot.players.find(p=>p.id===snapshot.self);
 if(!owner)return;
 poses.frame(now);
@@ -4486,7 +4506,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.96.0').then(({installPortals})=>{
+ import('./portals.js?v=4.97.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4498,14 +4518,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.96.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.97.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.96.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.96.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.96.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.97.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.97.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.97.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
