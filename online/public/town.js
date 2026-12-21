@@ -9,6 +9,17 @@ const FD_TOWN_GATE_BASES=[{id:'south-gate-west',x:680,y:810,rx:24,ry:15},{id:'so
 // Direction sign: only the stone base blocks the character's feet.
 const FD_TOWN_SIGN_BASES=[{id:'bridge-direction-sign',x:456,y:583,rx:15,ry:8}];
 const FD_TOWN_DEFAULT={x:753,y:616},FD_TOWN_VERSION=200;
+// Coordinates are player anchors. Feet are 30 units below the anchor.
+// Keep the centre aisle and all twelve meeting positions outside both gates.
+export const townGates=[
+ {map:'field',name:'ลานฝึก',x:580,y:764},
+ {map:'meadow',name:'ทุ่งแสงจันทร์',x:926,y:764}
+];
+export function townGateAt(x,y){
+ for(const gate of townGates){
+  if((gate.x-x)**2+(gate.y-y)**2<=31**2)return gate;
+ }
+}
 const R=(x1,y1,x2,y2)=>[[x1,y1],[x2,y1],[x2,y2],[x1,y2]];
 const FD_TOWN_POLYS=[
  [[0,0],[677,0],[677,118],[635,123],[563,100],[493,87],[405,52],[225,64],[182,125],[0,177]],

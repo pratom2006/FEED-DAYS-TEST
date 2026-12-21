@@ -80,7 +80,8 @@ export function installPing(get,openMenu){
  function render(){
    const n=history.recent();
    set('pingValue',format(n));
-   key.setAttribute('data-speed',n===null?'wait':n<150?'fast':n<450?'medium':'slow');
+   const speed=n===null?'wait':n<150?'fast':n<450?'medium':'slow';
+   if(key.getAttribute?.('data-speed')!==speed)key.setAttribute('data-speed',speed);
    if(panel.open)details();
  }
  function reset(){

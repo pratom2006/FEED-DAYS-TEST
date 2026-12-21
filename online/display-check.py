@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     p.goto('http://127.0.0.1:'+str(port));p.set_default_timeout(5500)
     p.fill('#login','test'+str(w));p.fill('#pass','test-only')
     p.tap('#authToggle');p.tap('[value=register]');p.tap('#grid button');p.fill('#hero','ปุกปุย');p.tap('#make button');p.tap('#grid button')
-    p.wait_for_function("document.querySelector('#area').textContent==='เมือง'")
+    p.locator('#area').filter(has_text='เมือง').wait_for()
     p.evaluate("""new MutationObserver(ms=>{n.writes+=ms.length;for(const m of ms){const k=m.target.id+'.'+m.attributeName;n.ids[k]=(n.ids[k]||0)+1}}).observe(document.querySelector('#game'),{attributes:true,childList:true,subtree:true})""")
     def measure(label):
      p.wait_for_timeout(450);p.evaluate("window.n={frames:0,sync:0,writes:0,ids:{}}");p.wait_for_timeout(2000)
@@ -23,15 +23,33 @@ with sync_playwright() as pw:
      if label=='hidden':assert not data['frames'] and not data['sync']
      else:
       assert data['sync']>0
-      if label=='town':assert data['writes']==0,data
-      else:assert data['frames']>0 and set(data['ids'])<={'bossInfo.null'},data
+      # Live ping changes independently of the world. Check its bounded
+      # indicator separately, keeping the map and the gate layer idle.
+      network={'pingValue.null','pingKey.data-speed'}
+      assert all(data['ids'].get(k,0)<=6 for k in network),data
+      world_writes=set(data['ids'])-network
+      if label=='town':assert not data['frames'] and not world_writes,data
+      else:
+       # A wandering slime can move in and out of attack range. Each
+       # range update must change the label and title together, at most once per sync.
+       reach={'attack.data-range','attack.data-blocked-by','attack.aria-label','attack.title'}
+       counts={data['ids'].get(k,0) for k in reach}
+       assert len(counts)==1 and max(counts)<=data['sync']+1,data
+       assert data['frames']>0 and world_writes-reach<={'bossInfo.null'},data
+    p.locator('#townGates .townGate').nth(1).wait_for()
     measure('town')
-    p.tap('#meadow');p.wait_for_function("document.querySelector('#area').textContent==='ทุ่งแสงจันทร์'")
+    p.tap('.townGate[data-map="meadow"] span')
+    p.locator('#area').filter(has_text='ทุ่งแสงจันทร์').wait_for()
+    assert not p.locator('#townGates').is_visible()
     measure('meadow')
     p.evaluate("""Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))""")
     measure('hidden')
     p.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
-    p.wait_for_function('n.sync>0&&n.frames>0');assert not errors,errors
+    for attempt in range(50):
+     if p.evaluate('n.sync>0&&n.frames>0'):break
+     p.wait_for_timeout(100)
+    else:raise AssertionError('Game did not resume')
+    assert not errors,errors
     p.close()
   finally:proc.terminate();proc.wait()
  b.close()

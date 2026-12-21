@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.61.0';
-import {derived,supportRange} from './stats.js?v=4.61.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.62.0';
+import {derived,supportRange} from './stats.js?v=4.62.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.61.0';
-import {walkRelay} from './walk.js?v=4.61.0';
-import {installPing} from './ping.js?v=4.61.0';
-import {motionView} from './motion.js?v=4.61.0';
-import {heroRenderer} from './hero.js?v=4.61.0';
-import {creatureRenderer} from './reactions.js?v=4.61.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.61.0';
+import {receiver} from './wire.js?v=4.62.0';
+import {walkRelay} from './walk.js?v=4.62.0';
+import {installPing} from './ping.js?v=4.62.0';
+import {motionView} from './motion.js?v=4.62.0';
+import {heroRenderer} from './hero.js?v=4.62.0';
+import {creatureRenderer} from './reactions.js?v=4.62.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.62.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -325,10 +325,10 @@ function renderSupport(s,d){
  const canTry=!!party&&party.members.length>1&&s.world.map==='field';
  const cleansing=active&&s.skills.bar[4]==='cleanse';
  for(const id of ['trySupport','trySupportBook']){
-   const b=$(id);b.hidden=!canTry;
+   setHidden(id,!canTry);
    if(canTry)updateText(id,active?'คืนชุดสกิลเดิม':'ทดลอง 8 สกิลทีม');
  }
- $('supportDrill').hidden=!party;
+ setHidden('supportDrill',!party);
  setHidden('tryCleanse',!canTry);
  setHidden('conditionDrill',!canTry||!active);
  if(canTry)updateText('tryCleanse',cleansing?'เปลี่ยนช่อง 5 เป็นส่งพลังเวท':'ฝึกชำระล้าง · ช่อง 5');
@@ -338,7 +338,7 @@ function renderSupport(s,d){
    'ชวนเพื่อนแล้วไปลานฝึกเพื่อทดลอง 8 สกิลทีม เรียนถาวรด้วยตำราจากมอนสเตอร์');
  const own=s.partyVitals?.find(q=>q.id===s.self);
  const status=[active?(cleansing?'ฝึกทีม · ช่อง 5 ชำระล้าง':'ฝึกทีม'):null,shieldText(own),buffLine(own)].filter(Boolean).join(' · ');
- $('buffReadout').hidden=!status;
+ setHidden('buffReadout',!status);
  updateText('buffReadout',status);
  updatePicker(s,party);
 }
@@ -1327,6 +1327,7 @@ function inventory(s){
  $('collect').disabled=!count;
  $('collect').textContent='เก็บทั้งหมด'+(count?' ('+count+')':'');
 }
+let portals=null;
 let aim,inFlightAim,camX=0,camY=0,huntUI=null,huntOrder=null,lostUntil=0;
 function intendedTarget(s){
  // An unsent tap takes precedence over a sent selection, then the confirmed
@@ -1782,6 +1783,7 @@ function bossStatus(s,now){
 }
 function area(s){
  const inTown=s.world.map==='town';
+ portals?.show(inTown);
  setHidden('smith',!inTown||!bag?.slots[selected]?.offers||moving);
  if(desktop){
    townUpdate(s);
@@ -2880,6 +2882,7 @@ async function poll(run,refresh=false){
    const pet=pending;
    // An explicit null recalls a pet. Empty optional actions can be omitted.
    let command={token:t,seq:seq++,target:aim,destination:go??undefined,x:x||undefined,y:y||undefined,
+     fromTown:((x||y)&&snapshot?.world.map==='town')||undefined,
      attack:!strike.disabled&&(attack||held!==null||keys.has(' '))||undefined,pet,travel,spend:allocation,
      inventory:order??undefined,skill:pendingSkill??undefined,trade:tradeOrder??undefined,
      stall:stallOrder??undefined,social:socialOrder??undefined};
@@ -2982,6 +2985,7 @@ function exit(send=true){
  for(const id of ['eggItems','petItems'])$(id).replaceChildren();
  $('eggTime').hidden=true;$('petInfo').hidden=false;
  $('eggArt').setAttribute('href','#shell');$('nursery').textContent='ห้องฟักไข่';
+ portals?.show(false);
  desktop?.closeAll();lastEffect=0;fxMap=null;aim=undefined;camX=camY=0;clearConnection();suspend();heroes.clear();creatures.clear();buddies.clear();actors=[];animated=false;polling=null;const t=token;token=null;++epoch;clearTimeout(loopTimer);stream.reset();snapshot=null;travel=undefined;allocation=undefined;
  draft={};savingStats=null;statMessage='';
  if(desktop)statusTab(false);
@@ -3127,6 +3131,8 @@ window.addEventListener('keydown',e=>{
  if(/^[1-8]$/.test(k)&&!e.repeat)useSlot(Number(k)-1);
  if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e'].includes(k)){
    e.preventDefault();
+   // Reset clears held keys on arrival. Wait for a new press in the new map.
+   if(e.repeat&&!keys.has(k))return;
    if(k===' '){
      if(e.repeat||keys.has(k)||strike.disabled||away||document.hidden||travel)return;
      pressAttack();
@@ -3194,6 +3200,7 @@ if(snapshot.world.map==='town'){
  g.fillStyle='#23473b';g.fillRect(0,0,width,height);
  if(town.naturalWidth)g.drawImage(town,0,0,width,height);
  else text(town.complete?'โหลดภาพเมืองไม่ได้':'กำลังโหลดเมือง',x+c.width/2,y+100);
+ portals?.frame(camX,camY,go,me,effectsMode==='off'||effectsMode==='light');
  if(meeting){
    const pin=meeting.point;
    ellipse(pin.x,pin.y+30,21,10,'#21463dcc');
@@ -3571,16 +3578,26 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
+ import('./portals.js?v=4.62.0').then(({installPortals})=>{
+   portals=installPortals(c,({x,y})=>{
+     if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
+     reset();
+     go={map:'town',id:++tapSerial,x,y};
+     invalidate();
+   });
+   portals.show(snapshot?.world.map==='town');
+   invalidate();
+ }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.61.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.62.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.61.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.61.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.61.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.62.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.62.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.62.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

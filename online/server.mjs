@@ -22,7 +22,7 @@ import {attackRange} from './public/stats.js';
 import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
 import {rules,fresh,spend,spendPlan,reward} from './progress.mjs';
-import {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide} from './town.mjs';
+import {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide,townGateAt} from './town.mjs';
 function place(p,map,players,reactionFloor,now){
  const offsets=[0,-52,52,-26,26];
  const occupied=new Set([...players.values()].filter(q=>q.map===map).map(q=>q.x));
@@ -317,6 +317,13 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    p.walkPulse=pulse;p.walkAt=now;
    return true;
  }
+ function changeMap(p,map,now){
+   trades.close(p,now);
+   market.close(p);
+   lineage?.clear(p);
+   recentSpells.delete(p);
+   place(p,map,players,reactionSeq,now);
+ }
  function input(token,cmd,now=Date.now()){
   const p=get(token); if(!p)return false; social.check(p,now,true);market.check(p,now);trades.check(p,now);p.lastSeen=now;
   if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
@@ -383,15 +390,13 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     targetMap=targetMap.map;
   }
   if(['town','field','meadow'].includes(targetMap)&&targetMap!==p.map){
-    trades.close(p,now);
-    market.close(p);
-    lineage?.clear(p);
-    recentSpells.delete(p);
-    place(p,targetMap,players,reactionSeq,now);
+    changeMap(p,targetMap,now);
     return true;
   }
   p.walkSeq=cmd.seq;p.walkPulse=0;p.walkAt=p.inputAt=now;
-  if(immobilized(p,now)||cmd.seq<=(p.walkStop??-1)){
+  // The last held stick update may arrive after a gate moved us but
+  // before this browser has seen the new map. Never carry it into combat.
+  if((cmd.fromTown&&p.map!=='town')||immobilized(p,now)||cmd.seq<=(p.walkStop??-1)){
     p.vx=p.vy=0;p.route=null;
   }else{
     steerPlayer(p,cmd);
@@ -633,6 +638,10 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    }
    if(p.ailments)tickAilments(p,now,poisonDamage);
    const step=CONFIG.speed*CONFIG.tickMs/1000*(afflicted(p,'slow',now) ? 0.5 : 1);
+   // advance() clears the last step. Keep its original destination to
+   // distinguish a deliberate walk to a gate from a route across one.
+   const route=p.route,walking=p.map==='town'&&(route||p.vx||p.vy);
+   const wasInside=walking&&!route&&townGateAt(p.x,p.y);
    if(p.route?.mark)approach(p,p.route,now);
    if(p.route)advance(p,step);
    else if(p.map==='town')fdTownSlide(p,p.vx*step,p.vy*step);
@@ -643,6 +652,19 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    }
    if(p.pendingShot)resolveArrow(p,now);
    if(p.map==='town'){
+     if(walking){
+       const gate=townGateAt(p.x,p.y),end=gate&&route?.steps.at(-1);
+       if(gate&&(end?townGateAt(end.x,end.y)===gate:!wasInside)){
+         if(trades.check(p,now)||market.open(p)){
+           p.route=null;p.vx=p.vy=0;
+           notice(p,now,'จบการแลกเปลี่ยนหรือปิดร้าน แล้วแตะประตูอีกครั้ง');
+         }else{
+           changeMap(p,gate.map,now);
+           notice(p,now,'ถึง'+gate.name+'แล้ว');
+           continue;
+         }
+       }
+     }
      if(p.restAt&&now>=p.restAt){
        if(now-p.inputAt>CONFIG.inputTimeout)startRest(p,now);
        else{
@@ -779,7 +801,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.61.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.62.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -870,7 +892,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','portals','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

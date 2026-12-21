@@ -517,6 +517,25 @@ async function movementControls(info){
  return {...h,stick,status,cue};
 }
 
+test('only town steering carries its origin and held key repeats cannot restart on arrival',async()=>{
+ const {listeners,nodes,poll,run}=await movementControls();
+ const right=repeat=>listeners.keydown({key:'ArrowRight',repeat,preventDefault(){}});
+ nodes.travel.onclick();await poll();
+ assert.equal(run('snapshot.world.map'),'town');
+ await poll();
+ assert.equal(run('sent.at(-1).fromTown'),undefined);
+ right(false);await poll();
+ assert.equal(run('sent.at(-1).fromTown'),true);
+ nodes.travel.onclick();await poll();
+ assert.equal(run('snapshot.world.map'),'field');
+ right(true);await poll();
+ assert.equal(run('sent.at(-1).x'),undefined);
+ listeners.keyup({key:'ArrowRight'});
+ right(false);await poll();
+ assert.equal(run('sent.at(-1).x'),1);
+ assert.equal(run('sent.at(-1).fromTown'),undefined);
+});
+
 test('the locked stick follows eight live directions and preserves the held axis on release from root',async()=>{
  const {run,stick,status,cue,poll,step}=await movementControls();
  cue();

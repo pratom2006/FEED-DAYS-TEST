@@ -1391,3 +1391,49 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  #play #supportStack,#supportReady:not([hidden]){gap:1px}
  #supportReady>div:not([hidden]){padding-block:0}
 }
+
+/* 4.62 • Feet and names follow the same 960 × 640 town camera as the map. */
+#townGates{position:absolute;inset:0;pointer-events:none}
+.townGate{
+ --rim:#78eaff;--panel:#0b3552;
+ position:absolute;width:8.333333%;height:15.625%;transform:translate(-50%,-100%);
+ border:0;padding:0;min-width:0;background:none;border-radius:42%;touch-action:manipulation;
+ overflow:visible;pointer-events:auto;isolation:isolate;-webkit-tap-highlight-color:transparent
+}
+.townGate[data-map=meadow]{--rim:#b2ff85;--panel:#104330}
+.townGate:active{background:none}
+/* The crown, plinth and upper edge of the gem extend past the main opening. */
+.townGate:before{content:"";position:absolute;inset:-20% -14% -14%;border-radius:48% 48% 22% 22%}
+#play.inTown #dock{pointer-events:none}
+#play.inTown #dock button{pointer-events:auto}
+.townGate svg{display:block;position:absolute;width:160%;left:-30%;height:140%;bottom:-22%;pointer-events:none}
+.townGate span{
+ position:absolute;left:50%;bottom:119%;transform:translateX(-50%);
+ display:flex;gap:.4em;align-items:center;white-space:nowrap;width:max-content;
+ padding:.22em .7em .26em;color:white;background:var(--panel);font-weight:700;
+ font-size:clamp(12px,min(1.56vw,2.34dvh),19px);line-height:1.35;
+ border:1.5px solid var(--rim);border-radius:3em;
+ box-shadow:0 2px 3px #132f32bd,0 0 0 1px #102832ae;pointer-events:auto
+}
+.townGate span:before{content:"";width:.45em;height:.45em;transform:rotate(45deg);border:1px solid white;background:var(--rim)}
+.townGate:is(.heading,:active,:focus-visible) span{background:#ffe19c;color:#382f17;border-color:white}
+.townGate.approach svg{opacity:.62}
+@keyframes gateShine{from{opacity:.22}to{opacity:.95}}
+@keyframes gateFloat{from{transform:translateY(-3px)}to{transform:translateY(4px)}}
+@media(prefers-reduced-motion:no-preference){
+ #townGates:not(.quiet) .gateLight{animation:gateShine 1.6s ease-in-out infinite alternate}
+ #townGates:not(.quiet) .gateRune{animation:gateFloat 1.6s ease-in-out infinite alternate}
+}
+/* Keep both gates accessible above short-screen controls while in town. */
+@media(max-height:560px),(max-width:710px) and (orientation:landscape){
+ #play.inTown .fightPad{display:none}
+ #play.inTown .controls{bottom:max(5px,env(safe-area-inset-bottom));left:50%;width:max-content}
+}
+@media(max-width:500px) and (max-height:390px){
+ #play.inTown #dock{top:max(6px,env(safe-area-inset-top));transform:none}
+}
+@media(orientation:portrait) and (max-width:390px) and (max-height:390px){
+ #play.inTown #socialHud{top:134px;width:55px;gap:3px;left:8px}
+ #play.inTown #socialHud button{min-height:36px;padding:4px;font-size:12px}
+ #play.inTown #socialHud svg{display:none}
+}
