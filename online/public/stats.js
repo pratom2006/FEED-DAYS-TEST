@@ -2,6 +2,12 @@
 export const rules = Object.freeze({xp:25,gold:5,points:10,hit:10,counter:4});
 // The compass and team spells share this inclusive radius, in world units.
 export const supportRange=250;
+// Server notices, cleanse previews and condition counters share the same
+// names and ordering. Put effects that prevent action or movement first.
+export const ailmentLabels=Object.freeze({
+  stun:'สตัน',root:'ตรึงร่าง',silence:'ใบ้',slow:'สโลว์',poison:'พิษ'
+});
+export const ailmentPriority=Object.freeze(Object.keys(ailmentLabels));
 export const threshold=level=>100+25*(level-1);
 export const attackRange=weapon=>weapon==='bow'?240:weapon==='spear'?135:95;
 export function derived(info,weapon){

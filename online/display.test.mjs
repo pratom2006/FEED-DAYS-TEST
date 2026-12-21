@@ -3,7 +3,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {derived,supportRange} from './public/stats.js';
+import {derived,supportRange,ailmentLabels} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
@@ -49,7 +49,7 @@ function screen(saved,root='public',solo,info=fresh()){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,ailmentLabels,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -974,6 +974,50 @@ test('hold bloom marks only the hurt ally, follows compass updates, and casts on
  assert.ok(h.run('!areaGuide&&sent.filter(c=>c.skill).length===1&&snapshot.progress.mp===30'));
  assert.equal(h.world.state(h.peer.token,now+1550).progress.hp,72);
  assert.ok(paths.every(path=>!path.includes('previewSlot')));
+});
+
+test('holding Cleanse updates names and glyphs even when the same ally stays selected',async()=>{
+ const h=await teamControls('cleanse',100),b=h.spell,g=h.nodes.map.getContext();
+ const labels=[],hud=h.nodes.partyHud,own=h.nodes.ailmentReadout;
+ g.fillText=t=>labels.push(t);
+ const update=h.run(`(peer,own,reach=0)=>{
+   const partyVitals=snapshot.partyVitals.map(v=>({...v,ailments:v.id===snapshot.self?own:peer}));
+   const compass=partyVitals.map(v=>v.id===snapshot.self?0:reach);
+   snapshot={...snapshot,partyVitals,compass,progress:{...snapshot.progress,ailments:own}};
+   syncAreaGuide(snapshot);
+ }`);
+ const shown=()=>labels.filter(t=>Object.values(ailmentLabels).includes(t));
+ update({poison:5,root:4,silence:3,slow:4,stun:2});
+ h.step(8);b.onpointerdown(touch(3));h.step(8);
+ assert.equal(hud['data-cleansing'],'');
+ assert.equal(h.row['data-cleanse'],'สตัน ตรึงร่าง ใบ้ สโลว์ พิษ');
+ assert.ok(labels.includes('ล้าง'));
+ assert.deepEqual(shown(),['สตัน','ตรึงร่าง','ใบ้','สโลว์','พิษ']);
+ h.step(60);labels.length=0;
+ update({poison:4,root:3,silence:2,slow:3,stun:1});h.step(8);
+ assert.equal(labels.length,0); // no new preview for an unchanged set
+ update({stun:0,poison:3});h.step(8);
+ assert.equal(h.row['data-cleanse'],'พิษ');assert.deepEqual(shown(),['พิษ']);
+ labels.length=0;update({silence:2});h.step(8);
+ assert.equal(h.row['data-cleanse'],'ใบ้');assert.deepEqual(shown(),['ใบ้']);
+ labels.length=0;update({silence:2},undefined,9);h.step(8);
+ assert.deepEqual(shown(),[]);assert.equal(h.row['data-cleanse'],undefined);
+ labels.length=0;update(undefined,{root:2,slow:4});h.step(8);
+ assert.equal(own['data-cleanse'],'ตรึงร่าง สโลว์');
+ assert.deepEqual(shown(),['ตรึงร่าง','สโลว์']);
+ labels.length=0;update(undefined);h.step(8);
+ assert.ok(labels.includes('ไม่มีสถานะ'));assert.deepEqual(shown(),[]);
+ assert.equal(own['data-cleanse'],undefined);
+ update({poison:3});
+ b.onpointermove(touch(3,160));
+ assert.equal(h.row['data-cleanse'],undefined);assert.equal(hud['data-cleansing'],undefined);
+ b.onpointermove(touch(3,30));
+ assert.equal(h.row['data-cleanse'],'พิษ');
+ update({poison:2},{silence:2});
+ assert.ok(h.run('!skillPress&&!areaGuide'));
+ assert.equal(h.row['data-cleanse'],undefined);assert.equal(hud['data-cleansing'],undefined);
+ b.onpointerup(touch(3,30,50,'pointerup'));await h.poll();
+ assert.ok(h.run('!pendingSkill&&snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
 });
 
 test('held attack and defense show only the selected stat and distinguish existing time from new duration',async()=>{

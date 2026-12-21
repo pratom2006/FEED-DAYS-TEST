@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.70.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.70.0';
-import {derived,supportRange} from './stats.js?v=4.70.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.71.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.71.0';
+import {derived,supportRange,ailmentLabels} from './stats.js?v=4.71.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.70.0';
-import {walkRelay} from './walk.js?v=4.70.0';
-import {installPing} from './ping.js?v=4.70.0';
-import {motionView} from './motion.js?v=4.70.0';
-import {heroRenderer} from './hero.js?v=4.70.0';
-import {creatureRenderer} from './reactions.js?v=4.70.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.70.0';
+import {receiver} from './wire.js?v=4.71.0';
+import {walkRelay} from './walk.js?v=4.71.0';
+import {installPing} from './ping.js?v=4.71.0';
+import {motionView} from './motion.js?v=4.71.0';
+import {heroRenderer} from './hero.js?v=4.71.0';
+import {creatureRenderer} from './reactions.js?v=4.71.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.71.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -44,11 +44,11 @@ function stopPicking(){
 }
 const buffNames={rally:'โจมตี',ward:'ป้องกัน',renew:'HP',spring:'MP'};
 const conditions={
- poison:['พิษ','3 หน่วยทุก 2 วิ × 3 ครั้ง'],
- root:['ตรึงร่าง','4 วิ · เดินไม่ได้'],
- silence:['ใบ้','4 วิ · ร่ายสกิลไม่ได้'],
- stun:['สตัน','2 วิ · เดิน โจมตี และร่ายสกิลไม่ได้'],
- slow:['สโลว์','4 วิ · เดินช้าลงครึ่งหนึ่ง เว้นช่วงโจมตีปกตินานขึ้น 50%']
+ poison:[ailmentLabels.poison,'3 หน่วยทุก 2 วิ × 3 ครั้ง'],
+ root:[ailmentLabels.root,'4 วิ · เดินไม่ได้'],
+ silence:[ailmentLabels.silence,'4 วิ · ร่ายสกิลไม่ได้'],
+ stun:[ailmentLabels.stun,'2 วิ · เดิน โจมตี และร่ายสกิลไม่ได้'],
+ slow:[ailmentLabels.slow,'4 วิ · เดินช้าลงครึ่งหนึ่ง เว้นช่วงโจมตีปกตินานขึ้น 50%']
 };
 function ailmentLine(active){
  if(!active)return '';
@@ -3235,12 +3235,16 @@ function measureAreaLayout(){
  skillPress.layout=areaLayout(c,[$('hotbar').parentElement,$('stick'),$('vitals'),$('dock'),
    $('gold'),$('pingKey'),$('area')?.parentElement,$('socialKey'),$('meetKey'),$('inviteAlert'),
    $('bossPanel'),$('tracking')?.parentElement,$('travel').parentElement,$('partyHud'),$('supportReady'),
-   $('attack'),$('controlAlert'),$('notice'),$('buffReadout')]);
+   $('attack'),$('controlAlert'),$('notice'),$('buffReadout'),$('ailmentReadout')]);
  if(areaGuide)invalidate();
 }
 window.addEventListener('resize',measureAreaLayout);
 function partyGains(guide){
- return guide?.heals??guide?.mana??guide?.shields??guide?.buffs;
+ return guide?.heals??guide?.mana??guide?.shields??guide?.buffs??guide?.cleanses;
+}
+function showCleansePreview(el,value){
+ if(value?.statuses)el.setAttribute('data-cleanse',value.statuses.map(key=>ailmentLabels[key]).join(' '));
+ else el.removeAttribute('data-cleanse');
 }
 function showBuffPreview(el,key,buff){
  if(buff?.active===undefined){
@@ -3264,11 +3268,16 @@ function showPartyPreview(row,id,guide){
  if(value?.remaining)row.setAttribute('data-shield-active','true');
  else row.removeAttribute('data-shield-active');
  showBuffPreview(bar,guide?.key,value);
+ showCleansePreview(row,value);
+}
+function sameStatuses(a,b){
+ return a===b||!!(a&&b&&a.length===b.length&&a.every((key,i)=>key===b[i]));
 }
 function sameGains(a,b){
  return a===b||!!(a&&b&&a.length===b.length&&a.every((h,i)=>h.id===b[i].id&&
    h.hp===b[i].hp&&h.mp===b[i].mp&&h.shield===b[i].shield&&h.remaining===b[i].remaining&&
-   h.amount===b[i].amount&&h.seconds===b[i].seconds&&h.active===b[i].active));
+   h.amount===b[i].amount&&h.seconds===b[i].seconds&&h.active===b[i].active&&
+   sameStatuses(h.statuses,b[i].statuses)));
 }
 function setAreaGuide(next){
  const old=areaGuide;
@@ -3289,6 +3298,15 @@ function setAreaGuide(next){
    else $('level').removeAttribute('data-own-shield');
  }
  if(old?.buffs||next?.buffs)showBuffPreview($('level'),next?.key,next?.buffs?.find(v=>v.id===snapshot.self));
+ if(old?.key==='cleanse'||next?.key==='cleanse'){
+   showCleansePreview($('ailmentReadout'),next?.cleanses?.find(v=>v.id===snapshot.self));
+   if(next?.key==='cleanse'){
+     $('partyHud').setAttribute('data-cleansing','');
+     // Measure after compacting the roster, and when the set changes
+     // even if the number of affected allies stayed the same.
+     measureAreaLayout();
+   }else $('partyHud').removeAttribute('data-cleansing');
+ }
  areaGuide=next;invalidate();
 }
 function endSkillPress(){
@@ -3345,7 +3363,10 @@ function skillButton(b,i){
      skillPress.roster=party.members.map(m=>m.id).join('/');
      skillPress.practice=!!snapshot.skills.practice;
    }
-   if(skillPress.area||team){measureAreaLayout();syncAreaGuide(snapshot)}
+   if(skillPress.area||team){
+     if(key!=='cleanse')measureAreaLayout();
+     syncAreaGuide(snapshot);
+   }
  };
  b.onpointermove=e=>{
    if(!(skillPress?.area||skillPress?.team)||skillPress.id!==e.pointerId||skillPress.button!==b)return;
@@ -3870,7 +3891,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.70.0').then(({installPortals})=>{
+ import('./portals.js?v=4.71.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3882,14 +3903,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.70.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.71.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.70.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.70.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.70.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.71.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.71.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.71.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

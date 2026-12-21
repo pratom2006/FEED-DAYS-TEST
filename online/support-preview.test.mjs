@@ -288,6 +288,64 @@ test('attack and defense previews require a nearby ally and a ready caster',()=>
  }
 });
 
+test('slot five sorts each cleanse by priority, drops expired effects and matches the committed counts',()=>{
+ const {team:[a,b],read,practice,drill,tick,cast,preview}=scene([{},{},{}]);
+ practice(a);practice(b);
+ drill(a,'slow');drill(a,'root');
+ for(const key of ['poison','slow','silence','root','stun'])drill(b,key);
+ const before=read(),own={id:'p0',statuses:['root','slow']};
+ assert.equal(before.skills.bar[4],'cleanse');
+ assert.deepEqual(preview('cleanse',before).cleanses,[own,
+   {id:'p1',statuses:['stun','root','silence','slow','poison']}]);
+ tick(2000);
+ const {ids,cleanses}=preview('cleanse');
+ assert.deepEqual(ids,['p0','p1']);
+ assert.deepEqual(cleanses,[own,{id:'p1',statuses:['root','silence','slow','poison']}]);
+ cast('cleanse');
+ const after=read();
+ assert.equal(after.progress.mp,32);
+ assert.ok(after.partyVitals.every(v=>!v.ailments));
+ assert.deepEqual(after.fx.filter(f=>f[5]==='cleanse').map(f=>[f[8]??after.self,f[4]]),
+   cleanses.map(v=>[v.id,v.statuses.length]));
+ drill(b,'poison');
+ assert.equal(preview('cleanse').cleanses,undefined); // On cooldown.
+});
+
+test('a different condition on the same ally replaces the old one, while distant effects survive the cast',()=>{
+ const {team:[,b,c],read,practice,drill,tick,send,preview,check}=scene([{}, {}, {}]);
+ practice(b);practice(c);
+ drill(b,'poison');drill(c,'stun');
+ for(let i=0;i<30;i++){send(b,{x:-1});tick()}
+ assert.deepEqual(preview('cleanse').cleanses,[{id:'p2',statuses:['stun']}]);
+ tick(2000);drill(c,'root');
+ assert.deepEqual(preview('cleanse').cleanses,[{id:'p2',statuses:['root']}]);
+ check('cleanse',['p2']);
+ assert.ok(read().partyVitals[1].ailments.poison>0);
+});
+
+test('cleanse ignores unknown and expired conditions and never advertises an unavailable cast',()=>{
+ const {team:[a,b],read,practice,drill,preview,check,tick}=scene([{},{}]);
+ practice(a);practice(b);
+ const s=read(),[me,ally]=s.partyVitals;
+ const withAlly=v=>preview('cleanse',{...s,partyVitals:[me,{...ally,...v}]});
+ const invalid={unknown:4,root:0,stun:-1,slow:1.5,poison:'2'};
+ assert.deepEqual(withAlly({ailments:invalid}),{ids:[],reason:'ไม่มีสถานะ'});
+ assert.deepEqual(withAlly({ailments:{...invalid,silence:2}}).cleanses,[{id:'p1',statuses:['silence']}]);
+ for(const v of [{hp:0},{map:'town'}])assert.equal(withAlly({...v,ailments:{root:4}}).cleanses,undefined);
+ check('cleanse',[]);
+ drill(b,'poison');
+ for(const status of ['stun','silence']){
+   drill(a,status);
+   assert.equal(preview('cleanse').cleanses,undefined);
+   check('cleanse',[]);
+   tick(2000);
+ }
+ const low=scene([{mp:7},{}]);
+ low.practice(low.team[1]);low.drill(low.team[1],'root');
+ assert.deepEqual(low.preview('cleanse'),{ids:[],reason:'ขาด 1 MP'});
+ low.check('cleanse',[]);
+});
+
 test('an existing shield or stat boost never hides newly eligible recipients',()=>{
  for(const key of ['shield','rally','ward']){
    const {team:[,b,c],send,tick,check,cast}=scene([{}, {}, {}],'meadow');

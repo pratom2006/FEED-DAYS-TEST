@@ -1,3 +1,6 @@
+import {ailmentLabels} from './stats.js?v=4.71.0';
+import {paintAilmentIcon} from './ailment-art.js?v=4.71.0';
+
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.
 function estimatedIds(s,radius){
@@ -59,7 +62,38 @@ function badgePath(g,w,h){
 
 // Lay out previews in canvas coordinates, never in the server snapshot.
 // Keep the party list as a second readout when a hero is under a control.
-function gainLabel(key,value){
+function cleanseRows(g,statuses){
+ // At most five effects. Keep each icon and its name together, with the
+ // shortest three names on the lower row when the full set is active.
+ const split=statuses.length<=2?statuses.length:Math.floor(statuses.length/2);
+ const rows=[statuses.slice(0,split)];
+ if(split<statuses.length)rows.push(statuses.slice(split));
+ return rows.map((row,i)=>{
+   const items=[];
+   let width=0;
+   for(const key of i?row:[null,...row]){
+     const text=key?ailmentLabels[key]:'ล้าง';
+     if(width)width+=8;
+     items.push({x:width,text,key});
+     width+=(key?19:0)+(g.measureText?.(text).width??text.length*10);
+   }
+   return {width,items};
+ });
+}
+function paintCleanse(g,rows){
+ g.textAlign='left';
+ for(const [i,row] of rows.entries()){
+   const y=rows.length===1?0:i?10:-10;
+   for(const item of row.items){
+     const x=item.x-row.width/2;
+     if(item.key)paintAilmentIcon(g,item.key,x+8,y);
+     g.fillStyle=item.key?purify.ink:purify.rim;
+     g.fillText(item.text,x+(item.key?19:0),y);
+   }
+ }
+}
+function gainLabel(g,key,value){
+ if(value.statuses)return {rows:cleanseRows(g,value.statuses),color:purify};
  if(value.active!==undefined){
    const stat=key==='rally'?'โจมตี':'ป้องกัน';
    return {label:stat+' +'+value.amount,color:value.active?empty:partyColors(key),
@@ -86,16 +120,20 @@ function paintGains(g,note,layout,avoidCounter){
    const {id}=value;
    const actor=avoid.find(p=>p.id===id);
    if(!actor)continue;
-   const {label,time,color}=gainLabel(key,value);
+   const {label,time,color,rows}=gainLabel(g,key,value);
    // Reserve both lines and a two-digit timer so 10 -> 9 cannot shift the label.
-   const halfHeight=time?24:14;
-   const length=g.measureText?.(label).width??label.length*10;
+   const halfHeight=time||rows?.length===2?24:14;
+   const length=rows?Math.max(...rows.map(row=>row.width)):(g.measureText?.(label).width??label.length*10);
    const half=Math.max(length,time?(g.measureText?.('เหลือ 00 วิ').width??90):0)/2+10;
    const dx=half*scale+4,dy=halfHeight*scale+4;
    const x=actor.x-left,y=actor.y-top;
    const mid=Math.max(dx,Math.min(width-dx,x)),above=y-60-dy;
    const gap=dx+54;
-   const places=[[mid,above],[mid,above-2*dy]];
+   // Negative timers normally occupy the row 72 units above the feet.
+   // Leave that row intact without jumping a whole two-line badge higher.
+   const places=[[mid,above]];
+   if(rows)places.push([mid,above-29]);
+   places.push([mid,above-2*dy]);
    // When crossing a creature, let a label slide along the same side
    // until there is headroom again, instead of jumping left and right.
    const side=layout?.sides?.get(id)??(mid>=width/2?1:-1);
@@ -118,20 +156,21 @@ function paintGains(g,note,layout,avoidCounter){
    if(layout&&u!==mid)(layout.sides??=new Map()).set(id,Math.sign(u-mid));
    boxes.push({left:u-dx,right:u+dx,top:v-dy,bottom:v+dy});
    // Draw all leaders before their labels so lines never cover digits.
-   labels.push({u,v,label,half,halfHeight,color,time});
+   labels.push({u,v,label,half,halfHeight,color,time,rows});
    const tx=x-u,ty=y-v;
-   if(Math.abs(tx)>25||ty<0||ty>92){
+   if(Math.abs(tx)>25||ty<0||ty>(rows?dy+94:92)){
      g.beginPath();g.moveTo(left+u,top+v);
      g.lineTo(actor.x-Math.sign(tx)*Math.min(24,Math.abs(tx)),actor.y+(ty<0?44:Math.abs(tx)>dx?-19:-60));
      g.strokeStyle=color.edge;g.lineWidth=3.5;g.stroke();
      g.strokeStyle=color.rim;g.lineWidth=1.6;g.stroke();
    }
  }
- for(const {u,v,label,half,halfHeight,color:{edge,rim,ink},time} of labels){
+ for(const {u,v,label,half,halfHeight,color:{edge,rim,ink},time,rows} of labels){
    g.save();g.translate(left+u,top+v);g.scale(scale,scale);
    badgePath(g,half,halfHeight);
    g.fillStyle=edge;g.fill();g.lineWidth=2;g.strokeStyle=rim;g.stroke();
-   g.fillStyle=ink;g.fillText(label,0,time?-9:0);
+   if(rows)paintCleanse(g,rows);
+   else{g.fillStyle=ink;g.fillText(label,0,time?-9:0)}
    if(time){g.font='600 15px system-ui';g.fillStyle=rim;g.fillText(time,0,11)}
    g.restore();
  }
@@ -242,12 +281,14 @@ const blessing={edge:'#553009',rim:'#ffcc41',ink:'#fff7ce',wash:'#ffca3c29'};
 const attackBuff={edge:'#61270e',rim:'#ffba70',ink:'#fff4de',wash:'#ff93302a'};
 const defenseBuff={edge:'#173565',rim:'#94caff',ink:'#f2f8ff',wash:'#619fff2a'};
 const energy={edge:'#123d60',rim:'#52cbff',ink:'#defaff',wash:'#26cffa29'};
+const purify={edge:'#073644',rim:'#79fff1',ink:'#f4ffff',wash:'#35eede25'};
 const empty={edge:'#253847',rim:'#a8c1cc',ink:'#eff8ff',wash:'#b3d6e014'};
 function partyColors(key){
  if(key==='rally')return attackBuff;
  if(key==='ward')return defenseBuff;
  if(key==='bloom'||key==='renew')return healing;
- if(key==='spring'||key==='cleanse')return energy;
+ if(key==='cleanse')return purify;
+ if(key==='spring')return energy;
  return blessing;
 }
 
@@ -255,7 +296,7 @@ function partyColors(key){
 // exclude them. Never move the circle to the first eligible teammate.
 export function paintPartyGuide(g,guide,me,left,top,width,height){
  const {key,ids,radius:r,reason}=guide,{x,y}=me;
- const gains=guide.heals??guide.mana??guide.shields??guide.buffs;
+ const gains=guide.heals??guide.mana??guide.shields??guide.buffs??guide.cleanses;
  const note={x,y,r,left,top,width,height,avoid:[],key,gains,obstacles:gains?[]:undefined};
  if(key==='mend'||key==='flow')return note;
  const {edge,rim,ink,wash}=ids.length?partyColors(key):empty;
@@ -276,7 +317,7 @@ export function paintPartyMarker(g,guide,p){
  g.strokeStyle=rim;g.lineWidth=5;g.stroke();
  g.strokeStyle=ink;g.lineWidth=1.8;g.stroke();
  // Leave the bottom of the ring clear for the other buff's live timer.
- if(guide.key==='rally'||guide.key==='ward')g.translate(35,0);
+ if(guide.key==='rally'||guide.key==='ward'||guide.key==='cleanse')g.translate(35,0);
  else g.translate(0,17);
  g.beginPath();g.ellipse(0,0,12,12,0,0,2*Math.PI);
  g.fillStyle=edge;g.fill();g.strokeStyle=rim;g.lineWidth=2.5;g.stroke();
@@ -290,7 +331,7 @@ export function paintPartyMarker(g,guide,p){
    g.lineTo(-3,2);g.lineTo(-3,-5);g.closePath();g.fillStyle=ink;g.fill();
    g.beginPath();g.moveTo(-6,3);g.lineTo(6,3);g.moveTo(0,3);g.lineTo(0,8);
    g.strokeStyle=rim;g.lineWidth=3;g.stroke();
- }else if(color===energy)star(g,0,0,8,ink,edge);
+ }else if(color===energy||color===purify)star(g,0,0,8,ink,edge);
  else{
    g.beginPath();
    if(color===healing){

@@ -1,8 +1,7 @@
 // Temporary, server-timed effects on a character in this map. None of these
 // timers belongs to the skill book or a character's persistent progression.
-export const ailmentLabels=Object.freeze({
-  poison:'พิษ',slow:'สโลว์',stun:'สตัน',silence:'ใบ้',root:'ตรึงร่าง'
-});
+import {ailmentLabels} from './public/stats.js';
+export {ailmentLabels};
 const duration={poison:6000,slow:4000,stun:2000,silence:4000,root:4000};
 const pulse=2000;
 const bossOrder=['slow','silence','root','stun'];

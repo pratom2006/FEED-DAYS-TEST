@@ -1,3 +1,5 @@
+import {ailmentPriority} from './stats.js?v=4.71.0';
+
 // Use the same server compass for the party warning, ally picker and spell cues.
 // Code 0 (very close) is valid. A missing direction must never imply reach.
 export function teamReach(code){
@@ -32,10 +34,7 @@ const names=new Map([['mend','ฮีล'],['bloom','ฮีลหมู่'],['cl
 // once, including a caster who can act while poisoned, rooted or slowed.
 function needsCleanse(ailments){
  if(!ailments)return false;
- for(const key in ailments){
-   const seconds=ailments[key];
-   if(Number.isInteger(seconds)&&seconds>0)return true;
- }
+ for(const key of ailmentPriority)if(activeControl(ailments[key]))return true;
  return false;
 }
 
@@ -169,6 +168,17 @@ export function supportTargets(s,party,card){
    return result;
  }
  if(reason)return {ids:[],reason};
+ if(card.key==='cleanse'){
+   // The compass, recipients and visible conditions must all come from
+   // the same snapshot. Do not infer an effect from an old animation.
+   const cleanses=[];
+   for(const v of s.partyVitals){
+     if(!ids.includes(v.id))continue;
+     const statuses=ailmentPriority.filter(key=>activeControl(v.ailments[key]));
+     cleanses.push({id:v.id,statuses});
+   }
+   return {ids,reason,cleanses};
+ }
  const mana=card.key==='flow'||card.key==='spring';
  if(single||mana||card.key==='bloom'||card.key==='renew'){
    // Single-target labels show alternatives until the picker selects one.
