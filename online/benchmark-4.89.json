@@ -1,0 +1,180 @@
+{
+  "node": "v24.24.0",
+  "chromium": "143.0.7499.0",
+  "runs": [
+    {
+      "size": "1024x768",
+      "normal": {
+        "fps": "30.1",
+        "stutters": 0,
+        "pingSamples": 13,
+        "median": "3.9 ms",
+        "p95": "21.7 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "fps": "6.7",
+        "stutters": 26,
+        "pingSamples": 60,
+        "median": "3.9 ms",
+        "p95": "13.4 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "recovered": {
+        "fps": "30.0",
+        "stutters": 0,
+        "pingSamples": 13,
+        "median": "3.6 ms",
+        "p95": "13.3 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "taps": 7,
+      "syncs": 84
+    },
+    {
+      "size": "810x1080",
+      "normal": {
+        "fps": "30.0",
+        "stutters": 0,
+        "pingSamples": 12,
+        "median": "6.7 ms",
+        "p95": "32.7 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "fps": "8.9",
+        "stutters": 10,
+        "pingSamples": 30,
+        "median": "5.8 ms",
+        "p95": "36.5 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "recovered": {
+        "fps": "30.2",
+        "stutters": 0,
+        "pingSamples": 13,
+        "median": "4.4 ms",
+        "p95": "9.6 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "taps": 7,
+      "syncs": 52
+    },
+    {
+      "size": "390x844",
+      "normal": {
+        "fps": "29.7",
+        "stutters": 0,
+        "pingSamples": 13,
+        "median": "3.9 ms",
+        "p95": "5.7 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "fps": "9.8",
+        "stutters": 10,
+        "pingSamples": 32,
+        "median": "3.7 ms",
+        "p95": "5.7 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "recovered": {
+        "fps": "30.0",
+        "stutters": 0,
+        "pingSamples": 12,
+        "median": "4.1 ms",
+        "p95": "10.0 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "taps": 7,
+      "syncs": 53
+    },
+    {
+      "size": "844x390",
+      "normal": {
+        "fps": "30.0",
+        "stutters": 0,
+        "pingSamples": 13,
+        "median": "3.6 ms",
+        "p95": "6.6 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "fps": "8.9",
+        "stutters": 11,
+        "pingSamples": 34,
+        "median": "3.5 ms",
+        "p95": "6.6 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "recovered": {
+        "fps": "30.0",
+        "stutters": 0,
+        "pingSamples": 12,
+        "median": "3.6 ms",
+        "p95": "4.8 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "taps": 7,
+      "syncs": 55
+    },
+    {
+      "size": "320x568",
+      "normal": {
+        "fps": "30.0",
+        "stutters": 0,
+        "pingSamples": 13,
+        "median": "3.8 ms",
+        "p95": "13.1 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "fps": "8.9",
+        "stutters": 11,
+        "pingSamples": 34,
+        "median": "3.8 ms",
+        "p95": "11.0 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "recovered": {
+        "fps": "30.0",
+        "stutters": 0,
+        "pingSamples": 13,
+        "median": "3.7 ms",
+        "p95": "24.0 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "taps": 7,
+      "syncs": 57
+    },
+    {
+      "size": "568x320",
+      "normal": {
+        "fps": "29.9",
+        "stutters": 0,
+        "pingSamples": 12,
+        "median": "3.5 ms",
+        "p95": "8.1 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "fps": "8.8",
+        "stutters": 12,
+        "pingSamples": 34,
+        "median": "3.5 ms",
+        "p95": "17.2 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "recovered": {
+        "fps": "29.9",
+        "stutters": 0,
+        "pingSamples": 13,
+        "median": "3.5 ms",
+        "p95": "6.9 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "taps": 7,
+      "syncs": 56
+    }
+  ]
+}

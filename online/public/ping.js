@@ -109,7 +109,7 @@ export function installPing(get,openMenu){
    }
  };
  reset();
- return {reset,
+ return {reset,summary:history.summary,
    begin:()=>({generation}),
    finish(sample,cmd,total,now){
      if(sample.generation!==generation)return;

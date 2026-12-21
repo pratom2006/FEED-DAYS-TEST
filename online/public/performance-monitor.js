@@ -53,9 +53,41 @@ export function frameMeter(){
 
 const manual={full:'เต็มรูปแบบ',light:'แบบเบา',off:'ปิด'};
 const compact={full:'เต็ม',light:'เบา',off:'ปิด'};
-export function installMonitor(get){
+function stateLabel(s){
+ return s.phase==='idle'?'ฉากนิ่ง':s.phase==='paused'?'พักการวัด':
+   s.fps===undefined?'กำลังวัด':s.rate===15?'ประหยัดพลังงาน':'กำลังเล่น';
+}
+function effectLabel(selected,effective){
+ if(selected!=='auto')return manual[effective];
+ return effective==='light'?'อัตโนมัติ · ลดชั่วคราว':'อัตโนมัติ · ปกติ';
+}
+const decimal=n=>Number.isFinite(n)?n.toFixed(1):'—';
+const gapLabel=worst=>worst?decimal(worst)+' ms':'—';
+
+// Read the two bounded histories only on request. Keep the clipboard payload
+// independent of the player, the DOM, and raw sync requests.
+export function performanceReport(s,target,selected,effective,ping){
+ const lines=['FEED DAYS 4.89.0 · รายงานประสิทธิภาพ',
+   'FPS '+decimal(s.fps)+' / เป้า '+(target??'—')+' · '+stateLabel(s)];
+ const values=s.history.map(row=>row.fps);
+ if(values.length){
+   const avg=values.reduce((sum,n)=>sum+n,0)/values.length;
+   lines.push('FPS '+values.length+' ช่วงล่าสุด · เฉลี่ย '+decimal(avg)+' · ต่ำสุด '+decimal(Math.min(...values)));
+ }
+ lines.push('สะดุด '+s.stutters+' ครั้ง (>'+threshold+' ms) · ห่างสุด '+gapLabel(s.worst));
+ if(ping?.samples){
+   lines.push('Ping '+ping.samples+' ตัวอย่าง · ล่าสุด '+decimal(ping.last)+' ms',
+     'ค่ากลาง '+decimal(ping.mid)+' ms · P95 '+decimal(ping.p95)+' ms');
+ }else lines.push(ping?'Ping — · รอข้อมูล':'Ping — · เล่นคนเดียว');
+ lines.push('เอฟเฟกต์ '+effectLabel(selected,effective));
+ return lines.join('\n');
+}
+
+export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipboard.writeText(text)){
  const meter=frameMeter();
  const panel=get('perfPanel'),pin=get('perfPin'),hud=get('perfHud');
+ const copy=get('perfCopy'),note=get('perfCopyNote'),output=get('perfOutput');
+ let generation=0;
  let selected='auto',effective='auto',target;
  function text(id,value){
    const el=get(id);
@@ -79,7 +111,7 @@ export function installMonitor(get){
  function paint(){
    if(!panel.open&&hud.hidden)return;
    const s=meter.read(),auto=selected==='auto',light=auto&&effective==='light';
-   const value=s.fps===undefined?'—':s.fps.toFixed(1);
+   const value=decimal(s.fps);
    const count=String(s.stutters);
    if(!hud.hidden){
      text('perfHudFps',value);
@@ -89,14 +121,12 @@ export function installMonitor(get){
      text('perfShort',light?'ลด':label);
    }
    if(!panel.open)return;
-   const state=s.phase==='idle'?'ฉากนิ่ง':s.phase==='paused'?'พักการวัด':
-     s.fps===undefined?'กำลังวัด':s.rate===15?'ประหยัดพลังงาน':'กำลังเล่น';
-   text('perfState',state);
+   text('perfState',stateLabel(s));
    text('perfFps',value);
    text('perfStutters',count);
-   text('perfFx',auto?(light?'อัตโนมัติ · ลดชั่วคราว':'อัตโนมัติ · ปกติ'):manual[effective]);
+   text('perfFx',effectLabel(selected,effective));
    text('perfTarget',String(target));
-   text('perfWorst',s.worst?s.worst.toFixed(1)+' ms':'—');
+   text('perfWorst',gapLabel(s.worst));
    chart(s.history);
  }
  function settings(rate,mode,detail){
@@ -112,14 +142,49 @@ export function installMonitor(get){
    meter.pause('paused');
    paint();
  }
+ function clearCopy(){
+   generation++;
+   copy.disabled=false;
+   note.textContent=output.value='';
+   output.hidden=true;
+ }
+ copy.onclick=async()=>{
+   if(copy.disabled)return;
+   clearCopy();
+   const start=generation;
+   const report=performanceReport(meter.read(),target,selected,effective,getPing()?.summary());
+   copy.disabled=true;
+   note.textContent='กำลังคัดลอก…';
+   try{
+     // Write within the original tap so browsers can use transient activation.
+     await write(report);
+     if(start===generation){
+       note.textContent='คัดลอกรายงานแล้ว';
+       note.scrollIntoView?.({block:'nearest'});
+     }
+   }catch{
+     if(start!==generation)return;
+     note.textContent='แตะค้างที่ข้อความแล้วเลือกคัดลอก';
+     output.value=report;
+     output.hidden=false;
+     output.focus?.({preventScroll:true});
+     output.select();
+     output.setSelectionRange?.(0,report.length);
+     output.scrollIntoView?.({block:'nearest'});
+   }finally{
+     if(start===generation)copy.disabled=false;
+   }
+ };
  function clear(){
+   clearCopy();
    hud.hidden=true;
    panel.open=pin.checked=false;
    meter.reset();
  }
- panel.ontoggle=paint;
+ panel.ontoggle=()=>{if(!panel.open)clearCopy();paint()};
+ panel.onkeydown=e=>{if(e.key===' ')e.stopPropagation()};
  pin.onchange=()=>{hud.hidden=!pin.checked;paint()};
- get('perfReset').onclick=()=>{meter.reset();paint()};
+ get('perfReset').onclick=()=>{clearCopy();meter.reset();getPing()?.reset();paint()};
  clear();
  return {frame,settings,pause,clear};
 }
