@@ -1,5 +1,5 @@
-import {ailmentLabels} from './stats.js?v=4.84.0';
-import {paintAilmentIcon} from './ailment-art.js?v=4.84.0';
+import {ailmentLabels} from './stats.js?v=4.85.0';
+import {paintAilmentIcon} from './ailment-art.js?v=4.85.0';
 
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.
@@ -135,10 +135,64 @@ function paintBloomBar(g,bar,half,y){
  g.lineWidth=3;g.strokeStyle='#37b48c';g.stroke();g.restore();
 }
 
+// Snapshot gains are immutable for the lifetime of a preview. Keep one
+// small canvas per party member and one count for this hold only. Moving
+// characters still get new collision checks, positions and leader lines.
+function badgeContext(g,layout,id){
+ const doc=g.canvas?.ownerDocument;
+ if(!doc||!layout)return;
+ const tiles=layout.tiles??=new Map();
+ let entry=tiles.get(id);
+ if(entry===undefined){
+   const tile=doc.createElement('canvas');
+   // A tablet can refuse another backing store. Paint directly until
+   // the next hold instead of retrying the allocation on every frame.
+   const ctx=tile.getContext('2d');
+   entry=ctx?{tile,ctx}:null;
+   tiles.set(id,entry);
+ }
+ return entry;
+}
+function badgeFont(ctx){
+ ctx.font='bold 17px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+}
+function drawBadge(g,entry,x,y,scale,half,height,paint,data){
+ if(!entry){
+   g.save();g.translate(x,y);g.scale(scale,scale);badgeFont(g);
+   paint(g,data);g.restore();return;
+ }
+ const {tile,ctx}=entry;
+ if(!entry.ready||entry.half!==half||entry.height!==height||entry.scale!==scale){
+   const w=2*Math.ceil(half*scale+3),h=2*Math.ceil(height*scale+3);
+   if(tile.width!==w)tile.width=w;
+   if(tile.height!==h)tile.height=h;
+   ctx.clearRect(0,0,w,h);
+   ctx.save();ctx.translate(w/2,h/2);ctx.scale(scale,scale);badgeFont(ctx);
+   paint(ctx,data);ctx.restore();
+   entry.half=half;entry.height=height;entry.scale=scale;entry.ready=true;
+ }
+ g.drawImage(tile,Math.round(x)-tile.width/2,Math.round(y)-tile.height/2);
+}
+function describeGain(g,key,value,entry){
+ if(entry?.value===value&&entry.key===key)return entry.info;
+ const ctx=entry?.ctx??g;
+ badgeFont(ctx);
+ const {label,time,color,rows}=gainLabel(ctx,key,value);
+ const bar=key==='bloom'&&value.maxHP?value:null;
+ const warning=bar?.warning?'ยังวิกฤต '+bar.warning:'';
+ const measure=text=>ctx.measureText?.(text).width??text.length*10;
+ const length=rows?Math.max(...rows.map(row=>row.width)):measure(label);
+ // Reserve both lines and a two-digit timer so 10 -> 9 cannot shift the label.
+ let half=Math.max(length,time?measure('เหลือ 00 วิ'):bar?82:0)/2+10;
+ if(warning)half=Math.max(half,measure(warning)/2+12);
+ const info={label,time,color:warning?urgentHeal:color,rows,bar,warning,half};
+ if(entry){entry.value=value;entry.key=key;entry.info=info;entry.ready=false}
+ return info;
+}
 function paintGains(g,note,layout,avoidCounter){
  const {left,top,width,height,avoid,gains,obstacles,key}=note;
  const boxes=layout?.boxes.slice()??[],scale=layout?.scale??1,labels=[];
- g.save();g.font='bold 17px system-ui';g.textAlign='center';g.textBaseline='middle';
+ g.save();
  // Reserve the clearest positions for allies who will still need help.
  // Keep the party order and server data unchanged.
  const ordered=key==='bloom'&&gains.some(v=>v.warning)?
@@ -147,16 +201,11 @@ function paintGains(g,note,layout,avoidCounter){
    const {id}=value;
    const actor=avoid.find(p=>p.id===id);
    if(!actor)continue;
-   const {label,time,color,rows}=gainLabel(g,key,value);
-   const bar=key==='bloom'&&value.maxHP?value:null;
-   const warning=bar?.warning?'ยังวิกฤต '+bar.warning:'';
+   const entry=badgeContext(g,layout,id);
+   const {label,time,color,rows,bar,warning,half:full}=describeGain(g,key,value,entry);
    const x=actor.x-left,y=actor.y-top;
    if(bar&&(x<0||x>width||y<0||y>height))continue;
-   // Reserve both lines and a two-digit timer so 10 -> 9 cannot shift the label.
-   let halfHeight=warning?35:bar?22:time||rows?.length===2?24:14;
-   const length=rows?Math.max(...rows.map(row=>row.width)):(g.measureText?.(label).width??label.length*10);
-   let half=Math.max(length,time?(g.measureText?.('เหลือ 00 วิ').width??90):bar?82:0)/2+10;
-   if(warning)half=Math.max(half,(g.measureText?.(warning).width??warning.length*10)/2+12);
+   let half=full,halfHeight=warning?35:bar?22:time||rows?.length===2?24:14;
    let dx=half*scale+4,dy=halfHeight*scale+4;
    const mid=Math.max(dx,Math.min(width-dx,x)),above=y-60-dy;
    const gap=dx+54;
@@ -214,38 +263,39 @@ function paintGains(g,note,layout,avoidCounter){
    if(layout&&u!==mid)(layout.sides??=new Map()).set(id,Math.sign(u-mid));
    boxes.push({left:u-dx,right:u+dx,top:v-dy,bottom:v+dy});
    // Draw all leaders before their labels so lines never cover digits.
-   const palette=warning?urgentHeal:color;
-   labels.push({u,v,label,half,halfHeight,color:palette,time,rows,bar,compact,warning});
+   labels.push({entry,u,v,label,half,halfHeight,color,time,rows,bar,compact,warning});
    const tx=x-u,ty=y-v;
    if(Math.abs(tx)>25||ty<0||ty>(rows?dy+94:92)){
      g.beginPath();g.moveTo(left+u,top+v);
      g.lineTo(actor.x-Math.sign(tx)*Math.min(24,Math.abs(tx)),actor.y+(ty<0?44:Math.abs(tx)>dx?-19:-60));
-     g.strokeStyle=palette.edge;g.lineWidth=3.5;g.stroke();
-     g.strokeStyle=palette.rim;g.lineWidth=1.6;g.stroke();
+     g.strokeStyle=color.edge;g.lineWidth=3.5;g.stroke();
+     g.strokeStyle=color.rim;g.lineWidth=1.6;g.stroke();
    }
  }
- for(const {u,v,label,half,halfHeight,color:{edge,rim,ink},time,rows,bar,compact,warning} of labels){
-   g.save();g.translate(left+u,top+v);g.scale(scale,scale);
-   badgePath(g,half,halfHeight);
-   g.fillStyle=edge;g.fill();g.lineWidth=2;g.strokeStyle=rim;g.stroke();
-   if(warning){
-     g.fillStyle=ink;
-     if(compact){
-       g.fillText('!',10-half,0);
-       g.translate(7,0);paintBloomBar(g,bar,half-7,-4.5);
-     }else{
-       g.fillText(warning,0,-18);
-       g.fillStyle=healing.ink;g.fillText(label,0,5);
-       paintBloomBar(g,bar,half,18);
-     }
-   }else if(rows)paintCleanse(g,rows);
-   else if(!compact){g.fillStyle=ink;g.fillText(label,0,bar?-7:time?-9:0)}
-   if(bar&&!warning)paintBloomBar(g,bar,half,compact?-4.5:5);
-   if(time){g.font='600 15px system-ui';g.fillStyle=rim;g.fillText(time,0,11)}
-   g.restore();
+ for(const item of labels){
+   drawBadge(g,item.entry,left+item.u,top+item.v,scale,item.half,item.halfHeight,paintGain,item);
  }
  g.restore();
  return boxes;
+}
+
+function paintGain(g,{label,half,halfHeight,color:{edge,rim,ink},time,rows,bar,compact,warning}){
+ badgePath(g,half,halfHeight);
+ g.fillStyle=edge;g.fill();g.lineWidth=2;g.strokeStyle=rim;g.stroke();
+ if(warning){
+   g.fillStyle=ink;
+   if(compact){
+     g.fillText('!',10-half,0);
+     g.translate(7,0);paintBloomBar(g,bar,half-7,-4.5);
+   }else{
+     g.fillText(warning,0,-18);
+     g.fillStyle=healing.ink;g.fillText(label,0,5);
+     paintBloomBar(g,bar,half,18);
+   }
+ }else if(rows)paintCleanse(g,rows);
+ else if(!compact){g.fillStyle=ink;g.fillText(label,0,bar?-7:time?-9:0)}
+ if(bar&&!warning)paintBloomBar(g,bar,half,compact?-4.5:5);
+ if(time){g.font='600 15px system-ui';g.fillStyle=rim;g.fillText(time,0,11)}
 }
 
 // Point from the caster, even when the friend is beyond the camera.
@@ -324,18 +374,27 @@ export function paintAreaBadge(g,note,layout,avoidCounter){
  const scale=layout?.scale??1;
  if(note.outside)paintBearings(g,note,boxes,scale,avoidCounter);
  if(!note.label)return;
- g.save();g.font='bold 17px system-ui';g.textAlign='center';g.textBaseline='middle';
+ const entry=note.gains&&badgeContext(g,layout,null);
+ g.save();
+ if(!entry)badgeFont(g);
  // The skill panel keeps the warning visible. If both lines won't fit,
  // try the original recipient count without painting the gains twice.
- const summary=note.bloomSummary&&paintCount(g,note,boxes,scale,avoidCounter,note.bloomSummary);
- const bounds=summary||paintCount(g,note,boxes,scale,avoidCounter);
+ const summary=note.bloomSummary&&paintCount(g,note,boxes,scale,avoidCounter,entry,note.bloomSummary);
+ const bounds=summary||paintCount(g,note,boxes,scale,avoidCounter,entry);
  g.restore();
  return bounds;
 }
-function paintCount(g,note,boxes,scale,avoidCounter,summary){
+function paintCount(g,note,boxes,scale,avoidCounter,entry,summary){
  const {x:cx,y:cy,r,label,ink,edge,left,top,width,height}=note;
- const lineWidth=text=>g.measureText?.(text).width??text.length*10;
- const w=Math.max(lineWidth(label),summary?lineWidth(summary):0)/2+14,h=summary?31:16;
+ let w=entry?.width;
+ if(!entry||entry.label!==label||entry.summary!==summary||entry.ink!==ink||entry.edge!==edge){
+   const ctx=entry?.ctx??g;
+   if(entry)badgeFont(ctx);
+   const lineWidth=text=>ctx.measureText?.(text).width??text.length*10;
+   w=Math.max(lineWidth(label),summary?lineWidth(summary):0)/2+14;
+   if(entry)Object.assign(entry,{width:w,label,summary,ink,edge,ready:false});
+ }
+ const h=summary?31:16;
  const dx=w*scale+6,dy=h*scale+6;
  const x0=cx-left,y0=cy-top;
  const mid=Math.max(dx,Math.min(width-dx,x0));
@@ -374,7 +433,10 @@ function paintCount(g,note,boxes,scale,avoidCounter,summary){
    if(!spot)return false;
  }
  const [bx,by]=spot??offsets.find(clear)??[mid,Math.max(120,Math.min(height-150,y0+r+dy))];
- g.translate(left+bx,top+by);g.scale(scale,scale);
+ drawBadge(g,entry,left+bx,top+by,scale,w,h,paintTotal,{w,h,ink,edge,label,summary});
+ return {x:left+bx,half:dx,top:top+by-dy,bottom:top+by+dy};
+}
+function paintTotal(g,{w,h,ink,edge,label,summary}){
  badgePath(g,w,h);
  g.fillStyle=edge;g.fill();g.lineWidth=1.8;g.strokeStyle=ink;g.stroke();
  g.fillStyle=ink;g.fillText(label,0,summary?-14:1);
@@ -383,7 +445,6 @@ function paintCount(g,note,boxes,scale,avoidCounter,summary){
    g.fillStyle=urgentHeal.edge;g.fill();g.lineWidth=1.4;g.strokeStyle=urgentHeal.rim;g.stroke();
    g.fillStyle=urgentHeal.ink;g.fillText(summary,0,0);
  }
- return {x:left+bx,half:dx,top:top+by-dy,bottom:top+by+dy};
 }
 
 function circle(g,x,y,r,edge,rim,ink,wash,dashed){

@@ -1760,3 +1760,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
    top:max(0px,calc(353px + 50% - 50dvh))
  }
 }
+/* Keep the tablet field separate from the HUD during combat. */
+@media (pointer:coarse) and (min-width:768px) and (min-height:680px){
+ #play .world{box-shadow:none;transform:translate3d(-50%,-50%,0)}
+}

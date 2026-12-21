@@ -28,6 +28,8 @@ function client(base,inspect,solo){
   function element(){
     return {style:{},children:[],value:'',append(b){this.children.push(b)},
       appendChild(b){this.append(b);return b},replaceChildren(){this.children=[]},
+      replaceChild(b,old){this.children.splice(this.children.indexOf(old),1,b)},
+      removeChild(b){this.children.splice(this.children.indexOf(b),1)},
       setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]},focus(){},getContext(){return {}}};
   }
   const html=readFileSync('public/index.html','utf8');
@@ -3677,4 +3679,36 @@ test('Mend and Flow leave progress bars untouched when only status timers change
    assert.equal(rows[0].children[2].value,slot?0:70);
    assert.equal(rows[0].children[2]['aria-label'],(slot?'MP':'HP')+' ปุย');
  }
+});
+
+test('a boss warning or shield change only replaces affected party rows',()=>{
+ const {s,sync,hud,panel,vitals,alarm}=dangerHud();
+ s.partyDanger=null;
+ sync();
+ const quiet=hud.children[2],friend=panel.children[3],exposed=hud.children[0];
+ s.partyDanger=2;
+ sync(100);
+ assert.ok(alarm());
+ assert.notEqual(hud.children[1],exposed);
+ assert.equal(hud.children[3],quiet);
+ assert.equal(panel.children[3],friend);
+ vitals[3].hp=74;
+ delete vitals[1].shield;
+ sync(200);
+ assert.equal(hud.children[3],quiet);
+ assert.equal(quiet.children[1].textContent,'74/100');
+ assert.equal(panel.children[3],friend);
+ s.partyDanger=null;
+ sync(300);
+ assert.equal(alarm(),undefined);
+ assert.equal(hud.children[2],quiet);
+ assert.equal(hud.children.length,4);
+ s.social.party.members.pop();
+ sync(400);
+ assert.equal(hud.children.length,3);
+ assert.equal(panel.children.length,4);
+ const rows=s.social.party.members;
+ [rows[0],rows[3]]=[rows[3],rows[0]];
+ sync(500);
+ assert.deepEqual(hud.children.map(r=>r['data-member']),['p3','p1','p2']);
 });

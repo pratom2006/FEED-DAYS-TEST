@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.84.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.84.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.84.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.85.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.85.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.85.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.84.0';
-import {walkRelay} from './walk.js?v=4.84.0';
-import {installPing} from './ping.js?v=4.84.0';
-import {motionView} from './motion.js?v=4.84.0';
-import {heroRenderer} from './hero.js?v=4.84.0';
-import {creatureRenderer} from './reactions.js?v=4.84.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.84.0';
+import {receiver} from './wire.js?v=4.85.0';
+import {walkRelay} from './walk.js?v=4.85.0';
+import {installPing} from './ping.js?v=4.85.0';
+import {motionView} from './motion.js?v=4.85.0';
+import {heroRenderer} from './hero.js?v=4.85.0';
+import {creatureRenderer} from './reactions.js?v=4.85.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.85.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -521,11 +521,11 @@ function useSlot(slot){
  if(skill?.target)return teamCast(snapshot,skill,slot);
  if(key)sendSkill({type:'cast',slot,key});
  else if(snapshot){
+   chosen=slot;
    desktop?.show('spellbook');
    $('spellbook').open=true;
-   chosen=slot;
-   $('spellbook').scrollIntoView?.({block:'nearest'});
    renderSkills(snapshot);
+   $('spellbook').scrollIntoView?.({block:'nearest'});
  }
 }
 $('rest').onclick=()=>sendSkill({type:'rest'});
@@ -660,7 +660,13 @@ function skillDetails(skill){
 function slotLabel(i,skill){
  return 'ช่อง '+(i+1)+' · '+(skill?skill.name:'ว่าง');
 }
-function renderBook(bar,known,practice){
+// A cast can change EXP on every use. Only build the full list when the
+// player can see it, including a window opened between two server replies.
+function syncBook({bar,known,practice=false}){
+ const signature=JSON.stringify([!!practice,chosen,bar,known.map(k=>[k.key,k.level,k.xp,k.amount,k.role])]);
+ if(signature===skillSignature)return;
+ skillSignature=signature;
+ const list=$('library'),top=list.scrollTop;
  const current=known.find(k=>k.key===bar[chosen]);
  $('skillTitle').textContent='คลังสกิล · '+known.length+' วิชา';
  $('skillHelp').textContent=!known.length?'เก็บตำราจากสไลม์ แล้วแตะเรียนในกระเป๋า':chosen===null?'เลือกช่องด้านบน แล้วแตะสกิลที่ต้องการ':'แตะสกิลเพื่อใส่ช่อง '+(chosen+1)+' · ถ้ามีอยู่แล้วจะสลับช่อง';
@@ -682,7 +688,6 @@ function renderBook(bar,known,practice){
    b.setAttribute('aria-label',b.title);
    b.onclick=()=>{chosen=chosen===i?null:i;renderSkills(snapshot)};
  });
- const list=$('library'),top=list.scrollTop;
  list.replaceChildren();
  for(const skill of known){
    const b=document.createElement('button');
@@ -703,7 +708,7 @@ function renderBook(bar,known,practice){
    b.onclick=()=>{if(chosen!==null)sendSkill({type:'bind',slot:chosen,key:skill.key})};
    list.append(b);
  }
- list.scrollTop=top;
+ if(top)list.scrollTop=top;
 }
 let combatLabelsDirty=false,displayedWeapon,displayedDistance=0;
 function targetDistance(s){
@@ -850,10 +855,7 @@ function renderSkills(s,equipped=localPlayer(s)?.weapon){
    // Slots are permanent. Each handler resolves the currently equipped skill on press.
    if(!b.onpointerdown)skillButton(b,i);
  }
- const signature=JSON.stringify([!!s.skills.practice,chosen,bar,known.map(k=>[k.key,k.level,k.xp,k.amount,k.role])]);
- if(signature===skillSignature)return;
- skillSignature=signature;
- renderBook(bar,known,!!s.skills.practice);
+ if(!desktop||desktop.isOpen('spellbook'))syncBook(s.skills);
 }
 
 async function api(path,body,auth=token,signal,timing){
@@ -2503,7 +2505,15 @@ function attackName(warning){
 }
 // Both views share one set of formatted values. Timers and bar changes
 // shouldn't replace the boss alarm, the Cleanse range badge or a held preview.
-let partyLayoutKey='';
+const partyLayouts=new WeakMap();
+function putPartyRow(host,index,row){
+ const old=host.children[index];
+ if(!old)host.append(row);
+ else host.replaceChild(row,old);
+}
+function trimPartyRows(host,count){
+ while(host.children.length>count)host.removeChild(host.children[count]);
+}
 function refreshPartyLine(row,values){
  const hp=row.children[1];
  if(hp.textContent!==values.hp){
@@ -2547,7 +2557,7 @@ function drawParty(s,d,now=renderTime()){
  const hud=$('partyHud'),members=$('partyMembers');
  if(!d.party){
    hud.replaceChildren();members.replaceChildren();hud.hidden=true;
-   partyLayoutKey='';return;
+   return;
  }
  const lines=[];
  let seen=0;
@@ -2566,22 +2576,27 @@ function drawParty(s,d,now=renderTime()){
      energy:layout.mana?Math.max(0,Math.min(100,100*v.mp/v.maxMP))+'%':'',
      status,shield:shieldText(v),detail:'Lv. '+v.level+' · '+placeName(v.map)+(direction?' · '+direction:'')+
        (v.mp!=null?' · MP '+v.mp+'/'+v.maxMP:'')+(buffs?' · '+buffs:'')};
-   lines.push({layout,values,direction});
+   const shape=JSON.stringify([layout,p.id===s.self,p.id===d.party.leader,
+     p.id===nextMend?.id,exposed?danger:'']);
+   lines.push({layout,values,direction,shape});
  }
- // Reuse by position only after checking the ordered, resolved member IDs.
- const layoutKey=JSON.stringify([s.self,d.party.id,d.party.leader,danger,nextMend?.id,lines.map(line=>line.layout)]);
- if(hadParty&&partyLayoutKey===layoutKey){
-   let peer=hud.children[0]?.className==='partyAlarm'?1:0;
-   for(const [i,line] of lines.entries()){
-     refreshPartyLine(members.children[i],line.values);
-     if(line.layout.id!==s.self)refreshPartyLine(hud.children[peer++],line.values);
-   }
-   return;
- }
- partyLayoutKey=layoutKey;
- hud.replaceChildren();members.replaceChildren();
+ // The sticky alarm has its own position. Keep unrelated rows in place
+ // when a warning starts or ends, a shield breaks or a new ally turns red.
+ const oldAlarm=hud.children[0]?.className==='partyAlarm'?hud.children[0]:null;
+ const same=(line,i)=>hadParty&&partyLayouts.get(members.children[i])===line.shape;
+ const unchanged=members.children.length===lines.length&&lines.every(same);
+ if(!unchanged&&oldAlarm)hud.removeChild(oldAlarm);
+ const offset=unchanged&&oldAlarm?1:0;
  let alarm,summary,stuck=0,peers=0;
- for(const {layout:p,values,direction} of lines){
+ for(const [i,line] of lines.entries()){
+   const {layout:p,values,direction,shape}=line;
+   // Rebuild exposed lines together with the alarm that lists them.
+   const aligned=p.id===s.self||partyLayouts.get(hud.children[offset+peers])===shape;
+   if(unchanged||!p.exposed&&aligned&&same(line,i)){
+     refreshPartyLine(members.children[i],values);
+     if(p.id!==s.self)refreshPartyLine(hud.children[offset+peers++],values);
+     continue;
+   }
    const row=document.createElement('span');
    row.className='partyLine';
    if(p.control)row.setAttribute('data-control','on');
@@ -2630,7 +2645,6 @@ function drawParty(s,d,now=renderTime()){
        summary.textContent=caption;
        heading.append(title,summary);
        alarm.append(heading);
-       hud.prepend(alarm);
      }
      const line=document.createElement('span'),who=document.createElement('b');
      line.className='partyAtRisk';
@@ -2671,15 +2685,21 @@ function drawParty(s,d,now=renderTime()){
      frame.style.animationDelay=-(now%1800)+'ms';
      row.append(frame);
    }
-   members.append(row);
+   partyLayouts.set(row,shape);
+   putPartyRow(members,i,row);
    if(p.id!==s.self){
      const peer=row.cloneNode(true);
      peer.setAttribute('data-member',p.id);
      if(nextMend?.id===p.id)peer.setAttribute('data-mend-next','');
      if(areaGuide?.team)showPartyPreview(peer,p.id,areaGuide);
-     peers++;hud.append(peer);
+     partyLayouts.set(peer,shape);
+     putPartyRow(hud,peers++,peer);
    }
  }
+ if(unchanged)return;
+ trimPartyRows(members,lines.length);
+ trimPartyRows(hud,peers);
+ if(alarm)hud.prepend(alarm);
  if(hud.hidden!==!peers)hud.hidden=!peers;
  if(stuck)summary.textContent='เดินไม่ได้ '+stuck;
  // A boss alarm can move the party panel while the same spell is held.
@@ -3470,9 +3490,11 @@ function syncMendMarker(s){
 }
 function measureAreaLayout(){
  if(!skillPress?.area&&!skillPress?.team)return;
- // Keep the side preference local to this press, even if the HUD resizes.
- skillPress.layout=markerObserver&&markerLayout?
-   {...markerLayout,sides:skillPress.layout?.sides}:areaLayout(c,overlayControls());
+ // Keep artwork and side preferences local to the hold, even if the HUD
+ // resizes. The renderer checks scale and compact mode on every draw.
+ const previous=skillPress.layout;
+ const next=markerObserver&&markerLayout?markerLayout:areaLayout(c,overlayControls());
+ skillPress.layout=next&&{...next,sides:previous?.sides,tiles:previous?.tiles};
  if(areaGuide)invalidate();
 }
 window.addEventListener('resize',()=>{
@@ -3673,9 +3695,11 @@ function skillButton(b,i){
  };
  b.onpointerup=e=>{
    if(skillPress?.id!==e.pointerId||skillPress.button!==b)return;
-   const key=skillPress.key;
+   // Hit-test against the button under the finger before removing the
+   // preview. Clearing it can reflow the party HUD and the controls.
+   const cast=!b.disabled&&skillPress.key===snapshot?.skills.bar[i]&&insideSkill(b,e);
    endSkillPress();
-   if(!b.disabled&&key===snapshot?.skills.bar[i]&&insideSkill(b,e))useSlot(i);
+   if(cast)useSlot(i);
  };
  b.onpointercancel=b.onlostpointercapture=e=>{if(skillPress?.id===e.pointerId&&skillPress.button===b)endSkillPress()};
  b.onclick=e=>{if(!e?.detail&&!e?.pointerType&&!(e?.pointerId>0)&&!b.disabled)useSlot(i)};
@@ -4148,7 +4172,7 @@ function mountWindows(){
  function hide(id){
    if(id==='menus')$('netPanel').open=false;
    if(id==='outfit'&&!savingStats){draft={};statMessage=''}
-   if(id==='spellbook'&&chosen!==null){chosen=null;if(snapshot)renderSkills(snapshot)}
+   if(id==='spellbook')chosen=null;
    const {box,key,node}=windows.get(id);
    box.hidden=true;key.setAttribute('aria-expanded','false');
    if(node.tagName==='DETAILS')node.open=false;
@@ -4157,6 +4181,7 @@ function mountWindows(){
    if(id==='outfit'&&snapshot&&!$('panel').hidden)renderStats(snapshot.progress);
    if(id==='pets'&&petPage==='petCompare'&&snapshot)renderComparison(snapshot.team);
    const {box,key,node}=windows.get(id);
+   if(id==='spellbook'&&snapshot)syncBook(snapshot.skills);
    if(node.tagName==='DETAILS')node.open=true;
    box.hidden=false;key.setAttribute('aria-expanded','true');front(box);
    place(box,box.offsetLeft,box.offsetTop);
@@ -4237,7 +4262,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.84.0').then(({installPortals})=>{
+ import('./portals.js?v=4.85.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4249,14 +4274,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.84.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.85.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.84.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.84.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.84.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.85.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.85.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.85.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

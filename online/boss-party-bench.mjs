@@ -1,5 +1,5 @@
 // Optional, local-only test. Install Playwright and its Chromium browser.
-// CHROMIUM_BIN=/path/to/chromium node boss-party-bench.mjs [1024x768 844x390] [--fps=60]
+// CHROMIUM_BIN=/path/to/chromium node boss-party-bench.mjs [1024x768 844x390] [--fps=60] [--work]
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -10,7 +10,8 @@ import {api,round} from './load-local.mjs';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 const args=process.argv.slice(2),fps=Number(args.find(a=>a.startsWith('--fps='))?.slice(6)??30);
-const sizes=args.filter(a=>!a.startsWith('--fps='));
+const audit=args.includes('--work');
+const sizes=args.filter(a=>!a.startsWith('--fps=')&&a!=='--work');
 if(!sizes.length)sizes.push('1024x768','844x390');
 assert([30,45,60].includes(fps));
 const duration=12000;
@@ -113,6 +114,42 @@ window.statusNow=()=>({
 window.finish=()=>({frames,requests,casts,elapsed:performance.now()-since,status:statusNow(),fps,effectsMode});
 `;
 
+// Optional second pass. Count actual work separately from the timing run,
+// including the hidden book and both the visible and expanded party lists.
+const workProbe=`
+const work={heldDraws:0,measurements:0,labels:0,rows:0,bookEntries:0};
+const instrumentedDraw=draw;
+draw=function(...args){
+ if(since&&areaGuide)work.heldDraws++;
+ return instrumentedDraw(...args);
+};
+for(const [method,metric] of [['measureText','measurements'],['fillText','labels']]){
+ const proto=CanvasRenderingContext2D.prototype,original=proto[method];
+ proto[method]=function(...args){
+   if(since&&areaGuide)work[metric]++;
+   return original.apply(this,args);
+ };
+}
+const changes=new MutationObserver(records=>{
+ if(!since)return;
+ for(const {target,addedNodes} of records)for(const node of addedNodes){
+   if(node.className==='partyLine')work.rows++;
+   if(target.id==='library')work.bookEntries++;
+ }
+});
+for(const id of ['partyHud','partyMembers','library'])changes.observe($(id),{childList:true});
+window.checkBook=()=>{
+ changes.disconnect();
+ const hiddenEntries=$('library').children.length;
+ desktop.show('spellbook');
+ const rows=[...$('library').children];
+ const current=snapshot.skills.known.every((k,i)=>rows[i]?.dataset.skill===k.key&&
+   rows[i].querySelector('em')?.textContent==='EXP '+k.xp+'/'+k.goal);
+ desktop.hide('spellbook');
+ return {...work,hiddenEntries,openedEntries:rows.length,current};
+};
+`;
+
 function metrics(result){
  const {frames,requests,elapsed}=result;
  const gaps=frames.slice(1).map((r,i)=>r[0]-frames[i][0]);
@@ -150,7 +187,7 @@ async function run(browser,size){
    await page.addInitScript(rate=>localStorage.setItem('feed-days.fps',String(rate)),fps);
    await page.route('**/game.js?*',async route=>{
      const response=await route.fetch();
-     await route.fulfill({response,body:(await response.text())+probe});
+     await route.fulfill({response,body:(await response.text())+probe+(audit?workProbe:'')});
    },{times:1});
    await page.goto('http://127.0.0.1:'+port);
    await page.evaluate(()=>document.fonts.ready);
@@ -218,6 +255,11 @@ async function run(browser,size){
    assert(m.bloomDuringWarning&&m.mendPreview&&m.recommendation);
    for(const p of peers)p.stop=true;
    const peerSyncs=await Promise.all(jobs);
+   if(audit){
+     m.work=await page.evaluate(()=>window.checkBook());
+     assert.equal(m.work.openedEntries,skills.length);
+     assert.equal(m.work.current,true);
+   }
    assert.deepEqual(errors,[]);
    return {size,targetFps:fps,effects:result.effectsMode,...m,readable,peerSyncs,bossHP:result.status.boss,
      healerMP:mend.mp,afterBloom:bloom.hp,afterMend:mend.hp};

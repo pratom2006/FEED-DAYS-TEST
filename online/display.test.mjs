@@ -3095,3 +3095,85 @@ test('a late refresh meets the 30 FPS deadline without scheduling an extra frame
  assert.ok(Math.abs(h.run('due')-deadline-1000/30)<.001);
  assert.equal(h.queue.size,0);
 });
+
+test('a held Bloom reuses its artwork across positions, repaints on HP or scale and stops on release',()=>{
+ const labels=[],moves=[];
+ let measured=0,created=0;
+ const ctx=new Proxy({
+   measureText(t){measured++;return {width:t.length*10}},
+   fillText(t){labels.push(t)}
+ },{get:(o,k)=>o[k]??(()=>{})});
+ const doc={createElement(){created++;return {getContext:()=>ctx}}};
+ const g=new Proxy({
+   canvas:{ownerDocument:doc},drawImage(tile,x,y){moves.push([x,y])},
+   measureText(){assert.fail('measurement on the world canvas')},
+   fillText(){assert.fail('text on the world canvas')}
+ },{get:(o,k)=>o[k]??(()=>{})});
+ const layout={scale:1,boxes:[]};
+ const note={key:'bloom',x:480,y:300,r:200,left:0,top:0,width:960,height:640,
+   label:'เพื่อน 1 คน',bloomSummary:'ยังวิกฤต 1 คน',edge:'#000',ink:'#fff',
+   obstacles:[],avoid:[{id:'a',x:260,y:300}],
+   gains:[{id:'a',hp:18,current:10,maxHP:200,warning:'14%'}]};
+ paintAreaBadge(g,note,layout);
+ assert.equal(created,2);
+ assert.deepEqual(labels,['ยังวิกฤต 14%','+18 HP','เพื่อน 1 คน','ยังวิกฤต 1 คน']);
+ const initial=measured;
+ for(let i=0;i<60;i++){
+   note.avoid[0].x++;
+   paintAreaBadge(g,note,layout);
+ }
+ assert.equal(measured,initial);
+ assert.equal(labels.length,4);
+ assert.equal(moves.length,122);
+ assert.equal(moves[120][0],moves[0][0]+60);
+ note.gains=[{...note.gains[0],current:12,warning:undefined}];
+ note.bloomSummary=undefined;
+ paintAreaBadge(g,note,layout);
+ assert.deepEqual(labels.slice(4),['+18 HP','เพื่อน 1 คน']);
+ layout.scale=1.3;
+ paintAreaBadge(g,note,layout);
+ assert.equal(labels.length,8);
+ assert.equal(created,2);
+ // A new touch cannot reuse any data from the previous press.
+ paintAreaBadge(g,note,{scale:1,boxes:[]});
+ assert.equal(created,4);
+ // A refused backing store must not hide the labels or retry every draw.
+ doc.createElement=()=>{created++;return {getContext:()=>null}};
+ g.fillText=ctx.fillText;g.measureText=ctx.measureText;
+ const direct={scale:1,boxes:[]};
+ for(let i=0;i<3;i++)paintAreaBadge(g,note,direct);
+ assert.equal(created,6);
+ assert.deepEqual(labels.slice(-6),Array(3).fill(['+18 HP','เพื่อน 1 คน']).flat());
+});
+
+test('release uses the button under the finger before removing the preview',async()=>{
+ const h=await teamControls('bloom',54),b=h.spell;
+ const seen=[];
+ b.getBoundingClientRect=()=>{
+   seen.push(h.run('areaGuide?.key'));
+   return {left:0,top:0,right:100,bottom:100};
+ };
+ b.onpointerdown(touch(17));b.onpointerup(touch(17,150,50,'pointerup'));
+ assert.ok(h.run('!areaGuide&&!pendingSkill'));
+ b.onpointerdown(touch(18));b.onpointerup(touch(18,50,50,'pointerup'));
+ assert.ok(h.run("!areaGuide&&pendingSkill.key==='bloom'"));
+ assert.deepEqual(seen,['bloom','bloom']);
+});
+
+test('Bloom only queues the deliberate releases that survive the boss control effect',async()=>{
+ const h=await teamControls('bloom',54),b=h.spell;
+ for(let i=1;i<=30;i++){
+   b.onpointerdown(touch(i));
+   assert.equal(h.run('areaGuide?.key'),'bloom');
+   if(i===13||i===24){
+     h.status(i===13?{stun:1}:{silence:1});
+     assert.ok(h.run('!areaGuide&&!skillPress'));
+     h.status();
+   }
+   b.onpointerup(touch(i,50,50,'pointerup'));
+   assert.equal(h.run('pendingSkill?.key'),i===13||i===24?undefined:'bloom');
+   // Isolate the input queue from the real cooldown. HTTP and cooldowns
+   // are covered separately by the browser combat test.
+   h.run('pendingSkill=null');
+ }
+});

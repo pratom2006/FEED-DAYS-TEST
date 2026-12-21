@@ -1,0 +1,2747 @@
+{
+  "date": "2026-12-22",
+  "baseline": "38ae2e116a3a53629058806e51deeb66f81a83dd",
+  "node": "v24.24.0",
+  "chromium": "143.0.7499.0",
+  "host": {
+    "model": "Intel Xeon Platinum 8573C",
+    "logicalCPUs": 9,
+    "memoryKiB": 10206444
+  },
+  "tabletSoak": {
+    "4.84.0": {
+      "node": "v24.24.0",
+      "chromium": "143.0.7499.0",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "seconds": 300,
+      "targetFps": 30,
+      "effects": "auto",
+      "bossDelayMs": 1200,
+      "initialHeapMiB": 4.05,
+      "peerSyncs": [
+        3004,
+        3003,
+        3003,
+        3003
+      ],
+      "errors": [],
+      "total": {
+        "elapsedMs": 300000.2,
+        "draws": 8952,
+        "drawsPerSecond": 29.84,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 36.5,
+          "p99": 50.4,
+          "max": 159.7
+        },
+        "gapsOver50ms": 101,
+        "gapsOver80ms": 35,
+        "gapsOver100ms": 16,
+        "drawJsMs": {
+          "p50": 0.6,
+          "p95": 1.9,
+          "p99": 3.4,
+          "max": 83.7
+        },
+        "syncs": 3399,
+        "syncMs": {
+          "p50": 4.1,
+          "p95": 12.7,
+          "p99": 34.2,
+          "max": 126.7
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 74,
+        "bossDamage": 10842,
+        "bossHPDecreases": 703,
+        "kills": 18,
+        "bloomPreviewFrames": 1164,
+        "blooms": 30
+      },
+      "intervals": [
+        {
+          "elapsedMs": 60005.1,
+          "draws": 1798,
+          "drawsPerSecond": 29.96,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 48.1,
+            "p99": 50.3,
+            "max": 110.2
+          },
+          "gapsOver50ms": 21,
+          "gapsOver80ms": 4,
+          "gapsOver100ms": 3,
+          "drawJsMs": {
+            "p50": 0.6,
+            "p95": 2,
+            "p99": 3.5,
+            "max": 11.2
+          },
+          "syncs": 685,
+          "syncMs": {
+            "p50": 4,
+            "p95": 10.4,
+            "p99": 33.1,
+            "max": 113.2
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 15,
+          "bossDamage": 2192,
+          "bossHPDecreases": 137,
+          "kills": 3,
+          "bloomPreviewFrames": 232,
+          "blooms": 6,
+          "heapMiB": 8.61,
+          "liveElements": 2588,
+          "nameTiles": 22,
+          "bossHP": 152,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 59999.8,
+          "draws": 1787,
+          "drawsPerSecond": 29.78,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 35,
+            "p99": 44.9,
+            "max": 139.8
+          },
+          "gapsOver50ms": 15,
+          "gapsOver80ms": 8,
+          "gapsOver100ms": 5,
+          "drawJsMs": {
+            "p50": 0.7,
+            "p95": 1.8,
+            "p99": 3.3,
+            "max": 83.7
+          },
+          "syncs": 677,
+          "syncMs": {
+            "p50": 4.2,
+            "p95": 12.6,
+            "p99": 48.4,
+            "max": 126.7
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 15,
+          "bossDamage": 2176,
+          "bossHPDecreases": 144,
+          "kills": 4,
+          "bloomPreviewFrames": 232,
+          "blooms": 6,
+          "heapMiB": 10.77,
+          "liveElements": 2591,
+          "nameTiles": 27,
+          "bossHP": 362,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 59999.6,
+          "draws": 1791,
+          "drawsPerSecond": 29.85,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 35.3,
+            "p99": 56.5,
+            "max": 129.2
+          },
+          "gapsOver50ms": 22,
+          "gapsOver80ms": 9,
+          "gapsOver100ms": 3,
+          "drawJsMs": {
+            "p50": 0.6,
+            "p95": 2.1,
+            "p99": 3.7,
+            "max": 17.6
+          },
+          "syncs": 675,
+          "syncMs": {
+            "p50": 4.4,
+            "p95": 14.5,
+            "p99": 34.2,
+            "max": 77.5
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 14,
+          "bossDamage": 2148,
+          "bossHPDecreases": 141,
+          "kills": 4,
+          "bloomPreviewFrames": 234,
+          "blooms": 6,
+          "heapMiB": 11.63,
+          "liveElements": 2567,
+          "nameTiles": 28,
+          "bossHP": 572,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 59997.3,
+          "draws": 1790,
+          "drawsPerSecond": 29.83,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 36.2,
+            "p99": 50.5,
+            "max": 114.4
+          },
+          "gapsOver50ms": 24,
+          "gapsOver80ms": 5,
+          "gapsOver100ms": 2,
+          "drawJsMs": {
+            "p50": 0.6,
+            "p95": 1.7,
+            "p99": 3.2,
+            "max": 10
+          },
+          "syncs": 683,
+          "syncMs": {
+            "p50": 4,
+            "p95": 10.6,
+            "p99": 22.3,
+            "max": 91.3
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 16,
+          "bossDamage": 2178,
+          "bossHPDecreases": 139,
+          "kills": 3,
+          "bloomPreviewFrames": 234,
+          "blooms": 6,
+          "heapMiB": 6.78,
+          "liveElements": 2594,
+          "nameTiles": 28,
+          "bossHP": 180,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 59998.4,
+          "draws": 1786,
+          "drawsPerSecond": 29.77,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 37.5,
+            "p99": 52.9,
+            "max": 159.7
+          },
+          "gapsOver50ms": 19,
+          "gapsOver80ms": 9,
+          "gapsOver100ms": 3,
+          "drawJsMs": {
+            "p50": 0.6,
+            "p95": 1.6,
+            "p99": 3.3,
+            "max": 82.6
+          },
+          "syncs": 679,
+          "syncMs": {
+            "p50": 4,
+            "p95": 14.7,
+            "p99": 49.6,
+            "max": 92.5
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 14,
+          "bossDamage": 2148,
+          "bossHPDecreases": 142,
+          "kills": 4,
+          "bloomPreviewFrames": 232,
+          "blooms": 6,
+          "heapMiB": 8.98,
+          "liveElements": 2578,
+          "nameTiles": 30,
+          "bossHP": 404,
+          "healerMP": 100
+        }
+      ]
+    },
+    "4.85.0": {
+      "node": "v24.24.0",
+      "chromium": "143.0.7499.0",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "seconds": 300,
+      "targetFps": 30,
+      "effects": "auto",
+      "bossDelayMs": 1200,
+      "initialHeapMiB": 4.05,
+      "peerSyncs": [
+        3012,
+        3009,
+        3008,
+        3008
+      ],
+      "errors": [],
+      "total": {
+        "elapsedMs": 300003.9,
+        "draws": 8975,
+        "drawsPerSecond": 29.92,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 47,
+          "p99": 50,
+          "max": 126.8
+        },
+        "gapsOver50ms": 87,
+        "gapsOver80ms": 12,
+        "gapsOver100ms": 7,
+        "drawJsMs": {
+          "p50": 0.5,
+          "p95": 1.3,
+          "p99": 2.8,
+          "max": 31.2
+        },
+        "syncs": 3467,
+        "syncMs": {
+          "p50": 3.6,
+          "p95": 9.3,
+          "p99": 17.9,
+          "max": 96.4
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 76,
+        "bossDamage": 10758,
+        "bossHPDecreases": 678,
+        "kills": 18,
+        "bloomPreviewFrames": 1157,
+        "blooms": 29
+      },
+      "intervals": [
+        {
+          "elapsedMs": 60001,
+          "draws": 1799,
+          "drawsPerSecond": 29.98,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 47.7,
+            "p99": 49.9,
+            "max": 78.8
+          },
+          "gapsOver50ms": 12,
+          "gapsOver80ms": 0,
+          "gapsOver100ms": 0,
+          "drawJsMs": {
+            "p50": 0.6,
+            "p95": 1.4,
+            "p99": 2.8,
+            "max": 18.7
+          },
+          "syncs": 698,
+          "syncMs": {
+            "p50": 3.6,
+            "p95": 8.6,
+            "p99": 13.8,
+            "max": 27.6
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 16,
+          "bossDamage": 2164,
+          "bossHPDecreases": 142,
+          "kills": 3,
+          "bloomPreviewFrames": 234,
+          "blooms": 6,
+          "heapMiB": 8.09,
+          "liveElements": 2544,
+          "nameTiles": 23,
+          "bossHP": 166,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 60000.4,
+          "draws": 1791,
+          "drawsPerSecond": 29.85,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 36.6,
+            "p99": 50,
+            "max": 112.1
+          },
+          "gapsOver50ms": 17,
+          "gapsOver80ms": 5,
+          "gapsOver100ms": 3,
+          "drawJsMs": {
+            "p50": 0.5,
+            "p95": 1.2,
+            "p99": 3.7,
+            "max": 14.5
+          },
+          "syncs": 689,
+          "syncMs": {
+            "p50": 3.6,
+            "p95": 10,
+            "p99": 25.2,
+            "max": 96.4
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 14,
+          "bossDamage": 2120,
+          "bossHPDecreases": 132,
+          "kills": 4,
+          "bloomPreviewFrames": 230,
+          "blooms": 6,
+          "heapMiB": 9.95,
+          "liveElements": 2528,
+          "nameTiles": 28,
+          "bossHP": 404,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 59999.5,
+          "draws": 1795,
+          "drawsPerSecond": 29.92,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 48.1,
+            "p99": 50,
+            "max": 114.4
+          },
+          "gapsOver50ms": 16,
+          "gapsOver80ms": 2,
+          "gapsOver100ms": 1,
+          "drawJsMs": {
+            "p50": 0.5,
+            "p95": 1.4,
+            "p99": 3.4,
+            "max": 31.2
+          },
+          "syncs": 689,
+          "syncMs": {
+            "p50": 3.7,
+            "p95": 11,
+            "p99": 20.1,
+            "max": 41.5
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 16,
+          "bossDamage": 2164,
+          "bossHPDecreases": 148,
+          "kills": 3,
+          "bloomPreviewFrames": 233,
+          "blooms": 6,
+          "heapMiB": 10.38,
+          "liveElements": 2546,
+          "nameTiles": 28,
+          "bossHP": 26,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 60000.7,
+          "draws": 1796,
+          "drawsPerSecond": 29.93,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 48.1,
+            "p99": 50.1,
+            "max": 102.2
+          },
+          "gapsOver50ms": 18,
+          "gapsOver80ms": 3,
+          "gapsOver100ms": 1,
+          "drawJsMs": {
+            "p50": 0.5,
+            "p95": 1.2,
+            "p99": 2.7,
+            "max": 7.7
+          },
+          "syncs": 695,
+          "syncMs": {
+            "p50": 3.7,
+            "p95": 9.4,
+            "p99": 20.2,
+            "max": 26.7
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 14,
+          "bossDamage": 2162,
+          "bossHPDecreases": 131,
+          "kills": 4,
+          "bloomPreviewFrames": 231,
+          "blooms": 6,
+          "heapMiB": 9.71,
+          "liveElements": 2529,
+          "nameTiles": 28,
+          "bossHP": 250,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 60002.3,
+          "draws": 1794,
+          "drawsPerSecond": 29.9,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 45.6,
+            "p99": 50.1,
+            "max": 126.8
+          },
+          "gapsOver50ms": 24,
+          "gapsOver80ms": 2,
+          "gapsOver100ms": 2,
+          "drawJsMs": {
+            "p50": 0.5,
+            "p95": 1.2,
+            "p99": 2.4,
+            "max": 7.2
+          },
+          "syncs": 696,
+          "syncMs": {
+            "p50": 3.6,
+            "p95": 7.7,
+            "p99": 15.5,
+            "max": 35.1
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 16,
+          "bossDamage": 2148,
+          "bossHPDecreases": 125,
+          "kills": 4,
+          "bloomPreviewFrames": 229,
+          "blooms": 5,
+          "heapMiB": 7.24,
+          "liveElements": 2544,
+          "nameTiles": 30,
+          "bossHP": 488,
+          "healerMP": 100
+        }
+      ]
+    },
+    "4.85-beforeCSS": {
+      "node": "v24.24.0",
+      "chromium": "143.0.7499.0",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "seconds": 300,
+      "targetFps": 30,
+      "effects": "auto",
+      "bossDelayMs": 1200,
+      "initialHeapMiB": 3.97,
+      "peerSyncs": [
+        3005,
+        3006,
+        3004,
+        3004
+      ],
+      "errors": [],
+      "total": {
+        "elapsedMs": 300005.2,
+        "draws": 8962,
+        "drawsPerSecond": 29.87,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 37.2,
+          "p99": 50.1,
+          "max": 138.5
+        },
+        "gapsOver50ms": 102,
+        "gapsOver80ms": 28,
+        "gapsOver100ms": 11,
+        "drawJsMs": {
+          "p50": 0.6,
+          "p95": 1.4,
+          "p99": 3.2,
+          "max": 76.5
+        },
+        "syncs": 3409,
+        "syncMs": {
+          "p50": 4,
+          "p95": 12.1,
+          "p99": 40.7,
+          "max": 115.7
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 76,
+        "bossDamage": 10870,
+        "bossHPDecreases": 684,
+        "kills": 18,
+        "bloomPreviewFrames": 1157,
+        "blooms": 29
+      },
+      "intervals": [
+        {
+          "elapsedMs": 60003.9,
+          "draws": 1793,
+          "drawsPerSecond": 29.88,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 35.5,
+            "p99": 50,
+            "max": 138.5
+          },
+          "gapsOver50ms": 12,
+          "gapsOver80ms": 4,
+          "gapsOver100ms": 2,
+          "drawJsMs": {
+            "p50": 0.6,
+            "p95": 1.6,
+            "p99": 3.3,
+            "max": 76.5
+          },
+          "syncs": 682,
+          "syncMs": {
+            "p50": 4.1,
+            "p95": 12,
+            "p99": 23.8,
+            "max": 49.9
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 16,
+          "bossDamage": 2178,
+          "bossHPDecreases": 136,
+          "kills": 3,
+          "bloomPreviewFrames": 235,
+          "blooms": 6,
+          "heapMiB": 5.58,
+          "liveElements": 2543,
+          "nameTiles": 20,
+          "bossHP": 166,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 60002.9,
+          "draws": 1793,
+          "drawsPerSecond": 29.88,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 36.2,
+            "p99": 50.1,
+            "max": 133.3
+          },
+          "gapsOver50ms": 24,
+          "gapsOver80ms": 5,
+          "gapsOver100ms": 1,
+          "drawJsMs": {
+            "p50": 0.6,
+            "p95": 1.2,
+            "p99": 3.1,
+            "max": 9
+          },
+          "syncs": 685,
+          "syncMs": {
+            "p50": 3.8,
+            "p95": 11.3,
+            "p99": 32.4,
+            "max": 111.5
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 15,
+          "bossDamage": 2204,
+          "bossHPDecreases": 141,
+          "kills": 4,
+          "bloomPreviewFrames": 232,
+          "blooms": 6,
+          "heapMiB": 9.27,
+          "liveElements": 2547,
+          "nameTiles": 24,
+          "bossHP": 348,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 59995.9,
+          "draws": 1792,
+          "drawsPerSecond": 29.87,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 42.1,
+            "p99": 50.2,
+            "max": 114.6
+          },
+          "gapsOver50ms": 23,
+          "gapsOver80ms": 6,
+          "gapsOver100ms": 3,
+          "drawJsMs": {
+            "p50": 0.5,
+            "p95": 1.4,
+            "p99": 3.6,
+            "max": 9
+          },
+          "syncs": 682,
+          "syncMs": {
+            "p50": 4,
+            "p95": 12.8,
+            "p99": 51.1,
+            "max": 105.9
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 14,
+          "bossDamage": 2176,
+          "bossHPDecreases": 138,
+          "kills": 4,
+          "bloomPreviewFrames": 232,
+          "blooms": 6,
+          "heapMiB": 8.11,
+          "liveElements": 2528,
+          "nameTiles": 24,
+          "bossHP": 572,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 59997.3,
+          "draws": 1793,
+          "drawsPerSecond": 29.88,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 42.3,
+            "p99": 50.2,
+            "max": 127.5
+          },
+          "gapsOver50ms": 25,
+          "gapsOver80ms": 6,
+          "gapsOver100ms": 2,
+          "drawJsMs": {
+            "p50": 0.5,
+            "p95": 1.2,
+            "p99": 3.3,
+            "max": 11.6
+          },
+          "syncs": 686,
+          "syncMs": {
+            "p50": 3.8,
+            "p95": 10.3,
+            "p99": 34.7,
+            "max": 92
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 16,
+          "bossDamage": 2164,
+          "bossHPDecreases": 129,
+          "kills": 3,
+          "bloomPreviewFrames": 232,
+          "blooms": 6,
+          "heapMiB": 8.62,
+          "liveElements": 2555,
+          "nameTiles": 24,
+          "bossHP": 208,
+          "healerMP": 100
+        },
+        {
+          "elapsedMs": 60005.2,
+          "draws": 1791,
+          "drawsPerSecond": 29.85,
+          "drawGapMs": {
+            "p50": 33.3,
+            "p95": 37.1,
+            "p99": 50.2,
+            "max": 122.2
+          },
+          "gapsOver50ms": 18,
+          "gapsOver80ms": 7,
+          "gapsOver100ms": 3,
+          "drawJsMs": {
+            "p50": 0.6,
+            "p95": 1.4,
+            "p99": 3,
+            "max": 18.9
+          },
+          "syncs": 674,
+          "syncMs": {
+            "p50": 4.3,
+            "p95": 14.9,
+            "p99": 72.9,
+            "max": 115.7
+          },
+          "syncErrors": 0,
+          "failureFrames": 0,
+          "partyLossFrames": 0,
+          "warnings": 15,
+          "bossDamage": 2148,
+          "bossHPDecreases": 140,
+          "kills": 4,
+          "bloomPreviewFrames": 226,
+          "blooms": 5,
+          "heapMiB": 6.76,
+          "liveElements": 2538,
+          "nameTiles": 26,
+          "bossHP": 460,
+          "healerMP": 100
+        }
+      ],
+      "areaGuideSHA256": "fe45cb49c81b3208552854774fd257fc8635a97e2ae373296d1276ee63cd0338"
+    }
+  },
+  "acceleratedGame": {
+    "node": "v24.24.0",
+    "simulatedMinutes": 60,
+    "tickMs": 50,
+    "ticks": 72000,
+    "syncMs": 100,
+    "players": 5,
+    "bossRespawnMs": 60000,
+    "aliveMs": 900000,
+    "kills": 45,
+    "respawns": 45,
+    "warnings": 249,
+    "bloom": 123,
+    "mend": 79,
+    "packets": 180005,
+    "delta": 180000,
+    "fullChecks": 18005,
+    "minHP": 164,
+    "maxRewards": 5,
+    "maxEffects": 6,
+    "intervals": [
+      {
+        "minute": 10,
+        "kills": 8,
+        "bloom": 21,
+        "mend": 15
+      },
+      {
+        "minute": 20,
+        "kills": 15,
+        "bloom": 40,
+        "mend": 28
+      },
+      {
+        "minute": 30,
+        "kills": 23,
+        "bloom": 60,
+        "mend": 41
+      },
+      {
+        "minute": 40,
+        "kills": 30,
+        "bloom": 81,
+        "mend": 53
+      },
+      {
+        "minute": 50,
+        "kills": 38,
+        "bloom": 101,
+        "mend": 66
+      },
+      {
+        "minute": 60,
+        "kills": 45,
+        "bloom": 123,
+        "mend": 79
+      }
+    ]
+  },
+  "shortRuns": {
+    "4.84.0": [
+      {
+        "size": "1024x768",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12004,
+        "draws": 356,
+        "drawsPerSecond": 29.66,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 35,
+          "max": 164.9
+        },
+        "gapsOver50ms": 4,
+        "longestGap": {
+          "fromMs": 5596.1,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 2.3,
+          "max": 8.1
+        },
+        "syncs": 135,
+        "syncMs": {
+          "p50": 4.1,
+          "p95": 11.4,
+          "max": 79.4
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 34,
+        "recommendation": 83,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          127,
+          127,
+          126
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          93,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12000.6,
+        "draws": 358,
+        "drawsPerSecond": 29.83,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.6,
+          "max": 97.1
+        },
+        "gapsOver50ms": 2,
+        "longestGap": {
+          "fromMs": 6557.7,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 2.3,
+          "max": 40.2
+        },
+        "syncs": 136,
+        "syncMs": {
+          "p50": 3.9,
+          "p95": 12.4,
+          "max": 23.2
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 33,
+        "recommendation": 83,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          128,
+          127,
+          127,
+          126
+        ],
+        "bossHP": 110,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          214,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "810x1080",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12001.2,
+        "draws": 358,
+        "drawsPerSecond": 29.83,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 36,
+          "max": 102.9
+        },
+        "gapsOver50ms": 4,
+        "longestGap": {
+          "fromMs": 5346.5,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 2.6,
+          "max": 12.8
+        },
+        "syncs": 134,
+        "syncMs": {
+          "p50": 4.2,
+          "p95": 12.1,
+          "max": 95
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 33,
+        "recommendation": 81,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          126,
+          126,
+          126
+        ],
+        "bossHP": 110,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          211,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          202,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1024x768",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12004.1,
+        "draws": 360,
+        "drawsPerSecond": 29.99,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.2,
+          "max": 52.9
+        },
+        "gapsOver50ms": 1,
+        "longestGap": {
+          "fromMs": 7039.7,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 2.3,
+          "max": 7.3
+        },
+        "syncs": 138,
+        "syncMs": {
+          "p50": 3.9,
+          "p95": 12.6,
+          "max": 26.2
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 33,
+        "recommendation": 80,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          126,
+          126,
+          126,
+          125
+        ],
+        "bossHP": 110,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          211,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          202,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1024x768",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12008.4,
+        "draws": 359,
+        "drawsPerSecond": 29.9,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.3,
+          "max": 86.3
+        },
+        "gapsOver50ms": 2,
+        "longestGap": {
+          "fromMs": 11383.3,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 2.6,
+          "max": 28.6
+        },
+        "syncs": 137,
+        "syncMs": {
+          "p50": 4,
+          "p95": 8.9,
+          "max": 30.4
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 33,
+        "recommendation": 81,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          126,
+          126,
+          126,
+          126
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12003.5,
+        "draws": 360,
+        "drawsPerSecond": 29.99,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.1,
+          "max": 60.7
+        },
+        "gapsOver50ms": 1,
+        "longestGap": {
+          "fromMs": 11508.2,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 2.1,
+          "max": 14.3
+        },
+        "syncs": 136,
+        "syncMs": {
+          "p50": 3.7,
+          "p95": 8.8,
+          "max": 39.2
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 33,
+        "recommendation": 81,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          128,
+          128,
+          128,
+          127
+        ],
+        "bossHP": 110,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          214,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          196,
+          211,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "810x1080",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12001.2,
+        "draws": 358,
+        "drawsPerSecond": 29.83,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.7,
+          "max": 118.3
+        },
+        "gapsOver50ms": 3,
+        "longestGap": {
+          "fromMs": 2422.6,
+          "before": "mend",
+          "after": "mend"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 2.8,
+          "max": 6.2
+        },
+        "syncs": 135,
+        "syncMs": {
+          "p50": 3.8,
+          "p95": 12.7,
+          "max": 43.6
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 32,
+        "recommendation": 79,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          126,
+          126,
+          125
+        ],
+        "bossHP": 110,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          93,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12002.6,
+        "draws": 357,
+        "drawsPerSecond": 29.74,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 35.4,
+          "max": 93.4
+        },
+        "gapsOver50ms": 3,
+        "longestGap": {
+          "fromMs": 5964,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 3.4,
+          "max": 86.7
+        },
+        "syncs": 133,
+        "syncMs": {
+          "p50": 4.2,
+          "p95": 14.5,
+          "max": 86.6
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 33,
+        "recommendation": 82,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          126,
+          126,
+          126,
+          125
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          211,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          193,
+          211,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "810x1080",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12002.4,
+        "draws": 360,
+        "drawsPerSecond": 29.99,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 35,
+          "max": 53.1
+        },
+        "gapsOver50ms": 2,
+        "longestGap": {
+          "fromMs": 8680.4,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 3,
+          "max": 7.8
+        },
+        "syncs": 134,
+        "syncMs": {
+          "p50": 4.3,
+          "p95": 15.4,
+          "max": 29.3
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 34,
+        "recommendation": 82,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          127,
+          127,
+          127
+        ],
+        "bossHP": 110,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      }
+    ],
+    "4.85-beforeCSS": [
+      {
+        "size": "1024x768",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12007.9,
+        "draws": 357,
+        "drawsPerSecond": 29.73,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 35.8,
+          "max": 111.9
+        },
+        "gapsOver50ms": 5,
+        "longestGap": {
+          "fromMs": 7536.6,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.9,
+          "p95": 2.6,
+          "max": 11.8
+        },
+        "syncs": 131,
+        "syncMs": {
+          "p50": 5.5,
+          "p95": 17.4,
+          "max": 74.7
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 32,
+        "recommendation": 79,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          126,
+          126,
+          126
+        ],
+        "bossHP": 110,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          202,
+          229,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          193,
+          211,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12003.5,
+        "draws": 341,
+        "drawsPerSecond": 28.41,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 42.7,
+          "max": 179.1
+        },
+        "gapsOver50ms": 10,
+        "longestGap": {
+          "fromMs": 5047.2,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 4.2,
+          "max": 33.9
+        },
+        "syncs": 120,
+        "syncMs": {
+          "p50": 6.4,
+          "p95": 30.1,
+          "max": 199.9
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 33,
+        "recommendation": 80,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          123,
+          123,
+          123,
+          122
+        ],
+        "bossHP": 96,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          211,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          202,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "810x1080",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12001.6,
+        "draws": 354,
+        "drawsPerSecond": 29.5,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 40.5,
+          "max": 146.5
+        },
+        "gapsOver50ms": 5,
+        "longestGap": {
+          "fromMs": 8628.9,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 2.9,
+          "max": 26.1
+        },
+        "syncs": 129,
+        "syncMs": {
+          "p50": 4.7,
+          "p95": 33.7,
+          "max": 113.7
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 33,
+        "recommendation": 80,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          125,
+          124,
+          124,
+          124
+        ],
+        "bossHP": 96,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          211,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          202,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1024x768",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12002.2,
+        "draws": 354,
+        "drawsPerSecond": 29.49,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.3,
+          "max": 139.4
+        },
+        "gapsOver50ms": 4,
+        "longestGap": {
+          "fromMs": 4295.7,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 2.3,
+          "max": 119
+        },
+        "syncs": 134,
+        "syncMs": {
+          "p50": 4.2,
+          "p95": 10.6,
+          "max": 77.6
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 34,
+        "recommendation": 81,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          126,
+          125,
+          125,
+          125
+        ],
+        "bossHP": 110,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          214,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1024x768",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12002.9,
+        "draws": 360,
+        "drawsPerSecond": 29.99,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 35.4,
+          "max": 74.4
+        },
+        "gapsOver50ms": 2,
+        "longestGap": {
+          "fromMs": 6263.1,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 2.2,
+          "max": 9.8
+        },
+        "syncs": 138,
+        "syncMs": {
+          "p50": 3.6,
+          "p95": 8.6,
+          "max": 49.5
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 34,
+        "recommendation": 83,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          127,
+          126,
+          126
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          202,
+          229,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          193,
+          211,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12003.3,
+        "draws": 350,
+        "drawsPerSecond": 29.16,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 40.4,
+          "max": 153.2
+        },
+        "gapsOver50ms": 7,
+        "longestGap": {
+          "fromMs": 1094.6,
+          "before": "bloom",
+          "after": "bloom"
+        },
+        "drawJsMs": {
+          "p50": 0.9,
+          "p95": 5.2,
+          "max": 51.8
+        },
+        "syncs": 125,
+        "syncMs": {
+          "p50": 5.6,
+          "p95": 29.6,
+          "max": 119.5
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 15,
+        "mendPreview": 34,
+        "recommendation": 86,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          125,
+          125,
+          124,
+          124
+        ],
+        "bossHP": 96,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          214,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "810x1080",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12001.4,
+        "draws": 357,
+        "drawsPerSecond": 29.75,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.3,
+          "max": 136.5
+        },
+        "gapsOver50ms": 4,
+        "longestGap": {
+          "fromMs": 677.2,
+          "before": "bloom",
+          "after": "bloom"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 2.4,
+          "max": 18.8
+        },
+        "syncs": 134,
+        "syncMs": {
+          "p50": 3.8,
+          "p95": 11.8,
+          "max": 53.4
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 33,
+        "recommendation": 81,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          126,
+          126,
+          126
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          214,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12001.1,
+        "draws": 359,
+        "drawsPerSecond": 29.91,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.3,
+          "max": 104.2
+        },
+        "gapsOver50ms": 1,
+        "longestGap": {
+          "fromMs": 10668.8,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 2.2,
+          "max": 11.7
+        },
+        "syncs": 136,
+        "syncMs": {
+          "p50": 4.3,
+          "p95": 10.4,
+          "max": 68.7
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 34,
+        "recommendation": 80,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          127,
+          126,
+          126
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          214,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          196,
+          211,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "810x1080",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12111.8,
+        "draws": 361,
+        "drawsPerSecond": 29.81,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 35,
+          "max": 127.3
+        },
+        "gapsOver50ms": 1,
+        "longestGap": {
+          "fromMs": 11970.6,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 2.9,
+          "max": 9.4
+        },
+        "syncs": 133,
+        "syncMs": {
+          "p50": 4.8,
+          "p95": 13.5,
+          "max": 40.1
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 34,
+        "recommendation": 84,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          129,
+          128,
+          128,
+          128
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          211,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          193,
+          211,
+          54,
+          65
+        ]
+      }
+    ]
+  },
+  "workAudit": {
+    "4.84.0": {
+      "heldDraws": 75,
+      "measurements": 509,
+      "labels": 360,
+      "rows": 75,
+      "bookEntries": 16,
+      "hiddenEntries": 8,
+      "openedEntries": 8,
+      "current": true
+    },
+    "4.85.0": {
+      "heldDraws": 61,
+      "measurements": 25,
+      "labels": 22,
+      "rows": 47,
+      "bookEntries": 0,
+      "hiddenEntries": 0,
+      "openedEntries": 8,
+      "current": true
+    }
+  },
+  "frontLineInput": {
+    "seconds": 120,
+    "kills": 7,
+    "syncErrors": 0,
+    "partyLossFrames": 0,
+    "touches": [
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 3 คน"
+      },
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 4 คน"
+      },
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 4 คน"
+      },
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 4 คน"
+      },
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 4 คน"
+      },
+      {
+        "block": "silence",
+        "preview": false,
+        "sent": 0,
+        "cooldown": false,
+        "ended": true
+      },
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 4 คน"
+      },
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 4 คน"
+      },
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 3 คน"
+      },
+      {
+        "block": "stun",
+        "preview": false,
+        "sent": 0,
+        "cooldown": false,
+        "ended": true
+      },
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 4 คน"
+      },
+      {
+        "block": "",
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "ended": true,
+        "reply": "สวนฟื้นใจ · 4 คน · สกิล Lv.2"
+      }
+    ]
+  },
+  "finalConfirmation": [
+    {
+      "size": "1024x768",
+      "targetFps": 30,
+      "effects": "auto",
+      "elapsedMs": 12005.2,
+      "draws": 360,
+      "drawsPerSecond": 29.99,
+      "drawGapMs": {
+        "p50": 33.3,
+        "p95": 34.4,
+        "max": 39
+      },
+      "gapsOver50ms": 0,
+      "longestGap": {
+        "fromMs": 533.1,
+        "before": "bloom",
+        "after": "bloom"
+      },
+      "drawJsMs": {
+        "p50": 0.7,
+        "p95": 1.8,
+        "max": 11
+      },
+      "syncs": 136,
+      "syncMs": {
+        "p50": 3.9,
+        "p95": 11.4,
+        "max": 34.8
+      },
+      "warnings": 4,
+      "bloomDuringWarning": 17,
+      "mendPreview": 34,
+      "recommendation": 81,
+      "readable": {
+        "hpRows": 4,
+        "forecasts": 2
+      },
+      "peerSyncs": [
+        131,
+        130,
+        130,
+        130
+      ],
+      "bossHP": 110,
+      "healerMP": 24,
+      "afterBloom": [
+        100,
+        202,
+        229,
+        28,
+        39
+      ],
+      "afterMend": [
+        86,
+        193,
+        211,
+        54,
+        65
+      ]
+    },
+    {
+      "size": "810x1080",
+      "targetFps": 30,
+      "effects": "auto",
+      "elapsedMs": 12001.5,
+      "draws": 360,
+      "drawsPerSecond": 30,
+      "drawGapMs": {
+        "p50": 33.3,
+        "p95": 34.1,
+        "max": 41.7
+      },
+      "gapsOver50ms": 0,
+      "longestGap": {
+        "fromMs": 7839.9,
+        "before": "combat",
+        "after": "combat"
+      },
+      "drawJsMs": {
+        "p50": 0.7,
+        "p95": 1.7,
+        "max": 10.5
+      },
+      "syncs": 138,
+      "syncMs": {
+        "p50": 3.7,
+        "p95": 11.2,
+        "max": 33.3
+      },
+      "warnings": 4,
+      "bloomDuringWarning": 16,
+      "mendPreview": 33,
+      "recommendation": 79,
+      "readable": {
+        "hpRows": 4,
+        "forecasts": 2
+      },
+      "peerSyncs": [
+        127,
+        127,
+        127,
+        127
+      ],
+      "bossHP": 124,
+      "healerMP": 24,
+      "afterBloom": [
+        100,
+        223,
+        211,
+        28,
+        39
+      ],
+      "afterMend": [
+        86,
+        205,
+        202,
+        54,
+        65
+      ]
+    },
+    {
+      "size": "1080x810",
+      "targetFps": 30,
+      "effects": "auto",
+      "elapsedMs": 12002.3,
+      "draws": 358,
+      "drawsPerSecond": 29.83,
+      "drawGapMs": {
+        "p50": 33.3,
+        "p95": 34,
+        "max": 83.3
+      },
+      "gapsOver50ms": 1,
+      "longestGap": {
+        "fromMs": 91.3,
+        "before": "bloom",
+        "after": "bloom"
+      },
+      "drawJsMs": {
+        "p50": 0.7,
+        "p95": 1.8,
+        "max": 7.9
+      },
+      "syncs": 137,
+      "syncMs": {
+        "p50": 3.6,
+        "p95": 11.1,
+        "max": 13.9
+      },
+      "warnings": 4,
+      "bloomDuringWarning": 16,
+      "mendPreview": 34,
+      "recommendation": 80,
+      "readable": {
+        "hpRows": 4,
+        "forecasts": 2
+      },
+      "peerSyncs": [
+        127,
+        127,
+        127,
+        127
+      ],
+      "bossHP": 110,
+      "healerMP": 24,
+      "afterBloom": [
+        100,
+        223,
+        211,
+        28,
+        39
+      ],
+      "afterMend": [
+        86,
+        205,
+        202,
+        54,
+        65
+      ]
+    }
+  ],
+  "additional1080Comparison": {
+    "order": [
+      "3D",
+      "control",
+      "3D",
+      "control"
+    ],
+    "runsPerBatch": 2,
+    "control": [
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12002.3,
+        "draws": 360,
+        "drawsPerSecond": 29.99,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.2,
+          "max": 58
+        },
+        "gapsOver50ms": 2,
+        "longestGap": {
+          "fromMs": 2781.6,
+          "before": "mend",
+          "after": "mend"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 1.9,
+          "max": 12.3
+        },
+        "syncs": 139,
+        "syncMs": {
+          "p50": 3.8,
+          "p95": 8.9,
+          "max": 24.1
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 33,
+        "recommendation": 79,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          128,
+          128,
+          127,
+          127
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12020,
+        "draws": 360,
+        "drawsPerSecond": 29.95,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.4,
+          "max": 76.3
+        },
+        "gapsOver50ms": 2,
+        "longestGap": {
+          "fromMs": 2607.9,
+          "before": "mend",
+          "after": "mend"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 1.9,
+          "max": 8.7
+        },
+        "syncs": 136,
+        "syncMs": {
+          "p50": 3.8,
+          "p95": 9.4,
+          "max": 55.7
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 34,
+        "recommendation": 80,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          127,
+          127,
+          127
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          211,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          202,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12001.8,
+        "draws": 350,
+        "drawsPerSecond": 29.16,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 39.2,
+          "max": 179.4
+        },
+        "gapsOver50ms": 9,
+        "longestGap": {
+          "fromMs": 3919.8,
+          "before": "picker",
+          "after": "picker"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 3.2,
+          "max": 25.6
+        },
+        "syncs": 129,
+        "syncMs": {
+          "p50": 4.6,
+          "p95": 20.3,
+          "max": 66.6
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 34,
+        "recommendation": 81,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          127,
+          127,
+          126
+        ],
+        "bossHP": 96,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12001.6,
+        "draws": 360,
+        "drawsPerSecond": 30,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.3,
+          "max": 66.1
+        },
+        "gapsOver50ms": 1,
+        "longestGap": {
+          "fromMs": 122.9,
+          "before": "bloom",
+          "after": "bloom"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 1.5,
+          "max": 10.4
+        },
+        "syncs": 137,
+        "syncMs": {
+          "p50": 3.7,
+          "p95": 8.7,
+          "max": 24.8
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 34,
+        "recommendation": 80,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          128,
+          127,
+          127,
+          127
+        ],
+        "bossHP": 110,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      }
+    ],
+    "3D": [
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12002.2,
+        "draws": 360,
+        "drawsPerSecond": 29.99,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 35.2,
+          "max": 48.1
+        },
+        "gapsOver50ms": 0,
+        "longestGap": {
+          "fromMs": 3190.7,
+          "before": "mend",
+          "after": "picker"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 2.2,
+          "max": 15.2
+        },
+        "syncs": 134,
+        "syncMs": {
+          "p50": 4.7,
+          "p95": 14.8,
+          "max": 19.7
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 34,
+        "recommendation": 84,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          130,
+          130,
+          130,
+          129
+        ],
+        "bossHP": 96,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12002.7,
+        "draws": 359,
+        "drawsPerSecond": 29.91,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 35.6,
+          "max": 83.9
+        },
+        "gapsOver50ms": 2,
+        "longestGap": {
+          "fromMs": 237.4,
+          "before": "bloom",
+          "after": "bloom"
+        },
+        "drawJsMs": {
+          "p50": 0.8,
+          "p95": 2.5,
+          "max": 69
+        },
+        "syncs": 135,
+        "syncMs": {
+          "p50": 4.2,
+          "p95": 12.7,
+          "max": 30.9
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 17,
+        "mendPreview": 34,
+        "recommendation": 82,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          128,
+          128,
+          127,
+          127
+        ],
+        "bossHP": 96,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          214,
+          193,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12003.2,
+        "draws": 360,
+        "drawsPerSecond": 29.99,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.8,
+          "max": 81
+        },
+        "gapsOver50ms": 2,
+        "longestGap": {
+          "fromMs": 8177.5,
+          "before": "combat",
+          "after": "combat"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 2.2,
+          "max": 21.7
+        },
+        "syncs": 134,
+        "syncMs": {
+          "p50": 4.3,
+          "p95": 14,
+          "max": 38.8
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 34,
+        "recommendation": 81,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          126,
+          126,
+          126
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          211,
+          220,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          202,
+          202,
+          54,
+          65
+        ]
+      },
+      {
+        "size": "1080x810",
+        "targetFps": 30,
+        "effects": "auto",
+        "elapsedMs": 12000.9,
+        "draws": 360,
+        "drawsPerSecond": 30,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 34.1,
+          "max": 88
+        },
+        "gapsOver50ms": 1,
+        "longestGap": {
+          "fromMs": 2854.6,
+          "before": "mend",
+          "after": "mend"
+        },
+        "drawJsMs": {
+          "p50": 0.7,
+          "p95": 1.5,
+          "max": 12
+        },
+        "syncs": 138,
+        "syncMs": {
+          "p50": 3.7,
+          "p95": 11.5,
+          "max": 29.6
+        },
+        "warnings": 4,
+        "bloomDuringWarning": 16,
+        "mendPreview": 34,
+        "recommendation": 79,
+        "readable": {
+          "hpRows": 4,
+          "forecasts": 2
+        },
+        "peerSyncs": [
+          127,
+          126,
+          126,
+          126
+        ],
+        "bossHP": 124,
+        "healerMP": 24,
+        "afterBloom": [
+          100,
+          223,
+          211,
+          28,
+          39
+        ],
+        "afterMend": [
+          86,
+          205,
+          202,
+          54,
+          65
+        ]
+      }
+    ]
+  }
+}
