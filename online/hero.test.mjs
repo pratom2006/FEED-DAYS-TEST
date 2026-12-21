@@ -81,13 +81,13 @@ test('sapphire glints require canonical pieces, respect the viewer and share one
  assert.equal(r.active(650),false);
  assert.equal(made,1);
 });
-function pulseScene(){
+function pulseScene(onLocalPulse){
  const [ring,armor]=crabGear;
  const partial=appearance('ชาย',{armor}),full=appearance('ชาย',{ring,armor});
  const self={id:'self',look:partial},peer={id:'peer',look:partial};
  const ctx=surface();
  ctx.createRadialGradient=()=>({addColorStop(){}});
- const r=heroRenderer(()=>({getContext:()=>ctx}));
+ const r=heroRenderer(()=>({getContext:()=>ctx}),onLocalPulse);
  const sync=(time,mode='auto',fresh=false,players=[self,peer])=>{
   r.pulse.sync(players,time,self.id,fresh,true,mode);
   r.sync(players,time,self.id,fresh);
@@ -105,7 +105,8 @@ function pulseScene(){
  return {r,sync,paint,self,peer,partial,full};
 }
 test('sapphire wave expands and fades once per wearer across repeated look updates',()=>{
- const {r,sync,paint,self,peer,partial,full}=pulseScene();
+ let chimes=0;
+ const {r,sync,paint,self,peer,partial,full}=pulseScene(()=>chimes++);
  sync(0);
  self.look=peer.look=full;sync(100);
  const first=paint(peer,150),bright=paint(peer,280);
@@ -118,7 +119,9 @@ test('sapphire wave expands and fades once per wearer across repeated look updat
  assert.equal(paint(peer,950),undefined);
  assert.equal(r.active(950),false);
  // A covered local avatar waits without keeping the full frame rate awake.
+ assert.equal(chimes,0);
  assert.equal(paint(self,2100).w,32);
+ assert.equal(chimes,1);
  assert.equal(paint(self,2250).tile,first.tile);
  assert.equal(r.active(2250),true);
  self.look=partial;sync(2260);
@@ -127,9 +130,11 @@ test('sapphire wave expands and fades once per wearer across repeated look updat
  assert.equal(paint(self,2320,true),undefined);
  self.look=partial;sync(2370);
  assert.equal(paint(self,2400),undefined);
+ assert.equal(chimes,1);
  self.look=full;sync(2500);assert.equal(paint(self,2500).w,32);
  assert.equal(paint(self,3350),undefined);
  sync(3500);assert.equal(paint(self,3500),undefined);
+ assert.equal(chimes,2);
 });
 test('sapphire wave never replays on spawn, baseline, pause, return to view or FX recovery',()=>{
  const {r,sync,paint,self,peer,partial,full}=pulseScene();

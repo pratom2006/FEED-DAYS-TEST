@@ -1,3 +1,4 @@
+import {installSapphireAudio} from './public/sapphire-audio.js';
 import {paintCrabGear} from './public/crab-gear.js';
 import {paintCove} from './public/cove-landscape.js';
 import {installMonitor} from './public/performance-monitor.js';
@@ -56,7 +57,7 @@ function screen(saved,root='public',solo,info=fresh()){
  const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
  const heroTile=()=>({getContext:()=>new Proxy({createRadialGradient:()=>({addColorStop(){}})},
    {get:(o,k)=>o[k]??(()=>{})})});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(heroTile),derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),installSapphireAudio,heroRenderer:(_,onPulse)=>heroRenderer(heroTile,onPulse),derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -78,7 +79,7 @@ function screen(saved,root='public',solo,info=fresh()){
  ctx.performance={now:()=>clock};
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:crab-gear|cove-landscape|area-guide|adaptive-effects|performance-monitor|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:sapphire-audio|crab-gear|cove-landscape|area-guide|adaptive-effects|performance-monitor|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);

@@ -1,3 +1,4 @@
+import {installSapphireAudio} from './public/sapphire-audio.js';
 import {paintCrabGear} from './public/crab-gear.js';
 import {paintCove} from './public/cove-landscape.js';
 import {installMonitor} from './public/performance-monitor.js';
@@ -42,7 +43,7 @@ function client(base,inspect,solo){
   els.stick.firstElementChild=element();
   const document={getElementById:id=>els[id],createElement:element,
     querySelector:element,addEventListener(){}};
-  const context={document,window:{addEventListener(){}},setTimeout,clearTimeout,performance,
+  const context={installSapphireAudio,document,window:{addEventListener(){}},setTimeout,clearTimeout,performance,
     requestAnimationFrame(){return 1},cancelAnimationFrame(){},fetch:(url,opts)=>fetch(base+url,opts)};
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.buddyRenderer=buddyRenderer;context.buddyKinds=buddyKinds;
@@ -53,7 +54,7 @@ function client(base,inspect,solo){
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
   context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:crab-gear|cove-landscape|area-guide|adaptive-effects|performance-monitor|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:sapphire-audio|crab-gear|cove-landscape|area-guide|adaptive-effects|performance-monitor|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;

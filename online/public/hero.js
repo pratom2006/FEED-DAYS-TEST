@@ -1,10 +1,10 @@
-import {ailmentMotion} from './ailment-motion.js?v=4.98.0';
-import {supportMotion} from './support-motion.js?v=4.98.0';
-import {skillMotion} from './skill-motion.js?v=4.98.0';
-import {paintGuard} from './guard-art.js?v=4.98.0';
+import {ailmentMotion} from './ailment-motion.js?v=4.99.0';
+import {supportMotion} from './support-motion.js?v=4.99.0';
+import {skillMotion} from './skill-motion.js?v=4.99.0';
+import {paintGuard} from './guard-art.js?v=4.99.0';
 import {paintWeaponFX,paintImpact} from './combat-fx.js';
-import {heroGait} from './hero-gait.js?v=4.98.0';
-import {crabGear,wearsSapphire} from './stats.js?v=4.98.0';
+import {heroGait} from './hero-gait.js?v=4.99.0';
+import {crabGear,wearsSapphire} from './stats.js?v=4.99.0';
 // Shared appearance bits. No item IDs or inventory data leave the server.
 export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
 // Keep the original presence bits even for the sapphire variants.
@@ -494,7 +494,7 @@ function sapphireWave(make){
  g.fillRect(-64,-64,128,128);
  return tile;
 }
-function sapphirePulse(make){
+function sapphirePulse(make,onLocalPulse){
  const looks=new Map(),pulses=new Map(),duration=850;
  let revision=0,tile;
  function clear(){looks.clear();pulses.clear()}
@@ -523,7 +523,8 @@ function sapphirePulse(make){
  function paint(g,p,x,y,now,covered){
   const pulse=pulses.get(p.id);
   if(!pulse)return;
-  if(pulse.start===null){
+  const starting=pulse.start===null;
+  if(starting){
    // The bag can cover the wearer on a portrait screen. Start on the
    // first unobscured frame, independently of everyone else's animation.
    if(covered?.(x,y))return;
@@ -537,6 +538,7 @@ function sapphirePulse(make){
   g.globalAlpha=alpha*.92*Math.min(1,t*6)*(1-t*t)**2;
   g.drawImage(tile,x-w/2,y+1-h/2,w,h);
   g.globalAlpha=alpha;
+  if(starting)onLocalPulse?.();
  }
  function active(now){
   if(!pulses.size)return false;
@@ -552,10 +554,10 @@ function sapphirePulse(make){
 // Alternate the two sides, keeping the entire drift below the nameplate.
 const glints=[[-22,-10],[22,4],[18,-15],[-17,11]];
 // Bounded cache shared across players with the same appearance and pose.
-export function heroRenderer(make){
+export function heroRenderer(make,onLocalPulse){
  const cache=new Map(),parts=new Map(),swings=new Map(),flights=new Map();
  const gait=heroGait(),spells=skillMotion(),support=supportMotion(),conditions=ailmentMotion();
- const pulse=sapphirePulse(make);
+ const pulse=sapphirePulse(make,onLocalPulse);
  let layered=false,viewer,jewel;
  function sparkles(g,p,x,y,now,mode,still,covered){
   if(!sapphireLook(p.look)||mode==='off'||(mode==='light'&&p.id!==viewer))return false;

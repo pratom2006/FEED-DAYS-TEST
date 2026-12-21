@@ -1037,8 +1037,8 @@ body:has(#game:not([hidden])){overflow:hidden}
 
 /* Keep visual quality independent of the frame limit. */
 .power-choice{display:flex;align-items:center;gap:10px;margin:12px 0;min-height:44px;cursor:pointer}
-#powerSave{flex:none;width:22px;height:22px;margin:0;accent-color:#86ecc4}
-#powerSave:focus-visible{outline:2px solid #80f2d7;outline-offset:3px}
+#powerSave,#sapphireSound{flex:none;width:22px;height:22px;margin:0;accent-color:#86ecc4}
+#powerSave:focus-visible,#sapphireSound:focus-visible{outline:2px solid #80f2d7;outline-offset:3px}
 .power-choice small{display:block;margin-top:2px;line-height:1.45;color:#b4dbd7}
 #effectsHint{margin:-4px 0 14px;padding:9px 12px;background:#0d252e;border-left:3px solid #7fe4c5;border-radius:6px;color:#a4f4d8;font-size:14px;line-height:1.45}
 #effectsHint[data-reduced]{border-color:#ffd580;color:#ffd580}

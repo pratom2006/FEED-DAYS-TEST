@@ -1,4 +1,4 @@
-import {isWildMap,placeName} from './stats.js?v=4.98.0';
+import {isWildMap,placeName} from './stats.js?v=4.99.0';
 // One optional online control. The server owns marks, range, movement,
 // confirmed damage and rewards. UI actions only send intent.
 const arrows=['→','↘','↓','↙','←','↖','↑','↗'];

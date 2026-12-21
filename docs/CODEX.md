@@ -60,7 +60,7 @@
 | งาน | คำสั่ง |
 | --- | --- |
 | หน้าเลือกเกมและ Classic | `node --test tests/navigation.test.cjs` |
-| ประกายไพลิน แสงเมื่อสวมครบ และมุมมองของเพื่อน | `npm --prefix online test -- sapphire-visibility.test.mjs hero.test.mjs display.test.mjs` |
+| เสียงคริสตัล แสงไพลิน และมุมมองของเพื่อน | `npm --prefix online test -- sapphire-audio.test.mjs sapphire-visibility.test.mjs hero.test.mjs display.test.mjs` |
 | โบนัสเซตไพลิน การสลับของ และเซฟ | `npm --prefix online test -- sapphire-set.test.mjs sapphire-save.test.mjs client.test.mjs` |
 | ของดรอปราชันปูไพลินและรูปลักษณ์ | `npm --prefix online test -- crab-gear.test.mjs crab-party.test.mjs hero.test.mjs loot.test.mjs party-rewards.test.mjs` |
 | ราชันปูไพลินและเกราะทีม 5 คน | `npm --prefix online test -- cove.test.mjs party-http.test.mjs hunt-guard.test.mjs` |
