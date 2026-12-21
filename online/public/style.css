@@ -560,6 +560,18 @@ body:has(#game:not([hidden])){overflow:hidden}
 #play #hotbar button.learned:before{position:absolute;inset:2px;width:auto;height:auto}
 #play #hotbar button.learned:after{position:absolute;bottom:1px;right:10%;font-size:10px;background:#082334da;padding:1px 4px;border-radius:10px;line-height:1.25}
 #play #hotbar button.learned:disabled:after{inset:2px;display:grid;place-items:center;padding:0;white-space:nowrap;font-size:clamp(12px,calc(.32 * var(--size)),15px);font-weight:bold;border-radius:50%;color:white;background:#061622b8}
+/* The gold rim follows the equipped Mend slot. Use the existing icon and
+   number layers so the hit area, focus outline and cooldown stay intact. */
+#play #hotbar button[data-skill="mend"][data-mend-next]:enabled{
+ background:linear-gradient(145deg,#fff7af,#ffcf45 38%,#ffac24 70%,#ffe77c);
+ box-shadow:0 0 0 1px #643a0a,0 0 7px 1px #ffce4599;
+}
+#play #hotbar button[data-skill="mend"][data-mend-next]:enabled:before{
+ box-shadow:inset 0 0 0 2px #ffcf45,inset 0 0 0 3px #71430b;
+}
+#play #hotbar button[data-skill="mend"][data-mend-next]:enabled:after{
+ background:#4b2b07;color:#fff3bf;
+}
 /* Inward arrows indicate the remaining approach distance, not a cooldown.
    Keep the button tappable when running into range. */
 #play #hotbar button.learned[data-range]:not([data-range=""]):after{

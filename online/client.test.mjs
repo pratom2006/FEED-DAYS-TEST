@@ -2819,10 +2819,17 @@ function mendAfterBloom(){
    confirmHealing({...snapshot,skills},{type:'cast',key:'bloom',group:'team',practice:true});
    snapshot.skills=skills;
  }`);
+ // Party deltas arrive independently of hotbar updates. Create the
+ // buttons once, then let renderSupport handle changing HP and range.
+ run('renderSkills(snapshot)');
+ const buttons=h.ui.hotbar.children;
  const check=(id,percent)=>{
    repaint();
    const row=box.children[0];
    assert.equal(run('nextMend?.id'),id);
+   const rings=buttons.filter(b=>b['data-mend-next']!=null);
+   assert.deepEqual(rings,id?[buttons[0]]:[]);
+   assert.equal(buttons[0]['aria-description'],id?'แนะนำให้ฮีล '+id+' ต่อหลังฮีลหมู่ กดเพื่อเลือกเป้าหมาย':undefined);
    if(id){
      assert.equal(row['data-state'],'followup');
      const info=row.children[1];
@@ -2862,6 +2869,26 @@ test('Mend stays manual while the follow-up respects MP, locks, cooldowns and te
  s.skills.known[0].wait=0;check('Cloud',12);
  s.social.party.members.pop();check();
  s.social.party.members.push({id:'Star',name:'Star'});check();
+});
+
+test('a moving recommendation updates the Mend hint without toggling the ring or rewriting the skill label',()=>{
+ const {s,ui,check,activate}=mendAfterBloom(),button=ui.hotbar.children[0];
+ const writes=[],label=button['aria-label'];
+ button.getAttribute=k=>button[k]??null;
+ button.setAttribute=(key,value)=>{writes.push(key);button[key]=value};
+ button.removeAttribute=key=>{writes.push(key);delete button[key]};
+ activate();check('Cloud',12);
+ assert.deepEqual(writes,['data-mend-next','aria-description']);
+ writes.length=0;
+ s.partyVitals[2].hp=40;check('Cloud',12);
+ assert.deepEqual(writes,[]);
+ s.partyVitals[2].hp=65;check('Friend',14);
+ assert.deepEqual(writes,['aria-description']);
+ assert.equal(button['aria-label'],label);
+ assert.equal(button['data-slot'],'1');
+ writes.length=0;
+ s.compass=[-1,9,9,9];check();check();
+ assert.deepEqual(writes,['data-mend-next','aria-description']);
 });
 
 test('a stale cooldown, party change, switched kit or disconnect cannot start or revive a follow-up',()=>{

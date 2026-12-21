@@ -827,6 +827,56 @@ async function teamControls(key,hp=54,mp=40){
  return {...h,peer,row};
 }
 
+function checkMendRing(h,slot){
+ const bar=h.nodes.hotbar.children;
+ const slots=bar.map((b,i)=>b['data-mend-next']!=null?i+1:0).filter(Boolean);
+ assert.deepEqual(slots,slot?[slot]:[]);
+ for(const [i,b] of bar.entries()){
+   assert.equal(b,h.buttons[i]);
+   if(i+1!==slot){assert.equal(b['aria-description'],undefined);continue}
+   assert.equal(b['data-skill'],'mend');
+   assert.equal(b['data-slot'],String(slot));
+   assert.equal(b.disabled,false);
+   assert.match(b['aria-label'],/แสงเยียวยา.*\s6 MP/);
+   assert.match(b['aria-description'],/Peer/);
+ }
+}
+
+test('moving Mend to a new slot during a hold transfers the ring and cancels the original touch',async()=>{
+ const h=await teamControls(['mend','bloom','leaf'],12),{dest,library,clearSkill}=h.nodes;
+ const bind=async slot=>{
+   dest.children[slot-1].onclick();
+   library.children.find(b=>b['data-skill']==='mend').onclick();
+   await h.poll();
+   checkMendRing(h,slot);
+ };
+ h.run('useSlot(1)');await h.poll();checkMendRing(h,1);
+ h.spell.onpointerdown(touch(12));
+ assert.ok(h.run("skillPress?.key==='mend'"));
+ await bind(8);
+ h.spell.onpointerup(touch(12,50,50,'pointerup'));
+ assert.ok(h.run('!skillPress&&!pendingSkill&&!pickAlly'));
+ await bind(2); // Swap with Bloom while its cooldown is still counting.
+ assert.equal(h.buttons[7]['data-skill'],'bloom');
+ assert.equal(h.buttons[7].disabled,true);
+ assert.ok(Number(h.buttons[7]['data-slot'])>0);
+ await bind(3);
+ clearSkill.onclick();await h.poll();checkMendRing(h);
+ assert.ok(h.run("!afterBloom&&snapshot.progress.mp===30&&sent.filter(c=>c.skill?.type==='cast').length===1"));
+});
+
+test('Mend drops its recommendation on hiding, disconnect, or travel',async()=>{
+ for(const reason of ['hide','disconnect','travel']){
+   const h=await teamControls(['bloom','mend'],12);
+   h.run('useSlot(0)');await h.poll();checkMendRing(h,2);
+   if(reason==='hide')h.hide(true);
+   else if(reason==='disconnect')h.run('disconnected()');
+   else{h.nodes.travel.onclick();await h.poll()}
+   checkMendRing(h);
+   assert.ok(h.run('!nextMend&&!afterBloom&&!pendingSkill'));
+ }
+});
+
 test('the Mend follow-up waits for a confirmed Bloom and a separate manual choice',async()=>{
  const h=await teamControls(['bloom','mend'],12),b=h.spell;
  const {supportBox:dialog,supportReady:ready,supportList:list}=h.nodes;
@@ -834,11 +884,13 @@ test('the Mend follow-up waits for a confirmed Bloom and a separate manual choic
  dialog.close=function(){this.open=false};
  const row=()=>ready.children.find(r=>r.children[0].textContent==='2 ฮีล');
  const castCount=()=>h.run("sent.filter(c=>c.skill?.type==='cast').length");
- b.onpointerdown(touch(1));b.onpointerup(touch(1,50,50,'pointerup'));
+ checkMendRing(h);
+ b.onpointerdown(touch(1));checkMendRing(h);
+ b.onpointerup(touch(1,50,50,'pointerup'));checkMendRing(h);
  assert.equal(h.run('nextMend'),null);assert.equal(castCount(),0);
  assert.equal(h.run('mendMarkerId'),undefined);
  await h.poll();
- assert.equal(row()['data-state'],'followup');
+ assert.equal(row()['data-state'],'followup');checkMendRing(h,2);
  const info=row().children[1];
  assert.equal(info.textContent+info.children.map(el=>el.textContent).join(''),'แนะนำ Peer · 30%');
  assert.ok(h.run("nextMend.id==='peer'&&mendMarkerId==='peer'&&!pickAlly&&!pendingSkill&&snapshot.progress.mp===30"));
@@ -846,12 +898,12 @@ test('the Mend follow-up waits for a confirmed Bloom and a separate manual choic
  h.run('useSlot(1)');
  assert.equal(dialog.open,true);assert.equal(list.children[0]['data-recommended'],'true');
  h.run('stopPicking()');await h.poll();
- assert.equal(castCount(),1);assert.equal(row()['data-state'],'followup');
+ assert.equal(castCount(),1);assert.equal(row()['data-state'],'followup');checkMendRing(h,2);
  h.run('useSlot(1)');
  const pick=list.children[0];
  pick.onpointerdown(touch(2));pick.onclick({pointerId:2,pointerType:'touch'});
  await h.poll();await h.poll();
- assert.equal(castCount(),2);
+ assert.equal(castCount(),2);checkMendRing(h);
  assert.equal(h.world.state(h.peer.token).progress.hp,56);
  assert.ok(h.run('!nextMend&&!afterBloom&&!mendMarkerId&&!pickAlly&&!pendingSkill&&snapshot.progress.mp===24'));
  assert.equal(row()['data-state'],'wait');
@@ -863,6 +915,7 @@ test('an unsuccessful Bloom or an unavailable Mend never offers a follow-up',asy
    h.run('useSlot(0)');await h.poll();
    assert.ok(h.run('!nextMend&&!pickAlly&&!pendingSkill'));
    assert.equal(h.run('snapshot.progress.mp'),hp===100?40:30);
+   checkMendRing(h);
    assert.ok(h.nodes.supportReady.children.every(row=>row['data-state']!=='followup'));
  }
 });

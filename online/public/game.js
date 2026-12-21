@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.81.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.81.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.81.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.82.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.82.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.82.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.81.0';
-import {walkRelay} from './walk.js?v=4.81.0';
-import {installPing} from './ping.js?v=4.81.0';
-import {motionView} from './motion.js?v=4.81.0';
-import {heroRenderer} from './hero.js?v=4.81.0';
-import {creatureRenderer} from './reactions.js?v=4.81.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.81.0';
+import {receiver} from './wire.js?v=4.82.0';
+import {walkRelay} from './walk.js?v=4.82.0';
+import {installPing} from './ping.js?v=4.82.0';
+import {motionView} from './motion.js?v=4.82.0';
+import {heroRenderer} from './hero.js?v=4.82.0';
+import {creatureRenderer} from './reactions.js?v=4.82.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.82.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -253,7 +253,7 @@ function lowestMend(s,party){
 }
 
 let afterBloom=null,nextMend=null;
-let mendMarkerId,mendLayout,mendObserver;
+let mendMarkerId,mendLayout,mendObserver,mendButton;
 function confirmHealing(s,cmd){
  if(cmd?.type!=='cast'||(cmd.key!=='bloom'&&cmd.key!=='mend')||!snapshot)return;
  // A rejected command, a teammate's heal or an old cooldown on reconnect
@@ -279,6 +279,22 @@ function followUpMend(s,party){
  if(!card||card.wait||!Number.isSafeInteger(card.amount)||card.amount<=0||
     castBlockKey(s)||mpShortfall(s,card)||travel)return null;
  return lowestMend(s,party)??null;
+}
+// Range and team HP can change without a skills packet. Keep the same
+// button and pointer capture when the recommendation changes mid-press.
+function syncMendButton(s){
+ const slot=nextMend?s.skills.bar.indexOf('mend'):-1;
+ const button=slot<0?null:$('hotbar').children[slot];
+ const ready=button&&!button.disabled?button:null;
+ if(mendButton!==ready){
+   mendButton?.removeAttribute('data-mend-next');
+   mendButton?.removeAttribute('aria-description');
+   mendButton=ready;
+   mendButton?.setAttribute('data-mend-next','');
+ }
+ if(!mendButton)return;
+ const hint='แนะนำให้ฮีล '+nextMend.name+' ต่อหลังฮีลหมู่ กดเพื่อเลือกเป้าหมาย';
+ if(mendButton.getAttribute?.('aria-description')!==hint)mendButton.setAttribute('aria-description',hint);
 }
 function updatePicker(s,party){
  if(!pickAlly)return;
@@ -416,6 +432,7 @@ function showControlAlert(s,party){
 }
 function clearSupport(){
  afterBloom=nextMend=null;
+ syncMendButton();
  syncMendMarker();
  for(const row of $('partyHud').children)if(row.getAttribute?.('data-mend-next')!=null)row.removeAttribute('data-mend-next');
  readiness.clear();
@@ -426,6 +443,7 @@ function renderSupport(s,d){
  if(solo||away||failures||document.hidden)clearSupport();
  else{
    nextMend=followUpMend(s,party);
+   syncMendButton(s);
    readiness.sync(s,party,nextMend);
    showControlAlert(s,party);
  }
@@ -4094,7 +4112,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.81.0').then(({installPortals})=>{
+ import('./portals.js?v=4.82.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4106,14 +4124,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.81.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.82.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.81.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.81.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.81.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.82.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.82.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.82.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
