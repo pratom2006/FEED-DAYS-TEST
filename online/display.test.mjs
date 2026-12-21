@@ -900,6 +900,50 @@ test('the Bloom warning follows damage and other heals mid-hold, then clears on 
  assert.ok(h.run('!areaGuide&&snapshot.progress.mp===40&&!pendingSkill&&sent.every(c=>!c.skill)'));
 });
 
+test('the Bloom summary tracks the hold in the skill panel even with no space on the field',async()=>{
+ const h=await teamControls('bloom',10),b=h.spell,g=h.nodes.map.getContext(),labels=[];
+ g.fillText=text=>labels.push(text);
+ const update=h.run(`(hp,blocked=false)=>{
+   const partyVitals=snapshot.partyVitals.map(v=>v.id==='peer'?{...v,hp,maxHP:200}:v);
+   snapshot={...snapshot,partyVitals};
+   syncAreaGuide(snapshot);
+   renderSupport(snapshot,socialData);
+   if(blocked)skillPress.layout={scale:1,boxes:[{left:0,right:960,top:0,bottom:640}]};
+ }`);
+ const row=h.nodes.supportReady.children[0];
+ const check=(state,text,onMap)=>{
+   h.step(8);
+   assert.equal(row['data-state'],state);
+   assert.equal(row.children[1].textContent,text);
+   assert.equal(labels.includes('ยังวิกฤต 1 คน'),onMap);
+   labels.length=0;
+ };
+ h.step(8);b.onpointerdown(touch(1));
+ update(10);check('warning','ยังวิกฤต 1 คน',true);
+ update(9,true);check('warning','ยังวิกฤต 1 คน',false);
+ update(12);check('ready','พร้อม',false);
+ update(11);check('warning','ยังวิกฤต 1 คน',true);
+ b.onpointermove(touch(1,160));check('ready','พร้อม',false);
+ b.onpointermove(touch(1));check('warning','ยังวิกฤต 1 คน',true);
+ b.onpointercancel(touch(1));check('ready','พร้อม',false);
+ assert.ok(h.run('!areaGuide&&snapshot.progress.mp===40&&!pendingSkill&&sent.every(c=>!c.skill)'));
+});
+
+test('a narrow gap still fits the original Bloom recipient count without overlapping the HUD',()=>{
+ const g=screen().nodes.map.getContext(),labels=[];
+ g.fillText=t=>labels.push(t);
+ const guide={key:'bloom',ids:['A','B','C'],radius:250,bloomSummary:'ยังวิกฤต 1 คน',
+   heals:[{id:'B',current:10,hp:18,maxHP:200,warning:'14%'}]};
+ const me={id:'A',x:480,y:320},note=paintPartyGuide(g,guide,me,0,0,960,640);
+ note.avoid.push(me);
+ const boxes=[{left:0,right:960,top:0,bottom:590}];
+ paintAreaBadge(g,note,{scale:1,boxes});
+ assert.deepEqual(labels,['เพื่อน 2 คน + เรา']);
+ labels.length=0;boxes[0].bottom=540;
+ paintAreaBadge(g,note,{scale:1,boxes});
+ assert.deepEqual(labels,['เพื่อน 2 คน + เรา','ยังวิกฤต 1 คน']);
+});
+
 test('a large Bloom warning clears status timers between the center and bottom of the badge',()=>{
  const g=screen().nodes.map.getContext(),scale=1.75;
  const me={id:'A',x:220,y:450},peer={id:'B',x:450,y:450};

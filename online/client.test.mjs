@@ -2803,6 +2803,30 @@ test('the CC alert clears on suspension, hidden pages, disconnection, travel and
  assert.equal(solo.ui.controlFar.hidden,true);
 });
 
+test('Bloom count yields to blocked casts, follows the equipped slot and clears on leaving the party',()=>{
+ const {s,run,box,repaint,lines}=supportScreen();
+ s.partyVitals[1].hp=10;s.partyVitals[1].maxHP=200;
+ repaint();const original=lines();
+ run("readiness.previewBloom('ยังวิกฤต 1 คน')");
+ const check=(slot,state,text)=>{
+   repaint();
+   const row=box.children[slot];
+   assert.equal(row['data-state'],state);assert.equal(row.children[1].textContent,text);
+ };
+ check(1,'warning','ยังวิกฤต 1 คน');
+ s.skills.known[1].wait=3;
+ check(1,'wait','3.0 วิ');
+ s.skills.known[1].wait=0;
+ [s.skills.bar[0],s.skills.bar[1]]=[s.skills.bar[1],s.skills.bar[0]];
+ check(0,'warning','ยังวิกฤต 1 คน');
+ assert.equal(box.children[1]['data-state'],'ready');
+ const party=s.social.party;
+ s.social.party=null;repaint();assert.equal(box.hidden,true);
+ s.social.party=party;
+ [s.skills.bar[0],s.skills.bar[1]]=[s.skills.bar[1],s.skills.bar[0]];
+ repaint();assert.deepEqual(lines(),original);
+});
+
 test('Cleanse HUD follows slot five, counts each afflicted ally once and never queues a cast',()=>{
  const {s,run,box,repaint,lines}=supportScreen();
  repaint();

@@ -1497,6 +1497,8 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #supportReady b{color:#eefffd;white-space:nowrap}
 #supportReady span{text-align:right;text-wrap:balance}
 #supportReady>div[data-state=ready]{color:#86ffd1;background:#0b3b3ee8}
+#supportReady>div[data-state=warning]{color:#fff4ea;background:#791633f5;box-shadow:inset 3px 0 #ff99a9}
+#supportReady>div[data-state=warning] span{font-weight:750;white-space:nowrap}
 #supportReady>div[data-state=self]{color:#e2cdff;background:#272b4ee8}
 @media(orientation:portrait),(max-width:500px){
  #play{--ready-width:213px}

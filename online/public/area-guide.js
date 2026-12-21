@@ -1,5 +1,5 @@
-import {ailmentLabels} from './stats.js?v=4.78.0';
-import {paintAilmentIcon} from './ailment-art.js?v=4.78.0';
+import {ailmentLabels} from './stats.js?v=4.79.0';
+import {paintAilmentIcon} from './ailment-art.js?v=4.79.0';
 
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.
@@ -320,14 +320,23 @@ function paintBearings(g,note,boxes,scale,avoidCounter){
 // Paint the count above roaming creatures. Prefer the lower edge of the
 // circle, then the upper edge, then either side if the hotbar is in the way.
 export function paintAreaBadge(g,note,layout,avoidCounter){
- const {x:cx,y:cy,r,label,ink,edge,left,top,width,height}=note;
  const boxes=note.gains?paintGains(g,note,layout,avoidCounter):layout?.boxes??[];
- if(note.outside)paintBearings(g,note,boxes,layout?.scale??1,avoidCounter);
- if(!label)return;
  const scale=layout?.scale??1;
+ if(note.outside)paintBearings(g,note,boxes,scale,avoidCounter);
+ if(!note.label)return;
  g.save();g.font='bold 17px system-ui';g.textAlign='center';g.textBaseline='middle';
- const w=(g.measureText?.(label).width??label.length*10)/2+14;
- const dx=w*scale+6,dy=16*scale+6;
+ // The skill panel keeps the warning visible. If both lines won't fit,
+ // try the original recipient count without painting the gains twice.
+ if(!note.bloomSummary||!paintCount(g,note,boxes,scale,avoidCounter,note.bloomSummary)){
+   paintCount(g,note,boxes,scale,avoidCounter);
+ }
+ g.restore();
+}
+function paintCount(g,note,boxes,scale,avoidCounter,summary){
+ const {x:cx,y:cy,r,label,ink,edge,left,top,width,height}=note;
+ const lineWidth=text=>g.measureText?.(text).width??text.length*10;
+ const w=Math.max(lineWidth(label),summary?lineWidth(summary):0)/2+14,h=summary?31:16;
+ const dx=w*scale+6,dy=h*scale+6;
  const x0=cx-left,y0=cy-top;
  const mid=Math.max(dx,Math.min(width-dx,x0));
  const offsets=[[mid,y0+r+dy+1],[mid,y0-r-dy-1],[x0-r-dx,y0],[x0+r+dx,y0]];
@@ -362,13 +371,19 @@ export function paintAreaBadge(g,note,layout,avoidCounter){
      if(available([x,y])){spot=[x,y];break search}
    }
    // When the screen is full, individual amounts take priority.
-   if(!spot){g.restore();return}
+   if(!spot)return false;
  }
  const [bx,by]=spot??offsets.find(clear)??[mid,Math.max(120,Math.min(height-150,y0+r+dy))];
  g.translate(left+bx,top+by);g.scale(scale,scale);
- badgePath(g,w,16);
+ badgePath(g,w,h);
  g.fillStyle=edge;g.fill();g.lineWidth=1.8;g.strokeStyle=ink;g.stroke();
- g.fillStyle=ink;g.fillText(label,0,1);g.restore();
+ g.fillStyle=ink;g.fillText(label,0,summary?-14:1);
+ if(summary){
+   g.translate(0,14);badgePath(g,w-4,13);
+   g.fillStyle=urgentHeal.edge;g.fill();g.lineWidth=1.4;g.strokeStyle=urgentHeal.rim;g.stroke();
+   g.fillStyle=urgentHeal.ink;g.fillText(summary,0,0);
+ }
+ return true;
 }
 
 function circle(g,x,y,r,edge,rim,ink,wash,dashed){
@@ -444,7 +459,7 @@ export function paintPartyGuide(g,guide,me,left,top,width,height){
  circle(g,x,y,r,edge,rim,ink,wash,!ids.length);
  const own=ids.includes(me.id),friends=ids.length-Number(own);
  const label=reason||(friends?'เพื่อน '+friends+' คน'+(own?' + เรา':''):'เฉพาะเรา');
- return {...note,ink,edge,label};
+ return {...note,ink,edge,label,bloomSummary:key==='bloom'?guide.bloomSummary:undefined};
 }
 
 // The symbol is attached to the same interpolated foot position as the

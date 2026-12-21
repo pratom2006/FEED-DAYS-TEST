@@ -1,4 +1,4 @@
-import {ailmentPriority,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.78.0';
+import {ailmentPriority,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.79.0';
 
 // Use the same server compass for the party warning, ally picker and spell cues.
 // Code 0 (very close) is valid. A missing direction must never imply reach.
@@ -216,6 +216,12 @@ export function supportTargets(s,party,card,confirmed=true){
  const mana=card.key==='flow'||card.key==='spring';
  // Single-target labels show alternatives until the picker selects one.
  result[mana?'mana':'heals']=estimateRecovery(s.partyVitals,ids,card,mana,s.self);
+ // Count the same eligible friends as the warning badges, even if there
+ // is no space for their overhead labels. Never count the caster.
+ if(card.key==='bloom'&&result.heals){
+   const count=result.heals.reduce((n,h)=>n+Number(!!h.warning),0);
+   if(count)result.bloomSummary='ยังวิกฤต '+count+' คน';
+ }
  return result;
 }
 
@@ -223,9 +229,23 @@ export function supportTargets(s,party,card,confirmed=true){
 // when the only delta is an ally moving or a cooldown advancing one tenth.
 export function supportReadout(box,create){
  const rows=[];
+ let summary;
  function clear(){
+   summary=undefined;
    if(!box.hidden)box.hidden=true;
    if(rows.length){box.replaceChildren();rows.length=0}
+ }
+ function updateStatus(row){
+   const warning=summary&&row.key==='bloom'&&row.status==='พร้อม';
+   const text=warning?summary:row.status;
+   if(row.info.textContent===text)return;
+   row.info.textContent=text;
+   row.el.setAttribute('data-state',warning?'warning':text==='พร้อมเฉพาะเรา'?'self':text.startsWith('พร้อม')?'ready':'wait');
+ }
+ function previewBloom(value){
+   if(value===summary)return;
+   summary=value;
+   for(const row of rows)if(row.key==='bloom')updateStatus(row);
  }
  function sync(s,party){
    if(!party||party.members.length<2||!s.skills.bar||!(s.partyVitals?.length>1)||
@@ -247,16 +267,14 @@ export function supportReadout(box,create){
        row.label.textContent=title;
        row.el.title=card.name;
      }
-     const status=supportStatus(s,card);
-     if(row.info.textContent!==status){
-       row.info.textContent=status;
-       row.el.setAttribute('data-state',status==='พร้อมเฉพาะเรา'?'self':status.startsWith('พร้อม')?'ready':'wait');
-     }
+     row.key=key;
+     row.status=supportStatus(s,card);
+     updateStatus(row);
      if(row.el.hidden)row.el.hidden=false;
    }
    if(!count)return clear();
    for(let i=count;i<rows.length;i++)if(!rows[i].el.hidden)rows[i].el.hidden=true;
    if(box.hidden!==false)box.hidden=false;
  }
- return {sync,clear};
+ return {sync,clear,previewBloom};
 }

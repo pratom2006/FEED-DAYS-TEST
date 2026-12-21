@@ -106,6 +106,25 @@ test('Bloom warns only for allies still below 15 percent after the actual cast',
  assert.equal(preview('bloom').heals,undefined);
 });
 
+test('the Bloom summary counts only warned friends and follows a second healer without changing the hit list',()=>{
+ const stats={...fresh().stats,VIT:20};
+ const {team:[,b],cast,read,preview}=scene([{hp:1,stats},{hp:10,stats},{hp:12,stats},{hp:8,stats}]);
+ const s=read(),held=preview('bloom',s);
+ assert.deepEqual(held.ids,['p0','p1','p2','p3']);
+ assert.equal(held.bloomSummary,'ยังวิกฤต 2 คน');
+ for(const key of ['mend','renew','shield'])assert.equal(preview(key,s).bloomSummary,undefined);
+ const far=preview('bloom',{...s,compass:[-1,9,0,10]});
+ assert.deepEqual(far.ids,['p0','p2']);assert.equal(far.bloomSummary,undefined);
+ cast('mend',b,'p3');
+ const latest=preview('bloom');
+ assert.deepEqual(latest.ids,held.ids);
+ assert.equal(latest.bloomSummary,'ยังวิกฤต 1 คน');
+ cast('bloom');
+ const after=read();
+ assert.deepEqual(after.partyVitals.map(v=>v.hp),[19,28,30,52]);
+ assert.equal(preview('bloom').bloomSummary,undefined);
+});
+
 test('Bloom compares exact HP before formatting and ignores shields, distant allies and missing data',()=>{
  const {preview,read}=scene([{},{hp:10},{hp:10},{hp:10},{hp:10}]);
  const s=read();
