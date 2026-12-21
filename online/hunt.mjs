@@ -33,7 +33,7 @@ export function partyHunts(social,zone){
     const m=zone(p).markable(p,cmd.target);
     if(!m)return cmd.target==='boss'?'บอสยังไม่เกิด':'แตะเลือกมอนสเตอร์ที่มองเห็นก่อน';
     if(m!==old?.mob){
-      marks.set(g,{serial:++serial,leader:p.id,mob:m,life:m.life,damage:new Map(),direct:new Map()});
+      marks.set(g,{serial:++serial,leader:p.id,mob:m,life:m.life,damage:new Map(),direct:new WeakMap()});
     }
     return 'ตั้งเป้าทีม · '+m.spec.name;
   }
@@ -68,7 +68,9 @@ export function partyHunts(social,zone){
     const h=match(p,m,now);
     if(!h||amount<=0)return;
     h.damage.set(p.id,(h.damage.get(p.id)??0)+amount);
-    if(manual&&m.boss&&m.hp>0)h.direct.set(p.id,now);
+    // The damage happened, but a guard hit belongs to one uninterrupted
+    // membership. A fresh invitation gives the same character a new seat.
+    if(manual&&m.boss&&m.hp>0)h.direct.set(social.partyOf(p).seats.get(p.id),now);
   }
   function addSupport(h,seat,hp,mp,buff,blocked=0,cleansed=0){
     const totals=h.support??=new WeakMap();
@@ -108,11 +110,12 @@ export function partyHunts(social,zone){
   }
   // The same authoritative predicate drives the HUD and the attack.
   function guard(p,m,now,h=match(p,m,now),ready){
-    if(!h||!m.boss||!m.hp||h.direct.size<2)return false;
-    const {members}=ready??social.huntRange(social.partyOf(p),m,now);
+    if(!h||!m.boss||!m.hp)return false;
+    const g=social.partyOf(p);
+    const {members}=ready??social.huntRange(g,m,now);
     if(!members.includes(p.id))return false;
     let n=0;
-    for(const id of members)if(now-h.direct.get(id)<3000&&++n===2)return true;
+    for(const id of members)if(now-h.direct.get(g.seats.get(id))<3000&&++n===2)return true;
     return false;
   }
   // Run on the committed kill, before any viewer can leave or join. The

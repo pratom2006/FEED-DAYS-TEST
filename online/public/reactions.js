@@ -1,8 +1,8 @@
-import {bossMotion} from './boss-motion.js?v=4.93.0';
-import {paintCreature} from './creatures.js?v=4.93.0';
-import {paintCoveCreature} from './cove-creatures.js?v=4.93.0';
-import {guardMotion} from './hero-guard.js?v=4.93.0';
-import {herdMotion} from './herd-motion.js?v=4.93.0';
+import {bossMotion} from './boss-motion.js?v=4.94.0';
+import {paintCreature} from './creatures.js?v=4.94.0';
+import {paintCoveCreature} from './cove-creatures.js?v=4.94.0';
+import {guardMotion} from './hero-guard.js?v=4.94.0';
+import {herdMotion} from './herd-motion.js?v=4.94.0';
 
 // Recoil and outgoing strikes have independent lifetimes. Death poses are
 // short-lived drawings, never targets. Only the display uses eased positions.

@@ -60,6 +60,7 @@
 | งาน | คำสั่ง |
 | --- | --- |
 | หน้าเลือกเกมและ Classic | `node --test tests/navigation.test.cjs` |
+| ราชันปูไพลินและเกราะทีม 5 คน | `npm --prefix online test -- cove.test.mjs party-http.test.mjs hunt-guard.test.mjs` |
 | แผนที่และการล่าบอส | `npm --prefix online test -- cove.test.mjs client.test.mjs release.test.mjs` |
 | สกิล ฮีล ปาร์ตี้ | `npm --prefix online test -- skills.test.mjs support.test.mjs support-preview.test.mjs party-http.test.mjs` |
 | สถานะออนไลน์และข้อมูลส่วนต่าง | `npm --prefix online test -- sync.test.mjs stream.test.mjs sync-timing.test.mjs` |
@@ -73,6 +74,8 @@
 node online/report-bench.mjs 1024x768 810x1080
 python3 online/display-check.py online
 ```
+
+[ทดสอบอ่าวแก้วครามด้วยผู้เล่น 5 คน](../online/cove-party-check.mjs) ใช้ Playwright ฝั่ง Node และ Chromium เช่นกัน เรียก `node online/cove-party-check.mjs` จากราก จะเปิดเซิร์ฟเวอร์แบบ SQLite ในหน่วยความจำและเบราว์เซอร์ 5 บริบท แยกบัญชี ตั้งตัวละครเลเวล 3 ก่อนเข้าเกม แล้วทดสอบด้วยปุ่มสัมผัสตามเวลาจริงจนจบการล่า ตรวจส่วนแบ่งบนจอกับเซฟทั้ง 5 บัญชีก่อนปิดเซิร์ฟเวอร์ ชุดนี้เป็นการทดสอบเสริมแยกจาก `npm test`
 
 ## เมื่อเป็นงานออกรุ่น
 

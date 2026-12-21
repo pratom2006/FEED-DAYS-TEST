@@ -258,3 +258,46 @@ test('solo uses the same cove roster and keeps the kill reward after reopening t
   assert.equal(saved.progress.xp,start.progress.xp+spec.xp);
   next.close();
 });
+
+test('rejoining a five-player crab hunt requires a fresh guard hit and pays only nearby members',()=>{
+  const {join,read,send,tick}=scene();
+  const team=['ดาว','เมฆ','ฝน','ใบชา','ฟ้า'].map(name=>join(name,'cove',40));
+  const lead=team[0],friend=team[1],near=team.slice(0,4),far=team[4];
+  const invite=p=>{
+    send(lead,{social:{type:'meetInvite',peer:p.id,group:read(lead).social.party?.id??null}});
+    send(p,{social:{type:'join',key:read(p).social.invite.key}});
+  };
+  for(const p of team.slice(1)){tick(900);invite(p)}
+  const group=read(lead).social.party.id;
+  send(lead,{hunt:{type:'mark',group,target:'boss'}});
+  const {id,serial}=read(lead).hunt;
+  const destination={id:1,group,mark:serial,map:'cove'};
+  for(let n=0;n<250;n++){
+    for(const p of near)send(p,{destination});
+    send(far,{});
+    if(near.every(p=>read(p).targetInRange))break;
+    tick();
+  }
+  const hit=p=>send(p,{attack:true,expectTarget:id,targetLife:1});
+  hit(lead);hit(friend);
+  assert.equal(read(lead).hunt.guard,true);
+  assert.equal(read(far).hunt.guard,false);
+  send(friend,{social:{type:'leave'}});
+  assert.equal(read(lead).hunt.guard,false);
+  invite(friend);
+  assert.equal(read(friend).partyVitals.length,5);
+  assert.equal(read(friend).hunt.guard,false,'the previous membership cannot activate guard');
+  for(let i=0;i<12;i++)tick();
+  hit(friend);
+  assert.equal(read(lead).hunt.guard,true);
+  for(let i=0;i<150&&read(lead).hunt.hp;i++){
+    near.forEach(hit);
+    send(far,{});
+    tick();
+  }
+  const results=near.map(p=>read(p).hunt);
+  assert.ok(results.every(h=>h.status==='won'&&h.near===4&&h.xp===90));
+  assert.deepEqual(results.map(h=>h.gold).sort((a,b)=>a-b),[18,19,19,19]);
+  assert.equal(results.filter(h=>h.award?.mine).length,1);
+  assert.deepEqual([read(far).hunt.inRange,read(far).progress.xp,read(far).progress.gold],[false,0,0]);
+});

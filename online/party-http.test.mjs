@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
-import {createServer} from './server.mjs';
+import {createServer, CONFIG} from './server.mjs';
+import {study} from './skills.mjs';
+import {supportTargets} from './public/support-ready.js';
 import {receiver} from './public/wire.js';
 
 async function clients(t, names, initialize, beforeEnter) {
@@ -448,4 +450,113 @@ test('HTTP Unique lesson survives a lost acceptance response and cannot be repla
   assert.equal((await teacher.sync()).lineage.used, true);
   assert.equal(db.load('player_1',0).info.book.known.lunar.role, 'heir');
   assert.equal(db.load('player_2',0).info.book, undefined);
+});
+
+test('five HTTP players hunt the Sapphire Crab, heal the party and each keep one share', async t => {
+  // Step the actual server interval. All five clients use their own account,
+  // session, input sequence and delta baseline. No monster state is injected.
+  t.mock.timers.enable({apis: ['Date', 'setInterval'], now: Date.now()});
+  function advance(ms) {
+    for (let elapsed = 0; elapsed < ms; elapsed += CONFIG.tickMs) t.mock.timers.tick(CONFIG.tickMs);
+  }
+  const names = ['ดาว', 'เมฆ', 'ฝน', 'ใบชา', 'ฟ้า'];
+  let db;
+  const squad = await clients(t, names, (_, store) => {db = store}, login => {
+    const hero = db.load(login, 0);
+    hero.info.level = 3;
+    hero.info.stats.VIT = 20;
+    hero.info.hp = 200;
+    if (login === 'player_4') {
+      for (const skill of ['mend', 'bloom']) hero.info = study(hero.info, skill).info;
+    }
+    db.save(hero);
+  });
+  const lead = squad[0], healer = squad[4], fighters = squad.slice(0, 4);
+  const sync = (cmd = {}) => Promise.all(squad.map(p => p.sync(cmd)));
+  let group = null;
+  for (const guest of squad.slice(1)) {
+    advance(900);
+    await lead.sync({social: {type: 'meetInvite', peer: guest.id, group}});
+    group = lead.social.party.id;
+    await guest.sync();
+    await guest.sync({social: {type: 'join', key: guest.social.invite.key}});
+  }
+  await lead.sync({travel: 'cove'});
+  const {hunt} = await lead.sync({hunt: {type: 'mark', group, target: 'boss'}});
+  assert.equal(hunt.hp, 900);
+  for (const guest of squad.slice(1)) await guest.sync({travel: {group, leader: lead.id, map: 'cove'}});
+  const destination = {id: 1, map: 'cove', mark: hunt.serial, group};
+  let views;
+  for (let i = 0; i < 60; i++) {
+    views = await sync({destination});
+    if (views.every(s => s.targetInRange)) break;
+    advance(200);
+  }
+  assert.ok(views.every(s => s.target === hunt.id && s.targetInRange && s.hunt.near === 5));
+  const targetLife = views[0].lives[hunt.id] ?? 1;
+  const attack = {attack: true, expectTarget: hunt.id, targetLife};
+  const warnings = new Set();
+  let healing = 0;
+  for (let round = 0; round < 130 && views[0].hunt.hp; round++) {
+    const s = views[4];
+    if (s.bossWarning) {
+      const kind = s.bossWarning.kind ?? 'stomp';
+      warnings.add(kind);
+      if (kind === 'moon') assert.ok(s.hunt.hp <= hunt.maxHP / 2);
+      // Ally danger must match each recipient's own ring, excluding self.
+      const atRisk = views.reduce((bits, v, i) => bits | (v.bossWarning.inside ? 1 << i : 0), 0);
+      for (const [i, v] of views.entries()) {
+        assert.equal(v.bossWarning.id, s.bossWarning.id);
+        assert.equal(v.partyDanger ?? 0, atRisk & ~(1 << i));
+        assert.equal(v.hunt.guard, true);
+      }
+    }
+    if (!healing && s.bossImpact) {
+      const card = s.skills.known.find(c => c.key === 'bloom');
+      const preview = supportTargets(s, healer.social.party, card);
+      assert.equal(preview.heals.length, 5);
+      const bloom = {type: 'cast', key: 'bloom', slot: 1, group};
+      // Lose the cast response and repeat the same command. No second charge.
+      await healer.sync({skill: bloom}, true);
+      const after = await healer.sync({skill: bloom, seq: healer.sequence});
+      assert.equal(after.progress.mp, s.progress.mp - card.mp);
+      for (const gain of preview.heals) {
+        assert.equal(after.partyVitals.find(v => v.id === gain.id).hp, gain.current + gain.hp);
+      }
+      const ally = after.partyVitals.find(v => v.id !== healer.id && v.hp < v.maxHP);
+      assert.ok(ally);
+      const mend = {type: 'cast', key: 'mend', slot: 0, ally: ally.id, group};
+      const next = await healer.sync({skill: mend});
+      assert.equal(next.progress.mp, after.progress.mp - 6);
+      assert.equal(next.partyVitals.find(v => v.id === ally.id).hp, ally.maxHP);
+      // Only actual recovery on the other four players counts as support.
+      healing = next.partyVitals.slice(0, 4).reduce((sum, v, i) => sum + v.hp - s.partyVitals[i].hp, 0);
+      assert.ok(healing > 0);
+    }
+    if (round % 3 === 0) for (const p of fighters) await p.sync(attack);
+    advance(200);
+    views = await sync();
+  }
+  assert.ok(warnings.has('stomp') && warnings.has('moon') && healing > 0);
+  for (const [i, s] of views.entries()) {
+    assert.equal(s.hunt.status, 'won');
+    assert.equal(s.hunt.near, 5);
+    assert.deepEqual(s.hunt.roster.map(p => p.name), names);
+    assert.equal(s.hunt.damage.reduce((sum, n) => sum + n, 0), 900);
+    assert.ok(s.hunt.damage.slice(0, 4).every(n => n > 0));
+    assert.equal(s.hunt.damage[4], 0);
+    assert.equal(s.hunt.support[4][0], healing);
+    assert.equal(s.target, null);
+    assert.ok(!s.bossWarning && !s.bossImpact && !s.bossTarget);
+    assert.equal(s.hunt.guard, false);
+    assert.deepEqual([s.hunt.xp, s.hunt.gold], [72, 15]);
+    assert.equal(s.rewards.length, 1);
+    assert.equal(s.rewards[0].mob, 'ราชันปูไพลิน');
+    const {info} = db.load('player_' + i, 0);
+    assert.deepEqual([info.xp, info.gold], [72, 15]);
+  }
+  const repeated = await sync(attack);
+  assert.ok(repeated.every(s => s.progress.xp === 72 && s.progress.gold === 15 && s.rewards.length === 1));
+  advance(12000);
+  assert.ok((await sync()).every(s => s.hunt === null && s.bossState[2] === 0));
 });

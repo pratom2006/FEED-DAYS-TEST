@@ -1,4 +1,4 @@
-import {installTimeline,stutterThreshold as threshold} from './performance-timeline.js?v=4.93.0';
+import {installTimeline,stutterThreshold as threshold} from './performance-timeline.js?v=4.94.0';
 
 // Draw-start intervals on the client's monotonic clock. Only bridge frames
 // when the preceding frame explicitly requested more animation. Never start
@@ -142,7 +142,7 @@ export function assessPerformance(s,timing){
 // Read the two bounded histories only on request. Keep the clipboard payload
 // independent of the player, the DOM, and raw sync requests.
 export function performanceReport(s,target,selected,effective,ping){
- const lines=['FEED DAYS 4.93.0 · รายงานประสิทธิภาพ',
+ const lines=['FEED DAYS 4.94.0 · รายงานประสิทธิภาพ',
    'FPS '+decimal(s.fps)+' / เป้า '+(target??'—')+' · '+stateLabel(s)];
  const values=s.history.map(row=>row.fps);
  if(values.length){
