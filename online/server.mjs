@@ -94,10 +94,10 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
-   const {map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot}=p;
+   const {map,x,y,vx,vy,nextHit,attackAt,attackCycle,swingUntil,strike,attackAim,pendingShot}=p;
    const hero={restAt:p.restAt,mountGuard:p.mountGuard,assistFocus:p.assistFocus,guardFocus:p.guardFocus,
      buffs:p.buffs,practice:p.practice,practiceCleanse:p.practiceCleanse,ailments:p.ailments,statusHits:p.statusHits,
-     route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,swingUntil,strike,attackAim,pendingShot,
+     route:p.route,target:p.target,reactionFloor:p.reactionFloor,effects:p.effects,map,x,y,vx,vy,nextHit,attackAt,attackCycle,swingUntil,strike,attackAim,pendingShot,
      ...structuredClone({info:p.info,team:p.team,active:p.active})};
    return {hero,monster,enemy:{...monster}};
  }
@@ -516,6 +516,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const before=weapon==='bow'?null:checkpoint(p,monster);
     const stats=combat(p,now);
     p.attackAt=now+stats.cooldown;
+    // Keep the duration that set this deadline through swaps and slow expiry.
+    p.attackCycle=[cmd.seq,stats.cooldown];
     p.swingUntil=now+(weapon==='bow'?320:weapon==='greatsword'?360:weapon==='spear'?300:240);
     const aim=aimAttack(p,monster,weapon);
     const hitCode=weaponHitCode(weapon,aim.dx,aim.dy);
@@ -754,6 +756,10 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),companion:companionView(p,now),world:p.map==='meadow'?meadowMap:p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height},
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{life:monster.life,boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   if(p.map!=='town'&&p.attackAt>now&&p.attackCycle){
+     const [seq,duration]=p.attackCycle;
+     result.attackCycle=[seq,duration,Math.min(duration,p.attackAt-now)];
+   }
    const distance=castDistance(p,result.skills,attr.attackRange);
    if(distance!==undefined)result.castDistance=distance;
    buddyEvents(p,now,result,params?.has('frame'));
@@ -801,7 +807,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.62.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.63.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

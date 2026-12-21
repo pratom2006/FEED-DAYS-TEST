@@ -232,6 +232,12 @@ body:has(#game:not([hidden])){overflow:hidden}
 #play #hotbar .learned:disabled{background:#132e3c;color:#ffd397;-webkit-tap-highlight-color:transparent}
 #play #attack{width:calc(1.7 * var(--size));height:calc(1.7 * var(--size));border-radius:50%;font-size:0;border:2px solid #fff9d8;box-shadow:0 3px 9px #2e210c55;color:white;text-shadow:0 2px 3px #976224}
 #play #attack:before{font-size:calc(.9 * var(--size));margin:0}
+#play #attack{position:relative}
+#attackRing{
+ position:absolute;top:-2px;left:-2px;width:calc(100% + 4px);height:calc(100% + 4px);
+ opacity:0;pointer-events:none;
+}
+#play #attack:disabled #attackRing{display:none}
 #play #attack:disabled{opacity:.72;-webkit-tap-highlight-color:transparent}
 #dock{position:absolute;right:var(--right);top:45%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px}
 #dock button,#play .actions button{background:var(--glass);border:var(--edge);border-radius:18px;color:#ecfffa;min-width:0;font-size:12px;padding:6px 10px;min-height:38px}

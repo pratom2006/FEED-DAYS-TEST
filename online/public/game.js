@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.62.0';
-import {derived,supportRange} from './stats.js?v=4.62.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.63.0';
+import {derived,supportRange} from './stats.js?v=4.63.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.62.0';
-import {walkRelay} from './walk.js?v=4.62.0';
-import {installPing} from './ping.js?v=4.62.0';
-import {motionView} from './motion.js?v=4.62.0';
-import {heroRenderer} from './hero.js?v=4.62.0';
-import {creatureRenderer} from './reactions.js?v=4.62.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.62.0';
+import {receiver} from './wire.js?v=4.63.0';
+import {walkRelay} from './walk.js?v=4.63.0';
+import {installPing} from './ping.js?v=4.63.0';
+import {motionView} from './motion.js?v=4.63.0';
+import {heroRenderer} from './hero.js?v=4.63.0';
+import {creatureRenderer} from './reactions.js?v=4.63.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.63.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -590,6 +590,39 @@ function rangeHint(distance,skill){
 }
 function approachText(gap){
  return gap?' · เข้าใกล้อีก '+gap+' หน่วย':'';
+}
+// The server sends a cycle once, then only on a fresh baseline. Let the
+// browser run the dial independently of the game canvas and network polls.
+const attackRing=$('attackRing'),attackArc=$('attackArc');
+let ringFade,ringSweep;
+function clearAttackRing(){
+ ringFade?.cancel();ringSweep?.cancel();
+ ringFade=ringSweep=undefined;
+}
+function syncAttackRing(s,full,roundTrip){
+ if(away||document.hidden||failures||s.world.map==='town'||!(s.progress.hp>0))return clearAttackRing();
+ const cycle=s.attackCycle;
+ if(!cycle){
+   if(full)clearAttackRing();
+   return;
+ }
+ if(!attackRing?.animate||!attackArc?.animate||!Array.isArray(cycle))return;
+ const [seq,duration,remaining]=cycle;
+ if(!Number.isSafeInteger(seq)||seq<0||!Number.isFinite(duration)||duration<=0||duration>5000||
+    !Number.isFinite(remaining)||remaining<=0||remaining>duration)return;
+ clearAttackRing();
+ // Remaining time is measured at the server. Estimate only the return leg.
+ const left=remaining-(solo?0:Math.max(0,roundTrip)/2);
+ if(!(left>0))return;
+ const delay=left-duration;
+ ringSweep=attackArc.animate([
+   {strokeDashoffset:2*Math.PI*45+'px',stroke:'#48f5ff'},
+   {strokeDashoffset:'0px',stroke:'#92fff1'}
+ ],{duration,delay});
+ const fade=120;
+ ringFade=attackRing.animate([
+   {opacity:1},{opacity:1,offset:duration/(duration+fade)},{opacity:0}
+ ],{duration:duration+fade,delay});
 }
 // A range hint must never cancel a held strike or turn a tap into auto-walk.
 function showAttackCue(stunned,distance=0,reach){
@@ -2639,6 +2672,7 @@ function releaseField(){
 }
 function suspend(){
  inFlightAim=undefined;
+ clearAttackRing();
  clearCombatLabels();
  showStickLock('');
  clearBossLock();
@@ -2950,7 +2984,7 @@ async function poll(run,refresh=false){
    const settled=savingStats&&(command.spend||(!allocation&&!retry));
    if(settled)finishStats(s.progress);
    if(changed.progress||s.bag||settled||'notice' in changed)progress(s);
-   area(s);renderSocial(s);
+   area(s);syncAttackRing(s,!packet.base,elapsed);renderSocial(s);
    if(changed.lineage||s.social||s.lineage?.incoming||s.lineage?.outgoing)renderLineage(s);
    renderTrade(s);renderStalls(s);renderExchange(s);
    if(changed.team)renderTeam(s.team);
@@ -3578,7 +3612,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.62.0').then(({installPortals})=>{
+ import('./portals.js?v=4.63.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3590,14 +3624,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.62.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.63.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.62.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.62.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.62.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.63.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.63.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.63.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

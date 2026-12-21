@@ -64,7 +64,7 @@ function cacheHerd(cache,rows){
 }
 // One acknowledged baseline per session. A lost reply forces a fresh frame.
 export function sender(){
-  let frame=0,next=0,map,actors,encoded,chat,reactions,strikes,companion,priorDrops,delta,compact,priorHerd,herdMode;
+  let frame=0,next=0,map,actors,encoded,chat,reactions,strikes,companion,priorDrops,delta,compact,priorHerd,herdMode,lastAttack;
   return (s,ack,dropDelta=false,motionDelta=false,herdDelta=false)=>{
     const sameFormat=dropDelta===delta&&motionDelta===compact&&herdDelta===herdMode;
     const base=sameFormat&&ack===String(frame)&&map===s.world.map?frame:0;
@@ -72,6 +72,9 @@ export function sender(){
     compact=motionDelta;
     if(!base){reactions=new Map();strikes=new Map();actors=new Map();encoded={};next=0;map=s.world.map;chat=[]}
     const out={frame:++frame,base,set:{},once:{}};
+    // Re-send the remaining time on a new baseline, including after a lost reply.
+    if(s.attackCycle&&(!base||lastAttack!==s.attackCycle[0]))out.once.attackCycle=s.attackCycle;
+    lastAttack=s.attackCycle?.[0];
     // Delta by creature rather than resending every recent event. If an
     // acknowledgement is lost the new baseline carries still-visible hits.
     for(const row of s.reactions??[]){

@@ -83,6 +83,48 @@ function screen(saved,root='public',solo,info=fresh()){
  const poll=async()=>{assert.equal(timers.size,1);const fn=[...timers.values()][0];timers.clear();await fn()};
  return {world:w,listeners,nodes,stats,queue,timers,layers,step,run,start,poll,hide,saved:()=>saved};
 }
+test('confirmed attack ring uses remaining time, survives deltas and clears on pause or town',()=>{
+ const h=screen(),events=[];
+ for(const id of ['attackArc','attackRing']){
+   h.nodes[id].animate=(frames,opts)=>{
+     const event={id,opts,frames,cancel(){this.cancelled=true}};
+     events.push(event);return event;
+   };
+ }
+ const sync=(attackCycle,full=false,world='meadow',rtt=80)=>{
+   const s={progress:{hp:30},world:{map:world},attackCycle};
+   h.run('syncAttackRing('+JSON.stringify(s)+','+full+','+rtt+')');
+ };
+ sync(undefined,true);
+ sync([0,600,600]);
+ assert.equal(events.length,2);
+ const [arc,fade]=events;
+ assert.equal(arc.id,'attackArc');
+ assert.equal(arc.opts.duration,600);
+ assert.equal(arc.opts.delay,-40);
+ assert.equal(arc.frames.at(-1).strokeDashoffset,'0px');
+ assert.equal(fade.opts.duration*fade.frames[1].offset,600);
+ sync();
+ sync([1,0,0]);
+ sync([1,600,610]);
+ assert.equal(events.length,2);
+ assert.ok(!arc.cancelled&&!fade.cancelled);
+ sync([0,600,160],true);
+ assert.ok(arc.cancelled&&fade.cancelled);
+ assert.equal(events[2].opts.delay,-480);
+ sync(undefined,true);
+ assert.ok(events[2].cancelled&&events[3].cancelled);
+ sync([1,600,30],true);
+ assert.equal(events.length,4);
+ sync([2,480,480]);
+ sync(undefined,true,'town');
+ assert.ok(events[4].cancelled&&events[5].cancelled);
+ sync([3,840,820]);
+ h.hide(true);
+ assert.ok(events[6].cancelled&&events[7].cancelled);
+ sync([3,840,300],true);
+ assert.equal(events.length,8);
+});
 test('ping uses existing sync replies, tolerates missing timing and resets without sending probes',async()=>{
  const h=screen(),ui=h.nodes;
  const ctx=h.run('globalThis'),send=ctx.fetch,paths=[];
