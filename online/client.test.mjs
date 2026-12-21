@@ -1,3 +1,4 @@
+import {adaptiveEffects} from './public/adaptive-effects.js';
 import {castHistory} from './public/cast-history.js';
 import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './public/area-guide.js';
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
@@ -45,11 +46,11 @@ function client(base,inspect,solo){
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;context.ailmentLabels=ailmentLabels;
   Object.assign(context,{lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide});
   Object.assign(context,{supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets});
-  Object.assign(context,{castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
+  Object.assign(context,{adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
   context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:area-guide|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:area-guide|adaptive-effects|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;
@@ -2052,7 +2053,7 @@ test('companion effects name each attack once and keep damage readable with ligh
    labels.length=arcs.length=0;
    ctx.mode=mode;
    ctx.fx=events.map(([kind,amount,radius=0],i)=>[++seq,1000,220+i*8,170,amount,kind,radius]);
-   run("effectsMode=mode;floating=[];receiveEffects({world:{map:'meadow'},fx});drawEffects(100)");
+   run("renderEffects=effectsMode=mode;floating=[];receiveEffects({world:{map:'meadow'},fx});drawEffects(100)");
    return labels.map(e=>e.label);
  }
  assert.deepEqual(show('full',['fang',12]),['เขี้ยวคู่ −12']);
@@ -2166,7 +2167,7 @@ function dangerHud(){
  const warning={id:7,x:910,y:438,radius:76,duration:1400,left:1400,inside:false};
  const s=ctx.state={world:{map:'meadow',width:1920,height:1280},bossState:[910,438,450,0],
    self:members[0].id,partyVitals:vitals,social:{party},bossWarning:warning,partyDanger:2};
- run("effectsMode='off';snapshot=state;socialData=state.social");
+ run("renderEffects=effectsMode='off';snapshot=state;socialData=state.social");
  function sync(now=0){
    ctx.ms=now;
    run('creatures.boss.sync(state,false,ms,100);drawParty(state,socialData,ms)');

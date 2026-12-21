@@ -1,16 +1,17 @@
-import {castHistory} from './cast-history.js?v=4.86.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.86.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.86.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.86.0';
+import {adaptiveEffects} from './adaptive-effects.js?v=4.87.0';
+import {castHistory} from './cast-history.js?v=4.87.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.87.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.87.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.87.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.86.0';
-import {walkRelay} from './walk.js?v=4.86.0';
-import {installPing} from './ping.js?v=4.86.0';
-import {motionView} from './motion.js?v=4.86.0';
-import {heroRenderer} from './hero.js?v=4.86.0';
-import {creatureRenderer} from './reactions.js?v=4.86.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.86.0';
+import {receiver} from './wire.js?v=4.87.0';
+import {walkRelay} from './walk.js?v=4.87.0';
+import {installPing} from './ping.js?v=4.87.0';
+import {motionView} from './motion.js?v=4.87.0';
+import {heroRenderer} from './hero.js?v=4.87.0';
+import {creatureRenderer} from './reactions.js?v=4.87.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.87.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -2907,7 +2908,32 @@ const fxKey='feed-days.weaponEffects';
 const validEffects=value=>['auto','full','light','off'].includes(value)?value:'auto';
 let effectsMode='auto';
 try{effectsMode=validEffects(window.localStorage.getItem(fxKey))}catch{}
+// A temporary rendering decision must never overwrite a player's preference.
+const quality=adaptiveEffects();
+let renderEffects=effectsMode;
+function showEffectsStatus(){
+ const hint=$('effectsHint');
+ hint.hidden=effectsMode!=='auto';
+ if(hint.hidden)return;
+ const lighter=renderEffects==='light';
+ if(lighter)hint.setAttribute('data-reduced','');
+ else hint.removeAttribute('data-reduced');
+ $('effectsStatus').textContent=lighter?'อัตโนมัติ · ลดเอฟเฟกต์ชั่วคราว':'อัตโนมัติ · ปกติ';
+}
+function resetEffects(){
+ quality.reset();
+ renderEffects=effectsMode;
+ showEffectsStatus();
+}
+function sampleEffects(now,rate){
+ if(effectsMode!=='auto'||rate!==fps)return;
+ const next=quality.sample(now,rate)?'light':'auto';
+ if(next===renderEffects)return;
+ renderEffects=next;
+ showEffectsStatus();
+}
 function syncPartyMotion(){
+ // The critical HP pulse follows the setting, never the frame budget.
  const quiet=effectsMode==='light'||effectsMode==='off';
  for(const id of ['partyHud','partyMembers']){
    if(quiet)$(id).setAttribute('data-quiet','');
@@ -2915,9 +2941,11 @@ function syncPartyMotion(){
  }
 }
 syncPartyMotion();
+showEffectsStatus();
 $('effectsMode').value=effectsMode;
 $('effectsMode').onchange=()=>{
  effectsMode=validEffects($('effectsMode').value);
+ resetEffects();
  syncPartyMotion();
  try{window.localStorage.setItem(fxKey,effectsMode)}catch{}
  invalidate();
@@ -2929,6 +2957,7 @@ try{fps=validRate(window.localStorage.getItem(rateKey))}catch{}
 $('fps').value=String(fps);
 $('fps').onchange=()=>{
  fps=validRate($('fps').value);
+ resetEffects();
  try{window.localStorage.setItem(rateKey,String(fps))}catch{}
  due=null;
  invalidate();
@@ -2965,6 +2994,8 @@ function frame(now){
  if(!snapshot||away||document.hidden)return;
  const rate=sceneRate(now);
  if(rate>paintRate)due=null;
+ // The deliberate 15 FPS idle cap cannot signal overload.
+ if(rate!==paintRate&&rate!==fps)resetEffects();
  paintRate=rate;
  const step=1000/rate;
  // At 30 FPS a long UI task may deliver a nominally early refresh after
@@ -2973,9 +3004,11 @@ function frame(now){
  if(due!==null&&now<due-0.5&&(rate!==30||renderTime()<due-0.5)){invalidate();return}
  // Keep fractional deadlines for 45 FPS on a 60 Hz display. Skip missed frames.
  due=due===null||now-due>=step?now+step:due+step;
+ sampleEffects(now,rate);
  draw(now);
  if(animated||poses.active()||heroes.active(now)||creatures.active()||buddies.active()||floating.length||
     (weaponGuide&&!holdingAttack()))invalidate();
+ else quality.rest();
 }
 function releaseField(){
  if(field){field.width=field.height=0;field=null}
@@ -2999,6 +3032,7 @@ function suspend(){
  floating=[];
  if(frameId!==null)cancelAnimationFrame(frameId);
  frameId=due=null;
+ resetEffects();
  activeUntil=0;
  releaseField();
 }
@@ -3295,7 +3329,7 @@ async function poll(run,refresh=false){
      updateText('status','เชื่อมต่อแล้ว · ตรวจรายการล่าสุด');
      recoveredUntil=Date.now()+4000;
    }
-   if(snapshot&&snapshot.world.map!==s.world.map){walks?.reset();reset();aim=undefined}
+   if(snapshot&&snapshot.world.map!==s.world.map){walks?.reset();reset();resetEffects();aim=undefined}
    else checkLock(s);
    inFlightAim=undefined;
    if(go&&command.destination===go&&s.walking!==go.id)cancelWalk();
@@ -3853,7 +3887,7 @@ function player(p,now,preview,markerObstacles){
  if(snapshot.world.map==='town')y+=15;
  const mount=p.pet==='ม้า';
  let seat;
- heroes.support.paint(g,p,x,y,effectsMode,'ground');
+ heroes.support.paint(g,p,x,y,renderEffects,'ground');
  if(areaGuide?.team&&areaGuide.ids.includes(p.id)){
    paintPartyMarker(g,areaGuide,p);
    if(markerObstacles){
@@ -3863,7 +3897,7 @@ function player(p,now,preview,markerObstacles){
    }
  }
  if(mount){
-   seat=buddies.draw(g,p,now,effectsMode);
+   seat=buddies.draw(g,p,now,renderEffects);
    x=seat.x;y=seat.y;
  }else ellipse(x,y+14,16,5,'#153c3540');
  if(snapshot.hunt?.guard&&p.id===snapshot.self){
@@ -3871,10 +3905,10 @@ function player(p,now,preview,markerObstacles){
    ellipse(x,foot,25,9,'#86e9ffc9');
    ellipse(x,foot,22,7,'#28617ac4');
  }
- heroes.draw(g,p,x,y,now,effectsMode,creatures.guardFor(p,effectsMode));
- heroes.support.paint(g,p,x,y,effectsMode,'aura');
- heroes.conditions.body(g,p,x,y,effectsMode);
- if(p.pet&&!mount)seat=buddies.draw(g,p,now,effectsMode);
+ heroes.draw(g,p,x,y,now,renderEffects,creatures.guardFor(p,renderEffects));
+ heroes.support.paint(g,p,x,y,renderEffects,'aura');
+ heroes.conditions.body(g,p,x,y,renderEffects);
+ if(p.pet&&!mount)seat=buddies.draw(g,p,now,renderEffects);
  if(seat&&p.id===snapshot.self&&mapPetName){
    const tx=Math.max(camX+62,Math.min(camX+c.width-62,seat.px));
    const ty=seat.py+22>camY+c.height?seat.py-(mount?94:46):seat.py+17;
@@ -3948,7 +3982,7 @@ if(snapshot.world.map==='town'){
  g.fillStyle='#23473b';g.fillRect(0,0,width,height);
  if(town.naturalWidth)g.drawImage(town,0,0,width,height);
  else text(town.complete?'โหลดภาพเมืองไม่ได้':'กำลังโหลดเมือง',x+c.width/2,y+100);
- portals?.frame(camX,camY,go,me,effectsMode==='off'||effectsMode==='light');
+ portals?.frame(camX,camY,go,me,renderEffects==='off'||renderEffects==='light');
  if(meeting){
    const pin=meeting.point;
    ellipse(pin.x,pin.y+30,21,10,'#21463dcc');
@@ -3980,16 +4014,16 @@ const areaBadge=areaGuide&&(areaGuide.team?
 areaPainted=!!areaBadge;
 const markers=mendMarkerId||heroes.conditions.hasMarkers();
 const obstacles=areaBadge?.obstacles??(markers?[]:undefined);
-heroes.spells.draw(g,now,me,effectsMode,'ground');
-creatures.boss.ground(g,now,effectsMode);
+heroes.spells.draw(g,now,me,renderEffects,'ground');
+creatures.boss.ground(g,now,renderEffects,effectsMode);
 if(snapshot.bossWarning||snapshot.bossStagger)bossStatus(snapshot,now);
-heroes.support.frame(floating,now,snapshot.self,effectsMode);
+heroes.support.frame(floating,now,snapshot.self,renderEffects);
 // Depth, labels, mounts and the camera use the same visual coordinates.
 // Keep the authoritative actor array and monster references untouched.
 for(const actor of creatures.compose(actors,poses.active()?poses.actor:null)){
  if(actor.fall){
    const {id,kind,x,y}=actor.fall;
-   creatures.draw(g,id,kind,x,y,now,effectsMode);
+   creatures.draw(g,id,kind,x,y,now,renderEffects);
  }else if(actor.spec||actor===snapshot.monster)drawCreature(actor,now,obstacles);
  else player(actor,now,areaBadge,markers?obstacles:undefined);
 }
@@ -3999,7 +4033,7 @@ if(areaBadge&&!areaBadge.gains){
  if(badge&&obstacles)obstacles.push(badge);
 }
 heroes.arrows(g,now,snapshot.herd,snapshot.monster,creatures.point);
-heroes.spells.draw(g,now,me,effectsMode,'impact');
+heroes.spells.draw(g,now,me,renderEffects,'impact');
 heroes.conditions.counters(g,camX,camY,c.width,c.height,markerLayout,obstacles);
 drawEffects(now,me,areaBadge?.obstacles);
 if(areaBadge?.gains)paintAreaBadge(g,areaBadge,skillPress?.layout,heroes.conditions.avoid);
@@ -4021,7 +4055,7 @@ function drawCreature(m,now,obstacles){
    ellipse(x,y+(stag?17:11),stag?49:33,stag?16:14,'#ffdc67');
    ellipse(x,y+(stag?17:11),stag?44:29,stag?12:11,stag?'#473962':'#526b66');
  }
- creatures.draw(g,id,kind,x,y,now,effectsMode);
+ creatures.draw(g,id,kind,x,y,now,renderEffects);
  const accent=stag&&creatures.boss.phase2()?'#93f4ff':creatureColors[kind],bar=y-creatureBars[kind];
  if(obstacles)obstacles.push({x,half:stag?64:48,top:bar-24,bottom:y+(stag?37:26)});
  const name=m.spec?(stag?'♛ ':m.alert?'! ':'')+m.spec.name:m.boss?'ราชาสไลม์':'สไลม์ทดสอบ';
@@ -4128,7 +4162,7 @@ function drawEffects(now,me,obstacles){
  let rows,placed;
  if(!floating.length)return;
  floating=floating.filter(f=>f.start===null||now-f.start<760);
- const detailed=effectsMode!=='off'&&effectsMode!=='light';
+ const detailed=renderEffects!=='off'&&renderEffects!=='light';
  for(const f of floating){
    // The health bar is authoritative immediately. Only matching
    // combat numbers wait for this animation's contact frame.
@@ -4171,7 +4205,7 @@ function drawEffects(now,me,obstacles){
      y=f.anchor.y-lift*39;
    }
    const color=companion?.[1]??({crit:'#ffe572',hurt:'#ff938f',heal:'#7affb8',mana:'#8ceaff',rally:'#ffdd89',ward:'#a9ceff',shield:'#93eaff',absorb:'#93eaff',cleanse:'#aafbf3',pet:'#a4eaff',skill:'#dfc1ff'})[f.kind]??'#fff';
-   if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start+(f.delay??0),effectsMode);
+   if(f.kind==='hit'||crit)heroes.impact(g,f.hitCode,f.x,f.y-5,now-f.start+(f.delay??0),renderEffects);
    g.globalAlpha=Math.min(1,3*(1-age));
    if(companion&&detailed&&age<.4&&!f.secondary&&!guarded)companionFlash(f,age/.4,color);
    if(f.radius&&age<.5&&(!fire||detailed)&&
@@ -4340,7 +4374,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.86.0').then(({installPortals})=>{
+ import('./portals.js?v=4.87.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4352,14 +4386,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.86.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.87.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.86.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.86.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.86.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.87.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.87.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.87.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

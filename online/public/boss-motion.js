@@ -1,5 +1,5 @@
-import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=4.86.0';
-import {paintBossWarning,paintBossImpact,paintMoonWarning,paintMoonImpact} from './boss-art.js?v=4.86.0';
+import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=4.87.0';
+import {paintBossWarning,paintBossImpact,paintMoonWarning,paintMoonImpact} from './boss-art.js?v=4.87.0';
 
 // The server decides whether the hero is in range and when the wave lands.
 // Interpolate the gold clock between packets. Never turn a timer into a hit.
@@ -65,7 +65,9 @@ export function bossMotion(){
    if(cue.warning)return -Math.max(1,remaining(now));
    if(now-cue.at<impactMs)return Math.max(0,now-cue.at);
  }
- function ground(g,now,mode){
+ // Adaptive detail only changes impacts. Keep the selected warning
+ // artwork and its clock identical through both quality transitions.
+ function ground(g,now,mode,warningMode=mode){
    if(!cue)return;
    const {x,y,tx,ty,radius,kind}=cue;
    if(kind==='stagger'){running=now<cue.until;return}
@@ -74,9 +76,9 @@ export function bossMotion(){
      const left=remaining(now);
      running=left>0;
      const fraction=1-left/cue.duration;
-     if(kind==='charge')paintChargeWarning(g,x,y+14,tx,ty+14,radius,fraction,cue.inside,mode);
-     else if(kind==='moon')paintMoonWarning(g,x,y+14,cue.inner,radius,fraction,cue.inside,mode);
-     else paintBossWarning(g,x,y+14,radius,fraction,cue.inside,mode);
+     if(kind==='charge')paintChargeWarning(g,x,y+14,tx,ty+14,radius,fraction,cue.inside,warningMode);
+     else if(kind==='moon')paintMoonWarning(g,x,y+14,cue.inner,radius,fraction,cue.inside,warningMode);
+     else paintBossWarning(g,x,y+14,radius,fraction,cue.inside,warningMode);
    }else{
      const phase=Math.max(0,now-cue.at)/cue.duration;
      running=phase<1;

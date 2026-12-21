@@ -1,3 +1,4 @@
+import {adaptiveEffects} from './public/adaptive-effects.js';
 import {castHistory} from './public/cast-history.js';
 import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './public/area-guide.js';
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
@@ -65,14 +66,14 @@ function screen(saved,root='public',solo,info=fresh()){
     const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
- Object.assign(ctx,{castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
+ Object.assign(ctx,{adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
  ctx.normalizePetName=normalizePetName;
  ctx.comparisonFor=comparisonFor;
  ctx.motionView=motionView;ctx.walkRelay=walkRelay;ctx.installPing=installPing;
  ctx.performance={now:()=>clock};
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:area-guide|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:area-guide|adaptive-effects|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -2564,7 +2565,7 @@ test('weapon numbers, critical rays and sparks use the first rendered contact ev
   assert.equal(h.run('floating.length'),0);
  }
  assert.equal(h.run("incoming(9,undefined,'hit');drawEffects(2000);labels.at(-1)"),'−18');
- assert.equal(h.run("effectsMode='off';incoming(10,40,'hit');drawEffects(3000);floating[0].start"),3160);
+ assert.equal(h.run("renderEffects=effectsMode='off';incoming(10,40,'hit');drawEffects(3000);floating[0].start"),3160);
  h.run('suspend()');
  assert.equal(h.run('floating.length'),0);
 });
@@ -2640,12 +2641,12 @@ test('a moving support target keeps the right numbers even with effects off or a
    snapshot={...snapshot,players:[snapshot.players[0],...(visible?[{...target,x}]:[])],fx:[hpRow,mpRow]};
    refreshScene(snapshot,{base:0,set:{}},0,receiveEffects(snapshot));
   };
-  effectsMode='off';
+  renderEffects=effectsMode='off';
   publishSupport(420);draw(120);
  `);
  assert.equal(h.run("grants.map(g=>g.label).join('/')"),'+7 HP/+8 MP');
  assert.ok(h.run('grants.every(g=>g.x===420)&&Math.abs(grants[0].y-grants[1].y)>=23'));
- h.run("grants.length=0;effectsMode='auto';publishSupport(475);draw(185)");
+ h.run("grants.length=0;renderEffects=effectsMode='auto';publishSupport(475);draw(185)");
  assert.ok(h.run('grants.length===2&&grants.every(g=>g.x===475)&&floating.every(f=>f.start===120)'));
  h.run('grants.length=0;publishSupport(475,false);draw(200);publishSupport(500);draw(250)');
  assert.equal(h.run('grants.length'),0);
@@ -2685,7 +2686,7 @@ test('an idle field redraws for party countdown deltas alone, then drops a clear
 test('the owner countdown follows progress alone with combat effects off and no continuous redraw',async()=>{
  const h=screen('60');await h.start();h.step(45);
  h.run(`
-   effectsMode='off';
+   renderEffects=effectsMode='off';
    const digits=[];
    g.fillText=t=>{if(typeof t==='string'&&/^\\d+$/.test(t))digits.push(t)};
    const ownClock=seconds=>{
@@ -2739,7 +2740,7 @@ test('poison damage rises clear of all five timers and a confirmed cleanse clear
 test('a shield amount delta wakes a still player even with the same timer, and depletion creates no damage',async()=>{
  const h=screen('60');await h.start();h.step(45);
  h.run(`
-   effectsMode='off';
+   renderEffects=effectsMode='off';
    const values=[],damage=[],hpBefore=snapshot.progress.hp;
    g.fillText=t=>{
      if(typeof t==='string'&&/^\\d+$/.test(t))values.push(Number(t));
@@ -2897,7 +2898,7 @@ test('a warning-only update wakes a still screen, updates personal guidance and 
  const h=screen('60');await h.start();h.step(50);
  const ui=h.nodes;
  h.run(`
-   effectsMode='off';
+   renderEffects=effectsMode='off';
    const ring={id:1,x:425,y:310,radius:76,duration:1400,left:1400,inside:true};
    const waves=[];
    const ellipseFn=g.ellipse;
@@ -2939,7 +2940,7 @@ test('a stagger-only frame shows a shrinking counter window and retires on time 
  const ui=h.nodes;
  ui.bossPanel.style.setProperty=(k,v)=>ui.bossPanel.style[k]=v;
  h.run(`
-   effectsMode='off';
+   renderEffects=effectsMode='off';
    let stars=0;
    g.fill=()=>{if(g.fillStyle==='#ffe269')stars++};
    snapshot={...snapshot,world:{map:'meadow',width:1920,height:1280,
@@ -2969,7 +2970,7 @@ test('a half-health stag changes cached tiles and HUD without a warning, then re
  const h=screen('60');await h.start();h.step(50);
  const panel=h.nodes.bossPanel;
  h.run(`
-   effectsMode='off';
+   renderEffects=effectsMode='off';
    const showPhase=(hp,life=1,warning=null)=>{
      const set={world:{map:'meadow',width:1920,height:1280,
        species:[null,null,null,{name:'ราชันกวางจันทรา',hp:600}]},
@@ -3010,7 +3011,7 @@ test('a half-health stag changes cached tiles and HUD without a warning, then re
 test('a target-only delta redraws a stationary scene and keeps phase and HP on the HUD',async()=>{
  const h=screen('60');await h.start();h.step(50);
  h.run(`
-   effectsMode='off';
+   renderEffects=effectsMode='off';
    const patchFocus=set=>{
      snapshot={...snapshot,...set};refreshScene(snapshot,{base:1,set});area(snapshot);
    };
@@ -3349,4 +3350,79 @@ test('a disconnect cancels a queued spell, leaves the sent one unconfirmed and n
  assert.equal(h.run('castLog[0].state'),'unknown');
  h.run('exit(false)');
  assert.equal(h.run('castLog.length'),0);
+});
+
+test('automatic detail follows the actual drawing cadence at each FPS target and restores without changing player settings',async()=>{
+ for(const [target,hz] of [[30,60],[45,60],[60,120]]){
+   const h=screen(String(target));
+   await h.start();h.step(4);
+   const {effectsMode,effectsStatus,effectsHint,partyHud,partyMembers}=h.nodes;
+   const requests=h.stats.requests,timer=[...h.timers.values()][0];
+   const mode=()=>h.run('renderEffects');
+   h.run('animated=true;invalidate()');
+   h.step(hz*3,hz);
+   assert.equal(mode(),'auto');
+   h.step(30,12);
+   assert.equal(mode(),'light');
+   assert.equal(h.run('fps'),target);
+   assert.equal(h.run('paintRate'),target);
+   assert.equal(effectsMode.value,'auto');
+   assert.equal(effectsHint.hidden,false);
+   assert.equal(effectsHint['data-reduced'],'');
+   assert.match(effectsStatus.textContent,/ลดเอฟเฟกต์/);
+   assert.equal(partyHud['data-quiet'],undefined);
+   assert.equal(partyMembers['data-quiet'],undefined);
+   h.step(hz*2,hz);
+   assert.equal(mode(),'light');
+   h.step(hz*3,hz);
+   assert.equal(mode(),'auto');
+   assert.match(effectsStatus.textContent,/ปกติ/);
+   assert.equal(effectsHint['data-reduced'],undefined);
+   assert.equal(h.saved(),String(target));
+   assert.equal(h.stats.requests,requests);
+   assert.equal(h.timers.size,1);assert.equal([...h.timers.values()][0],timer);
+ }
+});
+
+test('manual choices and session changes override automatic detail immediately',async()=>{
+ const h=screen('30');await h.start();h.step(5);
+ const {effectsMode,effectsHint,fps}=h.nodes;
+ h.run('animated=true;invalidate()');
+ h.step(33,12);assert.equal(h.run('renderEffects'),'light');
+ for(const value of ['full','light','off']){
+   effectsMode.value=value;effectsMode.onchange();
+   assert.equal(effectsHint.hidden,true);
+   assert.equal(h.run('renderEffects'),value);
+   h.step(30,12);h.step(300,60);
+   assert.equal(h.run('renderEffects'),value);
+   assert.equal(h.saved(),value);
+ }
+ effectsMode.value='auto';effectsMode.onchange();
+ assert.equal(h.run('renderEffects'),'auto');
+ h.step(33,12);assert.equal(h.run('renderEffects'),'light');
+ fps.value='45';fps.onchange();
+ assert.equal(h.run('renderEffects'),'auto');
+ h.step(33,12);assert.equal(h.run('renderEffects'),'light');
+ h.hide(true);
+ assert.equal(h.queue.size,0);assert.equal(h.run('renderEffects'),'auto');
+ h.hide(false);await new Promise(resolve=>setImmediate(resolve));
+ h.step(5);assert.equal(h.run('renderEffects'),'auto');
+});
+
+test('quiet 15 FPS, sporadic invalidations and scene changes never register as combat overload',async()=>{
+ const h=screen('1');await h.start();h.step(10);
+ for(let i=0;i<30;i++){h.run('invalidate()');h.step(1,6)}
+ assert.equal(h.run('renderEffects'),'auto');
+ h.nodes.meadow.onclick();await h.poll();
+ h.run('creatures.active=()=>true;invalidate()');
+ h.step(300,60);
+ assert.equal(h.run('paintRate'),15);
+ assert.equal(h.run('renderEffects'),'auto');
+ h.run("keys.add('d')");h.step(33,12);
+ assert.equal(h.run('paintRate'),30);assert.equal(h.run('renderEffects'),'light');
+ h.run('keys.clear()');h.step(100,60);
+ assert.equal(h.run('paintRate'),15);assert.equal(h.run('renderEffects'),'auto');
+ h.run("keys.add('d')");h.step(33,12);assert.equal(h.run('renderEffects'),'light');
+ h.nodes.travel.onclick();await h.poll();
+ assert.equal(h.run('renderEffects'),'auto');
 });
