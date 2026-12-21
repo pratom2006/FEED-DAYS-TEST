@@ -35,7 +35,7 @@ function star(g,x,y,size,ink,edge){
  g.closePath();g.strokeStyle=edge;g.lineWidth=2.6;g.stroke();g.fillStyle=ink;g.fill();
 }
 
-// Sample on press, resize or changes in shield rows, never during a canvas frame.
+// Sample on press, resize or changes in party rows, never during a canvas frame.
 export function areaLayout(canvas,controls){
  const map=canvas.getBoundingClientRect?.();
  if(!map?.width||!map.height)return;
@@ -59,18 +59,39 @@ function badgePath(g,w,h){
 
 // Lay out previews in canvas coordinates, never in the server snapshot.
 // Keep the party list as a second readout when a hero is under a control.
+function gainLabel(key,value){
+ if(value.active!==undefined){
+   const stat=key==='rally'?'โจมตี':'ป้องกัน';
+   return {label:stat+' +'+value.amount,color:value.active?empty:partyColors(key),
+     time:(value.active?'เหลือ ':'นาน ')+value.seconds+' วิ'};
+ }
+ if(value.remaining)return {label:'มีโล่ '+value.remaining,color:empty};
+ if(value.shield)return {label:'+'+value.shield+' โล่',color:blessing};
+ const prefix=key==='renew'||key==='spring'?'รวม +':'+';
+ return value.mp?{label:prefix+value.mp+' MP',color:energy}:{label:prefix+value.hp+' HP',color:healing};
+}
+// The condition renderer reserves one line at a time. Check the middle
+// as well for labels tall enough to straddle an entire row of timers.
+function clearsTimers(avoidCounter,x,y,top,dx,dy){
+ if(!avoidCounter)return true;
+ const high=y+6-(dy-10),low=y+6+(dy-10);
+ return avoidCounter(x,high,top,dx)===high&&avoidCounter(x,low,top,dx)===low&&
+   (dy<33||avoidCounter(x,y+6,top,dx)===y+6);
+}
 function paintGains(g,note,layout,avoidCounter){
  const {left,top,width,height,avoid,gains,obstacles,key}=note;
- const mana=key==='flow'||key==='spring',prefix=key==='renew'||key==='spring'?'รวม +':'+';
  const boxes=layout?.boxes.slice()??[],scale=layout?.scale??1,labels=[];
  g.save();g.font='bold 17px system-ui';g.textAlign='center';g.textBaseline='middle';
- for(const {id,hp,mp,shield,remaining} of gains){
+ for(const value of gains){
+   const {id}=value;
    const actor=avoid.find(p=>p.id===id);
    if(!actor)continue;
-   const color=remaining?empty:shield?blessing:mana?energy:healing;
-   const label=remaining?'มีโล่ '+remaining:shield?'+'+shield+' โล่':prefix+(mana?mp+' MP':hp+' HP');
-   const half=(g.measureText?.(label).width??label.length*10)/2+10;
-   const dx=half*scale+4,dy=14*scale+4;
+   const {label,time,color}=gainLabel(key,value);
+   // Reserve both lines and a two-digit timer so 10 -> 9 cannot shift the label.
+   const halfHeight=time?24:14;
+   const length=g.measureText?.(label).width??label.length*10;
+   const half=Math.max(length,time?(g.measureText?.('เหลือ 00 วิ').width??90):0)/2+10;
+   const dx=half*scale+4,dy=halfHeight*scale+4;
    const x=actor.x-left,y=actor.y-top;
    const mid=Math.max(dx,Math.min(width-dx,x)),above=y-60-dy;
    const gap=dx+54;
@@ -90,18 +111,14 @@ function paintGains(g,note,layout,avoidCounter){
      const wx=u+left,wy=v+top;
      if(avoid.some(p=>Math.abs(wx-p.x)<dx+48&&wy+dy>p.y-59&&wy-dy<p.y+46))return false;
      if(obstacles.some(p=>Math.abs(wx-p.x)<dx+p.half&&wy+dy>p.top&&wy-dy<p.bottom))return false;
-     // The condition renderer reserves a single line of text. Check the
-     // upper and lower halves of the scaled estimate against that line.
-     if(!avoidCounter)return true;
-     const high=wy+6-(dy-10),low=wy+6+(dy-10);
-     return avoidCounter(wx,high,top,dx)===high&&avoidCounter(wx,low,top,dx)===low;
+     return clearsTimers(avoidCounter,wx,wy,top,dx,dy);
    });
    if(!spot)continue;
    const [u,v]=spot;
    if(layout&&u!==mid)(layout.sides??=new Map()).set(id,Math.sign(u-mid));
    boxes.push({left:u-dx,right:u+dx,top:v-dy,bottom:v+dy});
    // Draw all leaders before their labels so lines never cover digits.
-   labels.push({u,v,label,half,color});
+   labels.push({u,v,label,half,halfHeight,color,time});
    const tx=x-u,ty=y-v;
    if(Math.abs(tx)>25||ty<0||ty>92){
      g.beginPath();g.moveTo(left+u,top+v);
@@ -110,11 +127,13 @@ function paintGains(g,note,layout,avoidCounter){
      g.strokeStyle=color.rim;g.lineWidth=1.6;g.stroke();
    }
  }
- for(const {u,v,label,half,color:{edge,rim,ink}} of labels){
+ for(const {u,v,label,half,halfHeight,color:{edge,rim,ink},time} of labels){
    g.save();g.translate(left+u,top+v);g.scale(scale,scale);
-   badgePath(g,half,14);
+   badgePath(g,half,halfHeight);
    g.fillStyle=edge;g.fill();g.lineWidth=2;g.strokeStyle=rim;g.stroke();
-   g.fillStyle=ink;g.fillText(label,0,0);g.restore();
+   g.fillStyle=ink;g.fillText(label,0,time?-9:0);
+   if(time){g.font='600 15px system-ui';g.fillStyle=rim;g.fillText(time,0,11)}
+   g.restore();
  }
  g.restore();
  return boxes;
@@ -146,10 +165,27 @@ export function paintAreaBadge(g,note,layout,avoidCounter){
  }
  const clear=([a,b])=>a>=dx&&a<=width-dx&&b>=dy&&b<=height-dy&&
    !boxes.some(box=>a+dx>box.left&&a-dx<box.right&&b+dy>box.top&&b-dy<box.bottom);
- const [bx,by]=offsets.find(pos=>clear(pos)&&!note.avoid?.some(p=>
-   Math.abs(pos[0]+left-p.x)<dx+52&&Math.abs(pos[1]+top-p.y+8)<dy+56))
-   ??offsets.find(clear)
-   ??[mid,Math.max(120,Math.min(height-150,y0+r+dy))];
+ const available=pos=>clear(pos)&&!note.avoid?.some(p=>
+   Math.abs(pos[0]+left-p.x)<dx+52&&Math.abs(pos[1]+top-p.y+8)<dy+56)&&
+   clearsTimers(avoidCounter,pos[0]+left,pos[1]+top,top,dx,dy);
+ let spot=offsets.find(available);
+ // With several two-line labels the rim may be completely occupied.
+ // Try the free edges of the HUD before obscuring a name or tap target.
+ if(!spot&&note.gains){
+   const xs=new Set([mid,dx,width-dx]),ys=new Set([height-dy,dy]);
+   for(const b of boxes){
+     if(b.left>2*dx)xs.add(b.left-dx-1);
+     if(b.right<width-2*dx)xs.add(b.right+dx+1);
+     if(b.top>2*dy)ys.add(b.top-dy-1);
+     if(b.bottom<height-2*dy)ys.add(b.bottom+dy+1);
+   }
+   search:for(const y of ys)for(const x of xs){
+     if(available([x,y])){spot=[x,y];break search}
+   }
+   // When the screen is full, individual amounts take priority.
+   if(!spot){g.restore();return}
+ }
+ const [bx,by]=spot??offsets.find(clear)??[mid,Math.max(120,Math.min(height-150,y0+r+dy))];
  g.translate(left+bx,top+by);g.scale(scale,scale);
  badgePath(g,w,16);
  g.fillStyle=edge;g.fill();g.lineWidth=1.8;g.strokeStyle=ink;g.stroke();
@@ -203,9 +239,13 @@ export function paintAreaGuide(g,guide,point,left,top,width,height){
 
 const healing={edge:'#073f3c',rim:'#45ffb5',ink:'#d4ffec',wash:'#1eed982a'};
 const blessing={edge:'#553009',rim:'#ffcc41',ink:'#fff7ce',wash:'#ffca3c29'};
+const attackBuff={edge:'#61270e',rim:'#ffba70',ink:'#fff4de',wash:'#ff93302a'};
+const defenseBuff={edge:'#173565',rim:'#94caff',ink:'#f2f8ff',wash:'#619fff2a'};
 const energy={edge:'#123d60',rim:'#52cbff',ink:'#defaff',wash:'#26cffa29'};
 const empty={edge:'#253847',rim:'#a8c1cc',ink:'#eff8ff',wash:'#b3d6e014'};
 function partyColors(key){
+ if(key==='rally')return attackBuff;
+ if(key==='ward')return defenseBuff;
  if(key==='bloom'||key==='renew')return healing;
  if(key==='spring'||key==='cleanse')return energy;
  return blessing;
@@ -215,7 +255,7 @@ function partyColors(key){
 // exclude them. Never move the circle to the first eligible teammate.
 export function paintPartyGuide(g,guide,me,left,top,width,height){
  const {key,ids,radius:r,reason}=guide,{x,y}=me;
- const gains=guide.heals??guide.mana??guide.shields;
+ const gains=guide.heals??guide.mana??guide.shields??guide.buffs;
  const note={x,y,r,left,top,width,height,avoid:[],key,gains,obstacles:gains?[]:undefined};
  if(key==='mend'||key==='flow')return note;
  const {edge,rim,ink,wash}=ids.length?partyColors(key):empty;
@@ -235,14 +275,21 @@ export function paintPartyMarker(g,guide,p){
  g.strokeStyle=edge;g.lineWidth=8;g.stroke();
  g.strokeStyle=rim;g.lineWidth=5;g.stroke();
  g.strokeStyle=ink;g.lineWidth=1.8;g.stroke();
- g.translate(0,17);
+ // Leave the bottom of the ring clear for the other buff's live timer.
+ if(guide.key==='rally'||guide.key==='ward')g.translate(35,0);
+ else g.translate(0,17);
  g.beginPath();g.ellipse(0,0,12,12,0,0,2*Math.PI);
  g.fillStyle=edge;g.fill();g.strokeStyle=rim;g.lineWidth=2.5;g.stroke();
- if(guide.key==='shield'){
+ if(guide.key==='shield'||guide.key==='ward'){
    g.beginPath();g.moveTo(0,-8);g.lineTo(7,-5);
    g.quadraticCurveTo(7,5,0,9);g.quadraticCurveTo(-7,5,-7,-5);g.closePath();
    g.fillStyle=rim;g.fill();g.strokeStyle=ink;g.lineWidth=1.5;g.stroke();
    star(g,0,-1,4,ink,edge);
+ }else if(guide.key==='rally'){
+   g.beginPath();g.moveTo(0,-9);g.lineTo(3,-5);g.lineTo(3,2);
+   g.lineTo(-3,2);g.lineTo(-3,-5);g.closePath();g.fillStyle=ink;g.fill();
+   g.beginPath();g.moveTo(-6,3);g.lineTo(6,3);g.moveTo(0,3);g.lineTo(0,8);
+   g.strokeStyle=rim;g.lineWidth=3;g.stroke();
  }else if(color===energy)star(g,0,0,8,ink,edge);
  else{
    g.beginPath();

@@ -80,10 +80,12 @@ function supportReason(s,skill,ids,covered){
      near=true;
    }
    if(!available){
-     // Only collect current shields after map, life and reach checks.
-     // They are informative, never recipients of a replacement shield.
-     if(covered&&Number.isSafeInteger(v.shield?.[0])&&v.shield[0]>0&&v.shield[1]>0){
-       covered.push({id:v.id,remaining:v.shield[0]});
+     // Only the held effect matters. An existing buff may come from a
+     // different caster, so use its own value and server countdown.
+     const effect=covered&&v[key];
+     if(Number.isSafeInteger(effect?.[0])&&effect[0]>0&&Number.isSafeInteger(effect[1])&&effect[1]>0){
+       covered.push(key==='shield'?{id:v.id,remaining:effect[0]}:
+         {id:v.id,amount:effect[0],seconds:effect[1],active:true});
      }
      continue;
    }
@@ -146,16 +148,25 @@ export function supportTargets(s,party,card){
     s.partyVitals?.length!==members.size||s.partyVitals.some(v=>!members.delete(v?.id))){
    return {ids,reason:'รอข้อมูลทีม'};
  }
- const covered=card.key==='shield'?[]:null;
+ const shield=card.key==='shield';
+ const covered=shield||card.key==='rally'||card.key==='ward'?[]:null;
  const reason=supportReason(s,card,ids,covered);
  if(covered){
-   // Give new recipients first choice of space above the party. When no one
-   // can gain a shield, keep nearby protection visible without promising a cast.
+   // Reserve label space for new recipients first. Keep existing effects
+   // visible even when everyone nearby is already covered.
    const recipients=reason?[]:ids;
-   const shields=Number.isSafeInteger(card.amount)&&card.amount>0?
-     recipients.map(id=>({id,shield:card.amount})):[];
-   if(!reason||covered.some(v=>v.id!==s.self))shields.push(...covered);
-   return shields.length?{ids:recipients,reason,shields}:{ids:recipients,reason};
+   const gains=[],{amount,duration}=card;
+   if(Number.isSafeInteger(amount)&&amount>0){
+     if(shield)for(const id of recipients)gains.push({id,shield:amount});
+     else if(Number.isSafeInteger(duration)&&duration>0){
+       const seconds=Math.ceil(duration/1000);
+       for(const id of recipients)gains.push({id,amount,seconds,active:false});
+     }
+   }
+   if(!reason||covered.some(v=>v.id!==s.self))gains.push(...covered);
+   const result={ids:recipients,reason};
+   if(gains.length)result[shield?'shields':'buffs']=gains;
+   return result;
  }
  if(reason)return {ids:[],reason};
  const mana=card.key==='flow'||card.key==='spring';

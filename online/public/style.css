@@ -766,19 +766,24 @@ body:has(#game:not([hidden])){overflow:hidden}
 #partyHud .partyLine[data-recipient]{--guide:#ffe177;outline:2px solid var(--guide);outline-offset:1px;border-radius:5px}
 #partyHud .partyLine:is([data-recipient="bloom"],[data-recipient="renew"]){--guide:#65ffd0}
 #partyHud .partyLine:is([data-recipient="spring"],[data-recipient="cleanse"]){--guide:#7fe3ff}
+#partyHud .partyLine[data-recipient="rally"]{--guide:#ffba70}
+#partyHud .partyLine[data-recipient="ward"]{--guide:#94caff}
+#play [data-buff-preview]:before{content:attr(data-buff-preview);color:#eff8ff;background:#253847}
+#play [data-buff-state="rally"]:before{color:#ffdbad;background:#61270e}
+#play [data-buff-state="ward"]:before{color:#cce6ff;background:#173565}
 #partyHud .partyLine[data-recipient] b:before{content:"◆ ";color:var(--guide)}
-#partyHud .partyLine :is([data-heal],[data-mana-gain],[data-shield-gain]):before{font-weight:750;border-radius:5px;padding:0 3px;margin-right:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#partyHud .partyLine :is([data-heal],[data-mana-gain],[data-shield-gain],[data-buff-preview]):before{font-weight:750;border-radius:5px;padding:0 3px;margin-right:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #partyHud .partyLine [data-heal]:before{content:attr(data-heal);color:#83ffcc;background:#083932}
 #partyHud .partyLine [data-mana-gain]:before{content:attr(data-mana-gain);color:#abedff;background:#123d60}
 #partyHud .partyLine [data-shield-gain]:before{content:attr(data-shield-gain);color:#ffe591;background:#553009}
 #partyHud .partyLine[data-shield-active] .partyShield{color:#d3e4ef;background:#253847}
 /* The colored amount identifies recipients. Leave room for their names and HP. */
-#partyHud .partyLine:has([data-mana-gain],[data-shield-gain]){column-gap:3px}
-#partyHud .partyLine:has([data-mana-gain],[data-shield-gain]) b:before{content:none}
+#partyHud .partyLine:has([data-mana-gain],[data-shield-gain],[data-buff-preview]){column-gap:3px}
+#partyHud .partyLine:has([data-mana-gain],[data-shield-gain],[data-buff-preview]) b:before{content:none}
 @media(max-width:940px),(orientation:portrait){
- #partyHud .partyLine:has([data-mana-gain],[data-shield-gain]) .partyPointer:not(.far){display:none}
- #partyHud .partyLine :is([data-mana-gain],[data-shield-gain]){font-size:11px}
- #partyHud .partyLine :is([data-mana-gain],[data-shield-gain]):before{padding-inline:2px;margin-right:2px}
+ #partyHud .partyLine:has([data-mana-gain],[data-shield-gain],[data-buff-preview]) .partyPointer:not(.far){display:none}
+ #partyHud .partyLine :is([data-mana-gain],[data-shield-gain],[data-buff-preview]){font-size:11px}
+ #partyHud .partyLine :is([data-mana-gain],[data-shield-gain],[data-buff-preview]):before{padding-inline:2px;margin-right:2px}
 }
 .partyLine[data-mana]{padding-bottom:12px}
 .partyLine[data-mana]:after{bottom:5px}
@@ -875,6 +880,26 @@ body:has(#game:not([hidden])){overflow:hidden}
  #partyHud small{display:none}
 }
 #socialHud #inviteAlert{padding-inline:6px}
+/* On a small phone a second finger cannot scroll the roster mid-cast.
+   Keep names, numeric HP and buff timers together, leaving alarms intact. */
+@media(orientation:portrait),(max-height:540px){
+ #socialHud #partyHud:has(.partyLine:nth-child(3),.partyAilments,.partyShield):has([data-buff-preview]):not(:has(.partyAlarm)){
+   padding-block:1px;gap:2px;align-content:start;
+   .partyLine{padding-block:0;line-height:17px;outline:none}
+   .partyLine:before,.partyLine:after{display:none}
+   .partyLine[data-recipient]{box-shadow:inset 0 -1px var(--guide)}
+   .partyLine:has(.partyShield) b{color:#ffe391}
+   .partyLine:has(.partyAilments) b{background:#802039;border-radius:4px}
+   .partyLine:has(.partyAilments) b:before{content:"! ";color:#ffbf87}
+   .partyLine :is(.partyAilments,.partyShield){display:none}
+ }
+}
+@media(orientation:landscape) and (max-height:350px){
+ #socialHud #partyHud:has(.partyLine:nth-child(4)):has([data-buff-preview]):not(:has(.partyAlarm)){
+   padding-block:0;gap:1px;
+   .partyLine{font-size:11px;line-height:14px}
+ }
+}
 #socialHud #socialKey{padding-inline:6px}
 #socialPanel #socialRequests:empty{display:none}
 #socialPanel #chatSend:disabled{opacity:.58}
@@ -1248,6 +1273,7 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 .vitalFoot{position:absolute;inset:calc(100% + 3px) 0 auto;display:flex;align-items:center;justify-content:space-between;gap:3px}
 #play #vitals :is(#who,#level){line-height:19px}
 #play #vitals #level{white-space:nowrap}
+#play #level[data-buff-preview]:before{margin-right:5px;padding:0 4px;border-radius:5px;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums}
 #play #level[data-own-shield]:before{content:attr(data-own-shield);margin-right:5px;padding:0 4px;border-radius:5px;background:#553009;color:#ffe591;font-size:12px;font-weight:750}
 #pingKey:not([hidden]){display:inline-flex;align-items:center;gap:3px;flex:none;white-space:nowrap;border-radius:16px;min-height:28px;background:var(--glass);border:var(--edge);pointer-events:auto;padding:3px 6px;font-size:11px;color:#c2dbdf;position:relative}
 #pingKey::after{content:"";position:absolute;inset:-3px 0 -1px}

@@ -845,6 +845,26 @@ test('a moving heal estimate stays on the clear side of a creature and returns a
  assert.equal(position(542,472),542);
 });
 
+test('a crowded buff preview moves the count to a free corner or leaves the readouts clear',()=>{
+ const g=screen().nodes.map.getContext(),points=[];
+ g.translate=(x,y)=>points.push([x,y]);
+ g.measureText=()=>({width:120});
+ const me={id:'A',x:480,y:320},guide={key:'ward',radius:250,ids:['B'],
+   buffs:[{id:'B',amount:4,seconds:15,active:false}]};
+ const note=paintPartyGuide(g,guide,me,0,0,960,640);
+ note.avoid.push(me,{id:'B',x:510,y:320});
+ const boxes=[{left:0,right:960,top:0,bottom:570},{left:180,right:960,top:570,bottom:640}];
+ paintAreaBadge(g,note,{scale:1,boxes});
+ assert.deepEqual(points,[[80,618]]);
+ points.length=0;
+ // The only free corner now contains stacked status counters.
+ paintAreaBadge(g,note,{scale:1,boxes},(x,y)=>y>570?550:y);
+ assert.deepEqual(points,[]);
+ boxes[1].left=0;
+ paintAreaBadge(g,note,{scale:1,boxes});
+ assert.deepEqual(points,[]);
+});
+
 test('healing estimates repaint for HP changes without changing recipients and clear on cancellation',async()=>{
  for(const [key,first] of [['bloom','+18'],['renew','รวม +25'],['mend','+26']]){
    const h=await teamControls(key,54),b=h.spell;
@@ -954,6 +974,60 @@ test('hold bloom marks only the hurt ally, follows compass updates, and casts on
  assert.ok(h.run('!areaGuide&&sent.filter(c=>c.skill).length===1&&snapshot.progress.mp===30'));
  assert.equal(h.world.state(h.peer.token,now+1550).progress.hp,72);
  assert.ok(paths.every(path=>!path.includes('previewSlot')));
+});
+
+test('held attack and defense show only the selected stat and distinguish existing time from new duration',async()=>{
+ for(const [key,stat,amount] of [['rally','โจมตี',5],['ward','ป้องกัน',4]]){
+   const h=await teamControls(key,100),b=h.spell,bar=h.row.children[1],level=h.nodes.level;
+   const g=h.nodes.map.getContext(),labels=new Map();
+   g.fillText=text=>labels.set(text,g.fillStyle);
+   let reads=0;
+   h.nodes.partyHud.getBoundingClientRect=()=>{reads++;return {width:0}};
+   const update=h.run(`(seconds,own=0)=>{
+     const key=skillPress.key,other=key==='rally'?'ward':'rally';
+     const partyVitals=snapshot.partyVitals.map(v=>{
+       const left=v.id===snapshot.self?own:seconds;
+       return {...v,[key]:left?[9,left]:undefined,[other]:[17,13]};
+     });
+     snapshot={...snapshot,partyVitals};syncAreaGuide(snapshot);
+   }`);
+   h.step(8);b.onpointerdown(touch(4));h.step(8);
+   const fresh=stat+' +'+amount,first='+'+amount+' · 15 วิ';
+   const ink=labels.get(fresh);
+   assert.ok(ink&&labels.has('นาน 15 วิ'));
+   assert.equal(level['data-buff-preview'],first);
+   assert.equal(bar['data-buff-state'],key);
+   assert.equal(bar['data-buff-preview'],first);
+   labels.clear();update(10);h.step(8);
+   assert.equal(h.row['data-recipient'],undefined);
+   assert.equal(bar['data-buff-state'],'active');
+   assert.equal(bar['data-buff-preview'],'+9 เหลือ 10 วิ');
+   assert.equal(level['data-buff-state'],key);
+   assert.ok(labels.has(stat+' +9')&&labels.has('เหลือ 10 วิ')&&labels.has(fresh));
+   assert.notEqual(labels.get(stat+' +9'),ink);
+   assert.ok(!labels.has('เหลือ 13 วิ'));
+   const measured=reads;
+   labels.clear();update(9);h.step(8);
+   assert.equal(reads,measured);
+   assert.equal(bar['data-buff-preview'],'+9 เหลือ 9 วิ');
+   assert.ok(labels.has('เหลือ 9 วิ')&&!labels.has('เหลือ 10 วิ'));
+   labels.clear();update(1,6);h.step(8);
+   assert.ok(labels.has('มีบัฟแล้ว')&&!labels.has('นาน 15 วิ'));
+   assert.equal(level['data-buff-preview'],'+9 เหลือ 6 วิ');
+   h.step(60);assert.equal(h.queue.size,0);
+   labels.clear();update(1,6);h.step(8);assert.equal(labels.size,0);
+   update(0,5);h.step(8);
+   assert.equal(h.row['data-recipient'],key);
+   assert.equal(bar['data-buff-preview'],first);
+   assert.ok(labels.has('นาน 15 วิ')&&labels.has('เหลือ 5 วิ'));
+   b.onpointermove(touch(4,160));h.step(4);
+   for(const el of [bar,level]){
+     assert.equal(el['data-buff-state'],undefined);
+     assert.equal(el['data-buff-preview'],undefined);
+   }
+   b.onpointerup(touch(4,160,50,'pointerup'));await h.poll();
+   assert.ok(h.run('!areaGuide&&!pendingSkill&&snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
+ }
 });
 
 test('a held shield distinguishes new and remaining points and updates on absorption and expiry',async()=>{

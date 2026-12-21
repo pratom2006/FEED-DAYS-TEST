@@ -234,6 +234,60 @@ test('shield estimates omit distant allies and disappear when the caster cannot 
  assert.equal(scene([{mp:9},{}]).preview('shield').shields,undefined);
 });
 
+test('practice slots three and four count down independently and become eligible exactly at expiry',()=>{
+ const {team:[a,b],read,practice,cast,preview,tick}=scene([{},{}]);
+ practice(a);
+ assert.deepEqual(read().skills.bar.slice(2,4),['rally','ward']);
+ const pair=(amount,seconds,active)=>['p0','p1'].map(id=>({id,amount,seconds,active}));
+ cast('rally',b);tick(4000);
+ assert.deepEqual(preview('rally').buffs,pair(5,11,true));
+ assert.deepEqual(preview('ward').buffs,pair(4,15,false));
+ cast('ward',b);tick(10999);
+ assert.deepEqual(preview('rally').buffs,pair(5,1,true));
+ assert.deepEqual(preview('ward').buffs,pair(4,5,true));
+ tick(1);
+ assert.deepEqual(preview('rally').buffs,pair(5,15,false));
+ assert.deepEqual(preview('ward').buffs,pair(4,4,true));
+ tick(4000);
+ assert.deepEqual(preview('ward').buffs,pair(4,15,false));
+});
+
+test('leveled party buffs match new recipients without stacking or refreshing an active ally',()=>{
+ for(const [key,base] of [['rally',5],['ward',4]]){
+   const veteran=study(fresh(),key).info;
+   veteran.book.known[key].level=7;
+   const {team:[,b,c],send,cast,read,preview,tick}=scene([veteran,{},{}]);
+   send(c,{travel:'town'});cast(key,b);tick(3000);
+   const current=['p0','p1'].map(id=>({id,amount:base,seconds:12,active:true}));
+   assert.deepEqual(preview(key),{ids:[],reason:'มีบัฟแล้ว',buffs:current});
+   cast(key);
+   assert.equal(read().progress.mp,40);
+   send(c,{travel:'field'});
+   const {ids,buffs}=preview(key);
+   assert.deepEqual(ids,['p2']);
+   assert.deepEqual(buffs,[{id:'p2',amount:base+2,seconds:15,active:false},...current]);
+   cast(key);
+   const after=read();
+   assert.deepEqual(after.partyVitals.map(v=>v[key]),[[base,12],[base,12],[buffs[0].amount,buffs[0].seconds]]);
+   assert.equal(after.progress.mp,32);
+   assert.equal(preview(key,after).buffs,undefined);
+ }
+});
+
+test('attack and defense previews require a nearby ally and a ready caster',()=>{
+ const {team:[a,b],practice,cast,drill,preview,send,tick}=scene([{},{}]);
+ practice(a);cast('rally',b);
+ for(let i=0;i<30;i++){send(b,{x:-1});tick()}
+ for(const key of ['rally','ward'])assert.deepEqual(preview(key),{ids:[],reason:'ไกลเกิน'});
+ send(b,{x:1});tick();send(b,{});
+ drill(a,'silence');
+ const low=scene([{mp:7},{}]);
+ for(const key of ['rally','ward']){
+   assert.deepEqual(preview(key),{ids:[],reason:'ใบ้'});
+   assert.deepEqual(low.preview(key),{ids:[],reason:'ขาด 1 MP'});
+ }
+});
+
 test('an existing shield or stat boost never hides newly eligible recipients',()=>{
  for(const key of ['shield','rally','ward']){
    const {team:[,b,c],send,tick,check,cast}=scene([{}, {}, {}],'meadow');

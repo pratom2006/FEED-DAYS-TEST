@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.69.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.69.0';
-import {derived,supportRange} from './stats.js?v=4.69.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.70.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.70.0';
+import {derived,supportRange} from './stats.js?v=4.70.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.69.0';
-import {walkRelay} from './walk.js?v=4.69.0';
-import {installPing} from './ping.js?v=4.69.0';
-import {motionView} from './motion.js?v=4.69.0';
-import {heroRenderer} from './hero.js?v=4.69.0';
-import {creatureRenderer} from './reactions.js?v=4.69.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.69.0';
+import {receiver} from './wire.js?v=4.70.0';
+import {walkRelay} from './walk.js?v=4.70.0';
+import {installPing} from './ping.js?v=4.70.0';
+import {motionView} from './motion.js?v=4.70.0';
+import {heroRenderer} from './hero.js?v=4.70.0';
+import {creatureRenderer} from './reactions.js?v=4.70.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.70.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -79,8 +79,8 @@ function supportDetails(s){
  }
  const text={mend:'ฟื้น HP เพื่อน 1 คน สูงสุด '+amount,
    bloom:'ฟื้น HP ทีมรวมตัวเอง สูงสุดคนละ '+amount,
-   rally:'โจมตีทีม +'+amount+' นาน 15 วิ',
-   ward:'ป้องกันทีม +'+amount+' นาน 15 วิ',
+   rally:'โจมตีทีม +'+amount+' นาน '+s.duration/1000+' วิ',
+   ward:'ป้องกันทีม +'+amount+' นาน '+s.duration/1000+' วิ',
    shield:'โล่รับความเสียหายให้ทั้งทีม คนละ '+amount+' หน่วย นาน '+s.duration/1000+' วิ',
    cleanse:'ล้างสถานะผิดปกติทั้งหมดให้ตัวเองและเพื่อนในระยะ',
    flow:'ส่ง MP ให้เพื่อน 1 คน สูงสุด '+amount};
@@ -3240,7 +3240,16 @@ function measureAreaLayout(){
 }
 window.addEventListener('resize',measureAreaLayout);
 function partyGains(guide){
- return guide?.heals??guide?.mana??guide?.shields;
+ return guide?.heals??guide?.mana??guide?.shields??guide?.buffs;
+}
+function showBuffPreview(el,key,buff){
+ if(buff?.active===undefined){
+   el.removeAttribute('data-buff-preview');
+   el.removeAttribute('data-buff-state');
+   return;
+ }
+ el.setAttribute('data-buff-preview','+'+buff.amount+(buff.active?' เหลือ ':' · ')+buff.seconds+' วิ');
+ el.setAttribute('data-buff-state',buff.active?'active':key);
 }
 function showPartyPreview(row,id,guide){
  if(guide?.team&&guide.ids.includes(id))row.setAttribute('data-recipient',guide.key);
@@ -3254,10 +3263,12 @@ function showPartyPreview(row,id,guide){
  else bar.removeAttribute('data-shield-gain');
  if(value?.remaining)row.setAttribute('data-shield-active','true');
  else row.removeAttribute('data-shield-active');
+ showBuffPreview(bar,guide?.key,value);
 }
 function sameGains(a,b){
  return a===b||!!(a&&b&&a.length===b.length&&a.every((h,i)=>h.id===b[i].id&&
-   h.hp===b[i].hp&&h.mp===b[i].mp&&h.shield===b[i].shield&&h.remaining===b[i].remaining));
+   h.hp===b[i].hp&&h.mp===b[i].mp&&h.shield===b[i].shield&&h.remaining===b[i].remaining&&
+   h.amount===b[i].amount&&h.seconds===b[i].seconds&&h.active===b[i].active));
 }
 function setAreaGuide(next){
  const old=areaGuide;
@@ -3277,6 +3288,7 @@ function setAreaGuide(next){
    if(own)$('level').setAttribute('data-own-shield','+'+own+' โล่');
    else $('level').removeAttribute('data-own-shield');
  }
+ if(old?.buffs||next?.buffs)showBuffPreview($('level'),next?.key,next?.buffs?.find(v=>v.id===snapshot.self));
  areaGuide=next;invalidate();
 }
 function endSkillPress(){
@@ -3298,11 +3310,12 @@ function syncAreaGuide(s,confirmed=false){
    if(!party||party.id!==press.group||party.members.map(m=>m.id).join('/')!==press.roster||
       !!s.skills.practice!==press.practice||!teamPreviewCard(card))return endSkillPress();
    if(!press.over)return setAreaGuide(null);
-   // A shield appearing or expiring adds or removes a whole line in the
-   // roster. Only remeasure on those transitions, never on countdown ticks.
-   const shieldRows=s.partyVitals?.reduce((mask,v,i)=>v?.shield?mask|(1<<i):mask,0)??0;
-   if(press.shieldRows!==undefined&&press.shieldRows!==shieldRows)measureAreaLayout();
-   press.shieldRows=shieldRows;
+   // A new or expired buff can change the height of the roster and status
+   // readout. Track presence, not every second of a countdown.
+   const statusRows=s.partyVitals?.reduce((mask,v)=>
+     (mask<<3)|(v?.shield?1:0)|(v?.rally?2:0)|(v?.ward?4:0),0)??0;
+   if(press.statusRows!==undefined&&press.statusRows!==statusRows)measureAreaLayout();
+   press.statusRows=statusRows;
    const targets=supportTargets(s,party,card);
    if(card.target==='ally'&&!targets.heals&&!targets.mana)return setAreaGuide(null);
    return setAreaGuide({slot,key,team,radius,...targets});
@@ -3857,7 +3870,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.69.0').then(({installPortals})=>{
+ import('./portals.js?v=4.70.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3869,14 +3882,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.69.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.70.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.69.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.69.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.69.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.70.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.70.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.70.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
