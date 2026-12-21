@@ -2,7 +2,7 @@ import {motion,encodeMoves,encodeHerd} from './public/wire.js';
 const margin=128;
 const fields=['self','world','population','bagVersion','progress','partyVitals','compass','hunt','rewards','notice','walking','fx','bossState','bossWarning','bossImpact','bossStagger','bossTarget','partyDanger','herd','lives','target','targetInRange','castDistance','monster','team','hatch','trade','skills','lineage'];
 const compactFields=fields.filter(key=>key!=='herd');
-const once=['bag','shop','market','exchange'];
+const once=['bag','shop','market','exchange','areaPreview'];
 function overlap(previous,next){
   const last=previous.at(-1);
   if(!last)return 0;

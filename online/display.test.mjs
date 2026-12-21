@@ -1,3 +1,4 @@
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge} from './public/area-guide.js';
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
@@ -63,13 +64,14 @@ function screen(saved,root='public',solo,info=fresh()){
     const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
+ Object.assign(ctx,{areaTargets,paintAreaGuide,areaLayout,paintAreaBadge});
  ctx.normalizePetName=normalizePetName;
  ctx.comparisonFor=comparisonFor;
  ctx.motionView=motionView;ctx.walkRelay=walkRelay;ctx.installPing=installPing;
  ctx.performance={now:()=>clock};
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:area-guide|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -808,6 +810,90 @@ test('reach uses exact target hints, stays neutral for unconfirmed or missing ta
  assert.equal(state({target:1,targetInRange:true},2),'neutral');
  assert.equal(state({target:1,targetInRange:true},null),'neutral');
  assert.equal(state({target:1,targetInRange:true,herd:[]}),'neutral');
+});
+
+test('a held area spell uses the monster center, previews on existing polls and casts once on release',async()=>{
+ const h=await combatControls(['quake']),b=h.spell;
+ const ctx=h.run('globalThis'),send=ctx.fetch,queries=[],circles=[],labels=[];
+ ctx.fetch=(url,opts)=>{queries.push(new URL(url,'http://localhost').searchParams.get('previewSlot'));return send(url,opts)};
+ const g=h.nodes.map.getContext(),ellipse=g.ellipse,fillText=g.fillText;
+ g.ellipse=(x,y,w,r,...args)=>{if(w===155&&r===155)circles.push([x,y]);ellipse(x,y,w,r,...args)};
+ g.fillText=(label,...args)=>{labels.push(label);fillText(label,...args)};
+ b.onpointerdown(touch(9));h.step(7);
+ assert.equal(h.run('areaGuide.gap'),67);
+ assert.deepEqual(circles.at(-1),Array.from(h.run('[snapshot.monster.x,snapshot.monster.y]')));
+ assert.ok(labels.includes('เข้าใกล้อีก 67 หน่วย'));
+ h.step(60);assert.equal(h.queue.size,0);
+ await h.poll();assert.deepEqual(queries,[null]);
+ b.onpointercancel(touch(9));h.nodes.meadow.onclick();await h.poll();
+ queries.length=0;
+ b.onpointerdown(touch(10));await h.poll();await h.poll();h.step(5);
+ assert.deepEqual(queries,['0','0']);
+ assert.deepEqual(Array.from(h.run('areaGuide.ids')),[1,3,2]);
+ assert.ok(labels.includes('3 เป้า'));
+ assert.ok(h.run('snapshot.progress.mp===40&&!pendingSkill&&!snapshot.skills.known[0].wait'));
+ b.onpointerup(touch(10,50,50,'pointerup'));await h.poll();
+ b.onclick({detail:0,pointerId:10,pointerType:'touch'});await h.poll();
+ assert.deepEqual(queries,['0','0',null,null]);
+ assert.ok(h.run('!areaGuide&&sent.filter(c=>c.skill).length===1&&snapshot.progress.mp===31'));
+});
+
+test('a drag can leave and re-enter a slot, cancellation and late area replies spend no MP',async()=>{
+ const h=await combatControls(['quake']),b=h.spell;
+ h.nodes.meadow.onclick();await h.poll();
+ b.onpointerdown(touch(1));b.onpointermove(touch(2,160,40));
+ assert.ok(h.run('areaGuide'));
+ b.onpointermove(touch(1,160,40));assert.equal(h.run('areaGuide'),null);
+ await h.poll();assert.equal(h.run('snapshot.areaPreview'),undefined);
+ b.onpointermove(touch(1,60,40));assert.ok(h.run('areaGuide'));
+ const late=h.poll();
+ b.onpointerup(touch(1,-10,50,'pointerup'));
+ b.onclick({detail:0,pointerType:'touch',pointerId:1});
+ await late;h.step(6);assert.ok(h.run('!areaGuide&&!areaPainted'));
+ for(const event of ['onpointercancel','onlostpointercapture']){
+   b.onpointerdown(touch(3));b[event](touch(3));b.onpointerup(touch(3));
+   assert.ok(h.run('!skillPress&&!pendingSkill&&!areaGuide'));
+ }
+ b.onpointerdown(touch(4));h.listeners.blur();b.onpointerup(touch(4));
+ await h.poll();assert.ok(h.run('!areaGuide&&snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
+});
+
+test('area aiming clears on loss of casting rights or a new lock and leaves other controls working',async()=>{
+ const h=await combatControls(['quake','spark','leaf']),b=h.spell;
+ for(const other of h.buttons.slice(1,3)){
+   other.onpointerdown(touch(8));assert.equal(h.run('areaGuide'),null);other.onpointercancel(touch(8));
+ }
+ h.nodes.meadow.onclick();await h.poll();
+ h.run('chooseAim(2)');b.onpointerdown(touch(3));
+ assert.equal(h.run('areaGuide'),null);
+ await h.poll();assert.ok(h.run('areaGuide.ids[0]===2&&areaGuide.gap===115'));
+ h.run('chooseAim(1)');b.onpointerup(touch(3));await h.poll();
+ assert.ok(h.run('!areaGuide&&!sent.at(-1).skill'));
+ for(const status of ['silence','stun']){
+   b.onpointerdown(touch(5));assert.ok(h.run('areaGuide'));
+   h.status({[status]:1});h.status();b.onpointerup(touch(5));
+   assert.ok(h.run('!areaGuide&&!pendingSkill&&!skillPress'));
+ }
+ b.onpointerdown(touch(6));h.setMP(8);h.setMP(40);b.onpointerup(touch(6));
+ assert.ok(h.run('!pendingSkill&&!areaGuide'));
+ h.attack.onpointerdown(touch(2));b.onpointerdown(touch(6));h.step(5);
+ assert.ok(h.run('areaPainted&&reachPainted'));
+ h.hide(true);assert.ok(h.run('!skillPress&&!areaGuide&&!weaponGuide&&!pendingSkill'));
+});
+
+test('area estimates honor the four-neighbor limit and exact replies override rounded positions',()=>{
+ const s={world:{map:'meadow'},target:null,self:'me',players:[{id:'me',x:0,y:0}],
+   herd:[0,24,39,70,100,120,155,156].map((x,i)=>[i+1,0,x,0,50])};
+ const original=structuredClone(s.herd);
+ assert.deepEqual(areaTargets(s,2,155,false),[1,2,3,4,5]);
+ assert.deepEqual(s.herd,original);
+ s.herd=[original[0],original[6],original[7]];
+ assert.deepEqual(areaTargets(s,2,155,false),[1,7]);
+ s.areaPreview=[2,1];
+ assert.deepEqual(areaTargets(s,2,155,true),[1]);
+ for(const invalid of [undefined,[1,1],[2,1,1],[2,1,15],[2,1,2,3,4,5,6]]){
+   s.areaPreview=invalid;assert.deepEqual(areaTargets(s,2,155,true),[]);
+ }
 });
 
 test('a held basic attack enters range with no learned spells and stops on release',async()=>{

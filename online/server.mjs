@@ -75,18 +75,33 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
    trades.close(players.get(token),Date.now());
    return players.delete(token);
  }
- // The weapon and attack skills share one target. Keep the existing wire field
- // and round up only after comparing exact coordinates to the inclusive reach.
- function castDistance(p,skills,reach){
+ // Distance and area hints share one read-only target lookup. Round up only
+ // after comparing exact coordinates to the inclusive cast reach.
+ function castHints(p,now,result,params){
    if(p.info.hp<=0||p.map==='town')return;
    const m=p.map==='meadow'?meadow.castTarget(p):training;
    if(!m?.hp)return;
+   const {skills,progress}=result;
    const distance=Math.hypot(p.x-m.x,p.y-m.y);
-   if(distance>reach)return Math.ceil(distance);
-   for(const card of skills.known){
-     if(!card.target&&card.category!=='รักษา'&&distance>card.range&&skills.bar.includes(card.key))
-       return Math.ceil(distance);
+   if(distance>progress.attackRange||skills.known.some(card=>
+     !card.target&&card.category!=='รักษา'&&distance>card.range&&skills.bar.includes(card.key)))
+     result.castDistance=Math.ceil(distance);
+
+   // Out-of-range previews still show the footprint. Only the equipped
+   // server card supplies the radius, and a preview never commits a cast.
+   if(p.map!=='meadow'||!params?.has('previewSlot')||!params.has('frame'))return;
+   const slots=params.getAll('previewSlot');
+   if(slots.length!==1||!/^[0-7]$/.test(slots[0]))return;
+   const slot=Number(slots[0]),card=skills.known.find(k=>k.key===skills.bar[slot]);
+   if(!card?.radius||card.wait||p.info.mp<card.mp||
+      (card.weapon&&card.weapon!==p.bag.equipped?.weapon?.weapon)||
+      afflicted(p,'stun',now)||afflicted(p,'silence',now))return;
+   const ids=[slot,m.id];
+   // Apply the real hit limit before hiding monsters outside this viewer's herd.
+   for(const extra of meadow.nearby(m,card.radius)){
+     if(result.herd.some(row=>row[0]===extra.id&&row[4]>0))ids.push(extra.id);
    }
+   result.areaPreview=ids;
  }
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
@@ -760,8 +775,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      const [seq,duration]=p.attackCycle;
      result.attackCycle=[seq,duration,Math.min(duration,p.attackAt-now)];
    }
-   const distance=castDistance(p,result.skills,attr.attackRange);
-   if(distance!==undefined)result.castDistance=distance;
+   castHints(p,now,result,params);
    buddyEvents(p,now,result,params?.has('frame'));
    if(lineage)result.lineage=lineage.view(p,now);
    const ailments=activeAilments(p,now);
@@ -807,7 +821,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.64.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.65.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -898,7 +912,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','portals','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','area-guide','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','portals','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

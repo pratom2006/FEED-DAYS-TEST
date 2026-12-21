@@ -1,14 +1,15 @@
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.64.0';
-import {derived,supportRange} from './stats.js?v=4.64.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge} from './area-guide.js?v=4.65.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.65.0';
+import {derived,supportRange} from './stats.js?v=4.65.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.64.0';
-import {walkRelay} from './walk.js?v=4.64.0';
-import {installPing} from './ping.js?v=4.64.0';
-import {motionView} from './motion.js?v=4.64.0';
-import {heroRenderer} from './hero.js?v=4.64.0';
-import {creatureRenderer} from './reactions.js?v=4.64.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.64.0';
+import {receiver} from './wire.js?v=4.65.0';
+import {walkRelay} from './walk.js?v=4.65.0';
+import {installPing} from './ping.js?v=4.65.0';
+import {motionView} from './motion.js?v=4.65.0';
+import {heroRenderer} from './hero.js?v=4.65.0';
+import {creatureRenderer} from './reactions.js?v=4.65.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.65.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -32,7 +33,7 @@ function offensiveCast(cmd){
 }
 function cancelOffensiveCast(){
  if(offensiveCast(pendingSkill))pendingSkill=null;
- if(skillPress?.offensive)skillPress=null;
+ if(skillPress?.offensive)endSkillPress();
 }
 let pickAlly=null;
 function stopPicking(){
@@ -682,7 +683,7 @@ function renderSkills(s,equipped=localPlayer(s)?.weapon){
  showAttackCue(cause==='stun',displayedDistance,s.progress.attackRange);
  // A touch begun before a stun must not fire when the finger lifts after recovery.
  if(cause){
-   skillPress=null;
+   endSkillPress();
    if(pendingSkill?.type==='cast')pendingSkill=null;
  }
  $('rest').hidden=s.world.map!=='town';
@@ -694,12 +695,13 @@ function renderSkills(s,equipped=localPlayer(s)?.weapon){
    // An equipment or MP update may arrive during a press or an earlier sync.
    // Re-equipping or refilling must never replay a canceled cast.
    if(lack||missing){
-     if(skillPress?.button===b)skillPress=null;
+     if(skillPress?.button===b)endSkillPress();
      if(pendingSkill?.type==='cast'&&pendingSkill.slot===i)pendingSkill=null;
    }
    const title=skill?(i+1)+' '+skill.name+'\n'+(skill.wait?skill.wait.toFixed(1)+' วิ':skill.mp+' MP'):(i+1)+'  +';
    if(b.textContent!==title)b.textContent=title;
    b.disabled=!!skill&&(!!skill.wait||!!cause||!!missing||lack>0);
+   if(skillPress?.button===b&&(b.disabled||skillPress.key!==bar[i]))endSkillPress();
    b.className=skill?'learned':'empty';
    b.setAttribute('data-skill',skill?.key||'');
    skillLabel(b,i+1,skill,cause,lack,missing,rangeHint(displayedDistance,skill));
@@ -2676,7 +2678,8 @@ function suspend(){
  inFlightAim=undefined;
  clearWeaponReach();
  // A visible disconnect freezes the last frame behind the reconnect panel.
- if(reachPainted&&!away&&!document.hidden&&snapshot)draw(renderTime());
+ endSkillPress();
+ if((reachPainted||areaPainted)&&!away&&!document.hidden&&snapshot)draw(renderTime());
  clearAttackRing();
  clearCombatLabels();
  showStickLock('');
@@ -2961,7 +2964,11 @@ async function poll(run,refresh=false){
    lastSend=sentAt;urgent=false;
    if(command.attack&&!command.skill)lastNormal=sentAt;
    inFlightAim=command.target;
-   const packet=await sync(query+'&dropDelta=1&motionDelta=1&herdDelta=1',command,sample);
+   // Only ask for exact area targets on a regular sync while aiming. Tie
+   // the reply to this finger press, even if the same slot is tapped twice.
+   const preview=skillPress?.area&&skillPress.over&&snapshot?.world.map==='meadow'?skillPress:null;
+   const packet=await sync(query+'&dropDelta=1&motionDelta=1&herdDelta=1'+
+     (preview?'&previewSlot='+preview.slot:''),command,sample);
    if(run!==epoch)return;
    walks?.ack(command.seq);
    const s=stream.read(packet);
@@ -2991,6 +2998,7 @@ async function poll(run,refresh=false){
    if(settled)finishStats(s.progress);
    if(changed.progress||s.bag||settled||'notice' in changed)progress(s);
    area(s);syncAttackRing(s,!packet.base,elapsed);renderSocial(s);
+   if(skillPress?.area)syncAreaGuide(s,preview===skillPress);
    if(changed.lineage||s.social||s.lineage?.incoming||s.lineage?.outgoing)renderLineage(s);
    renderTrade(s);renderStalls(s);renderExchange(s);
    if(changed.team)renderTeam(s.team);
@@ -3144,7 +3152,7 @@ function reset(){
  walks?.stop();
  urgent=false;lostUntil=0;
  if(pendingSkill?.type==='cast')pendingSkill=null;
- keys.clear();pointer=null;held=null;press=null;skillPress=null;attack=false;
+ keys.clear();pointer=null;held=null;press=null;endSkillPress();attack=false;
  clearWeaponReach();
  stick={x:0,y:0};joystick.firstElementChild.style.transform='';
  joystick.setAttribute('data-down','false');
@@ -3197,20 +3205,63 @@ strike.onpointerup=strike.onpointercancel=strike.onlostpointercapture=e=>{
 // A canceled pointer sequence can still produce a zero-detail click when
 // focus returns. Only keyboard and assistive activations need this fallback.
 strike.onclick=e=>{if(!e?.detail&&!e?.pointerType&&!(e?.pointerId>0))pressAttack()};
+let areaGuide=null,areaPainted=false;
+function measureAreaLayout(){
+ if(!skillPress?.area)return;
+ skillPress.layout=areaLayout(c,[$('hotbar').parentElement,$('stick'),$('vitals'),$('dock'),
+   $('bossPanel'),$('tracking')?.parentElement,$('travel').parentElement]);
+ if(areaGuide)invalidate();
+}
+window.addEventListener('resize',measureAreaLayout);
+function setAreaGuide(next){
+ const old=areaGuide;
+ if(old===next||old&&next&&old.slot===next.slot&&old.key===next.key&&old.gap===next.gap&&
+    old.radius===next.radius&&old.ids.length===next.ids.length&&old.ids.every((id,i)=>id===next.ids[i]))return;
+ areaGuide=next;invalidate();
+}
+function endSkillPress(){
+ skillPress=null;setAreaGuide(null);
+}
+function syncAreaGuide(s,confirmed=false){
+ const press=skillPress;
+ if(!press?.area||!press.over)return setAreaGuide(null);
+ const {slot,key,button}=press;
+ const card=s.skills.known.find(k=>k.key===key);
+ if(!token||away||failures||travel||document.hidden||button.disabled||s.skills.bar[slot]!==key||
+    !(s.progress.hp>0)||castBlockKey(s)||card?.wait||!Number.isSafeInteger(card?.radius)||card.radius<=0||
+    mpShortfall(s,card)||missingWeapon(card,localPlayer(s)?.weapon))return endSkillPress();
+ if(s.world.map==='meadow'&&intendedTarget(s)!==s.target)return setAreaGuide(null);
+ const ids=areaTargets(s,slot,card.radius,confirmed);
+ const gap=rangeHint(targetDistance(s),card);
+ setAreaGuide(ids.length?{slot,key,radius:card.radius,ids,gap}:null);
+}
+function insideSkill(b,e){
+ const r=b.getBoundingClientRect();
+ return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+}
 function skillButton(b,i){
  b.onpointerdown=e=>{
-   if(b.disabled||skillPress||e.button>0)return;
-   capture(b,e);skillPress={id:e.pointerId,button:b,
-     offensive:offensiveCast({type:'cast',key:snapshot?.skills.bar[i]})};
+   if(b.disabled||skillPress||e.button>0||!snapshot||!token||failures||away||travel||document.hidden)return;
+   const key=snapshot.skills.bar[i],card=snapshot.skills.known.find(k=>k.key===key);
+   const offensive=attackSkill(card);
+   capture(b,e);skillPress={id:e.pointerId,button:b,slot:i,key,offensive,over:true,
+     area:offensive&&card.radius>0&&snapshot.world.map!=='town'};
+   if(skillPress.area){measureAreaLayout();syncAreaGuide(snapshot)}
+ };
+ b.onpointermove=e=>{
+   if(!skillPress?.area||skillPress.id!==e.pointerId||skillPress.button!==b)return;
+   const over=insideSkill(b,e);
+   if(over===skillPress.over)return;
+   skillPress.over=over;syncAreaGuide(snapshot);
  };
  b.onpointerup=e=>{
    if(skillPress?.id!==e.pointerId||skillPress.button!==b)return;
-   skillPress=null;
-   const r=b.getBoundingClientRect();
-   if(!b.disabled&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)useSlot(i);
+   const key=skillPress.key;
+   endSkillPress();
+   if(!b.disabled&&key===snapshot?.skills.bar[i]&&insideSkill(b,e))useSlot(i);
  };
- b.onpointercancel=b.onlostpointercapture=e=>{if(skillPress?.id===e.pointerId)skillPress=null};
- b.onclick=e=>{if(!e?.detail&&!b.disabled)useSlot(i)};
+ b.onpointercancel=b.onlostpointercapture=e=>{if(skillPress?.id===e.pointerId&&skillPress.button===b)endSkillPress()};
+ b.onclick=e=>{if(!e?.detail&&!e?.pointerType&&!(e?.pointerId>0)&&!b.disabled)useSlot(i)};
 }
 for(const el of [strike,joystick,$('hotbar'),c])el.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('keydown',e=>{
@@ -3305,6 +3356,13 @@ function drawWeaponReach(me,now){
  g.strokeStyle=edge;g.lineWidth=3;g.stroke();g.fillStyle=color;g.fill();
  g.restore();reachPainted=true;
 }
+function areaPoint(id){
+ if(id===0)return snapshot.monster;
+ const point=creatures.point(id);
+ if(point)return point;
+ const row=snapshot.herd?.find(m=>m[0]===id);
+ return row&&{kind:row[1],x:row[2],y:row[3]};
+}
 function draw(now){if(!snapshot)return;
 const owner=snapshot.players.find(p=>p.id===snapshot.self);
 if(!owner)return;
@@ -3349,6 +3407,8 @@ if(go&&go.map===snapshot.world.map){
  ellipse(x,foot,7,3,'#216358');
 }
 heroes.frame(now);creatures.frame(now);buddies.frame(now);
+const areaBadge=areaGuide&&paintAreaGuide(g,areaGuide,areaPoint,camX,camY,c.width,c.height);
+areaPainted=!!areaBadge;
 heroes.spells.draw(g,now,me,effectsMode,'ground');
 creatures.boss.ground(g,now,effectsMode);
 if(snapshot.bossWarning||snapshot.bossStagger)bossStatus(snapshot,now);
@@ -3363,6 +3423,7 @@ for(const actor of creatures.compose(actors,poses.active()?poses.actor:null)){
  else player(actor,now);
 }
 drawDrops(snapshot.drops);
+if(areaBadge)paintAreaBadge(g,areaBadge,skillPress?.layout);
 heroes.arrows(g,now,snapshot.herd,snapshot.monster,creatures.point);
 heroes.spells.draw(g,now,me,effectsMode,'impact');
 heroes.conditions.counters(g,camX,camY,c.width,c.height);
@@ -3702,7 +3763,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.64.0').then(({installPortals})=>{
+ import('./portals.js?v=4.65.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3714,14 +3775,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.64.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.65.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.64.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.64.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.64.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.65.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.65.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.65.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
