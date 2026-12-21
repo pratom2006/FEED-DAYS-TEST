@@ -10,6 +10,15 @@ export const crabGear=Object.freeze([
   Object.freeze({slot:'ring',name:'แหวนก้ามไพลิน',icon:'💍',tier:4,atk:5,def:0,crabGear:true}),
   Object.freeze({slot:'armor',name:'เกราะกระดองไพลิน',icon:'🛡️',tier:4,atk:0,def:5,crabGear:true})
 ]);
+// Derive the set from the original 4.95 pieces. Never save the bonus on an item.
+export const sapphireBonus=Object.freeze({atk:2,def:2});
+export function wearsSapphire(gear,part){
+  const it=gear?.[part.slot];
+  return it?.crabGear===true&&it.slot===part.slot&&it.name===part.name;
+}
+export function hasSapphireSet(gear){
+  return wearsSapphire(gear,crabGear[0])&&wearsSapphire(gear,crabGear[1]);
+}
 // The compass and team spells share this inclusive radius, in world units.
 export const supportRange=250;
 // The roster warning and the optional healing compass share this threshold.

@@ -340,6 +340,20 @@ body:has(#game:not([hidden])){overflow:hidden}
 #bagPanel .bagTools #equip,#bagPanel #use,#removeGear{background:#a5efd4;color:#103839;font-weight:bold}
 #item,#gearInfo{font-size:13px;color:#d8eeed;line-height:1.6;margin:9px 0;overflow-wrap:anywhere}
 #compare{border-radius:10px;padding:8px;background:#12312e;color:#aaf4d9;font-size:13px}
+#compare.breakSet{background:#482e26;color:#ffcfac}
+#compare.completeSet{background:#183a57;color:#ffe7a1}
+#gearInfo{white-space:pre-line}
+#sapphireSet,#sapphireGuide{border:1px solid #4985ac;border-radius:13px;background:linear-gradient(110deg,#1b415b,#142a43);color:#caebff;padding:8px 10px;font-size:13px;line-height:1.55;margin-top:9px}
+#sapphireSet:not([hidden]){display:flex;align-items:center;gap:10px}
+#sapphireSet strong,#sapphireGuide b{display:block;color:#e3f6ff;font-size:14px}
+#sapphireSet.active{border-color:#deb85b;background:linear-gradient(110deg,#204e73,#182d50)}
+#sapphireSet.active strong,#sapphireGuide b{color:#ffe399}
+#sapphireSet .setPieces{display:flex;gap:4px;flex:none}
+.setPieces span{border-radius:50%;background:#10223b;border:1px dashed #80bce7;padding:2px}
+.setPieces .worn{border:1px solid #ffd684;background:#213c58}
+.setPieces canvas.crabIcon{width:27px;height:27px}
+.setPieces span:not(.worn) canvas{opacity:.42;filter:grayscale(1)}
+#dressing.sapphire #portrait{background:radial-gradient(ellipse,#2877a0bb,#19356066 60%,transparent 76%)}
 #dressing{position:relative;isolation:isolate}
 #dressing #gear{display:grid;grid-template-columns:21% 1fr 21%;grid-template-rows:repeat(5,57px);gap:5px;margin:0}
 #dressing #gear button{grid-column:1;font-size:12px;line-height:1.5;white-space:pre-line;background:#102d36;border-radius:13px}

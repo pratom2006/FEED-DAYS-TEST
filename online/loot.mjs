@@ -7,7 +7,7 @@ import {rollGear,gearStats} from './gear.mjs';
 import {randomUUID} from 'node:crypto';
 import {wildMap} from './meadow.mjs';
 import {derived} from './progress.mjs';
-import {crabGear,crabDropChance} from './public/stats.js';
+import {crabGear,crabDropChance,hasSapphireSet,sapphireBonus} from './public/stats.js';
 
 export const limits = Object.freeze({slots:80, range:75, ownerMs:60000, lifeMs:180000, chance:0.4});
 const items = [
@@ -161,6 +161,13 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
     if(vault)bag.vault=vault;
     if(market&&!market.unchanged(p,bag))return 'ถอนสินค้าจากร้านก่อนใช้ของชิ้นนี้';
     try{save({...p,info,bag,operation:cmd.type==='forge'?'forge.'+cmd.mode:cmd.type})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
+    if(cmd.type==='equip'||cmd.type==='unequip'){
+      const active=hasSapphireSet(equipped);
+      if(active!==hasSapphireSet(p.bag.equipped)){
+        message+=active?' · เซตไพลินครบ โจมตี +'+sapphireBonus.atk+' ป้องกัน +'+sapphireBonus.def:
+          ' · โบนัสเซตไพลินสิ้นสุด';
+      }
+    }
     p.info=info;p.bag=bag;p.bagVersion++;
     for(const id of taken)ground.delete(id);
     return message;

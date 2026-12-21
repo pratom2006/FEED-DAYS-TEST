@@ -8,7 +8,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {crabGear,crabDropChance,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
+import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
 import {receiver} from './public/wire.js';
@@ -49,7 +49,7 @@ function client(base,inspect,solo){
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;context.ailmentLabels=ailmentLabels;
   Object.assign(context,{lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide});
   Object.assign(context,{supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets});
-  Object.assign(context,{isWildMap,isCombatMap,placeName,paintCove,crabGear,crabDropChance,paintCrabGear,installMonitor,adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
+  Object.assign(context,{isWildMap,isCombatMap,placeName,paintCove,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,paintCrabGear,installMonitor,adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
   context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
@@ -1375,6 +1375,22 @@ test('gear comparison uses upgraded totals and handles an empty slot',()=>{
     assert.deepEqual([...ctx.gearDifference(item,null)],[7,2]);
     assert.deepEqual([...ctx.gearDifference(item,{total:{atk:8,def:1}})],[-1,1]);
     assert.deepEqual([...ctx.gearDifference(item,item)],[0,0]);
+  });
+});
+test('bag comparisons include both sides of the sapphire set change without changing the loadout',()=>{
+  client('',ctx=>{
+    const [ring,armor]=crabGear;
+    const both=Object.freeze({ring,armor});
+    const preview=ctx.gearPreview;
+    assert.match(preview({},'ring',ring).text,/1\/2 · โจมตี \+5 ป้องกัน 0/);
+    assert.match(preview({ring},'armor',armor).text,/2\/2 · โจมตี \+2 ป้องกัน \+7/);
+    assert.match(preview({armor},'ring',ring).text,/2\/2 · โจมตี \+7 ป้องกัน \+2/);
+    assert.match(preview(both,'ring',makeGear(8,1)).text,/เสียโบนัสเซตไพลิน · โจมตี -6 ป้องกัน -2/);
+    assert.match(preview(both,'armor',null).text,/ถอดแล้วเสียโบนัสเซตไพลิน · โจมตี -2 ป้องกัน -7/);
+    const upgraded=preview(both,'ring',{...ring,total:{atk:8,def:1}});
+    assert.equal(upgraded.change,0);
+    assert.match(upgraded.text,/โจมตี \+3 ป้องกัน \+1/);
+    assert.equal(preview(both,'weapon',makeGear(0,1)).change,0);
   });
 });
 test('portrait covers every equipment slot and seven weapon types',()=>{

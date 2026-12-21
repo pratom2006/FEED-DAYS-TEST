@@ -1,5 +1,6 @@
 import {derived,rules} from './progress.mjs';
 import {afflicted} from './ailments.mjs';
+import {hasSapphireSet,sapphireBonus} from './public/stats.js';
 
 export const catalog=[
   ['weapon','ดาบไม้','🗡️','sword'],
@@ -44,6 +45,10 @@ export function combat(p,now=Date.now()){
     const bonus=gearStats(item);
     defense+=bonus.def;
     stats.power+=bonus.atk;
+  }
+  if(hasSapphireSet(gear)){
+    stats.power+=sapphireBonus.atk;
+    defense+=sapphireBonus.def;
   }
   if(p.buffs?.rally?.until>now)stats.power+=p.buffs.rally.amount;
   if(p.buffs?.ward?.until>now)defense+=p.buffs.ward.amount;

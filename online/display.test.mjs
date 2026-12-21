@@ -8,7 +8,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {crabGear,crabDropChance,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
+import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
@@ -69,7 +69,7 @@ function screen(saved,root='public',solo,info=fresh()){
     const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
- Object.assign(ctx,{isWildMap,isCombatMap,placeName,paintCove,crabGear,crabDropChance,paintCrabGear,installMonitor,adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
+ Object.assign(ctx,{isWildMap,isCombatMap,placeName,paintCove,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,paintCrabGear,installMonitor,adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
  ctx.normalizePetName=normalizePetName;
  ctx.comparisonFor=comparisonFor;
  ctx.motionView=motionView;ctx.walkRelay=walkRelay;ctx.installPing=installPing;

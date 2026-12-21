@@ -60,6 +60,7 @@
 | งาน | คำสั่ง |
 | --- | --- |
 | หน้าเลือกเกมและ Classic | `node --test tests/navigation.test.cjs` |
+| โบนัสเซตไพลิน การสลับของ และเซฟ | `npm --prefix online test -- sapphire-set.test.mjs sapphire-save.test.mjs client.test.mjs` |
 | ของดรอปราชันปูไพลินและรูปลักษณ์ | `npm --prefix online test -- crab-gear.test.mjs crab-party.test.mjs hero.test.mjs loot.test.mjs party-rewards.test.mjs` |
 | ราชันปูไพลินและเกราะทีม 5 คน | `npm --prefix online test -- cove.test.mjs party-http.test.mjs hunt-guard.test.mjs` |
 | แผนที่และการล่าบอส | `npm --prefix online test -- cove.test.mjs client.test.mjs release.test.mjs` |

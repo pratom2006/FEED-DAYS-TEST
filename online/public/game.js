@@ -1,20 +1,20 @@
-import {paintCrabGear} from './crab-gear.js?v=4.95.0';
-import {paintCove} from './cove-landscape.js?v=4.95.0';
-import {installMonitor} from './performance-monitor.js?v=4.95.0';
-import {adaptiveEffects} from './adaptive-effects.js?v=4.95.0';
-import {castHistory} from './cast-history.js?v=4.95.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.95.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.95.0';
-import {crabGear,crabDropChance,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.95.0';
+import {paintCrabGear} from './crab-gear.js?v=4.96.0';
+import {paintCove} from './cove-landscape.js?v=4.96.0';
+import {installMonitor} from './performance-monitor.js?v=4.96.0';
+import {adaptiveEffects} from './adaptive-effects.js?v=4.96.0';
+import {castHistory} from './cast-history.js?v=4.96.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.96.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.96.0';
+import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.96.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.95.0';
-import {walkRelay} from './walk.js?v=4.95.0';
-import {installPing} from './ping.js?v=4.95.0';
-import {motionView} from './motion.js?v=4.95.0';
-import {heroRenderer} from './hero.js?v=4.95.0';
-import {creatureRenderer} from './reactions.js?v=4.95.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.95.0';
+import {receiver} from './wire.js?v=4.96.0';
+import {walkRelay} from './walk.js?v=4.96.0';
+import {installPing} from './ping.js?v=4.96.0';
+import {motionView} from './motion.js?v=4.96.0';
+import {heroRenderer} from './hero.js?v=4.96.0';
+import {creatureRenderer} from './reactions.js?v=4.96.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.96.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -1368,9 +1368,41 @@ $('equip').onclick=()=>{
    enqueue({type:'equip',from:selected,id:bag.slots[selected].id});
  }
 };
-function gearDifference(next,old){
+function gearDifference(next,old,setChange=0){
  const sum=(item,key)=>item?.total?.[key]??item?.[key]??0;
- return ['atk','def'].map(key=>sum(next,key)-sum(old,key));
+ return ['atk','def'].map(key=>sum(next,key)-sum(old,key)+setChange*sapphireBonus[key]);
+}
+// Preview a replacement or removal against the confirmed loadout, including
+// stats lost on the other piece when the set is broken.
+function gearPreview(gear,slot,next){
+ const after={...gear,[slot]:next};
+ const change=Number(hasSapphireSet(after))-Number(hasSapphireSet(gear));
+ const [atk,def]=gearDifference(next,gear[slot],change);
+ const sign=n=>n>0?'+'+n:String(n);
+ const label=change>0?'สวมครบเซตไพลิน 2/2':change<0?(next?'เปลี่ยน':'ถอด')+'แล้วเสียโบนัสเซตไพลิน':
+   next?.crabGear&&!hasSapphireSet(after)?'สวมแล้วได้เซตไพลิน 1/2':'โบนัสจากอุปกรณ์';
+ return {change,text:label+' · โจมตี '+sign(atk)+' ป้องกัน '+sign(def)};
+}
+function renderSapphireSet(gear){
+ const missing=crabGear.filter(part=>!wearsSapphire(gear,part));
+ const count=crabGear.length-missing.length;
+ const active=hasSapphireSet(gear);
+ const title='เซตไพลิน '+count+'/'+crabGear.length;
+ const effect='โจมตี +'+sapphireBonus.atk+' · ป้องกัน +'+sapphireBonus.def;
+ $('sapphireGuideTitle').textContent=title+(active?' · เปิดใช้งานแล้ว':'');
+ $('sapphireGuideEffect').textContent=(active?'โบนัสที่ได้รับ':'สวมครบทั้งสองชิ้น')+' · '+effect;
+ const panel=$('sapphireSet');
+ panel.hidden=!count&&!bag.slots.some(it=>it?.crabGear);
+ $('dressing').classList.toggle('sapphire',active);
+ if(panel.hidden)return;
+ panel.classList.toggle('active',active);
+ for(const part of crabGear){
+   const node=part.slot==='ring'?$('setRing'):$('setArmor');
+   showItemIcon(node,part);
+   node.classList.toggle('worn',wearsSapphire(gear,part));
+ }
+ $('sapphireTitle').textContent=title+(active?' · เปิดใช้งานแล้ว':'');
+ $('sapphireEffect').textContent=active?effect:count?'ขาด'+missing[0].name:'สวมครบ · '+effect;
 }
 function dress(gear,it){
  for(const layer of $('doll').querySelectorAll('[data-part],[data-crab]')){
@@ -1382,12 +1414,14 @@ function dress(gear,it){
  const shown=weaponLayers[gear.weapon?.weapon]??'blade';
  for(const id of Object.values(weaponLayers))$(id).style.display=id===shown?'':'none';
  $('outfitCount').textContent='สวมอยู่ '+Object.values(gear).filter(Boolean).length+' / '+Object.keys(parts).length;
+ renderSapphireSet(gear);
  const diff=$('compare');
  diff.hidden=!!worn||!it?.slot||moving;
  if(!diff.hidden){
-   const [atk,def]=gearDifference(it,gear[it.slot]);
-   const sign=n=>n>0?'+'+n:String(n);
-   diff.textContent='โบนัสจากอุปกรณ์   ·   โจมตี '+sign(atk)+'   ป้องกัน '+sign(def);
+   const preview=gearPreview(gear,it.slot,it);
+   diff.textContent=preview.text;
+   diff.classList.toggle('breakSet',preview.change<0);
+   diff.classList.toggle('completeSet',preview.change>0);
  }
 }
 function renderGear(){
@@ -1399,6 +1433,9 @@ function renderGear(){
    dress(gear,it);
    $('removeGear').hidden=!worn||moving;
    $('gearInfo').textContent=worn?describe(it):'เลือกอุปกรณ์ที่สวมอยู่เพื่อดูรายละเอียด';
+   if(worn&&it.crabGear&&hasSapphireSet(gear)){
+     $('gearInfo').textContent+='\n'+gearPreview(gear,worn,null).text;
+   }
    if(worn)$('equip').hidden=true;
  }
  $('equip').textContent=worn?'ถอด':'สวมใส่';
@@ -4331,7 +4368,7 @@ function mountWindows(){
  const gearBox=document.createElement('div');
  gearBox.id='outfit';
  gearBox.innerHTML='<p id="gearInfo"></p><button id="removeGear" hidden>ถอดอุปกรณ์</button>';
- gearBox.prepend($('dressing'));
+ gearBox.prepend($('dressing'),$('sapphireSet'));
  gearBox.prepend($('characterTabs'));
  gearBox.append($('panel'));
  gearBox.querySelector('#removeGear').onclick=()=>{if(worn)$('equip').click()};
@@ -4449,7 +4486,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.95.0').then(({installPortals})=>{
+ import('./portals.js?v=4.96.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4461,14 +4498,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.95.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.96.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.95.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.95.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.95.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.96.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.96.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.96.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
