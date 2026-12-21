@@ -26,7 +26,7 @@ function screen(saved,root='public',solo,info=fresh()){
  let id=0,clock=0;
  const stats={draw:0,tiles:0,requests:0,monsters:0,walks:[]};
  function node(){
-   const ctx={globalAlpha:1,save(){},restore(){},fillRect(x,y,w,h){if(w===40&&h===40)stats.tiles++},
+   const ctx={globalAlpha:1,save(){},restore(){},rect(){},clip(){},fillRect(x,y,w,h){if(w===40&&h===40)stats.tiles++},
     rotate(){},scale(){},closePath(){},quadraticCurveTo(){},ellipse(){},beginPath(){},fill(){},moveTo(){},lineTo(){},stroke(){},drawImage(){},translate(){},
     strokeText(){},fillText(t){if(t==='สไลม์ทดสอบ')stats.monsters++}};
    return {width:960,height:640,children:[],style:{},getContext:()=>ctx,
@@ -821,10 +821,75 @@ async function teamControls(key,hp=54,mp=40){
  await h.poll();
  assert.ok(h.run('socialData.party&&snapshot.partyVitals.length===2'));
  const attrs={getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
- const row={...attrs,'data-member':'peer',children:[{},{...attrs}]};
+ const style={setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}};
+ const row={...attrs,style,'data-member':'peer',children:[{},{...attrs}]};
  h.nodes.partyHud.append(row);
  return {...h,peer,row};
 }
+
+test('holding Bloom updates both bar endpoints, caps healing and clears without spending MP',async()=>{
+ const h=await teamControls('bloom',54),b=h.spell,g=h.nodes.map.getContext();
+ const bars=[],fill=g.fillRect;
+ g.fillRect=(x,y,w,height)=>{
+   if(height===9&&['#255354','#29ca92','#c0ffe1'].includes(g.fillStyle))bars.push({x,w});
+   fill(x,y,w,height);
+ };
+ const update=h.run(`(hp,maxHP=100)=>{
+   const partyVitals=snapshot.partyVitals.map(v=>v.id==='peer'?{...v,hp,maxHP}:v);
+   syncAreaGuide({...snapshot,partyVitals});
+ }`);
+ function check(hp,gain,max=100){
+   h.step(8);
+   const [track,solid,stripe]=bars.slice(-3);
+   assert.ok(track&&solid&&stripe);
+   assert.equal(solid.x,track.x);
+   assert.ok(Math.abs(stripe.x-solid.x-solid.w)<1e-6);
+   assert.ok(Math.abs(solid.w/track.w-hp/max)<1e-6);
+   assert.ok(Math.abs(stripe.w/track.w-gain/max)<1e-6);
+   assert.equal(h.row.style['--bloom-end'],100*(hp+gain)/max+'%');
+   assert.equal(h.row.children[1]['data-heal'],'+'+gain);
+   bars.length=0;
+ }
+ function cleared(){
+   h.step(8);
+   assert.equal(bars.length,0);assert.equal(h.row.style['--bloom-end'],undefined);
+   assert.equal(h.row.children[1]['data-heal'],undefined);
+ }
+ h.step(8);b.onpointerdown(touch(1));check(54,18);
+ update(40);check(40,18);
+ update(40,200);check(40,18,200);
+ update(99);check(99,1);
+ update(100);cleared();
+ update(54);check(54,18);
+ h.step(60);assert.equal(h.queue.size,0);bars.length=0;
+ b.onpointermove(touch(1,160));cleared();
+ b.onpointermove(touch(1));check(54,18);
+ b.onpointercancel(touch(1));cleared();
+ assert.ok(h.run('!areaGuide&&!pendingSkill&&sent.every(c=>!c.skill)&&snapshot.progress.mp===40'));
+});
+
+test('Bloom separates stacked allies, keeps a compact stripe in a narrow gap and skips off-screen actors',()=>{
+ const g=screen().nodes.map.getContext(),bars=[];
+ let pos;
+ g.translate=(x,y)=>{pos={x,y}};
+ g.fillRect=(x,y,w,h)=>{if(g.fillStyle==='#255354'&&h===9)bars.push({...pos,w})};
+ const ids=['B','C','D','E'],me={id:'A',x:320,y:320};
+ const guide={key:'bloom',radius:250,ids,heals:ids.map((id,i)=>({id,hp:18,current:25+i,maxHP:100}))};
+ const note=paintPartyGuide(g,guide,me,0,0,960,640);
+ note.avoid.push(me,...ids.map(id=>({id,x:480,y:320})));
+ paintAreaBadge(g,note,{scale:1,boxes:[]});
+ assert.equal(bars.length,4);
+ for(const [i,a] of bars.entries())for(const b of bars.slice(0,i)){
+   assert.ok(Math.abs(a.x-b.x)>=(a.w+b.w)/2+16||Math.abs(a.y-b.y)>=44);
+ }
+ bars.length=0;
+ note.avoid.splice(2);
+ note.avoid.push({id:'C',x:-1,y:320});
+ const boxes=[{left:0,right:960,top:0,bottom:230},{left:0,right:960,top:260,bottom:640}];
+ paintAreaBadge(g,note,{scale:1,boxes});
+ assert.equal(bars.length,1);assert.equal(bars[0].y,245);
+ assert.equal(boxes.length,2);
+});
 
 test('a moving heal estimate stays on the clear side of a creature and returns above the ally',()=>{
  const g=screen().nodes.map.getContext(),layout={scale:1,boxes:[]};

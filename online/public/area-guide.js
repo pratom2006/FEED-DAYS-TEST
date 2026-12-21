@@ -1,5 +1,5 @@
-import {ailmentLabels} from './stats.js?v=4.76.0';
-import {paintAilmentIcon} from './ailment-art.js?v=4.76.0';
+import {ailmentLabels} from './stats.js?v=4.77.0';
+import {paintAilmentIcon} from './ailment-art.js?v=4.77.0';
 
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.
@@ -112,6 +112,24 @@ function clearsTimers(avoidCounter,x,y,top,dx,dy){
  return avoidCounter(x,high,top,dx)===high&&avoidCounter(x,low,top,dx)===low&&
    (dy<33||avoidCounter(x,y+6,top,dx)===y+6);
 }
+// Keep the solid edge at the ally's real HP. A thin striped sliver can
+// represent the last point of healing without rounding the bar up to full.
+function paintBloomBar(g,bar,half,y){
+ const left=8-half,width=-2*left,height=9;
+ const start=left+width*bar.current/bar.maxHP;
+ const gain=width*bar.hp/bar.maxHP;
+ g.fillStyle='#021e25';g.fillRect(left-1,y-1,width+2,height+2);
+ g.fillStyle='#255354';g.fillRect(left,y,width,height);
+ g.fillStyle='#29ca92';g.fillRect(left,y,start-left,height);
+ g.fillStyle='#c0ffe1';g.fillRect(start,y,gain,height);
+ g.save();g.beginPath();g.rect(start,y,gain,height);g.clip();
+ g.beginPath();
+ for(let x=start-4;x<start+gain;x+=7){
+   g.moveTo(x,y+height);g.lineTo(x+5,y);
+ }
+ g.lineWidth=3;g.strokeStyle='#37b48c';g.stroke();g.restore();
+}
+
 function paintGains(g,note,layout,avoidCounter){
  const {left,top,width,height,avoid,gains,obstacles,key}=note;
  const boxes=layout?.boxes.slice()??[],scale=layout?.scale??1,labels=[];
@@ -121,18 +139,20 @@ function paintGains(g,note,layout,avoidCounter){
    const actor=avoid.find(p=>p.id===id);
    if(!actor)continue;
    const {label,time,color,rows}=gainLabel(g,key,value);
-   // Reserve both lines and a two-digit timer so 10 -> 9 cannot shift the label.
-   const halfHeight=time||rows?.length===2?24:14;
-   const length=rows?Math.max(...rows.map(row=>row.width)):(g.measureText?.(label).width??label.length*10);
-   const half=Math.max(length,time?(g.measureText?.('เหลือ 00 วิ').width??90):0)/2+10;
-   const dx=half*scale+4,dy=halfHeight*scale+4;
+   const bar=key==='bloom'&&value.maxHP?value:null;
    const x=actor.x-left,y=actor.y-top;
+   if(bar&&(x<0||x>width||y<0||y>height))continue;
+   // Reserve both lines and a two-digit timer so 10 -> 9 cannot shift the label.
+   let halfHeight=bar?22:time||rows?.length===2?24:14;
+   const length=rows?Math.max(...rows.map(row=>row.width)):(g.measureText?.(label).width??label.length*10);
+   let half=Math.max(length,time?(g.measureText?.('เหลือ 00 วิ').width??90):bar?82:0)/2+10;
+   let dx=half*scale+4,dy=halfHeight*scale+4;
    const mid=Math.max(dx,Math.min(width-dx,x)),above=y-60-dy;
    const gap=dx+54;
    // Negative timers normally occupy the row 72 units above the feet.
    // Leave that row intact without jumping a whole two-line badge higher.
    const places=[[mid,above]];
-   if(rows)places.push([mid,above-29]);
+   if(rows||bar)places.push([mid,above-29]);
    places.push([mid,above-2*dy]);
    // When crossing a creature, let a label slide along the same side
    // until there is headroom again, instead of jumping left and right.
@@ -143,20 +163,47 @@ function paintGains(g,note,layout,avoidCounter){
    for(const sign of [side,-side])places.push([x+sign*gap,y-26],[x+sign*gap,above-2*dy]);
    places.push([mid,above-4*dy],[mid,y+52+dy]);
    for(const sign of [side,-side])places.push([x+sign*gap,y+30],[x+sign*gap,y+52+dy]);
-   const spot=places.find(([u,v])=>{
+   const fits=([u,v])=>{
      if(u<dx||u>width-dx||v<dy||v>height-dy)return false;
      if(boxes.some(b=>u+dx>b.left&&u-dx<b.right&&v+dy>b.top&&v-dy<b.bottom))return false;
      const wx=u+left,wy=v+top;
      if(avoid.some(p=>Math.abs(wx-p.x)<dx+48&&wy+dy>p.y-59&&wy-dy<p.y+46))return false;
      if(obstacles.some(p=>Math.abs(wx-p.x)<dx+p.half&&wy+dy>p.top&&wy-dy<p.bottom))return false;
      return clearsTimers(avoidCounter,wx,wy,top,dx,dy);
-   });
+   };
+   let spot=places.find(fits);
+   // A small screen can fit a bar in a gap too short for the number.
+   // Keep the amount in the roster and avoid covering combat warnings.
+   let compact=false;
+   if(bar&&!spot){
+     compact=true;half=40;halfHeight=11;dx=half*scale+4;dy=halfHeight*scale+4;
+     const center=Math.max(dx,Math.min(width-dx,x));
+     for(const rise of [60,89,118]){
+       for(const shift of [0,side*dx,-side*dx,side*2*dx,-side*2*dx]){
+         const candidate=[center+shift,y-rise-dy];
+         if(fits(candidate)){spot=candidate;break}
+       }
+       if(spot)break;
+     }
+     spot??=places.find(fits);
+     // Try the edges of the nearest gap when a control covers the hero.
+     if(!spot){
+       const across=dx+50;
+       for(const offset of [-60-dy,-90-dy,-120-dy,-150-dy,-30,0,30,48+dy]){
+         for(const shift of [0,side*across,-side*across,side*1.5*across,-side*1.5*across]){
+           const candidate=[Math.max(dx,Math.min(width-dx,x+shift)),y+offset];
+           if(fits(candidate)){spot=candidate;break}
+         }
+         if(spot)break;
+       }
+     }
+   }
    if(!spot)continue;
    const [u,v]=spot;
    if(layout&&u!==mid)(layout.sides??=new Map()).set(id,Math.sign(u-mid));
    boxes.push({left:u-dx,right:u+dx,top:v-dy,bottom:v+dy});
    // Draw all leaders before their labels so lines never cover digits.
-   labels.push({u,v,label,half,halfHeight,color,time,rows});
+   labels.push({u,v,label,half,halfHeight,color,time,rows,bar,compact});
    const tx=x-u,ty=y-v;
    if(Math.abs(tx)>25||ty<0||ty>(rows?dy+94:92)){
      g.beginPath();g.moveTo(left+u,top+v);
@@ -165,12 +212,13 @@ function paintGains(g,note,layout,avoidCounter){
      g.strokeStyle=color.rim;g.lineWidth=1.6;g.stroke();
    }
  }
- for(const {u,v,label,half,halfHeight,color:{edge,rim,ink},time,rows} of labels){
+ for(const {u,v,label,half,halfHeight,color:{edge,rim,ink},time,rows,bar,compact} of labels){
    g.save();g.translate(left+u,top+v);g.scale(scale,scale);
    badgePath(g,half,halfHeight);
    g.fillStyle=edge;g.fill();g.lineWidth=2;g.strokeStyle=rim;g.stroke();
    if(rows)paintCleanse(g,rows);
-   else{g.fillStyle=ink;g.fillText(label,0,time?-9:0)}
+   else if(!compact){g.fillStyle=ink;g.fillText(label,0,bar?-7:time?-9:0)}
+   if(bar)paintBloomBar(g,bar,half,compact?-4.5:5);
    if(time){g.font='600 15px system-ui';g.fillStyle=rim;g.fillText(time,0,11)}
    g.restore();
  }

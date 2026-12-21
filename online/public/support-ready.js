@@ -1,4 +1,4 @@
-import {ailmentPriority,isHPHeal,needsHealGuide} from './stats.js?v=4.76.0';
+import {ailmentPriority,isHPHeal,needsHealGuide} from './stats.js?v=4.77.0';
 
 // Use the same server compass for the party warning, ally picker and spell cues.
 // Code 0 (very close) is valid. A missing direction must never imply reach.
@@ -129,7 +129,11 @@ function estimateRecovery(vitals,ids,card,mana){
    if(!ids.includes(v.id)||!Number.isSafeInteger(v[resource])||v[resource]<0||
       !Number.isSafeInteger(v[limit]))continue;
    const gain=Math.min(total,v[limit]-v[resource]);
-   if(gain>0)gains.push({id:v.id,[resource]:gain});
+   if(gain<=0)continue;
+   // Bloom's striped segment needs both endpoints, even when two snapshots
+   // award the same amount. Keep the numbers local to this hold.
+   if(key==='bloom')gains.push({id:v.id,hp:gain,current:v.hp,maxHP:v.maxHP});
+   else gains.push({id:v.id,[resource]:gain});
  }
  return gains.length?gains:undefined;
 }

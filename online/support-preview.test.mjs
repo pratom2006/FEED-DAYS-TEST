@@ -95,12 +95,18 @@ test('bloom estimates track INT, individual HP caps and another healer changing 
  const {team:[,b],read,cast,preview}=scene([
    {hp:40,stats:{...fresh().stats,INT:7}},{hp:106,stats:{...fresh().stats,VIT:2}},{hp:70},{}
  ]);
- assert.deepEqual(preview('bloom').heals,[{id:'p0',hp:25},{id:'p1',hp:4},{id:'p2',hp:25}]);
+ assert.deepEqual(preview('bloom').heals,[
+   {id:'p0',hp:25,current:40,maxHP:100},{id:'p1',hp:4,current:106,maxHP:110},{id:'p2',hp:25,current:70,maxHP:100}
+ ]);
  cast('mend',b,'p2');
  const before=read(),{heals}=preview('bloom',before);
- assert.deepEqual(heals,[{id:'p0',hp:25},{id:'p1',hp:4},{id:'p2',hp:4}]);
+ assert.deepEqual(heals,[
+   {id:'p0',hp:25,current:40,maxHP:100},{id:'p1',hp:4,current:106,maxHP:110},{id:'p2',hp:4,current:96,maxHP:100}
+ ]);
  cast('bloom');
- assert.deepEqual(gains(before,read()),heals);
+ const after=read();
+ assert.deepEqual(gains(before,after),heals.map(({id,hp})=>({id,hp})));
+ for(const h of heals)assert.equal(h.current+h.hp,after.partyVitals.find(v=>v.id===h.id).hp);
  assert.deepEqual(preview('bloom').heals??[],[]); // Still hurt, but on cooldown.
 });
 
@@ -440,7 +446,7 @@ test('heal hints rank exact HP ratios before rounding and never add distant frie
    assert.deepEqual(s.healGaps,[slot,0,5,5,0]);
    // 34/110 is lower than 31/100 even though both display as 31%.
    assert.deepEqual(guide.outside,[{id:'p2',code:9,gap:5,percent:31},{id:'p1',code:13,gap:5,percent:31}]);
-   assert.deepEqual(guide.heals,[{id:'p3',hp:16}]);
+   assert.deepEqual(guide.heals,key==='bloom'?[{id:'p3',hp:16,current:84,maxHP:100}]:[{id:'p3',hp:16}]);
    assert.deepEqual(guide.ids,key==='mend'?[]:key==='renew'?['p0','p3']:['p3']);
    cast(key,a,key==='mend'?'p3':undefined);
    if(key==='renew')tick(2000);
