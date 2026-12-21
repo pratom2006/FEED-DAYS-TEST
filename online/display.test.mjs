@@ -718,6 +718,55 @@ test('meadow range follows a lock instead of the closest living monster and clea
  }
 });
 
+test('repainting the bar cannot revive an old range while a lock or unlock is awaiting confirmation',async()=>{
+ const {nodes,run,poll,spell}=await combatControls(['rush','spark']);
+ nodes.meadow.onclick();await poll();
+ for(const next of [1,null]){
+   run('chooseAim(2)');await poll();checkRange(spell,105);
+   run('chooseAim('+next+')');
+   const reply=poll();
+   run('useSlot(7)'); // An empty slot opens the book and redraws the buttons.
+   assert.ok(!spell['data-range']);
+   assert.doesNotMatch(spell['aria-label'],/เข้าใกล้อีก/);
+   await reply;
+   assert.equal(run('snapshot.target'),next);
+   assert.ok(!spell['data-range']);
+ }
+});
+
+test('switching back during a pending selection never redirects an unsent attack or cast',async()=>{
+ const {nodes,run,poll,spell,attack}=await combatControls(['rush']);
+ nodes.meadow.onclick();await poll();
+ run('chooseAim(1)');await poll();
+ const mp=run('snapshot.progress.mp');
+ for(const next of [2,null]){
+   run('chooseAim('+next+')');
+   const reply=poll();
+   attack.onclick({detail:0});
+   run('useSlot(0)');
+   spell.onpointerdown(touch(9));
+   assert.ok(run('attack&&pendingSkill&&skillPress'));
+   run('chooseAim(1)');
+   spell.onpointerup(touch(9));
+   await reply;await poll();
+   assert.ok(run('snapshot.target===1&&!sent.at(-1).attack&&!sent.at(-1).skill'));
+   assert.equal(run('snapshot.progress.mp'),mp);
+ }
+});
+
+test('reselecting the same pending lock retains a deliberate cast',async()=>{
+ const {nodes,run,poll}=await combatControls(['rush']);
+ nodes.meadow.onclick();await poll();
+ run('chooseAim(2)');await poll();
+ run('chooseAim(1)');
+ const reply=poll();
+ run('useSlot(0);chooseAim(1)');
+ await reply;await poll();
+ assert.equal(run('sent.at(-1).skill?.key'),'rush');
+ assert.equal(run('snapshot.target'),1);
+ assert.equal(run('snapshot.progress.mp'),36);
+});
+
 test('a distant boss lock measures to the boss while individual spells keep their own reach',async()=>{
  const {nodes,run,poll,buttons,world}=await combatControls(['rush','spark']);
  nodes.meadow.onclick();await poll();

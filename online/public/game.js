@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.60.0';
-import {derived,supportRange} from './stats.js?v=4.60.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.60.1';
+import {derived,supportRange} from './stats.js?v=4.60.1';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.60.0';
-import {walkRelay} from './walk.js?v=4.60.0';
-import {installPing} from './ping.js?v=4.60.0';
-import {motionView} from './motion.js?v=4.60.0';
-import {heroRenderer} from './hero.js?v=4.60.0';
-import {creatureRenderer} from './reactions.js?v=4.60.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.60.0';
+import {receiver} from './wire.js?v=4.60.1';
+import {walkRelay} from './walk.js?v=4.60.1';
+import {installPing} from './ping.js?v=4.60.1';
+import {motionView} from './motion.js?v=4.60.1';
+import {heroRenderer} from './hero.js?v=4.60.1';
+import {creatureRenderer} from './reactions.js?v=4.60.1';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.60.1';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -579,7 +579,7 @@ function targetDistance(s){
  if(!Number.isSafeInteger(d)||d<=0||d>999||!(s.progress.hp>0))return 0;
  if(map==='field')return s.monster?.hp>0?d:0;
  // Hide the previous target's number until the requested lock is confirmed.
- if(map!=='meadow'||aim!==undefined&&aim!==s.target)return 0;
+ if(map!=='meadow'||intendedTarget(s)!==s.target)return 0;
  return s.herd?.some(row=>row[4]>0&&(s.target==null||row[0]===s.target))?d:0;
 }
 function rangeHint(distance,skill){
@@ -1316,12 +1316,18 @@ function inventory(s){
  $('collect').disabled=!count;
  $('collect').textContent='เก็บทั้งหมด'+(count?' ('+count+')':'');
 }
-let aim,camX=0,camY=0,huntUI=null,huntOrder=null,lostUntil=0;
+let aim,inFlightAim,camX=0,camY=0,huntUI=null,huntOrder=null,lostUntil=0;
+function intendedTarget(s){
+ // An unsent tap takes precedence over a sent selection, then the confirmed
+ // lock. Null explicitly requests nearest, only undefined means no change.
+ if(aim!==undefined)return aim;
+ return inFlightAim!==undefined?inFlightAim:s?.target;
+}
 function chooseAim(id){
  if(go?.mark)cancelWalk();
  // Changing targets is intentional, but a queued single tap or spell on
  // the old lock is not permission to spend it on the new one.
- if(id!==(aim===undefined?snapshot?.target:aim)){
+ if(id!==intendedTarget(snapshot)){
    attack=false;
    cancelOffensiveCast();
  }
@@ -2620,6 +2626,7 @@ function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
+ inFlightAim=undefined;
  clearCombatLabels();
  showStickLock('');
  clearBossLock();
@@ -2790,7 +2797,7 @@ function guardCombat(command){
    }
  }else if(hit&&snapshot?.world.map==='field')command.targetLife=snapshot.monster?.life;
 }
-function checkLock(command,s){
+function checkLock(s){
  if(snapshot?.world.map==='field'&&s.world.map==='field'&&snapshot.monster?.life!==s.monster?.life){
    // A one-shot tap queued during the respawn reply belongs to the old
    // dummy. Holding the training button is still a continuous instruction.
@@ -2801,7 +2808,7 @@ function checkLock(command,s){
  if(snapshot?.world.map!=='meadow'||s.world.map!=='meadow')return;
  // A selection tapped during this request belongs to the *next* sync.
  // Validate it against the old frame before replacing that frame.
- const id=aim!==undefined?aim:command.target!==undefined?command.target:snapshot.target;
+ const id=intendedTarget(snapshot);
  if(id==null)return;
  if((aim!==undefined?s.herd.some(row=>row[0]===id):s.target===id)&&lifeOf(snapshot,id)===lifeOf(s,id))return;
  aim=undefined;
@@ -2900,6 +2907,7 @@ async function poll(run,refresh=false){
    const sentAt=renderTime();
    lastSend=sentAt;urgent=false;
    if(command.attack&&!command.skill)lastNormal=sentAt;
+   inFlightAim=command.target;
    const packet=await sync(query+'&dropDelta=1&motionDelta=1&herdDelta=1',command,sample);
    if(run!==epoch)return;
    walks?.ack(command.seq);
@@ -2913,7 +2921,8 @@ async function poll(run,refresh=false){
      recoveredUntil=Date.now()+4000;
    }
    if(snapshot&&snapshot.world.map!==s.world.map){walks?.reset();reset();aim=undefined}
-   else checkLock(command,s);
+   else checkLock(s);
+   inFlightAim=undefined;
    if(go&&command.destination===go&&s.walking!==go.id)cancelWalk();
    snapshot=s;
    const action=receiveEffects(s);
@@ -3554,14 +3563,14 @@ if(solo)beginPlaying(solo,solo.token);
 if(document.body){
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.60.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.60.1').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.60.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.60.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.60.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.60.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.60.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.60.1').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
