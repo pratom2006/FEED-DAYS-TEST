@@ -767,6 +767,7 @@ body:has(#game:not([hidden])){overflow:hidden}
 #partyHud .partyLine:is([data-recipient="bloom"],[data-recipient="renew"]){--guide:#65ffd0}
 #partyHud .partyLine:is([data-recipient="spring"],[data-recipient="cleanse"]){--guide:#7fe3ff}
 #partyHud .partyLine[data-recipient] b:before{content:"◆ ";color:var(--guide)}
+#partyHud .partyLine [data-heal]:before{content:attr(data-heal);font-weight:750;color:#83ffcc;background:#083932;border-radius:5px;padding:0 3px;margin-right:3px;font-variant-numeric:tabular-nums}
 .partyLine[data-mana]{padding-bottom:12px}
 .partyLine[data-mana]:after{bottom:5px}
 .partyLine[data-mana]:before{content:"";position:absolute;bottom:0;left:0;width:100%;height:3px;border-radius:4px;background:linear-gradient(90deg,#7ccaff var(--energy),#081e29 var(--energy))}

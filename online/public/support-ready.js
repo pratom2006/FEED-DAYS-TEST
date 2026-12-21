@@ -107,9 +107,27 @@ export function supportStatus(s,skill){
 }
 
 const groupSkills=new Set(['bloom','rally','ward','renew','spring','shield','cleanse']);
+// Use the caster's server-calculated amount, including skill level and INT.
+// Renew assumes the player stays in range for all pulses, with no intervening
+// damage or heals. A full bar can still get the tag, but never a +0 label.
+function estimateHeals(vitals,ids,card){
+ const {key,amount,duration,interval}=card;
+ if(!Number.isSafeInteger(amount)||amount<=0)return;
+ const ticks=key==='renew'?Math.floor(duration/interval):1;
+ const total=amount*ticks;
+ if(!Number.isSafeInteger(total)||total<=0)return;
+ const heals=[];
+ for(const v of vitals){
+   if(!ids.includes(v.id)||!Number.isSafeInteger(v.hp)||!Number.isSafeInteger(v.maxHP))continue;
+   const hp=Math.min(total,v.maxHP-v.hp);
+   if(hp>0)heals.push({id:v.id,hp});
+ }
+ return heals.length?heals:undefined;
+}
 export function supportTargets(s,party,card){
  const ids=[];
- if(card?.target!=='party'||!groupSkills.has(card.key))return {ids,reason:'ไม่ใช่สกิลหมู่'};
+ const mend=card?.key==='mend'&&card.target==='ally';
+ if(!mend&&(card?.target!=='party'||!groupSkills.has(card.key)))return {ids,reason:'ไม่ใช่สกิลหมู่'};
  if(!s?.world||!(s.progress?.hp>0)||!(s.progress.mp>=0)||
     s.skills?.practice&&s.world.map!=='field')return {ids,reason:'ใช้ไม่ได้'};
  if(!party?.id||!Array.isArray(party.members)||party.members.length<2)return {ids,reason:'ต้องมีปาร์ตี้'};
@@ -121,7 +139,12 @@ export function supportTargets(s,party,card){
    return {ids,reason:'รอข้อมูลทีม'};
  }
  const reason=supportReason(s,card,ids);
- if(reason)ids.length=0;
+ if(reason)return {ids:[],reason};
+ if(mend||card.key==='bloom'||card.key==='renew'){
+   // Mend previews alternatives. Only the picker selects an actual target.
+   const heals=estimateHeals(s.partyVitals,ids,card);
+   return {ids:mend?[]:ids,reason,heals};
+ }
  return {ids,reason};
 }
 

@@ -820,10 +820,59 @@ async function teamControls(key,hp=54){
  h.run("socialSend('join',{key:socialData.invite.key})");
  await h.poll();
  assert.ok(h.run('socialData.party&&snapshot.partyVitals.length===2'));
- const row={'data-member':'peer',getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
+ const attrs={getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
+ const row={...attrs,'data-member':'peer',children:[{},{...attrs}]};
  h.nodes.partyHud.append(row);
  return {...h,peer,row};
 }
+
+test('a moving heal estimate stays on the clear side of a creature and returns above the ally',()=>{
+ const g=screen().nodes.map.getContext(),layout={scale:1,boxes:[]};
+ let point,shown;
+ g.translate=(x,y)=>{point={x,y}};
+ g.fillText=text=>{if(text==='+4 HP')shown=point};
+ const guide={key:'bloom',radius:250,ids:['B'],heals:[{id:'B',hp:4}]};
+ const me={id:'A',x:471,y:320};
+ const position=(x,y)=>{
+   const note=paintPartyGuide(g,guide,me,0,0,960,640);
+   note.avoid.push(me,{id:'B',x,y});
+   note.obstacles.push({x:570,half:48,top:251,bottom:356});
+   shown=null;paintAreaBadge(g,note,layout);
+   assert.ok(shown);assert.equal(layout.boxes.length,0);
+   return shown.x;
+ };
+ for(let x=650;x>=558;x-=4)assert.ok(position(x,390)>650);
+ assert.equal(position(542,472),542);
+});
+
+test('healing estimates repaint for HP changes without changing recipients and clear on cancellation',async()=>{
+ for(const [key,first] of [['bloom','+18'],['renew','รวม +25'],['mend','+26']]){
+   const h=await teamControls(key,54),b=h.spell;
+   const labels=[],bar=h.row.children[1],badge=()=>bar['data-heal'];
+   h.nodes.map.getContext().fillText=t=>labels.push(t);
+   h.step(8);b.onpointerdown(touch(1));h.step(8);
+   assert.equal(badge(),first);assert.ok(labels.includes(first+' HP'));
+   assert.deepEqual(Array.from(h.run('areaGuide.ids')),key==='mend'?[]:key==='renew'?['peer','A']:['peer']);
+   h.step(60);assert.equal(h.queue.size,0);
+   const update=h.run(`hp=>{
+     const partyVitals=snapshot.partyVitals.map(v=>v.id==='peer'?{...v,hp}:v);
+     snapshot={...snapshot,partyVitals};
+     syncAreaGuide(snapshot);
+   }`);
+   const near=key==='renew'?'รวม +4':'+4';
+   labels.length=0;update(96);h.step(5);
+   assert.equal(badge(),near);assert.ok(labels.includes(near+' HP'));
+   labels.length=0;update(96);h.step(5);assert.equal(labels.length,0);
+   update(100);h.step(5);
+   assert.equal(badge(),undefined);assert.ok(!labels.some(t=>/\+\d+ HP/.test(t)));
+   update(96);h.step(5);assert.equal(badge(),near);
+   b.onpointermove(touch(1,160));h.step(3);assert.equal(badge(),undefined);
+   b.onpointermove(touch(1));h.step(3);assert.equal(badge(),near);
+   b.onpointercancel(touch(1));h.step(5);
+   assert.equal(badge(),undefined);assert.ok(h.run('!areaPainted&&!pendingSkill&&!pickAlly'));
+   await h.poll();assert.ok(h.run('snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
+ }
+});
 
 test('hold bloom marks only the hurt ally, follows compass updates, and casts once with no preview request',async()=>{
  const h=await teamControls('bloom'),b=h.spell;

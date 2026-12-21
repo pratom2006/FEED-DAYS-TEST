@@ -31,9 +31,9 @@ function scene(stats,map='field'){
  }
  const read=feed(w,a,()=>now).next,party=read().social.party;
  const preview=(key,s=read())=>supportTargets(s,party,card(s,key));
- const cast=(key,p=a)=>{
+ const cast=(key,p=a,ally)=>{
    const {bar,practice}=w.state(p,now).skills;
-   send(p,{skill:{type:'cast',group,practice,key,slot:bar.indexOf(key)}});
+   send(p,{skill:{type:'cast',group,practice,key,slot:bar.indexOf(key),ally}});
  };
  // For sustained spells, a new tag is a committed recipient, even if that
  // player won't need healing at the first pulse. Compare the actual changes.
@@ -73,11 +73,65 @@ test('a wounded caster needs a nearby living ally even for self-only bloom',()=>
  const {team:[,b],send,tick,check,preview,read}=scene([{hp:90},{}]);
  for(let i=0;i<30;i++){send(b,{x:-1});tick()}
  assert.equal(preview('bloom').reason,'ไกลเกิน');
+ assert.deepEqual(preview('bloom').heals??[],[]);
  check('bloom',[]);
  send(b,{x:1});tick();send(b,{});
  check('bloom',['p0']);
  assert.ok(card(read(),'bloom').wait>0);
  assert.deepEqual(preview('bloom').ids,[]);
+});
+
+function gains(before,after){
+ return after.partyVitals.map(({id,hp},i)=>({id,hp:hp-before.partyVitals[i].hp})).filter(v=>v.hp>0);
+}
+
+test('bloom estimates track INT, individual HP caps and another healer changing HP without changing recipients',()=>{
+ const {team:[,b],read,cast,preview}=scene([
+   {hp:40,stats:{...fresh().stats,INT:7}},{hp:106,stats:{...fresh().stats,VIT:2}},{hp:70},{}
+ ]);
+ assert.deepEqual(preview('bloom').heals,[{id:'p0',hp:25},{id:'p1',hp:4},{id:'p2',hp:25}]);
+ cast('mend',b,'p2');
+ const before=read(),{heals}=preview('bloom',before);
+ assert.deepEqual(heals,[{id:'p0',hp:25},{id:'p1',hp:4},{id:'p2',hp:4}]);
+ cast('bloom');
+ assert.deepEqual(gains(before,read()),heals);
+ assert.deepEqual(preview('bloom').heals??[],[]); // Still hurt, but on cooldown.
+});
+
+test('mend previews choices without selecting the caster or healing every candidate',()=>{
+ const {team:[a],read,practice,cast,preview}=scene([{hp:20},{hp:65},{hp:96},{}]);
+ practice(a);
+ const before=read(),{ids,heals}=preview('mend',before);
+ assert.deepEqual(ids,[]);
+ assert.deepEqual(heals,[{id:'p1',hp:26},{id:'p2',hp:4}]);
+ cast('mend',a,'p2');
+ assert.deepEqual(gains(before,read()),[heals[1]]);
+});
+
+test('renew estimates total all pulses, including a partial final heal, and omit zero gains on full recipients',()=>{
+ const {read,cast,preview,tick}=scene([{hp:40,stats:{...fresh().stats,INT:7}},{hp:77},{}]);
+ const before=read(),{ids,heals}=preview('renew',before);
+ assert.deepEqual(ids,['p0','p1','p2']);
+ assert.deepEqual(heals,[{id:'p0',hp:30},{id:'p1',hp:23}]);
+ cast('renew');
+ assert.deepEqual(gains(before,read()),[]);
+ for(let i=0;i<5;i++)tick(2000);
+ assert.deepEqual(gains(before,read()),heals);
+});
+
+test('estimates exclude active renew tags, blocked casts and non-healing skills',()=>{
+ const low=scene([{mp:5},{hp:40}]);
+ for(const key of ['mend','bloom','renew'])assert.deepEqual(low.preview(key).heals??[],[]);
+ const {team:[a,b,c],send,cast,preview,read,practice,drill}=scene([{hp:50},{hp:40},{hp:87}]);
+ send(c,{travel:'town'});
+ cast('renew',b);
+ send(c,{travel:'field'});
+ assert.deepEqual(preview('renew').heals,[{id:'p2',hp:13}]);
+ for(const key of ['shield','ward','rally','spring','cleanse'])assert.deepEqual(preview(key).heals??[],[]);
+ practice(a);drill(a,'silence');
+ const blocked=read();
+ assert.ok(blocked.progress.ailments.silence);
+ for(const key of ['mend','bloom','renew'])assert.deepEqual(preview(key,blocked).heals??[],[]);
 });
 
 test('an existing shield or stat boost never hides newly eligible recipients',()=>{

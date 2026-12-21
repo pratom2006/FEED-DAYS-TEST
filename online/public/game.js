@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.66.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.66.0';
-import {derived,supportRange} from './stats.js?v=4.66.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.67.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.67.0';
+import {derived,supportRange} from './stats.js?v=4.67.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.66.0';
-import {walkRelay} from './walk.js?v=4.66.0';
-import {installPing} from './ping.js?v=4.66.0';
-import {motionView} from './motion.js?v=4.66.0';
-import {heroRenderer} from './hero.js?v=4.66.0';
-import {creatureRenderer} from './reactions.js?v=4.66.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.66.0';
+import {receiver} from './wire.js?v=4.67.0';
+import {walkRelay} from './walk.js?v=4.67.0';
+import {installPing} from './ping.js?v=4.67.0';
+import {motionView} from './motion.js?v=4.67.0';
+import {heroRenderer} from './hero.js?v=4.67.0';
+import {creatureRenderer} from './reactions.js?v=4.67.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.67.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -194,6 +194,25 @@ function clearHealDanger(){
  pickAlly.risk=0;
  for(const row of $('supportList').children)showHealDanger(row,'');
 }
+// A touch release on a skill can open the dialog under the finger and
+// deliver its click to a newly visible row, even with detail === 0.
+// Accept pointer clicks only when the press began on that dialog button.
+function pickerButton(button,activate){
+ button.onpointerdown=e=>{
+   if(pickAlly&&!button.disabled)pickAlly.press={button,id:e.pointerId};
+ };
+ button.onpointercancel=e=>{
+   if(pickAlly?.press?.id===e.pointerId)pickAlly.press=null;
+ };
+ button.onclick=e=>{
+   const press=pickAlly?.press;
+   if(pickAlly)pickAlly.press=null;
+   if(e?.pointerType||e?.pointerId>0||e?.detail){
+     if(press?.button!==button||e.pointerId>0&&e.pointerId!==press.id)return;
+   }
+   activate();
+ };
+}
 function updatePicker(s,party){
  if(!pickAlly)return;
  const {cmd,map,roster,heal}=pickAlly;
@@ -226,10 +245,10 @@ function updatePicker(s,party){
        b.appendChild(document.createElement('span')).className='healShield';
        addHealEffects(b);
      }
-     b.onclick=()=>{
+     pickerButton(b,()=>{
        if(b.disabled||pickAlly?.cmd!==cmd||!token||pendingSkill||failures||away)return;
        sendSkill({...cmd,ally:member.id});stopPicking();
-     };
+     });
      list.appendChild(b);
    }
    const [name,detail,bar]=b.children;
@@ -371,7 +390,7 @@ for(const [status,[name,detail]] of Object.entries(conditions)){
  };
  $('drillOptions').appendChild(button);
 }
-$('supportClose').onclick=stopPicking;
+pickerButton($('supportClose'),stopPicking);
 $('supportBox').oncancel=stopPicking;
 $('supportBox').onkeydown=$('supportBox').onkeyup=e=>e.stopPropagation();
 
@@ -2472,7 +2491,7 @@ function drawParty(s,d,now=renderTime()){
    if(p.id!==s.self){
      const peer=row.cloneNode(true);
      peer.setAttribute('data-member',p.id);
-     if(areaGuide?.team&&areaGuide.ids.includes(p.id))peer.setAttribute('data-recipient',areaGuide.key);
+     if(areaGuide?.team)showPartyPreview(peer,p.id,areaGuide);
      hud.hidden=false;hud.append(peer);
    }
  }
@@ -3219,18 +3238,27 @@ function measureAreaLayout(){
  if(areaGuide)invalidate();
 }
 window.addEventListener('resize',measureAreaLayout);
+function showPartyPreview(row,id,guide){
+ if(guide?.team&&guide.ids.includes(id))row.setAttribute('data-recipient',guide.key);
+ else row.removeAttribute('data-recipient');
+ const value=guide?.heals?.find(h=>h.id===id),bar=row.children[1];
+ if(value)bar.setAttribute('data-heal',(guide.key==='renew'?'รวม +':'+')+value.hp);
+ else bar.removeAttribute('data-heal');
+}
+function sameHeals(a,b){
+ return a===b||!!(a&&b&&a.length===b.length&&a.every((h,i)=>h.id===b[i].id&&h.hp===b[i].hp));
+}
 function setAreaGuide(next){
  const old=areaGuide;
  if(old===next||old&&next&&old.slot===next.slot&&old.key===next.key&&old.gap===next.gap&&
     old.radius===next.radius&&old.team===next.team&&old.reason===next.reason&&
-    old.ids.length===next.ids.length&&old.ids.every((id,i)=>id===next.ids[i]))return;
+    old.ids.length===next.ids.length&&old.ids.every((id,i)=>id===next.ids[i])&&
+    sameHeals(old.heals,next.heals))return;
  // Rows can also be rebuilt by drawParty during a hold. Never clear a
  // danger warning, or alter the order of the people under the finger.
  if(old?.team||next?.team)for(const row of $('partyHud').children){
    const id=row.getAttribute?.('data-member');
-   if(!id)continue;
-   if(next?.team&&next.ids.includes(id))row.setAttribute('data-recipient',next.key);
-   else row.removeAttribute('data-recipient');
+   if(id)showPartyPreview(row,id,next);
  }
  areaGuide=next;invalidate();
 }
@@ -3251,9 +3279,11 @@ function syncAreaGuide(s,confirmed=false){
  if(team){
    const party=socialData?.party;
    if(!party||party.id!==press.group||party.members.map(m=>m.id).join('/')!==press.roster||
-      !!s.skills.practice!==press.practice||card.target!=='party')return endSkillPress();
+      !!s.skills.practice!==press.practice||!teamPreviewCard(card))return endSkillPress();
    if(!press.over)return setAreaGuide(null);
-   return setAreaGuide({slot,key,team,radius,...supportTargets(s,party,card)});
+   const targets=supportTargets(s,party,card);
+   if(key==='mend'&&!targets.heals)return setAreaGuide(null);
+   return setAreaGuide({slot,key,team,radius,...targets});
  }
  if(!press.over||s.world.map==='meadow'&&intendedTarget(s)!==s.target)return setAreaGuide(null);
  const ids=areaTargets(s,slot,card.radius,confirmed);
@@ -3264,12 +3294,15 @@ function insideSkill(b,e){
  const r=b.getBoundingClientRect();
  return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
 }
+function teamPreviewCard(card){
+ return card?.target==='party'||card?.target==='ally'&&card.key==='mend';
+}
 function skillButton(b,i){
  b.onpointerdown=e=>{
    if(b.disabled||skillPress||e.button>0||!snapshot||!token||failures||away||travel||document.hidden)return;
    const key=snapshot.skills.bar[i],card=snapshot.skills.known.find(k=>k.key===key);
    const offensive=attackSkill(card),party=socialData?.party;
-   const team=!solo&&card?.target==='party'&&snapshot.world.map!=='town'&&party?.members.length>1;
+   const team=!solo&&teamPreviewCard(card)&&snapshot.world.map!=='town'&&party?.members.length>1;
    capture(b,e);skillPress={id:e.pointerId,button:b,slot:i,key,offensive,over:true,
      area:offensive&&card.radius>0&&snapshot.world.map!=='town',team};
    if(team){
@@ -3327,7 +3360,7 @@ function paintEllipse(ctx,x,y,rx,ry,color){
 }
 function ellipse(x,y,rx,ry,color){paintEllipse(g,x,y,rx,ry,color)}
 function line(x,y,xx,yy,w,color){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke();}function text(t,x,y,color='#fff'){g.font='13px system-ui';g.textAlign='center';g.strokeStyle='#193438';g.lineWidth=3;g.strokeText(t,x,y);g.fillStyle=color;g.fillText(t,x,y);}
-function player(p,now){
+function player(p,now,preview){
  let {x,y}=p;
  if(snapshot.world.map==='town')y+=15;
  const mount=p.pet==='ม้า';
@@ -3353,6 +3386,8 @@ function player(p,now){
    g.font='600 12px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#113032';g.fillStyle='#ffebaf';
    g.strokeText(mapPetName,tx,ty,120);g.fillText(mapPetName,tx,ty,120);
  }
+ // Record the drawn name position, including the saddle offset.
+ if(preview?.avoid)preview.avoid.push(preview.heals?{id:p.id,x,y}:p);
  const party=socialData?.party;
  const teammate=party?.members.some(member=>member.id===p.id);
  const leader=party?.leader===p.id;
@@ -3453,23 +3488,21 @@ for(const actor of creatures.compose(actors,poses.active()?poses.actor:null)){
  if(actor.fall){
    const {id,kind,x,y}=actor.fall;
    creatures.draw(g,id,kind,x,y,now,effectsMode);
- }else if(actor.spec||actor===snapshot.monster)drawCreature(actor,now);
- else{
-   areaBadge?.avoid?.push(actor);
-   player(actor,now);
- }
+ }else if(actor.spec||actor===snapshot.monster)drawCreature(actor,now,areaBadge?.obstacles);
+ else player(actor,now,areaBadge);
 }
 drawDrops(snapshot.drops);
-if(areaBadge)paintAreaBadge(g,areaBadge,skillPress?.layout);
+if(areaBadge&&!areaBadge.heals)paintAreaBadge(g,areaBadge,skillPress?.layout);
 heroes.arrows(g,now,snapshot.herd,snapshot.monster,creatures.point);
 heroes.spells.draw(g,now,me,effectsMode,'impact');
 heroes.conditions.counters(g,camX,camY,c.width,c.height);
-drawEffects(now,me);
+drawEffects(now,me,areaBadge?.obstacles);
+if(areaBadge?.heals)paintAreaBadge(g,areaBadge,skillPress?.layout,heroes.conditions.avoid);
 g.restore();
 }
 const creatureColors=['#bdf689','#f8d6ff','#ff987b','#ffd282','#d4f5ac','#ffd282'];
 const creatureBars=[68,68,62,99,55,69];
-function drawCreature(m,now){
+function drawCreature(m,now,obstacles){
  const {x,y,hp}=m,id=m.id??0,kind=m.kind??(m.boss?5:4);
  const chosen=!!id&&snapshot.target===id,stag=kind===3;
  const marked=!!id&&snapshot.hunt?.status==='active'&&snapshot.hunt.id===id;
@@ -3484,6 +3517,7 @@ function drawCreature(m,now){
  }
  creatures.draw(g,id,kind,x,y,now,effectsMode);
  const accent=stag&&creatures.boss.phase2()?'#93f4ff':creatureColors[kind],bar=y-creatureBars[kind];
+ if(obstacles)obstacles.push({x,half:stag?64:48,top:bar-24,bottom:y+(stag?37:26)});
  const name=m.spec?(stag?'♛ ':m.alert?'! ':'')+m.spec.name:m.boss?'ราชาสไลม์':'สไลม์ทดสอบ';
  healthBar(x,bar,stag?106:m.boss?90:chosen?70:52,hp,m.spec?.hp??m.maxHP,accent);
  text((marked?'◆ ':'')+name,x,bar-8,marked?'#9effde':chosen?'#ffe98d':m.spec?accent:'#fff');
@@ -3584,7 +3618,7 @@ function effectRow(rows,x,y,half){
  rows.push({x,y:ty});
  return ty;
 }
-function drawEffects(now,me){
+function drawEffects(now,me,obstacles){
  let rows,placed;
  if(!floating.length)return;
  floating=floating.filter(f=>f.start===null||now-f.start<760);
@@ -3662,6 +3696,7 @@ function drawEffects(now,me){
    ty=Math.max(camY+22,ty-f.clearance);
    ty=heroes.conditions.avoid(tx,ty,camY,half);
    if(guarded||f.support)ty=effectRow(rows??=[],tx,ty,half);
+   if(obstacles)obstacles.push({x:tx,half,top:ty-19,bottom:ty+7});
    g.strokeText(label,tx,ty);g.fillText(label,tx,ty);
  }
  g.globalAlpha=1;
@@ -3800,7 +3835,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.66.0').then(({installPortals})=>{
+ import('./portals.js?v=4.67.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3812,14 +3847,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.66.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.67.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.66.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.66.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.66.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.67.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.67.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.67.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

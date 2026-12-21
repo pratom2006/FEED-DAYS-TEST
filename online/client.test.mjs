@@ -2891,6 +2891,25 @@ function healPicker(slot=0,prepare){
  return {box,run,rows,s,update,vitals,warning};
 }
 
+test('the release that opens a support dialog cannot also choose a player or close it',()=>{
+ for(const slot of [0,1]){
+   const {box,run,rows}=healPicker(slot);
+   const click={pointerType:'touch',pointerId:2,detail:0};
+   rows[2].onclick(click);
+   run("$('supportClose')").onclick(click);
+   assert.ok(box.open);assert.equal(run('pendingSkill'),null);
+   rows[0].onpointerdown(click);rows[0].onpointercancel(click);rows[0].onclick(click);
+   rows[1].onpointerdown(click);rows[2].onclick(click);
+   assert.ok(box.open);assert.equal(run('pendingSkill'),null);
+   const choice={pointerType:'touch',pointerId:3,detail:1};
+   rows[1].onpointerdown(choice);rows[1].onclick(choice);
+   assert.equal(box.open,false);assert.equal(run('pendingSkill.ally'),'p2');
+ }
+ const keyboard=healPicker();
+ keyboard.rows[0].onclick({pointerId:-1,pointerType:'',detail:0});
+ assert.equal(keyboard.run('pendingSkill.ally'),'p1');
+});
+
 function mendWarning(row,label){
  const badge=row.children[4];
  assert.equal(badge?.className,'healDanger');
