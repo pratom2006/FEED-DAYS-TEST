@@ -2,6 +2,8 @@
 
 [เลือกเกม](https://pratom2006.github.io/FEED-DAYS-TEST/) · [ทุ่งแสงจันทร์](https://pratom2006.github.io/FEED-DAYS-TEST/play/) · [Fantasy Realm](https://pratom2006.github.io/FEED-DAYS-TEST/classic.html) · [ห้องลองชุด](https://pratom2006.github.io/FEED-DAYS-TEST/online/public/fitting.html)
 
+[เริ่มงานกับ Codex](docs/CODEX.md) · [โครงสร้าง Foundation](PROJECT_CONTEXT.md) · [งานถัดไป](ROADMAP.md) · [บันทึกการพัฒนา](DEVELOPMENT_LOG.md)
+
 ## เล่นบน iPad หรือคอมพิวเตอร์
 
 - **[ทดสอบออนไลน์](https://feed-days-game-production.up.railway.app/)** ใช้รหัสเชิญเฉพาะตอนกดสมัครครั้งแรก ตั้ง ID และรหัสผ่านทดสอบของตัวเอง เลือกช่องว่างเพื่อสร้างตัวละคร แล้วแตะตัวละครเพื่อเข้าเมือง ใช้คนละบัญชีเมื่อเล่นพร้อมกัน บัญชีเดิมใช้เปิดเซฟออนไลน์จากอุปกรณ์อื่นได้ ปัจจุบันรองรับการสมัครแบบจำกัด 12 บัญชี เฉพาะกลุ่มทดสอบ
@@ -106,10 +108,12 @@
 
 ## Development
 
-`index.html` is the static launcher. Serve the repository root over HTTPS or run `python3 -m http.server 8080 --bind 127.0.0.1` and visit [localhost](http://127.0.0.1:8080/). Pages serves the static games. The online link opens the separate TEST origin. Run `npm test` at repository root with Node 24 for both suites, or `npm start` to test locally on loopback.
+Start with [AGENTS.md](AGENTS.md) and the [Thai setup guide](docs/CODEX.md). From the repository root with Node.js 24.x, use `npm run codex:check` for a quick check, `npm run dev` for a disposable local server and `npm test` for the full suite. The normal `npm start` uses the configured host and can create persistent SQLite files.
+
+`index.html` is the static launcher. Serve the repository root over HTTPS or run `python3 -m http.server 8080 --bind 127.0.0.1` and visit [localhost](http://127.0.0.1:8080/). Pages serves the static games. The online link opens the separate TEST origin. Run `npm test` at repository root with Node 24 for both suites, or `npm run dev` for a loopback-only game with disposable saves.
 
 - The Classic key `feed_days_realm_v01` stays on its original origin. Solo writes only its own character key `feed-days.foundation.solo.v1`. A corrupt save, a storage failure or a changed save detected from another tab switches the current session to temporary mode. Never import these browser saves into a trusted server economy.
-- The [Node multiplayer prototype](online/README.md) uses separate accounts and storage. Use Node.js 24 or newer. From `online/`, run `node build-solo.mjs` after changing shared game rules, then `npm test`. Commit the generated `play/engine.js` with the source. Run `npm start` for separate server tests. The production Pages site only hosts static files.
+- The [Node multiplayer prototype](online/README.md) uses separate accounts and storage. Use Node.js 24.x. From `online/`, run `node build-solo.mjs` after changing shared game rules, then `npm test`. Commit the generated `play/engine.js` with the source. For a disposable server, use `npm run dev` from the repository root. The production Pages site only hosts static files.
 - The pre-launch main branch is archived at [backup/pages-before-foundation-4-0](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-0). This is a code snapshot. Browser saves live on player devices. The [4.0 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-1) predates the 4.1 TEST server. The [4.1 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-2) predates the town meetup. [4.2 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-3) is available for rollback. The [4.3 code snapshot](https://github.com/pratom2006/FEED-DAYS-TEST/tree/backup/pages-before-foundation-4-4) predates shared hunts.
 
 ## Fantasy Realm v0.9.6
@@ -266,16 +270,16 @@
 
 Phase 1 — Phaser 08 Ring Town, structure-only refactor. Original visuals, character selection, movement, collision and A* navigation are retained. Single-player browser prototype; no server or account system yet.
 
-## Run current v0.8
+## Historical v0.8 launch notes
 Serve the repository root with a static HTTP server (or GitHub Pages). Open `classic.html`; its classic scripts load `systems.js` then `v09.js` relative to the page. No build step, no browser back-end, no Phaser dependency for the current v0.8 game.
 
-## Structure (current v0.8 + historical files)
-- `classic.html`: current self-contained main game and HUD code
+## Historical v0.8 structure
+- `classic.html`: legacy self-contained game and HUD code
 - `systems.js`: classless skill library, pets, mounts, breeding and AI gameplay extension
 - `v09.js`: draggable floating windows, bag slots, equipped item separation, world loot, pickup and pet loot filters
-- `PROJECT_CONTEXT.md`: agreed game-design rules and current implemented vs. planned states
-- `DEVELOPMENT_LOG.md`: version history and release notes
-- `ROADMAP.md`: next milestones and server-dependent features
+- [Archived PROJECT_CONTEXT](docs/history/PROJECT_CONTEXT-v0.9.6.md) — agreed game-design rules and current implemented vs. planned states
+- [Archived DEVELOPMENT_LOG](docs/history/DEVELOPMENT_LOG-v0.9.6.md) — version history and release notes
+- [Archived ROADMAP](docs/history/ROADMAP-v0.9.6.md) — next milestones and server-dependent features
 - `classic.html`: entry page and HUD markup (historical description; see above)
 - `styles/game.css`: original styles
 - `scripts/config.js`: world constants and asset paths
@@ -288,8 +292,8 @@ Serve the repository root with a static HTTP server (or GitHub Pages). Open `cla
 
 Scripts are classic browser scripts and must load in the order defined by `classic.html`.
 
-## Test
+## Historical v0.8 tests
 JavaScript parsing and isolated simulated skill/pet/cooldown behavior were checked for v0.8; v0.9 equipment, loot and drop logic smoke checks were also passed. Test the updated game on an iPad Home Screen web app before treating the features as reliable. Historical Phaser navigation test: `node --test tests/navigation.test.cjs`; it does not cover the current v0.8 systems.
 
-## Backup
+## Historical backup
 Original version: `backup/phaser-08-before-phase-1` (commit `740fd34546658924d28cad1ad32a8e3aab071cbe`).

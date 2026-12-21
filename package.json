@@ -5,6 +5,9 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "start": "node online/server.mjs",
+    "dev": "node tools/local-game.mjs",
+    "build:solo": "node online/build-solo.mjs",
+    "codex:check": "node tools/local-game.mjs --check && node --test tests/navigation.test.cjs && npm --prefix online test -- release.test.mjs private-test.test.mjs solo-core.test.mjs solo-save.test.mjs",
     "test": "node --test tests/navigation.test.cjs && npm --prefix online test"
   }
 }
