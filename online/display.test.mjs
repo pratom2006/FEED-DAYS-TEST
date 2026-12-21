@@ -1,3 +1,4 @@
+import {installMonitor} from './public/performance-monitor.js';
 import {adaptiveEffects} from './public/adaptive-effects.js';
 import {castHistory} from './public/cast-history.js';
 import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './public/area-guide.js';
@@ -66,14 +67,14 @@ function screen(saved,root='public',solo,info=fresh()){
     const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
- Object.assign(ctx,{adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
+ Object.assign(ctx,{installMonitor,adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
  ctx.normalizePetName=normalizePetName;
  ctx.comparisonFor=comparisonFor;
  ctx.motionView=motionView;ctx.walkRelay=walkRelay;ctx.installPing=installPing;
  ctx.performance={now:()=>clock};
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:area-guide|adaptive-effects|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:area-guide|adaptive-effects|performance-monitor|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -3425,4 +3426,60 @@ test('quiet 15 FPS, sporadic invalidations and scene changes never register as c
  h.run("keys.add('d')");h.step(33,12);assert.equal(h.run('renderEffects'),'light');
  h.nodes.travel.onclick();await h.poll();
  assert.equal(h.run('renderEffects'),'auto');
+});
+
+test('performance panel follows the game frame limiter and applied effects without extra requests or timers',async()=>{
+ const h=screen('30');await h.start();h.step(15);
+ const {perfPanel:panel,perfFps:value,perfPin:pin,perfStutters:count,perfReset:reset,
+   perfTarget:target,perfFx:fx,perfHud:hud,perfHudFps:small,perfState:state,effectsMode}=h.nodes;
+ const requests=h.stats.requests,timer=[...h.timers.values()][0];
+ panel.open=true;panel.ontoggle();
+ pin.checked=true;pin.onchange();
+ assert.equal(h.queue.size,0);
+ assert.equal(value.textContent,'—');assert.equal(count.textContent,'0');
+ h.run('animated=true;invalidate()');
+ h.step(140,60);
+ assert.equal(value.textContent,'30.0');
+ assert.equal(value.textContent,small.textContent);
+ assert.equal(target.textContent,'30');
+ assert.equal(count.textContent,'0');
+ reset.onclick();
+ h.step(19,8);
+ assert.equal(count.textContent,'18');
+ assert.equal(value.textContent,'8.0');
+ assert.equal(h.nodes.perfHudFx.textContent,'ลดชั่วคราว');assert.match(fx.textContent,/ลดชั่วคราว/);
+ assert.equal(effectsMode.value,'auto');
+ for(const [value,label] of [['light','แบบเบา'],['full','เต็มรูปแบบ'],['off','ปิด']]){
+   effectsMode.value=value;effectsMode.onchange();
+   assert.equal(fx.textContent,label);
+ }
+ assert.equal(h.stats.requests,requests);
+ assert.equal(h.timers.size,1);assert.equal([...h.timers.values()][0],timer);
+ h.hide(true);h.step(200,60);
+ assert.equal(state.textContent,'พักการวัด');
+ assert.equal(value.textContent,'—');
+ assert.equal(count.textContent,'18');
+ h.hide(false);await new Promise(resolve=>setImmediate(resolve));h.step(4);
+ assert.equal(count.textContent,'18');
+ h.run('exit(false)');
+ assert.ok(hud.hidden&&!pin.checked&&!panel.open);
+ panel.open=true;panel.ontoggle();
+ assert.equal(count.textContent,'0');
+ assert.equal(value.textContent,'—');
+});
+
+test('intentional power saving measures 15 FPS without stutters and wakes to the active target',async()=>{
+ const h=screen('1');await h.start();
+ h.nodes.meadow.onclick();await h.poll();
+ const {perfPanel:panel,perfFps:value,perfTarget:target,perfStutters:count,perfState:state}=h.nodes;
+ panel.open=true;panel.ontoggle();
+ h.run('creatures.active=()=>true;invalidate()');h.step(160,60);
+ assert.equal(target.textContent,'15');
+ assert.equal(value.textContent,'15.0');
+ assert.equal(state.textContent,'ประหยัดพลังงาน');
+ h.run("keys.add('d')");h.step(1,60);
+ assert.equal(value.textContent,'—');
+ assert.equal(target.textContent,'30');h.step(100,60);
+ assert.equal(value.textContent,'30.0');
+ assert.equal(count.textContent,'0');
 });

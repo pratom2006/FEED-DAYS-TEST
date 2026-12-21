@@ -1,3 +1,4 @@
+import {installMonitor} from './public/performance-monitor.js';
 import {adaptiveEffects} from './public/adaptive-effects.js';
 import {castHistory} from './public/cast-history.js';
 import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './public/area-guide.js';
@@ -46,11 +47,11 @@ function client(base,inspect,solo){
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;context.ailmentLabels=ailmentLabels;
   Object.assign(context,{lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide});
   Object.assign(context,{supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets});
-  Object.assign(context,{adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
+  Object.assign(context,{installMonitor,adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
   context.normalizePetName=normalizePetName;
   context.comparisonFor=comparisonFor;
   context.motionView=motionView;context.walkRelay=walkRelay;context.installPing=installPing;
-  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:area-guide|adaptive-effects|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
+  vm.runInNewContext(readFileSync('public/game.js','utf8').replace(/^import .*?(?:area-guide|adaptive-effects|performance-monitor|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''),
     context);
   inspect?.(context);
   return els;

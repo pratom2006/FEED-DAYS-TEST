@@ -1781,3 +1781,66 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 @media (pointer:coarse) and (min-width:768px) and (min-height:680px){
  #play .world{box-shadow:none;transform:translate3d(-50%,-50%,0)}
 }
+
+/* Keep the live monitor independent of the map transform and pointer input. */
+#perfPanel{border:1px solid #49747a;border-radius:16px;padding:0 12px;margin:12px 0;background:#0d252e;color:#c3d9da;font-size:12px;font-variant-numeric:tabular-nums}
+#perfPanel summary{cursor:pointer;font-weight:700;color:#a4f4d8;font-size:15px;line-height:1.6;padding:11px 0}
+.perfReadings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.perfReadings>div{background:#14373f;padding:8px 10px;border-radius:10px;line-height:1.42}
+.perfReadings b{display:block;font-size:25px;letter-spacing:-.4px}
+#perfFps,#perfHudFps,#perfState{color:#89f4d1}
+#perfStutters,#perfHudStutters{color:#ffda8a}
+.perfLine,.perfTools,.perfTools label{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.perfLine{margin:10px 0 5px;flex-wrap:wrap}
+#perfFx,#perfHudFx{color:#ecf9ff}
+#perfPanel svg{background:#102f37;border-radius:6px;width:100%;height:34px;display:block;padding:2px;fill:none;stroke-width:7}
+#perfSteady{stroke:#78e0c1}
+#perfLow{stroke:#ffcf75}
+#perfPanel p{margin:7px 0 4px;line-height:1.45;color:#bad3d5;font-size:12px}
+.perfTools{border-top:1px solid #b2e2df26;padding:6px 0 8px;flex-wrap:wrap}
+.perfTools label,.perfTools button{min-height:42px;cursor:pointer;font-size:14px}
+#perfPin{width:20px;height:20px;margin:0;accent-color:#79e7c6}
+#perfReset{padding:6px 12px;color:#ebffff;border:1px solid #78b3ad;background:#1b4348;border-radius:12px}
+#perfHud:not([hidden]){position:absolute;z-index:2;top:max(7px,env(safe-area-inset-top));right:var(--right);pointer-events:none;
+ display:flex;align-items:center;white-space:nowrap;background:#092731f5;color:#cce7e6;border:1px solid #99e4cf80;border-radius:10px;
+ line-height:18px;font-size:12px;font-variant-numeric:tabular-nums;padding:5px 0;box-shadow:0 2px 6px #0c232544}
+#perfHud>div{padding:0 8px}
+#perfHud>div+div{border-left:1px solid #91bbbb66}
+#perfHud b{font-size:13px}
+#perfHudFps,#perfHudStutters{display:inline-block;text-align:right}
+#perfHudFps{min-width:4ch}
+#perfHudStutters{min-width:2ch}
+#perfHudFx{display:inline-block;min-width:4.7em;text-align:center}
+@media(orientation:landscape){
+ #play:has(#perfHud:not([hidden])) .hud{top:max(0px,calc(50% - 50dvh + 42px))}
+}
+@media(orientation:portrait) and (min-width:600px){
+ #perfHud:not([hidden]){right:164px;top:18px}
+}
+@media(orientation:portrait) and (max-width:599px){
+ /* Keep two rows of 44px touch controls above the readout and the
+    boss alert below it. Only tighten this gap while pinned. */
+ #play:has(#perfHud:not([hidden])) #dock{top:5px;row-gap:3px}
+ #play:has(#perfHud:not([hidden])) #dock button{padding-block:2px;min-height:44px}
+ #perfHud:not([hidden]){top:106px;right:8px}
+}
+@media(max-width:960px),(max-height:540px){
+ #perfHud:not([hidden]){padding:3px 0;font-size:11px;line-height:15px}
+ #perfHud>div{padding:0 5px}
+ #perfHud b{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #perfHud:not([hidden]){top:3px;right:max(5px,env(safe-area-inset-right))}
+ #play:has(#perfHud:not([hidden])) .hud{top:max(0px,calc(50% - 50dvh + 28px))}
+}
+@media(orientation:landscape) and (max-width:785px),(orientation:portrait) and (max-width:372px){
+ #perfHud>div{padding:0 3px}
+ #perfHudFx{min-width:0}
+ #perfHud:not([hidden]){font-size:10px}
+}
+#perfShort{display:none;color:#ecf9ff}
+@media(orientation:portrait) and (max-width:372px),(orientation:landscape) and (max-width:710px){
+ #perfHudFx{display:none}
+ #perfShort{display:inline}
+ #perfHud>div{padding:0 2px}
+}
