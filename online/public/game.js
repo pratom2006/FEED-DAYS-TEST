@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.74.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.74.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide} from './stats.js?v=4.74.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.75.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.75.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide} from './stats.js?v=4.75.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.74.0';
-import {walkRelay} from './walk.js?v=4.74.0';
-import {installPing} from './ping.js?v=4.74.0';
-import {motionView} from './motion.js?v=4.74.0';
-import {heroRenderer} from './hero.js?v=4.74.0';
-import {creatureRenderer} from './reactions.js?v=4.74.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.74.0';
+import {receiver} from './wire.js?v=4.75.0';
+import {walkRelay} from './walk.js?v=4.75.0';
+import {installPing} from './ping.js?v=4.75.0';
+import {motionView} from './motion.js?v=4.75.0';
+import {heroRenderer} from './hero.js?v=4.75.0';
+import {creatureRenderer} from './reactions.js?v=4.75.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.75.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -165,6 +165,27 @@ function showHealShield(button,v,map){
  badge.textContent=label;
  badge.hidden=!label;
 }
+// Truncate HP percentages so neither "15%" nor "100%" appears a tick early.
+// Keep positive fractions distinct from a knocked-out ally.
+function mendPercent(hp,max){
+ return String(Math.floor(hp*100/max)||'<1');
+}
+function showMendHealth(button,v,gain){
+ const forecast=button.children[7],heart=button.children[8];
+ const critical=!!v&&criticalHP(v);
+ if(heart.hidden!==!critical){
+   button.setAttribute('data-critical',String(critical));
+   heart.hidden=!critical;
+ }
+ // An unreachable ally can be critical. Only show a result we can cast now.
+ const percent=gain?mendPercent(v.hp+gain,v.maxHP):'';
+ const label=percent?'หลังฮีล '+percent+'%':'';
+ if(forecast.textContent===label&&forecast.hidden===!percent)return;
+ forecast.textContent=label;
+ forecast.hidden=!percent;
+ if(percent)forecast.setAttribute('data-percent',percent);
+ else forecast.removeAttribute('data-percent');
+}
 // Match the status icons above a teammate. Each duration comes from the
 // same party snapshot, independent of shield absorption and heal eligibility.
 const mendEffects=['stun','root','silence','slow','poison'];
@@ -232,8 +253,10 @@ function updatePicker(s,party){
    const v=s.partyVitals?.[slot],code=s.compass?.[slot];
    const reach=teamReach(code);
    const value=mana?v?.mp:v?.hp,max=mana?v?.maxMP:v?.maxHP;
+   const hasVitals=Number.isSafeInteger(value)&&value>=0&&Number.isSafeInteger(max)&&max>0;
    const reason=!v||v.map!==map?'ต่างแผนที่':v.hp<=0?'หมดสติ':
       reach==='unknown'?'ไม่ทราบระยะ':reach==='far'?partyArrow(code)+' อยู่นอกระยะ':
+      heal&&(!hasVitals||!Number.isSafeInteger(skill.amount)||skill.amount<=0)?'ข้อมูลไม่ครบ':
       !(value<max)?(mana?'MP เต็ม':'HP เต็ม'):'';
    let b=list.children[count++];
    if(!b){
@@ -244,6 +267,13 @@ function updatePicker(s,party){
        b.appendChild(document.createElement('span')).className='healDanger';
        b.appendChild(document.createElement('span')).className='healShield';
        addHealEffects(b);
+       b.appendChild(document.createElement('span')).className='healForecast';
+       const heart=b.appendChild(document.createElement('span'));
+       heart.className='healCritical';
+       heart.setAttribute('role','img');
+       heart.setAttribute('aria-label','HP วิกฤต ต่ำกว่า 15%');
+       b.setAttribute('data-critical','false');
+       heart.hidden=true;
      }
      pickerButton(b,()=>{
        if(b.disabled||pickAlly?.cmd!==cmd||!token||pendingSkill||failures||away)return;
@@ -253,15 +283,18 @@ function updatePicker(s,party){
    }
    const [name,detail,bar]=b.children;
    const stat=mana?'MP':'HP';
-   name.textContent=member.name;
-   detail.textContent=reason||stat+' '+value+'/'+max+' · +'+Math.min(skill.amount,max-value);
-   bar.hidden=v?.map!==map||!max;
-   bar.max=max||1;bar.value=value||0;
+   const gain=reason?0:Math.min(skill.amount,max-value);
+   if(name.textContent!==member.name)name.textContent=member.name;
+   const line=reason||stat+' '+value+'/'+max+' · +'+gain;
+   if(detail.textContent!==line)detail.textContent=line;
+   bar.hidden=v?.map!==map||!hasVitals;
+   bar.max=hasVitals?max:1;bar.value=hasVitals?value:0;
    bar.setAttribute('aria-label',stat+' '+member.name);
    b.disabled=!!reason;
    // Exposure and healing eligibility are independent. A friend at full HP
    // or out of range can still be in the attack, even while the button is disabled.
    if(heal){
+     showMendHealth(b,v,gain);
      showHealDanger(b,exposedAlly(s,pickAlly.risk,slot)?danger:'');
      showHealShield(b,v,map);
      showHealEffects(b.children[6],v,map);
@@ -272,13 +305,16 @@ function updatePicker(s,party){
  for(const b of list.children){
    const selected=b===best;
    const badge=b.children[3];
-   if(selected){
-     const label='แนะนำ · '+(mana?'MP ':'HP ')+Math.min(99,Math.max(Number(lowest>0),Math.round(lowest*100)))+'%';
+   const visible=selected||heal&&!b.disabled;
+   if(visible){
+     const bar=b.children[2];
+     const label=heal?(selected?'แนะนำ · ':'HP ')+mendPercent(bar.value,bar.max)+'%':
+       'แนะนำ · MP '+Math.min(99,Math.max(Number(lowest>0),Math.round(lowest*100)))+'%';
      if(badge.textContent!==label)badge.textContent=label;
    }
-   if(badge.hidden===!selected&&b.getAttribute?.('data-recommended')===String(selected))continue;
+   if(badge.hidden===!visible&&b.getAttribute?.('data-recommended')===String(selected))continue;
    b.setAttribute('data-recommended',String(selected));
-   badge.hidden=!selected;
+   badge.hidden=!visible;
  }
 }
 // Only effects that stop movement or casting trigger the group warning.
@@ -3950,7 +3986,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.74.0').then(({installPortals})=>{
+ import('./portals.js?v=4.75.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3962,14 +3998,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.74.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.75.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.74.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.74.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.74.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.75.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.75.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.75.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

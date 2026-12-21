@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.74.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.74.0"><link rel="stylesheet" href="./updates.css?v=4.74.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.74.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 4.75.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=4.75.0"><link rel="stylesheet" href="./updates.css?v=4.75.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 4.75.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
 <div class="testScene"><canvas width="1000" height="760" id="testGarden" aria-hidden="true"></canvas></div>
 <div class="testCard">
 <div class="testMode">เซิร์ฟเวอร์ทดสอบ · ออนไลน์</div>
@@ -23,6 +23,7 @@
 <li>กด<b>ใจนักสู้ช่อง 3</b> หรือ <b>ม่านพิทักษ์ช่อง 4</b> ค้างไว้ในชุดทดลองทีม ป้ายสีส้มบอกค่าโจมตี สีฟ้าบอกค่าป้องกัน ส่วนป้ายเทาฟ้าบอกค่าบัฟเดิมกับเวลาที่เหลือ ร่ายซ้ำไม่เพิ่มเวลาครับ</li>
 <li>กด<b>โล่แสงดาวช่อง 8</b> ค้างไว้ในชุดทดลองทีม ป้ายทอง <b>+18 โล่</b> แสดงคนที่จะได้โล่ใหม่ ป้ายเทาฟ้า <b>มีโล่ 15</b> แสดงโล่เดิมที่เหลือ 15 หน่วย คนที่ยังมีโล่จะไม่ได้โล่ซ้อนหรือเวลาเพิ่ม</li>
 <li>กด<b>ส่งพลังเวท</b>ช่อง 5 ค้างไว้เพื่อเทียบยอด MP สีฟ้าเหนือหัวเพื่อน ปล่อยแล้วเลือกหนึ่งคน หรือกด<b>ธารพลังเวท</b>ช่อง 7 ค้างไว้เพื่อดูยอดรวมโดยประมาณเมื่อเพื่อนอยู่ในระยะครบ 5 ครั้ง</li>
+<li>แตะ <b>แสงเยียวยา</b> ช่อง 1 ในชุดทดลองทีม ดูชื่อสีแดงและหัวใจของเพื่อนที่ HP ต่ำกว่า 15% เทียบ HP ตอนนี้กับ <b>หลังฮีล</b> แล้วแตะเลือกเพื่อนเองได้เลย</li>
 <li>เมื่อเพื่อนเหลือ <b>HP ต่ำกว่า 15%</b> ดูกรอบแดงกะพริบในแถบปาร์ตี้และหัวใจเหนือชื่อเพื่อนในสนามได้ทันที เมื่อ HP ฟื้นถึง 15% การเตือนจะหยุด ตั้งเอฟเฟกต์ต่อสู้เป็นแบบเบาหรือปิดเพื่อใช้กรอบนิ่ง</li>
 <li>ถ้าเพื่อนเหลือ HP ต่ำกว่า 1 ใน 3 และอยู่นอกระยะ ให้กดช่อง 1, 2 หรือ 6 ค้างไว้ ลูกศรสีแดงอมชมพูจะแสดงทิศ เปอร์เซ็นต์ HP และระยะที่ต้องเดินเพิ่ม ดูได้ทั้งในสนามและแถบปาร์ตี้</li>
 <li>กด<b>สกิลฮีลค้างไว้</b>เพื่อดู HP ที่คาดว่าจะฟื้นเหนือหัวและข้างชื่อเพื่อน ช่อง 1 ปล่อยปุ่มแล้วเลือกเพื่อนหนึ่งคน ช่อง 2 ฮีลหมู่ทันที ช่อง 6 แสดงยอดรวมโดยประมาณเมื่ออยู่ในระยะครบ 5 ครั้ง</li>
@@ -78,7 +79,7 @@
 <textarea id="pingOutput" readonly hidden rows="6" aria-label="ผล Ping สำหรับคัดลอก"></textarea>
 <p>ปุ่ม Ping แสดงค่ากลาง 5 รอบล่าสุด สถิติด้านบนใช้ไม่เกิน 60 รอบต่อรายการ โดย 95% ของรอบใช้เวลาไม่เกินค่า P95</p>
 <p>จับเวลาตั้งแต่ส่งจนอ่านข้อมูลเกมเสร็จ ส่วนอื่นรวมเครือข่าย เวลารอ และงานบนเครื่อง เมื่อไม่มีเวลาจากเซิร์ฟเวอร์จะแสดงขีด</p>
-</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.74.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
+</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 4.75.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label><button id="townMenu" hidden>ตลาดและคลัง</button><button id="backPlay">↑ กลับไปเล่น</button><p class="muted">แตะพื้นเพื่อเดิน • ลากจอยเพื่อเปลี่ยนทาง • กดโจมตีค้างเพื่อฟันต่อเนื่อง • แตะมอนสเตอร์เพื่อล็อก • WASD / ลูกศร เดิน · Space โจมตี · E อุปกรณ์</p>
 <details hidden id="socialPanel" data-page="messages"><summary id="socialTitle">แชต · เพื่อน · ปาร์ตี้</summary>
 <nav id="socialTabs"><button data-to="messages">แชต</button><button data-to="nearby">ในแผนที่</button><button data-to="friends">เพื่อน</button><button data-to="group">ปาร์ตี้</button></nav>
 <div id="socialRequests" class="bagTools"></div>
@@ -414,4 +415,4 @@
 <p class="huntRules">เมื่อมีผู้รับรางวัลในระยะ 250 หน่วยอย่างน้อย 2 คน ทีมจะแบ่ง EXP และ Gold แล้วผลัดกันรับของ ดูย้อนหลังได้ที่ ปาร์ตี้ → รางวัลปาร์ตี้</p>
 <button id="huntClear" type="button" hidden>ยกเลิกเป้าทีม</button>
 </dialog>
-<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.74.0"></script></body></html>
+<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=4.75.0"></script></body></html>

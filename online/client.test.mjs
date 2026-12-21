@@ -3009,6 +3009,72 @@ function mendConditions(row,expected={}){
  }
 }
 
+function mendForecast(row,critical,percent){
+ const badge=row.children[7],heart=row.children[8];
+ assert.equal(row['data-critical'],String(critical));
+ assert.equal(heart.className,'healCritical');
+ assert.equal(heart.hidden,!critical);
+ assert.match(heart['aria-label'],/HP วิกฤต ต่ำกว่า 15%/);
+ assert.equal(badge.className,'healForecast');
+ assert.equal(row.disabled,percent===undefined);
+ assert.equal(row.children[3].hidden,row.disabled);
+ assert.equal(badge.hidden,row.disabled);
+ assert.equal(badge['data-percent']??'',percent??'');
+ assert.equal(badge.textContent,percent?'หลังฮีล '+percent+'%':'');
+}
+
+test('Mend distinguishes critical HP now from capped HP after healing, without reordering or casting',()=>{
+ const {s,rows,run,vitals,update}=healPicker(0,s=>{
+   s.partyVitals[0].hp=1; // The caster never appears among the four choices.
+   Object.assign(s.partyVitals[4],{hp:29,maxHP:200});
+   Object.assign(s.partyVitals[2],{hp:30,maxHP:200});
+   s.partyVitals[3].hp=96;
+   Object.assign(s.partyVitals[1],{hp:1,maxHP:3000});
+ });
+ const order=rows.slice();
+ mendForecast(rows[0],true,'27'); // 55/200, excluding the shield.
+ mendForecast(rows[1],false,'28');
+ mendForecast(rows[2],false,'100');
+ mendForecast(rows[3],true,'<1');
+ assert.equal(rows[0].children[3].textContent,'HP 14%');
+ assert.equal(rows[3].children[3].textContent,'แนะนำ · <1%');
+ assert.equal(rows[2].children[1].textContent,'HP 96/100 · +4');
+ assert.equal(rows[3]['data-recommended'],'true');
+ vitals[4].hp=30;vitals[2].hp=29;vitals[1].hp=3000;
+ Object.assign(vitals[3],{hp:173,maxHP:200});update(100);
+ mendForecast(rows[0],false,'28');
+ mendForecast(rows[1],true,'27');
+ mendForecast(rows[2],false,'99'); // 199/200 must not promise a full bar.
+ mendForecast(rows[3],false);
+ assert.equal(rows[0].children[3].textContent,'HP 15%');
+ assert.equal(rows[1].children[3].textContent,'แนะนำ · 14%');
+ s.skills.known[0].amount=27;update(200);
+ mendForecast(rows[2],false,'100');
+ assert.equal(rows[1]['data-recommended'],'true');
+ order.forEach((row,i)=>assert.equal(run("$('supportList').children")[i],row));
+ assert.equal(run('pendingSkill'),null);
+});
+
+test('Mend clears disabled forecasts, keeps remote critical warnings and never carries either into Flow',()=>{
+ const {s,vitals,rows,update,run}=healPicker();
+ const friend=vitals[4],row=rows[0];
+ friend.hp=14;update(50);mendForecast(row,true,'40');
+ s.compass[4]=9;update(100);mendForecast(row,true);
+ friend.map='town';update(150);mendForecast(row,true);
+ friend.map='meadow';s.compass[4]=0;friend.hp=0;update(200);mendForecast(row,false);
+ friend.hp=12;friend.maxHP=Infinity;update(210);mendForecast(row,false);
+ assert.equal(row.children[2].hidden,true);
+ friend.maxHP=100;s.skills.known[0].amount=undefined;update(220);mendForecast(row,true);
+ row.onclick();assert.equal(run('pendingSkill'),null);
+ s.skills.known[0].amount=26;friend.hp=1;update(250);mendForecast(row,true,'27');
+ run("$('supportClose').onclick();useSlot(1)");
+ const mana=run("$('supportList').children");
+ assert.ok(mana.every(b=>b['data-critical']===undefined&&
+   !b.children.some(el=>el.className==='healForecast'||el.className==='healCritical')));
+ assert.equal(mana[0].children[1].textContent,'MP 30/40 · +10');
+ assert.equal(run('pendingSkill'),null);
+});
+
 test('Mend tracks simultaneous conditions by ally ID and clears each timer independently',()=>{
  const {rows,run,vitals,update}=healPicker(0,s=>{
    s.partyVitals[4].ailments={slow:4,stun:1,root:3,poison:6,silence:2};
