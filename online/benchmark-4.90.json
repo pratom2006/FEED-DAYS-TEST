@@ -1,0 +1,366 @@
+{
+  "node": "v24.24.0",
+  "chromium": "143.0.7499.0",
+  "runs": [
+    {
+      "size": "1024x768",
+      "normal": {
+        "analysis": "stable",
+        "fps": "30.1",
+        "stutters": 0,
+        "interruptions": 0,
+        "pingSamples": 37,
+        "median": "4.7 ms",
+        "p95": "14.6 ms",
+        "lastFive": "5.8 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "analysis": "frame",
+        "fps": "6.4",
+        "stutters": 13,
+        "interruptions": 0,
+        "pingSamples": 60,
+        "median": "4.3 ms",
+        "p95": "11.5 ms",
+        "lastFive": "3.9 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "mixed": {
+        "analysis": "mixed",
+        "fps": "6.7",
+        "stutters": 44,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "4.3 ms",
+        "p95": "254.8 ms",
+        "lastFive": "254.8 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "network": {
+        "analysis": "network",
+        "fps": "30.0",
+        "stutters": 45,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "5.3 ms",
+        "p95": "258.4 ms",
+        "lastFive": "255.9 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "recovered": {
+        "analysis": "stable",
+        "fps": "30.0",
+        "stutters": 45,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "5.3 ms",
+        "p95": "258.4 ms",
+        "lastFive": "5.0 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "taps": 10,
+      "syncs": 111
+    },
+    {
+      "size": "810x1080",
+      "normal": {
+        "analysis": "stable",
+        "fps": "30.1",
+        "stutters": 0,
+        "interruptions": 0,
+        "pingSamples": 35,
+        "median": "4.6 ms",
+        "p95": "14.5 ms",
+        "lastFive": "3.5 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "analysis": "frame",
+        "fps": "6.7",
+        "stutters": 13,
+        "interruptions": 0,
+        "pingSamples": 59,
+        "median": "4.4 ms",
+        "p95": "14.2 ms",
+        "lastFive": "3.6 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "mixed": {
+        "analysis": "mixed",
+        "fps": "6.5",
+        "stutters": 24,
+        "interruptions": 0,
+        "pingSamples": 60,
+        "median": "4.4 ms",
+        "p95": "24.3 ms",
+        "lastFive": "254.3 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "network": {
+        "analysis": "network",
+        "fps": "30.0",
+        "stutters": 25,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "4.6 ms",
+        "p95": "255.7 ms",
+        "lastFive": "254.4 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "recovered": {
+        "analysis": "stable",
+        "fps": "30.0",
+        "stutters": 25,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "4.6 ms",
+        "p95": "255.8 ms",
+        "lastFive": "4.9 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "taps": 10,
+      "syncs": 101
+    },
+    {
+      "size": "390x844",
+      "normal": {
+        "analysis": "stable",
+        "fps": "30.0",
+        "stutters": 2,
+        "interruptions": 0,
+        "pingSamples": 60,
+        "median": "5.0 ms",
+        "p95": "16.2 ms",
+        "lastFive": "4.6 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "analysis": "frame",
+        "fps": "9.7",
+        "stutters": 9,
+        "interruptions": 0,
+        "pingSamples": 60,
+        "median": "5.0 ms",
+        "p95": "16.2 ms",
+        "lastFive": "3.7 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "mixed": {
+        "analysis": "mixed",
+        "fps": "6.6",
+        "stutters": 20,
+        "interruptions": 0,
+        "pingSamples": 60,
+        "median": "4.9 ms",
+        "p95": "30.3 ms",
+        "lastFive": "254.2 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "network": {
+        "analysis": "network",
+        "fps": "30.1",
+        "stutters": 20,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "5.2 ms",
+        "p95": "257.1 ms",
+        "lastFive": "257.1 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "recovered": {
+        "analysis": "stable",
+        "fps": "30.1",
+        "stutters": 20,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "5.4 ms",
+        "p95": "257.1 ms",
+        "lastFive": "5.0 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "taps": 10,
+      "syncs": 123
+    },
+    {
+      "size": "844x390",
+      "normal": {
+        "analysis": "stable",
+        "fps": "30.0",
+        "stutters": 0,
+        "interruptions": 0,
+        "pingSamples": 36,
+        "median": "5.0 ms",
+        "p95": "13.0 ms",
+        "lastFive": "3.7 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "analysis": "frame",
+        "fps": "7.6",
+        "stutters": 8,
+        "interruptions": 0,
+        "pingSamples": 51,
+        "median": "4.9 ms",
+        "p95": "11.9 ms",
+        "lastFive": "4.2 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "mixed": {
+        "analysis": "mixed",
+        "fps": "6.7",
+        "stutters": 18,
+        "interruptions": 0,
+        "pingSamples": 59,
+        "median": "5.0 ms",
+        "p95": "253.8 ms",
+        "lastFive": "253.8 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "network": {
+        "analysis": "network",
+        "fps": "30.0",
+        "stutters": 19,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "6.0 ms",
+        "p95": "257.5 ms",
+        "lastFive": "254.7 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "recovered": {
+        "analysis": "stable",
+        "fps": "30.0",
+        "stutters": 19,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "6.0 ms",
+        "p95": "257.5 ms",
+        "lastFive": "3.9 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "taps": 10,
+      "syncs": 99
+    },
+    {
+      "size": "320x568",
+      "normal": {
+        "analysis": "stable",
+        "fps": "30.0",
+        "stutters": 0,
+        "interruptions": 0,
+        "pingSamples": 36,
+        "median": "3.6 ms",
+        "p95": "8.9 ms",
+        "lastFive": "3.6 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "analysis": "frame",
+        "fps": "7.8",
+        "stutters": 7,
+        "interruptions": 0,
+        "pingSamples": 50,
+        "median": "3.5 ms",
+        "p95": "7.2 ms",
+        "lastFive": "3.4 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "mixed": {
+        "analysis": "mixed",
+        "fps": "6.7",
+        "stutters": 36,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "3.9 ms",
+        "p95": "255.4 ms",
+        "lastFive": "254.3 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "network": {
+        "analysis": "network",
+        "fps": "30.0",
+        "stutters": 37,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "4.2 ms",
+        "p95": "257.7 ms",
+        "lastFive": "254.3 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "recovered": {
+        "analysis": "stable",
+        "fps": "30.0",
+        "stutters": 37,
+        "interruptions": 1,
+        "pingSamples": 60,
+        "median": "4.0 ms",
+        "p95": "257.7 ms",
+        "lastFive": "3.7 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "taps": 10,
+      "syncs": 98
+    },
+    {
+      "size": "568x320",
+      "normal": {
+        "analysis": "stable",
+        "fps": "30.0",
+        "stutters": 0,
+        "interruptions": 0,
+        "pingSamples": 38,
+        "median": "3.8 ms",
+        "p95": "11.4 ms",
+        "lastFive": "5.3 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "slow": {
+        "analysis": "frame",
+        "fps": "6.3",
+        "stutters": 13,
+        "interruptions": 0,
+        "pingSamples": 60,
+        "median": "3.6 ms",
+        "p95": "9.9 ms",
+        "lastFive": "3.5 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "mixed": {
+        "analysis": "mixed",
+        "fps": "6.7",
+        "stutters": 23,
+        "interruptions": 0,
+        "pingSamples": 60,
+        "median": "3.7 ms",
+        "p95": "12.8 ms",
+        "lastFive": "253.6 ms",
+        "fx": "อัตโนมัติ · ลดชั่วคราว"
+      },
+      "network": {
+        "analysis": "network",
+        "fps": "30.0",
+        "stutters": 23,
+        "interruptions": 0,
+        "pingSamples": 60,
+        "median": "4.9 ms",
+        "p95": "254.1 ms",
+        "lastFive": "253.5 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "recovered": {
+        "analysis": "stable",
+        "fps": "30.0",
+        "stutters": 23,
+        "interruptions": 0,
+        "pingSamples": 60,
+        "median": "5.0 ms",
+        "p95": "254.1 ms",
+        "lastFive": "3.5 ms",
+        "fx": "อัตโนมัติ · ปกติ"
+      },
+      "taps": 10,
+      "syncs": 103
+    }
+  ]
+}

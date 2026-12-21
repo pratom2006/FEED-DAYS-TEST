@@ -1,5 +1,6 @@
 // In-memory samples of existing game requests. Never keep input objects or session IDs.
 const limit=60;
+const slowMs=150;
 const actions=['Walk','Attack','Take'];
 const labels=['เดิน','โจมตี / สกิล','เก็บของ'];
 const median=a=>{
@@ -33,19 +34,34 @@ export function pingHistory(){
    if(cmd.attack||cmd.skill?.type==='cast')append(groups[1],total);
    if(cmd.inventory?.type==='take')append(groups[2],total);
  }
+ // Count votes on the same five syncs as the Ping badge. Outside time also
+ // includes browser work, so it cannot prove a network fault.
+ function timing(){
+   const samples=Math.min(all.length,5);
+   let slow=0,server=0,outside=0;
+   for(let i=all.length-samples;i<all.length;i++){
+     const row=all[i];
+     if(row.total<slowMs)continue;
+     slow++;
+     if(row.server===null)continue;
+     if(row.server>=row.total*.6)server++;
+     if(row.total-row.server>=row.total*.8)outside++;
+   }
+   return {samples,slow,server,outside};
+ }
  function summary(){
    const times=sorted(all.map(s=>s.total));
    const paired=all.filter(s=>s.server!==null);
    const last=all.at(-1);
    return {
-     samples:times.length,mid:times.length?median(times):null,p95:times[Math.ceil(times.length*.95)-1]??null,
+     samples:times.length,timing:timing(),mid:times.length?median(times):null,p95:times[Math.ceil(times.length*.95)-1]??null,
      last:last?.total??null,server:last?.server??null,
      other:last?.server!=null?last.total-last.server:null,
      measured:paired.length,serverMid:paired.length?median(sorted(paired.map(s=>s.server))):null,
      rows:groups.map(list=>({count:list.length,mid:list.length?median(sorted(list)):null}))
    };
  }
- return {record,summary,recent:()=>all.length?median(sorted(all.slice(-5).map(s=>s.total))):null,
+ return {record,summary,timing,recent:()=>all.length?median(sorted(all.slice(-5).map(s=>s.total))):null,
    clear(){all.length=0;for(const list of groups)list.length=0}};
 }
 
@@ -58,7 +74,7 @@ export function pingText(s){
  ].join('\n');
 }
 
-export function installPing(get,openMenu){
+export function installPing(get,openMenu,onChange){
  const history=pingHistory(),key=get('pingKey'),panel=get('netPanel'),copy=get('pingCopy');
  const note=get('pingNote'),output=get('pingOutput');
  let next=0,generation=0;
@@ -80,7 +96,7 @@ export function installPing(get,openMenu){
  function render(){
    const n=history.recent();
    set('pingValue',format(n));
-   const speed=n===null?'wait':n<150?'fast':n<450?'medium':'slow';
+   const speed=n===null?'wait':n<slowMs?'fast':n<450?'medium':'slow';
    if(key.getAttribute?.('data-speed')!==speed)key.setAttribute('data-speed',speed);
    if(panel.open)details();
  }
@@ -88,6 +104,7 @@ export function installPing(get,openMenu){
    ++generation;history.clear();next=0;
    note.textContent=output.value='';output.hidden=true;
    render();if(!panel.open)details();
+   onChange?.(history);
  }
  key.onclick=()=>{
    panel.open=true;details();openMenu();
@@ -109,11 +126,12 @@ export function installPing(get,openMenu){
    }
  };
  reset();
- return {reset,summary:history.summary,
+ return {reset,summary:history.summary,timing:history.timing,
    begin:()=>({generation}),
    finish(sample,cmd,total,now){
      if(sample.generation!==generation)return;
      history.record(total,sample.header,cmd);
+     onChange?.(history);
      if(now>=next){next=now+500;render()}
    }
  };

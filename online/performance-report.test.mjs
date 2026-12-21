@@ -5,9 +5,12 @@ import {installPing} from './public/ping.js';
 
 function setup(write,solo=false){
  const nodes={},get=id=>nodes[id]??={setAttribute(){},select(){this.selected=true}};
- const ping=solo?null:installPing(get,()=>{});
  let reads=0;
- const monitor=installMonitor(get,()=>{reads++;return ping},write);
+ const monitor=installMonitor(get,()=>source,write);
+ const ping=solo?null:installPing(get,()=>{},monitor.network);
+ // Display updates only need the last five timings. Sorting all 60 samples
+ // and the command groups is reserved for the requested report.
+ const source=ping&&{...ping,summary:()=>{reads++;return ping.summary()}};
  monitor.settings(30,'auto','auto');
  const panel=get('perfPanel');
  panel.open=true;panel.ontoggle();
@@ -29,13 +32,14 @@ test('combined report uses the same displayed FPS, last 20 windows and latest 60
  await copy.onclick();
  assert.equal(reads(),1);
  assert.equal(text,[
-   'FEED DAYS 4.89.0 · รายงานประสิทธิภาพ',
+   'FEED DAYS 4.90.0 · รายงานประสิทธิภาพ',
    'FPS 8.0 / เป้า 30 · กำลังเล่น',
    'FPS 20 ช่วงล่าสุด · เฉลี่ย 28.9 · ต่ำสุด 8.0',
    'สะดุด 9 ครั้ง (>100 ms) · ห่างสุด 1000.0 ms',
    'Ping 60 ตัวอย่าง · ล่าสุด 1.0 ms',
    'ค่ากลาง 30.5 ms · P95 57.0 ms',
-   'เอฟเฟกต์ อัตโนมัติ · ลดชั่วคราว'
+   'เอฟเฟกต์ อัตโนมัติ · ลดชั่วคราว',
+   'ประเมินเบื้องต้น · เครื่องอาจวาดภาพไม่ทัน'
  ].join('\n'));
  assert.deepEqual(ping.summary(),prior);
  assert.equal(note.textContent,'คัดลอกรายงานแล้ว');
@@ -58,7 +62,7 @@ test('idle, paused and solo reports distinguish unavailable data from measured z
  m.frame(0,30,true);
  await copy.onclick();
  assert.match(text,/กำลังวัด/);
- assert.match(text,/Ping — · เล่นคนเดียว\nเอฟเฟกต์ แบบเบา$/);
+ assert.match(text,/Ping — · เล่นคนเดียว\nเอฟเฟกต์ แบบเบา\nประเมินเบื้องต้น · กำลังเก็บข้อมูลภาพ$/);
 });
 
 test('a denied clipboard keeps the tapped snapshot selected even as sync and frame samples change',async()=>{

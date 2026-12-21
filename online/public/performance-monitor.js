@@ -1,13 +1,18 @@
 // Draw-start intervals on the client's monotonic clock. Only bridge frames
 // when the preceding frame explicitly requested more animation. Never start
 // another animation loop, sample sync latency, or charge time spent paused.
-const historySize=20,threshold=100;
+const historySize=20,threshold=100,windowCount=3,lowRatio=.8;
 export function frameMeter(){
- const history=[];
+ const history=[],recent=[];
+ let startStutters=0;
  let previous,start,intervals,rate,reading,stutters=0,worst=0,phase='idle';
  function pause(state='idle'){
    previous=start=reading=undefined;
    intervals=0;
+   // Preserve the chart and session totals, but never use old windows to
+   // diagnose a different cap, a new scene or a resumed tab.
+   recent.length=0;
+   startStutters=stutters;
    phase=state;
  }
  function reset(){
@@ -31,6 +36,9 @@ export function frameMeter(){
        reading=intervals*1000/elapsed;
        if(history.length===historySize)history.shift();
        history.push({fps:reading,target});
+       if(recent.length===windowCount)recent.shift();
+       recent.push({low:reading/target<lowRatio,stalls:stutters-startStutters});
+       startStutters=stutters;
        intervals=0;
        start=now;
        changed=true;
@@ -46,7 +54,7 @@ export function frameMeter(){
    return changed;
  }
  function read(){
-   return {fps:reading,rate,phase,stutters,worst,history:history.slice()};
+   return {fps:reading,rate,phase,stutters,worst,history:history.slice(),recent:recent.slice()};
  }
  return {frame,pause,reset,read};
 }
@@ -64,10 +72,42 @@ function effectLabel(selected,effective){
 const decimal=n=>Number.isFinite(n)?n.toFixed(1):'—';
 const gapLabel=worst=>worst?decimal(worst)+' ms':'—';
 
+const assessments={
+ paused:{state:'waiting',title:'พักการวัด',advice:'กลับเข้าเกมเพื่อเริ่มเก็บข้อมูลใหม่'},
+ waiting:{state:'waiting',title:'กำลังเก็บข้อมูลภาพ',advice:'ลองเดินหรือสู้ต่อเนื่องอย่างน้อย 3 วินาที'},
+ waitingPing:{state:'waiting',title:'กำลังเก็บข้อมูล Ping',advice:'รอผลการซิงก์ให้ครบ 5 ครั้ง'},
+ frame:{state:'frame',title:'เครื่องอาจวาดภาพไม่ทัน',advice:'ลองลดเอฟเฟกต์หรือเป้า FPS แล้ววัดซ้ำในฉากเดิม'},
+ network:{state:'network',title:'เครือข่ายอาจหน่วง',advice:'Ping สูง แต่เซิร์ฟเวอร์ใช้เวลาน้อย ลองเปลี่ยนเครือข่ายแล้ววัดซ้ำ'},
+ server:{state:'server',title:'เซิร์ฟเวอร์อาจตอบช้า',advice:'เซิร์ฟเวอร์ใช้เวลาส่วนใหญ่ในการซิงก์ ลองวัดซ้ำอีกครั้ง'},
+ latency:{state:'latency',title:'Ping สูง ยังแยกสาเหตุไม่ได้',advice:'ลองวัดซ้ำและดูเวลาที่เซิร์ฟเวอร์ใช้ในเมนู Ping'},
+ mixed:{state:'mixed',title:'ภาพสะดุดและ Ping สูง',advice:'ลองลดเอฟเฟกต์แล้ววัดซ้ำ ดูว่า Ping ยังสูงอยู่ไหม'},
+ stable:{state:'stable',title:'ยังไม่พบอาการต่อเนื่อง',advice:'ภาพและ Ping ช่วงล่าสุดอยู่ในเกณฑ์ ลองวัดซ้ำเมื่อมีอาการ'},
+ solo:{state:'stable',title:'ภาพค่อนข้างลื่น',advice:'โหมดเล่นคนเดียวประเมินเฉพาะการวาดภาพ'}
+};
+
+// Judge recent symptoms, not lifetime counts. Three slow responses out of
+// five make the median high. Require consistent paired timings to attribute it.
+export function assessPerformance(s,timing){
+ if(s.phase==='paused')return assessments.paused;
+ if(s.phase!=='active'||s.recent.length<windowCount)return assessments.waiting;
+ if(timing&&timing.samples<5)return assessments.waitingPing;
+ let low=0,stalls=0;
+ for(const w of s.recent){if(w.low)low++;stalls+=w.stalls}
+ const frame=low>=2||stalls>=2;
+ if(timing?.slow>=3){
+   if(frame)return assessments.mixed;
+   if(timing.server>=3)return assessments.server;
+   if(timing.outside>=3)return assessments.network;
+   return assessments.latency;
+ }
+ if(frame)return assessments.frame;
+ return timing?assessments.stable:assessments.solo;
+}
+
 // Read the two bounded histories only on request. Keep the clipboard payload
 // independent of the player, the DOM, and raw sync requests.
 export function performanceReport(s,target,selected,effective,ping){
- const lines=['FEED DAYS 4.89.0 · รายงานประสิทธิภาพ',
+ const lines=['FEED DAYS 4.90.0 · รายงานประสิทธิภาพ',
    'FPS '+decimal(s.fps)+' / เป้า '+(target??'—')+' · '+stateLabel(s)];
  const values=s.history.map(row=>row.fps);
  if(values.length){
@@ -80,6 +120,8 @@ export function performanceReport(s,target,selected,effective,ping){
      'ค่ากลาง '+decimal(ping.mid)+' ms · P95 '+decimal(ping.p95)+' ms');
  }else lines.push(ping?'Ping — · รอข้อมูล':'Ping — · เล่นคนเดียว');
  lines.push('เอฟเฟกต์ '+effectLabel(selected,effective));
+ const {title}=assessPerformance(s,ping?ping.timing??{samples:0}:null);
+ lines.push('ประเมินเบื้องต้น · '+title);
  return lines.join('\n');
 }
 
@@ -100,13 +142,27 @@ export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipbo
    for(let i=0;i<history.length;i++){
      const {fps,target}=history[i],ratio=fps/target;
      const d='M'+((historySize-history.length+i)*10+5)+' 30V'+Math.max(1,30-Math.round(ratio*29));
-     if(ratio<.8)low+=d;
+     if(ratio<lowRatio)low+=d;
      else steady+=d;
    }
    for(const [id,d] of [['perfSteady',steady],['perfLow',low]]){
      const path=get(id);
      if(path.getAttribute?.('d')!==d)path.setAttribute('d',d);
    }
+ }
+ let shown;
+ function analysis(s,source){
+   const result=assessPerformance(s,source?.timing());
+   if(result===shown)return;
+   shown=result;
+   const {state,title,advice}=result;
+   get('perfAnalysis').setAttribute('data-state',state);
+   text('perfDiagnosis',title);
+   text('perfAdvice',advice);
+   text('perfScope',source?'FPS 3 ช่วง · Ping 5 ครั้ง':'FPS 3 ช่วง');
+ }
+ function network(source){
+   if(panel.open)analysis(meter.read(),source);
  }
  function paint(){
    if(!panel.open&&hud.hidden)return;
@@ -127,6 +183,7 @@ export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipbo
    text('perfFx',effectLabel(selected,effective));
    text('perfTarget',String(target));
    text('perfWorst',gapLabel(s.worst));
+   analysis(s,getPing());
    chart(s.history);
  }
  function settings(rate,mode,detail){
@@ -186,5 +243,5 @@ export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipbo
  pin.onchange=()=>{hud.hidden=!pin.checked;paint()};
  get('perfReset').onclick=()=>{clearCopy();meter.reset();getPing()?.reset();paint()};
  clear();
- return {frame,settings,pause,clear};
+ return {frame,settings,pause,clear,network};
 }
