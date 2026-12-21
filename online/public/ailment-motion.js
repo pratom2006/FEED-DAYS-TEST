@@ -1,10 +1,10 @@
-import {paintBuff} from './buff-art.js?v=4.73.0';
-import {paintBossTarget} from './target-art.js?v=4.73.0';
-import {paintAilment,paintAilmentIcon} from './ailment-art.js?v=4.73.0';
+import {paintBuff} from './buff-art.js?v=4.74.0';
+import {paintBossTarget} from './target-art.js?v=4.74.0';
+import {paintAilment,paintAilmentIcon,paintCriticalHeart} from './ailment-art.js?v=4.74.0';
 
 // Keep control loss first. Every active condition gets its own counter,
 // but only one body effect competes with the current attack and hit pose.
-import {ailmentPriority as priority} from './stats.js?v=4.73.0';
+import {ailmentPriority as priority,criticalHP} from './stats.js?v=4.74.0';
 const boonKeys=['shield','rally','ward','renew','spring'];
 // Health, mana and protection all come from partyVitals. A partially
 // depleted shield can have the same time remaining as a full one.
@@ -16,6 +16,13 @@ function buffTime(v,key){
 }
 const edge={stun:'#ffd96a',root:'#b7f476',silence:'#ff9ba8',slow:'#83e4ff',poison:'#d8a0ff'};
 const width=40,spacing=43;
+// Prefer the name column. When a group is pressed against the top of
+// the viewport, keep all hearts visible beside or just below the group.
+const heartOffsets=[
+ [0,73],[38,73],[-38,73],[0,103],[44,14],[-44,14],[78,73],[-78,73],
+ [38,103],[-38,103],[0,133],[0,-47],[38,-47],[-38,-47],[76,-47],[-76,-47],
+ [0,-79],[38,-79],[-38,-79],[76,-79],[-76,-79]
+];
 function pill(g,x,y,color){
  const left=x-width/2,right=x+width/2;
  g.beginPath();g.moveTo(left+7,y-11);g.lineTo(right-7,y-11);
@@ -30,13 +37,13 @@ function seconds(v,key){
  return Number.isInteger(n)&&n>0&&n<100?n:0;
 }
 export function ailmentMotion(){
- const tracks=new Map(),positioned=[],actors=[];
+ const tracks=new Map(),hearts=new Map(),positioned=[],actors=[];
  let self,map,moving=false,target=null;
  function pause(){
   positioned.length=actors.length=0;moving=false;target=null;
   for(const t of tracks.values())t.start=-Infinity;
  }
- function clear(){pause();tracks.clear();self=map=undefined}
+ function clear(){pause();tracks.clear();hearts.clear();self=map=undefined}
  function sync(s,hidden=false){
   const previous=target;
   const changed=syncTimers(s,hidden);
@@ -56,11 +63,21 @@ export function ailmentMotion(){
   const zone=s.world.map;
   let changed=false;
   if(self!==s.self||map!==zone){
-   changed=tracks.size>0;
+   changed=tracks.size>0||hearts.size>0;
    clear();self=s.self;map=zone;
   }
   if(hidden)pause();
   const party=s.partyVitals;
+  // Stay asleep while HP fluctuates on the same side of the threshold.
+  // Offscreen teammates still have the independent party list warning.
+  for(const heart of hearts.values())heart.live=false;
+  for(const v of party??[]){
+   if(v.id===self||v.map!==map||!criticalHP(v)||!s.players.some(p=>p.id===v.id))continue;
+   const heart=hearts.get(v.id);
+   if(heart)heart.live=true;
+   else{hearts.set(v.id,{live:true,half:16});changed=true}
+  }
+  for(const [id,heart] of hearts)if(!heart.live){hearts.delete(id);changed=true}
   // Only the owner and visible team members have authoritative timers.
   // Never infer conditions from damage, nearby characters, or local clocks.
   if(map==='town'||(!s.progress?.ailments&&!party?.length)){
@@ -98,6 +115,7 @@ export function ailmentMotion(){
  }
  function frame(now){
   positioned.length=actors.length=0;moving=false;
+  for(const heart of hearts.values()){heart.placed=false;heart.cx=undefined}
   if(target){
    target.placed=false;
    target.start??=now;
@@ -115,10 +133,12 @@ export function ailmentMotion(){
    if(mode==='off')target.phase=1;
    if(target.phase<1)moving=true;
   }
-  if(!tracks.size)return;
+  if(!tracks.size&&!hearts.size)return;
+  const heart=hearts.get(p.id);
+  if(heart){heart.x=x;heart.y=y;heart.placed=true}
   const t=tracks.get(p.id);
   // Protect faces and names when the party stands in a vertical line.
-  if(t||p.id===self||p.id===target?.id)actors.push({x,y});
+  if(hearts.size||t||p.id===self||p.id===target?.id)actors.push({x,y});
   if(!t)return;
   t.x=x;t.y=y;t.placed=true;
   // A mount or pet name needs extra space under the rider.
@@ -137,7 +157,7 @@ export function ailmentMotion(){
   // Negative conditions live above the name, party benefits below the
   // feet. Prefer a nearby clear row on either side over covering a face.
   function space(below,reserve=true){
-   const step=below?26:-26;
+   const step=below?26:hearts.size?-28:-26;
    let y=Math.round(below?t.below:t.y-72);
    while(y>=top+15&&y<=top+h-15){
     const blocked=reserve&&actors.some(p=>Math.abs(p.x-x)<half+52&&y>p.y-70&&y<p.y+32);
@@ -170,6 +190,28 @@ export function ailmentMotion(){
    g.fillStyle='#fff';g.fillText(String(t.status[key]),px+9,y+5,17);
   }
  }
+ function placeHeart(heart,left,top,w,h){
+  const {x,y}=heart;
+  if(!heart.placed||x<left||x>left+w||y<top||y>top+h)return;
+  // Try above the name first. At the top edge move beside the head,
+  // leaving the boss reticle, faces and other hearts unobscured.
+  const side=x-left<w/2?1:-1;
+  for(const [dx,dy] of heartOffsets){
+   const cx=Math.round(Math.min(left+w-17,Math.max(left+17,x+side*dx)));
+   const cy=Math.round(Math.max(top+15,y-dy));
+   if(cy>top+h-15)continue;
+   if(actors.some(p=>Math.abs(cx-p.x)<(cy<p.y-30?68:38)&&cy>p.y-70&&cy<p.y+33))continue;
+   if(positioned.some(p=>Math.abs(cx-p.cx)<p.half+19&&Math.abs(cy-p.cy)<30))continue;
+   heart.cx=cx;heart.cy=cy;
+   positioned.push(heart);
+   return;
+  }
+ }
+ // Reserve space before laying out timers. Paint after the skill label
+ // connectors so a leader pointing at the ally cannot split the heart.
+ function paintHearts(g){
+  for(const heart of hearts.values())if(heart.cx!==undefined)paintCriticalHeart(g,heart.cx,heart.cy);
+ }
  function counters(g,left,top,w,h){
   // Reserve this marker before arranging condition timers and combat text.
   // Use the rider's rendered position, not the raw movement snapshot.
@@ -182,6 +224,7 @@ export function ailmentMotion(){
    paintBossTarget(g,target.cx,target.cy,angle,target.phase,target.locked);
    positioned.push(target);
   }
+  for(const heart of hearts.values())placeHeart(heart,left,top,w,h);
   if(!tracks.size)return;
   g.save();g.font='bold 15px system-ui';g.textAlign='center';
   for(const positive of [false,true]){
@@ -204,5 +247,5 @@ export function ailmentMotion(){
   }
   return y;
  }
- return {sync,frame,body,counters,avoid,clear,pause,active:()=>moving,targetLabel:()=>target?.label??''};
+ return {sync,frame,body,counters,paintHearts,avoid,clear,pause,active:()=>moving,targetLabel:()=>target?.label??''};
 }

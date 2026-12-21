@@ -16,9 +16,43 @@ function paint(r,now,mode='full',players=[self,friend]){
  for(const p of players)r.body(g,p,p.x,p.y,mode);
  const body=marks.length;
  r.counters(g,0,0,960,640);
+ r.paintHearts(g);
  assert.equal(stack.length,0);
  return {digits,body,marks};
 }
+test('critical hearts use the visible rider position and share space with boss, damage and condition cues',()=>{
+ const r=ailmentMotion(),s=markedMeadow();
+ Object.assign(s.partyVitals[0],{hp:1,maxHP:100});
+ Object.assign(s.partyVitals[1],{hp:14,maxHP:100,ailments:{poison:3}});
+ const rider={...friend,x:620,y:320,pet:'ม้า'};
+ r.sync(s);
+ const {marks,digits}=paint(r,0,'off',[self,rider]);
+ const [x,y]=marks.at(-1);
+ assert.ok(Math.abs(x-rider.x)<=40&&y<=rider.y-70);
+ assert.notDeepEqual(marks[0],[x,y]);
+ assert.equal(digits.length,1);
+ assert.ok(Math.abs(digits[0].y-5-y)>=25||Math.abs(digits[0].x-x)>30);
+ assert.notEqual(r.avoid(x,y+6,0,16),y+6);
+ assert.equal(r.active(),false);
+ s.partyVitals[1].hp=15;
+ assert.ok(r.sync(s));
+ assert.equal(paint(r,100,'off',[self,rider]).marks.length,marks.length-1);
+});
+
+test('four critical allies against a top corner keep separate in-bounds hearts with effects off',()=>{
+ for(const center of [20,450,905]){
+   const r=ailmentMotion(),s=scene();
+   const group=[-19,0,19,40].map((offset,i)=>({id:'peer'+i,x:center+offset,y:31+i}));
+   s.players=[self,...group];s.partyVitals=s.players.map(p=>({id:p.id,map:'field',hp:1,maxHP:100}));
+   r.sync(s);
+   const {marks}=paint(r,0,'off',s.players);
+   assert.equal(marks.length,4);
+   for(const [i,[x,y]] of marks.entries()){
+     assert.ok(x>=16&&x<=944&&y>=14&&y<=626);
+     for(const [u,v] of marks.slice(0,i))assert.ok(Math.abs(x-u)>=32||Math.abs(y-v)>=28);
+   }
+ }
+});
 test('the authoritative clock wins, never restarts on a smaller value or expires from elapsed browser time',()=>{
  const r=ailmentMotion(),s=scene({poison:6});
  assert.ok(r.sync(s));

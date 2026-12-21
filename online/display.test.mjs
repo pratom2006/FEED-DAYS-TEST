@@ -3,7 +3,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {derived,supportRange,ailmentLabels,lowHP,isHPHeal,needsHealGuide} from './public/stats.js';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
@@ -49,7 +49,7 @@ function screen(saved,root='public',solo,info=fresh()){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,ailmentLabels,lowHP,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -2534,6 +2534,39 @@ test('cleanse clears poison while all five friendly effects stay visible on thei
  `);
  h.step(1);assert.deepEqual(numbers(),[6,7,10,11,13,18]);
  h.step(50);assert.equal(h.queue.size,0);
+});
+
+test('a critical heart wakes the still canvas only on entry and exit, independent of a skill press',async()=>{
+ const h=screen('60');await h.start();
+ const update=h.run(`(()=>{
+   const owner=snapshot.players[0],peer={...owner,id:'peer',x:230,y:300,name:'Peer'};
+   let draws=0;
+   const paint=g.fill;
+   g.fill=()=>{if(g.fillStyle==='#f53256')draws++;paint()};
+   snapshot={...snapshot,social:undefined,players:[owner,peer]};
+   refreshScene(snapshot,{base:0,set:{}});
+   return (hp,map='field',visible=true)=>{
+     draws=0;
+     const partyVitals=map?[{id:peer.id,map,hp,maxHP:100},{id:owner.id,map,hp:4,maxHP:100}]:null;
+     const packet={base:1,set:{partyVitals}};
+     if(!visible)packet.hide=[1];
+     else if(snapshot.players.length===1)packet.meta=[[1,1,null,'none',0]];
+     snapshot={...snapshot,partyVitals,players:visible?[owner,peer]:[owner]};
+     refreshScene(snapshot,packet);
+     return ()=>draws;
+   };
+ })()`);
+ h.step(60);
+ const check=(expected,redraw,...args)=>{
+   const before=h.stats.draw,hearts=update(...args);
+   h.step(60);
+   assert.equal(h.stats.draw-before,Number(redraw));assert.equal(hearts(),expected);
+   assert.equal(h.queue.size,0);
+ };
+ check(0,false,15);check(1,true,14);check(0,false,1);check(0,true,15);
+ check(1,true,8);check(0,true,0);check(1,true,2);
+ check(0,true,2,'field',false);check(1,true,2);check(0,true,2,'meadow');
+ check(1,true,10);check(0,true,10,null);
 });
 
 test('a stationary teammate loses buff counters when hidden, off-map or no longer in the party',async()=>{

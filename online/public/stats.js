@@ -4,6 +4,8 @@ export const rules = Object.freeze({xp:25,gold:5,points:10,hit:10,counter:4});
 export const supportRange=250;
 // The roster warning and the optional healing compass share this threshold.
 export const lowHP=v=>Number.isSafeInteger(v.hp)&&Number.isSafeInteger(v.maxHP)&&v.hp*3<v.maxHP;
+// Compare before rounding the percentage for the healing compass.
+export const criticalHP=v=>v.hp>0&&lowHP(v)&&v.hp*100<v.maxHP*15;
 export const isHPHeal=key=>key==='mend'||key==='bloom'||key==='renew';
 export const needsHealGuide=(v,key)=>v.hp>0&&lowHP(v)&&(key!=='renew'||!v.renew);
 // Server notices, cleanse previews and condition counters share the same

@@ -2,6 +2,19 @@
 // glyphs are independent so every active countdown can remain visible.
 const gold='#ffe45e',coral='#ff8b9a',green='#b7f476',blue='#7ae0ff',violet='#e5a1ff';
 const ink='#292038',white='#fffce6',tau=2*Math.PI;
+// A stationary badge remains readable with motion or combat effects off.
+export function paintCriticalHeart(g,x,y){
+ g.save();g.translate(x,y);g.lineJoin=g.lineCap='round';
+ g.beginPath();g.moveTo(0,11);
+ g.quadraticCurveTo(-13,2,-13,-4);g.quadraticCurveTo(-13,-11,-6,-11);
+ g.quadraticCurveTo(-2,-11,0,-7);g.quadraticCurveTo(2,-11,6,-11);
+ g.quadraticCurveTo(13,-11,13,-4);g.quadraticCurveTo(13,2,0,11);
+ g.closePath();stroke(g,'#51142d',5);stroke(g,'#fff3e5',2.5);
+ g.fillStyle='#f53256';g.fill();
+ g.beginPath();g.moveTo(-8,-1);g.lineTo(-4,-1);g.lineTo(-2,-5);
+ g.lineTo(1,4);g.lineTo(3,-1);g.lineTo(8,-1);stroke(g,'#fffdf5',2);
+ g.restore();
+}
 function stroke(g,c,w){
  g.strokeStyle=c;g.lineWidth=w;g.stroke();
 }

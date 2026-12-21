@@ -3,7 +3,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {derived,supportRange,ailmentLabels,lowHP,isHPHeal,needsHealGuide} from './public/stats.js';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
 import {receiver} from './public/wire.js';
@@ -40,7 +40,7 @@ function client(base,inspect,solo){
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.buddyRenderer=buddyRenderer;context.buddyKinds=buddyKinds;
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;context.ailmentLabels=ailmentLabels;
-  Object.assign(context,{lowHP,isHPHeal,needsHealGuide});
+  Object.assign(context,{lowHP,criticalHP,isHPHeal,needsHealGuide});
   Object.assign(context,{supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets});
   Object.assign(context,{areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
   context.normalizePetName=normalizePetName;
@@ -2152,7 +2152,7 @@ function dangerHud(){
  let ctx;
  const ui=client('',c=>ctx=c),run=src=>vm.runInContext(src,ctx);
  const element=ctx.document.createElement;
- ctx.document.createElement=()=>({...element(),classList:{add(){}},style:{setProperty(){}},
+ ctx.document.createElement=()=>({...element(),classList:new Set(),style:{setProperty(){}},
    append(...nodes){this.children.push(...nodes)},prepend(node){this.children.unshift(node)},
    cloneNode(){return {...this,children:[...this.children]}}});
  ui.partyHud.prepend=node=>ui.partyHud.children.unshift(node);
@@ -2174,6 +2174,60 @@ function dangerHud(){
  const ranges=()=>alarm()?.children.slice(1).map(e=>e.children[1].textContent);
  return {run,sync,hud,panel,alarm,labels,ranges,s,warning,vitals};
 }
+
+test('critical HP uses the living character’s unrounded fraction and excludes invalid vitals',()=>{
+ assert.equal(criticalHP({hp:31,maxHP:210}),true); // Displays as 15%, still below the threshold.
+ for(const [hp,maxHP] of [[15,100],[30,200],[0,100],[-1,100],[1,0],[1,undefined],['1',100],[1.5,100],[1,Infinity]]){
+   assert.equal(criticalHP({hp,maxHP}),false);
+ }
+});
+
+test('critical party warnings update in both lists without a skill and coexist with low HP and boss danger',()=>{
+ const {s,vitals,sync,hud,panel,alarm}=dangerHud();
+ vitals[0].hp=1; // Never flag the local player as an ally.
+ Object.assign(vitals[1],{hp:29,maxHP:200});
+ Object.assign(vitals[2],{hp:14,map:'field'});
+ vitals[3].hp=0;
+ const marked=row=>{
+   const active=Object.hasOwn(row,'data-critical');
+   const frames=row.children.filter(el=>el.className==='criticalFrame');
+   assert.equal(frames.length,Number(active));
+   if(active){
+     assert.equal(frames[0].role,'img');
+     assert.match(frames[0]['aria-label'],/HP.*วิกฤต.*15%/);
+   }
+   return active;
+ };
+ const check=(...expected)=>{
+   const peers=hud.children.filter(row=>row.className==='partyLine');
+   assert.deepEqual(peers.map(marked),expected);
+   assert.deepEqual(panel.children.map(marked),[false,...expected]);
+   for(const row of [peers[0],panel.children[1]]){
+     assert.equal(row['data-danger'],'on');
+     assert.ok(row.classList.has('low'));
+   }
+ };
+ sync();check(true,true,false,false);
+ vitals[1].hp=30;vitals[2].hp=0;vitals[3].hp=1;
+ sync(100);check(false,false,true,false);
+ s.partyDanger=null;vitals[3].hp=100;
+ sync(200);
+ assert.equal(alarm(),undefined);
+ for(const box of [hud,panel])assert.ok(box.children.every(row=>!marked(row)));
+});
+
+test('changing effects mode updates both critical frames without waiting for another party update',()=>{
+ const {run,vitals,sync,hud,panel}=dangerHud();
+ vitals[1].hp=1;sync();
+ const setting=run("$('effectsMode')");
+ for(const mode of ['light','full','off','auto']){
+   setting.value=mode;setting.onchange();
+   for(const box of [hud,panel]){
+     assert.equal(Object.hasOwn(box,'data-quiet'),mode==='light'||mode==='off');
+     assert.equal(box.children.filter(row=>row['data-critical']).length,1);
+   }
+ }
+});
 
 test('the personal boss cue shares the attack clock through root, stun and release without a party or target',()=>{
  const {s,sync,run,warning}=dangerHud();
