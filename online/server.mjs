@@ -357,17 +357,28 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
    recentSpells.delete(p);
    place(p,map,players,reactionSeq,now);
  }
- function input(token,cmd,now=Date.now()){
+ // Report only this command's outcome. Notices may belong to a different
+ // action, or contain character names, and never serve as a cast receipt.
+ function skipped(report,reason){
+   report?.(reason);
+   return true;
+ }
+ function blocked(p,now,report,reason){
+   notice(p,now,reason);
+   return skipped(report,reason);
+ }
+ function input(token,cmd,now=Date.now(),reportCast){
   const p=get(token); if(!p)return false; social.check(p,now,true);market.check(p,now);trades.check(p,now);p.lastSeen=now;
-  if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)return true; p.lastSeq=cmd.seq;
+  if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=p.lastSeq)
+    return skipped(reportCast,'คำสั่งซ้ำหรือเก่าเกินไป');
+  p.lastSeq=cmd.seq;
   if(!inspect(p,cmd,now,db?.flag)){
-    notice(p,now,'ข้อมูลคำสั่งกระเป๋าไม่ถูกต้อง');
-    return true;
+    return blocked(p,now,reportCast,'ข้อมูลคำสั่งกระเป๋าไม่ถูกต้อง');
   }
   if(cmd.hunt){
     const msg=hunts.action(p,cmd.hunt,now);
     if(msg)notice(p,now,msg);
-    return true;
+    return skipped(reportCast,'กำลังจัดการเป้าปาร์ตี้');
   }
   if(cmd.social){
     const msg=social.action(p,cmd.social,now);
@@ -379,9 +390,9 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     else if(cmd.stall.channel==='exchange')msg=exchange?.action(p,cmd.stall,market.reserved);
     else msg=market.action(p,cmd.stall,now);
     if(msg)notice(p,now,msg);
-    return true;
+    return skipped(reportCast,'กำลังจัดการร้านค้า');
   }
-  if(cmd.trade){trades.action(p,cmd.trade,now);return true}
+  if(cmd.trade){trades.action(p,cmd.trade,now);return skipped(reportCast,'กำลังแลกเปลี่ยน')}
   if(cmd.inventory){
     releaseArrow(p,now);
     const priorWeapon=p.bag.equipped?.weapon;
@@ -405,7 +416,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     if(selected&&p.mountGuard?.id!==p.active?.id)p.mountGuard=null;
     const changed=selected&&before.hero.active?.id!==p.active?.id;
     if(changed)startRest(p,now);
-    if((spent||selected)&&!persist(p,now,before))return true;
+    if((spent||selected)&&!persist(p,now,before))return skipped(reportCast,'บันทึกข้อมูลตัวละครไม่ได้');
     if(changed&&recentBuddies.has(p))recentBuddies.get(p).cancelled=true;
   }
   // Rally is one deliberate map change. Revalidate the displayed destination
@@ -413,18 +424,16 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   let targetMap=cmd.travel;
   if(targetMap&&typeof targetMap==='object'){
     if(trades.check(p,now)||market.open(p)){
-      notice(p,now,'จบการแลกเปลี่ยนหรือปิดร้านก่อนตามหัวหน้า');
-      return true;
+      return blocked(p,now,reportCast,'จบการแลกเปลี่ยนหรือปิดร้านก่อนตามหัวหน้า');
     }
     if(targetMap.map===p.map||!social.canRally(p,targetMap,now)){
-      notice(p,now,'ปาร์ตี้หรือแผนที่เปลี่ยนแล้ว ลองดูตำแหน่งหัวหน้าอีกครั้ง');
-      return true;
+      return blocked(p,now,reportCast,'ปาร์ตี้หรือแผนที่เปลี่ยนแล้ว ลองดูตำแหน่งหัวหน้าอีกครั้ง');
     }
     targetMap=targetMap.map;
   }
   if(['town','field','meadow'].includes(targetMap)&&targetMap!==p.map){
     changeMap(p,targetMap,now);
-    return true;
+    return skipped(reportCast,'กำลังเปลี่ยนแผนที่');
   }
   p.walkSeq=cmd.seq;p.walkPulse=0;p.walkAt=p.inputAt=now;
   // The last held stick update may arrive after a gate moved us but
@@ -462,17 +471,16 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   }
   if(cmd.skill?.type==='cast'||(cmd.attack===true&&!cmd.skill)){
     if(afflicted(p,'stun',now)){
-      notice(p,now,'ติดสตัน · รอให้หายหรือให้เพื่อนชำระล้าง');
-      return true;
+      return blocked(p,now,reportCast,'ติดสตัน · รอให้หายหรือให้เพื่อนชำระล้าง');
     }
     if(cmd.skill&&afflicted(p,'silence',now)){
-      notice(p,now,'ติดใบ้ · ยังโจมตีปกติได้');
-      return true;
+      return blocked(p,now,reportCast,'ติดใบ้ · ยังโจมตีปกติได้');
     }
   }
   if(cmd.skill&&(cmd.skill.type==='practice'||cmd.skill.type==='drill'||(cmd.skill.type==='cast'&&
        (teamKeys.includes(cmd.skill.key)||p.practice||cmd.skill.practice)))){
-    if(!solo)support.cast(p,cmd.skill,now);
+    if(solo)return skipped(reportCast,'ใช้สกิลทีมได้ในโหมดออนไลน์');
+    support.cast(p,cmd.skill,now,reportCast);
     return true;
   }
   if(p.practice&&cmd.skill?.type==='bind'){
@@ -485,15 +493,15 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   if(Object.hasOwn(cmd,'expectTarget')){
     if(selecting||p.map!=='meadow'||!Number.isInteger(cmd.expectTarget)||p.target!==cmd.expectTarget||
        !meadow.select(p,cmd.expectTarget,cmd.targetLife)){
-      notice(p,now,'เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่');return true;
+      return blocked(p,now,reportCast,'เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่');
     }
   }else if(p.map==='meadow'&&selecting){
     if(!meadow.select(p,cmd.target,cmd.targetLife)){
       if(cmd.targetLife!==undefined)p.target=null;
-      notice(p,now,'เลือกเป้าหมายใหม่');return true;
+      return blocked(p,now,reportCast,'เลือกเป้าหมายใหม่');
     }
   }else if(cmd.targetLife!==undefined&&(selecting||p.map!=='field'||cmd.targetLife!==training.life)){
-    notice(p,now,'เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่');return true;
+    return blocked(p,now,reportCast,'เป้าเดิมใช้ไม่ได้แล้ว · เลือกเป้าใหม่');
   }
   if(!cmd.skill&&!cmd.attack)return true;
   const monster=p.map==='meadow'?meadow.pick(p):training;
@@ -509,9 +517,11 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
       notice(p,now,'ฟื้น MP เต็มแล้ว');
     }else if(action.type==='cast'){
       const result=cast(p,monster,action,now);
-      if(result.error)notice(p,now,result.error);
-      else if(!result.power){
-        if(persist(p,now,before)){notice(p,now,result.message);supportEffect(p,p,now,result.amount,'heal',action.key)}
+      if(result.error)return blocked(p,now,reportCast,result.error);
+      if(!result.power){
+        if(!persist(p,now,before))return skipped(reportCast,'บันทึกการใช้สกิลไม่ได้');
+        notice(p,now,result.message);
+        supportEffect(p,p,now,result.amount,'heal',action.key);
       }else{
         aimAttack(p,monster,p.bag.equipped?.weapon?.weapon??'none');
         const hits=[[monster,result.amount]];
@@ -523,23 +533,23 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
         }
         const dead=hits.filter(([m])=>!m.hp).map(([m])=>m);
         const ok=dead.length?finish(p,now,before,dead):persist(p,now,before);
-        if(ok){
-          rememberOpponent(p,'assist',monster,now);
-          if(!dead.length)notice(p,now,result.message+(hits.length>1?' · '+hits.length+' เป้าหมาย':''));
-          const code=spellKeys.indexOf(action.key);
-          for(const [m,amount] of hits){
-            hunts.hit(p,m,amount,now);
-            if(m.hp&&m.spec)meadow.hit(m,p);
-            const seq=react(m,now,p,{heavy:!!result.radius});
-            const main=m===monster&&code>=0;
-            effect(p,m,now,amount,'skill',m===monster?result.radius:0,main?code:undefined);
-            if(main&&!solo){
-              const origin={x:Math.round(p.x),y:Math.round(p.y)},x=Math.round(m.x),y=Math.round(m.y);
-              recentSpells.set(p,{now,origin,x,y,row:[seq,p.id,code,origin.x,origin.y,x,y,result.radius]});
-            }
+        if(!ok)return skipped(reportCast,dead.length?'บันทึกรางวัลไม่ได้':'บันทึกการใช้สกิลไม่ได้');
+        rememberOpponent(p,'assist',monster,now);
+        if(!dead.length)notice(p,now,result.message+(hits.length>1?' · '+hits.length+' เป้าหมาย':''));
+        const code=spellKeys.indexOf(action.key);
+        for(const [m,amount] of hits){
+          hunts.hit(p,m,amount,now);
+          if(m.hp&&m.spec)meadow.hit(m,p);
+          const seq=react(m,now,p,{heavy:!!result.radius});
+          const main=m===monster&&code>=0;
+          effect(p,m,now,amount,'skill',m===monster?result.radius:0,main?code:undefined);
+          if(main&&!solo){
+            const origin={x:Math.round(p.x),y:Math.round(p.y)},x=Math.round(m.x),y=Math.round(m.y);
+            recentSpells.set(p,{now,origin,x,y,row:[seq,p.id,code,origin.x,origin.y,x,y,result.radius]});
           }
         }
       }
+      reportCast?.();
     }
     return true;
   }
@@ -839,7 +849,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.85.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.86.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -892,10 +902,16 @@ export function createServer(path=':memory:',initialize,access){
    // Measure only the authenticated sync work through JSON serialization.
    // Upload, body parsing, socket writes and network transit are outside it.
    const syncStart=route==='/api/sync'&&url.searchParams.get('timing')==='1'?performance.now():undefined;
-   if(!world.input(body.token,body))return json(401,{error:'session expired'});
+   // This response alone receives the receipt, outside the delta baseline.
+   let castResult;
+   const report=route==='/api/sync'&&body.skill?.type==='cast'&&Number.isSafeInteger(body.seq)&&body.seq>=0
+     ?(reason='')=>{castResult={seq:body.seq,ok:reason==='',reason}}:undefined;
+   if(!world.input(body.token,body,Date.now(),report))return json(401,{error:'session expired'});
    if(route==='/api/sync'){
      const q=url.searchParams;
-     return json(200,world.state(body.token,Date.now(),q.get('bag'),q.get('market'),q),syncStart);
+     const packet=world.state(body.token,Date.now(),q.get('bag'),q.get('market'),q);
+     if(castResult)packet.castResult=castResult;
+     return json(200,packet,syncStart);
    }
    return json(200,{ok:true});
   }
@@ -930,7 +946,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','area-guide','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','portals','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','area-guide','cast-history','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','portals','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

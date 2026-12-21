@@ -81,8 +81,8 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
       if(r.next>tag.until)stop(r);
     }
   }
-  function cast(p,cmd,now){
-    const g=social.partyOf(p),reject=msg=>notice(p,now,msg);
+  function cast(p,cmd,now,reportCast){
+    const g=social.partyOf(p),reject=msg=>{notice(p,now,msg);reportCast?.(msg)};
     if(!g||cmd.group!==g.id)return reject('ตรวจสอบปาร์ตี้อีกครั้ง');
     if(cmd.type==='practice'){
       if(p.map!=='field'||g.ids.length<2||typeof cmd.enabled!=='boolean'||
@@ -189,6 +189,7 @@ export function partySupport(social,notice,effect,save,db,recordAssist){
     const cleared=cleanse?' · '+applied.reduce((sum,hit)=>sum+hit.amount,0)+' สถานะ':'';
     const level=practice?0:info.book.known[key].level;
     notice(p,now,s.name+' · '+who+cleared+(level>s.level?' · สกิล Lv.'+level:''));
+    reportCast?.();
   }
   return {cast,tick};
 }

@@ -1,15 +1,16 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.85.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.85.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.85.0';
+import {castHistory} from './cast-history.js?v=4.86.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.86.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.86.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.86.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.85.0';
-import {walkRelay} from './walk.js?v=4.85.0';
-import {installPing} from './ping.js?v=4.85.0';
-import {motionView} from './motion.js?v=4.85.0';
-import {heroRenderer} from './hero.js?v=4.85.0';
-import {creatureRenderer} from './reactions.js?v=4.85.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.85.0';
+import {receiver} from './wire.js?v=4.86.0';
+import {walkRelay} from './walk.js?v=4.86.0';
+import {installPing} from './ping.js?v=4.86.0';
+import {motionView} from './motion.js?v=4.86.0';
+import {heroRenderer} from './hero.js?v=4.86.0';
+import {creatureRenderer} from './reactions.js?v=4.86.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.86.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -20,9 +21,31 @@ const renderTime=()=>typeof performance==='undefined'?0:performance.now();
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');let token=null,seq=0,snapshot=null,stick={x:0,y:0},keys=new Set(),attack=false,loopTimer=null,epoch=0;let pointer=null;
 const readiness=supportReadout($('supportReady'),tag=>document.createElement(tag));
 let pendingSkill=null,chosen=null,skillSignature='';
-function sendSkill(command){
- if(!token||pendingSkill)return;
+const skillHistory=castHistory($,tag=>document.createElement(tag),!solo);
+const castLog=skillHistory.entries;
+function castProblem(s,skill){
+ if(failures)return 'ขาดการเชื่อมต่อ';
+ if(away||document.hidden)return 'พักหน้าจอ';
+ if(travel)return 'กำลังย้ายแผนที่';
+ if(!s||!skill)return 'ชุดสกิลเปลี่ยน';
+ if(s.progress.hp<=0)return 'หมดสติ';
+ const cause=castBlockKey(s);
+ if(cause)return 'ติด'+conditions[cause][0];
+ if(skill.wait)return 'คูลดาวน์ '+skill.wait.toFixed(1)+' วิ';
+ const lack=mpShortfall(s,skill),weapon=missingWeapon(skill,localPlayer(s)?.weapon);
+ if(lack)return 'ขาด '+lack+' MP';
+ if(weapon)return 'ต้องถือ'+weaponNames[weapon];
+ return '';
+}
+function dropCast(reason){
+ if(pendingSkill?.type!=='cast')return;
+ skillHistory.cancel(pendingSkill,reason);
+ pendingSkill=null;
+}
+function sendSkill(command,entry){
+ if(!token||pendingSkill)return skillHistory.update(entry,'blocked',token?'มีคำสั่งก่อนหน้ารอส่ง':'ออกจากเกมแล้ว');
  pendingSkill=command;
+ if(entry)skillHistory.queue(command,entry);
  if(offensiveCast(command))wakeCombat();
 }
 function attackSkill(skill){
@@ -32,12 +55,15 @@ function offensiveCast(cmd){
  return cmd?.type==='cast'&&attackSkill(snapshot?.skills?.known?.find(k=>k.key===cmd.key));
 }
 function cancelOffensiveCast(){
- if(offensiveCast(pendingSkill))pendingSkill=null;
- if(skillPress?.offensive)endSkillPress();
+ if(offensiveCast(pendingSkill))dropCast('เป้าหมายเดิมใช้ไม่ได้');
+ if(skillPress?.offensive)endSkillPress('เป้าหมายเดิมใช้ไม่ได้');
 }
 let pickAlly=null;
-function stopPicking(){
- if(pickAlly)clearSelfWarning();
+function stopPicking(reason='ปิดการเลือกเพื่อน'){
+ if(pickAlly){
+   if(pickAlly.entry?.state==='choosing')skillHistory.update(pickAlly.entry,'cancelled',reason);
+   clearSelfWarning();
+ }
  pickAlly=null;
  if($('supportBox').open)$('supportBox').close();
  $('supportList').replaceChildren();
@@ -86,19 +112,21 @@ function supportDetails(s){
    flow:'ส่ง MP ให้เพื่อน 1 คน สูงสุด '+amount};
  return [text[s.key],cost];
 }
-function teamCast(s,skill,slot){
+function teamCast(s,skill,slot,entry){
  const party=socialData?.party;
  if(!party||party.members.length<2||s.world.map==='town'||skill.wait){
    // Let the server return a reason while retaining the current enemy lock.
-   sendSkill({type:'cast',key:skill.key,slot,group:party?.id,practice:!!s.skills.practice});
+   sendSkill({type:'cast',key:skill.key,slot,group:party?.id,practice:!!s.skills.practice},entry);
    return;
  }
  const cmd={type:'cast',key:skill.key,slot,group:party.id,practice:!!s.skills.practice};
- if(skill.target==='party'){sendSkill(cmd);return}
- if(pickAlly||pendingSkill||failures||away||travel)return;
+ if(skill.target==='party'){sendSkill(cmd,entry);return}
+ if(pickAlly||pendingSkill||failures||away||travel)
+   return skillHistory.update(entry,'blocked',castProblem(s,skill)||'มีคำสั่งก่อนหน้ารอส่ง');
  reset();desktop?.closeAll();
  const heal=cmd.key==='mend';
- pickAlly={cmd,map:s.world.map,heal,roster:party.members.map(m=>m.id).join('/')};
+ skillHistory.update(entry,'choosing');
+ pickAlly={cmd,entry,map:s.world.map,heal,roster:party.members.map(m=>m.id).join('/')};
  clearSelfWarning();
  $('supportBox').setAttribute('data-skill',skill.key);
  $('supportTitle').textContent=skill.name;
@@ -304,7 +332,8 @@ function updatePicker(s,party){
  const skill=s.skills.known.find(k=>k.key===cmd.key);
  if(!party||castBlock(s)||cmd.group!==party.id||map!==s.world.map||s.skills.bar[cmd.slot]!==cmd.key||
     cmd.practice!==!!s.skills.practice||!skill||skill.wait||mpShortfall(s,skill)||
-    party.members.map(m=>m.id).join('/')!==roster)return stopPicking();
+    party.members.map(m=>m.id).join('/')!==roster)
+   return stopPicking(castProblem(s,skill)||'ปาร์ตี้ แผนที่ หรือช่องสกิลเปลี่ยน');
  const list=$('supportList'),mana=cmd.key==='flow';
  const now=renderTime();
  updateSelfWarning(s,now);
@@ -342,7 +371,7 @@ function updatePicker(s,party){
      }
      pickerButton(b,()=>{
        if(b.disabled||pickAlly?.cmd!==cmd||!token||pendingSkill||failures||away)return;
-       sendSkill({...cmd,ally:member.id});stopPicking();
+       sendSkill({...cmd,ally:member.id},pickAlly.entry);stopPicking();
      });
      list.appendChild(b);
    }
@@ -503,7 +532,7 @@ for(const [status,[name,detail]] of Object.entries(conditions)){
  $('drillOptions').appendChild(button);
 }
 pickerButton($('supportClose'),stopPicking);
-$('supportBox').oncancel=stopPicking;
+$('supportBox').oncancel=()=>stopPicking();
 $('supportBox').onkeydown=$('supportBox').onkeyup=e=>e.stopPropagation();
 
 const weaponNames={staff:'ไม้เท้า',sword:'ดาบ'};
@@ -512,14 +541,19 @@ function missingWeapon(skill,equipped){
  const required=skill?.weapon;
  return required&&Object.hasOwn(weaponNames,required)&&equipped&&equipped!==required?required:'';
 }
-function useSlot(slot){
- if(pickAlly)return;
+function useSlot(slot,entry){
+ if(pickAlly)return skillHistory.update(entry,'cancelled','กำลังเลือกเพื่อน');
  const key=snapshot?.skills.bar[slot];
- if(key&&castBlock(snapshot))return;
  const skill=key&&snapshot.skills.known.find(k=>k.key===key);
- if(mpShortfall(snapshot,skill)||skill?.weapon&&missingWeapon(skill,localPlayer(snapshot)?.weapon))return;
- if(skill?.target)return teamCast(snapshot,skill,slot);
- if(key)sendSkill({type:'cast',slot,key});
+ if(key){
+   // The bar can arrive before the skill card. Preserve the normal
+   // command path and let the server validate unknown or stale slots.
+   entry??=skillHistory.begin(skill??{key,name:'สกิล'},slot);
+   if(castBlockKey(snapshot)||mpShortfall(snapshot,skill)||missingWeapon(skill,localPlayer(snapshot)?.weapon))
+     return skillHistory.update(entry,'blocked',castProblem(snapshot,skill));
+ }
+ if(skill?.target)return teamCast(snapshot,skill,slot,entry);
+ if(key)sendSkill({type:'cast',slot,key},entry);
  else if(snapshot){
    chosen=slot;
    desktop?.show('spellbook');
@@ -823,8 +857,8 @@ function renderSkills(s,equipped=localPlayer(s)?.weapon){
  showAttackCue(cause==='stun',displayedDistance,s.progress.attackRange);
  // A touch begun before a stun must not fire when the finger lifts after recovery.
  if(cause){
-   endSkillPress();
-   if(pendingSkill?.type==='cast')pendingSkill=null;
+   const reason='ติด'+conditions[cause][0];
+   endSkillPress(reason);dropCast(reason);
  }
  setHidden('rest',s.world.map!=='town');
  const rested=s.progress.mp>=s.progress.maxMP;
@@ -836,14 +870,15 @@ function renderSkills(s,equipped=localPlayer(s)?.weapon){
    // An equipment or MP update may arrive during a press or an earlier sync.
    // Re-equipping or refilling must never replay a canceled cast.
    if(lack||missing){
-     if(skillPress?.button===b)endSkillPress();
-     if(pendingSkill?.type==='cast'&&pendingSkill.slot===i)pendingSkill=null;
+     if(skillPress?.button===b)endSkillPress(castProblem(s,skill));
+     if(pendingSkill?.slot===i)dropCast(castProblem(s,skill));
    }
    const title=skill?(i+1)+' '+skill.name+'\n'+(skill.wait?skill.wait.toFixed(1)+' วิ':skill.mp+' MP'):(i+1)+'  +';
    if(b.textContent!==title)b.textContent=title;
    const disabled=!!skill&&(!!skill.wait||!!cause||!!missing||lack>0);
    if(b.disabled!==disabled)b.disabled=disabled;
-   if(skillPress?.button===b&&(b.disabled||skillPress.key!==bar[i]))endSkillPress();
+   if(skillPress?.button===b&&(b.disabled||skillPress.key!==bar[i]))
+     endSkillPress(skillPress.key!==bar[i]?'ช่องสกิลเปลี่ยน':castProblem(s,skill));
    const css=skill?'learned':'empty';
    if(b.className!==css)b.className=css;
    skillAttribute(b,'data-skill',skill?.key||'');
@@ -2898,17 +2933,44 @@ $('fps').onchange=()=>{
  due=null;
  invalidate();
 };
+// Reduce only the cost of drawing background patrols. Never change the
+// saved target FPS, networking cadence or the clock for game actions.
+const powerKey='feed-days.powerSave';
+let powerSave=false,paintRate=fps,activeUntil=0,hostile=false;
+try{powerSave=window.localStorage.getItem(powerKey)==='1'}catch{}
+$('powerSave').checked=powerSave;
+$('powerSave').onchange=()=>{
+ powerSave=$('powerSave').checked;
+ try{window.localStorage.setItem(powerKey,powerSave?'1':'0')}catch{}
+ due=null;
+ invalidate();
+};
+function sceneRate(now){
+ const s=snapshot;
+ if(!powerSave||s.world.map!=='meadow')return fps;
+ // Check before the old frame deadline so a new touch or a boss cue
+ // wakes on the next refresh. Keep full speed through gaps in attacks.
+ if(pointer!==null||keys.size||press||go||aim!==undefined||inFlightAim!==undefined||
+    attack||held!==null||weaponGuide||skillPress||pendingSkill?.type==='cast'||pickAlly||nextMend||
+    animated||poses.active()||floating.length||heroes.active(now)||buddies.active()||
+    hostile||s.target!=null||s.hunt?.status==='active'||s.bossTarget||creatures.boss.active()||
+    s.strikes?.length||s.reactions?.length||heroes.conditions.hasMarkers())activeUntil=now+1000;
+ return now<activeUntil?fps:15;
+}
 function invalidate(){
  if(snapshot&&!failures&&!away&&!document.hidden&&frameId===null)frameId=requestAnimationFrame(frame);
 }
 function frame(now){
  frameId=null;
  if(!snapshot||away||document.hidden)return;
- const step=1000/fps;
+ const rate=sceneRate(now);
+ if(rate>paintRate)due=null;
+ paintRate=rate;
+ const step=1000/rate;
  // At 30 FPS a long UI task may deliver a nominally early refresh after
  // our deadline. In that case draw now instead of losing another refresh.
  // Keep animation times and the next deadline on the original rAF clock.
- if(due!==null&&now<due-0.5&&(fps!==30||renderTime()<due-0.5)){invalidate();return}
+ if(due!==null&&now<due-0.5&&(rate!==30||renderTime()<due-0.5)){invalidate();return}
  // Keep fractional deadlines for 45 FPS on a 60 Hz display. Skip missed frames.
  due=due===null||now-due>=step?now+step:due+step;
  draw(now);
@@ -2937,6 +2999,7 @@ function suspend(){
  floating=[];
  if(frameId!==null)cancelAnimationFrame(frameId);
  frameId=due=null;
+ activeUntil=0;
  releaseField();
 }
 let mapPetName='';
@@ -2968,8 +3031,11 @@ function refreshScene(s,packet,roundTrip=0,action){
  if(!action&&!peerCast&&packet.base&&!packet.move&&!packet.meta&&!packet.hide&&!packet.remove&&
     !('herd' in packet.set)&&!('lives' in packet.set)&&!('target' in packet.set)&&!('monster' in packet.set)&&!('world' in packet.set)&&!('drops' in packet.set))return;
  actors=s.players.slice();
- if(s.herd)for(const [id,kind,x,y,hp,alert] of s.herd)
+ hostile=false;
+ if(s.herd)for(const [id,kind,x,y,hp,alert] of s.herd){
+   if(alert)hostile=true;
    actors.push({id,kind,x,y,hp,alert,spec:s.world.species[kind]});
+ }
  if(s.monster?.hp>0)actors.push(s.monster);
  actors.sort((a,b)=>a.y-b.y);
  heroes.sync(s.players,now,s.self,!packet.base,action);
@@ -3040,15 +3106,16 @@ function durable(cmd){
    skill:skill?.type==='bind'||petProfileCommand(skill)||petCommand(skill)?skill:undefined};
 }
 function disconnected(){
+ skillHistory.finish();
  ping?.reset();
  endWalk();
- stopPicking();
+ failures=Math.min(6,failures+1);
+ stopPicking('ขาดการเชื่อมต่อ');
  huntOrder=null;huntUI?.off();meeting?.close();
  reset();suspend();
  // Inputs tapped while the failed request was still pending have no confirmed baseline.
  pendingSkill=socialOrder=stallOrder=tradeOrder=order=null;
  aim=pending=travel=allocation=undefined;
- failures=Math.min(6,failures+1);
  $('game').inert=true;
  $('reconnect').hidden=false;
  updateText('status','กำลังเชื่อมต่อใหม่');
@@ -3116,7 +3183,8 @@ function checkLock(s){
  lostUntil=renderTime()+3000;
 }
 function pauseGame(){
- stopPicking();
+ skillHistory.finish();
+ stopPicking('พักหน้าจอ');
  if(away)return;
  away=true;endWalk();ping?.reset();
  // A frozen page can still receive an earlier response after it is restored.
@@ -3212,9 +3280,11 @@ async function poll(run,refresh=false){
    // the reply to this finger press, even if the same slot is tapped twice.
    const preview=skillPress?.over&&(skillPress.area&&snapshot?.world.map==='meadow'||
      skillPress.team&&wantsSupportRange(snapshot,skillPress.key))?skillPress:null;
+   if(command.skill?.type==='cast')skillHistory.sent(command.skill,command.seq);
    const packet=await sync(query+'&dropDelta=1&motionDelta=1&herdDelta=1'+
      (preview?'&previewSlot='+preview.slot:''),command,sample);
    if(run!==epoch)return;
+   if(command.skill?.type==='cast')skillHistory.finish(packet.castResult);
    walks?.ack(command.seq);
    const s=stream.read(packet);
    const received=renderTime(),elapsed=received-sentAt;
@@ -3270,6 +3340,7 @@ async function poll(run,refresh=false){
  if(run===epoch&&!away&&!document.hidden)schedulePoll(run,renderTime()+retryDelay());
 }
 function exit(send=true){
+ skillHistory.clear();
  ping?.reset();
  endWalk();
  savingName=null;namesKey='';mapPetName='';editName(null);
@@ -3399,8 +3470,9 @@ function cancelWalk(){
 function reset(){
  walks?.stop();
  urgent=false;lostUntil=0;
- if(pendingSkill?.type==='cast')pendingSkill=null;
- keys.clear();pointer=null;held=null;press=null;endSkillPress();attack=false;
+ const reason=away||document.hidden?'พักหน้าจอ':failures?'ขาดการเชื่อมต่อ':travel?'กำลังย้ายแผนที่':'เปลี่ยนหน้าต่างหรือหยุดควบคุม';
+ dropCast(reason);
+ keys.clear();pointer=null;held=null;press=null;endSkillPress(reason);attack=false;
  clearWeaponReach();
  stick={x:0,y:0};joystick.firstElementChild.style.transform='';
  joystick.setAttribute('data-down','false');
@@ -3625,7 +3697,8 @@ function setAreaGuide(next){
  }
  areaGuide=next;invalidate();
 }
-function endSkillPress(){
+function endSkillPress(reason='หยุดการกด'){
+ if(reason&&skillPress?.entry)skillHistory.update(skillPress.entry,'cancelled',reason);
  skillPress=null;setAreaGuide(null);
 }
 function syncAreaGuide(s,confirmed=false){
@@ -3636,13 +3709,14 @@ function syncAreaGuide(s,confirmed=false){
  const radius=team?card?.range:card?.radius;
  if(!token||away||failures||travel||document.hidden||button.disabled||s.skills.bar[slot]!==key||
     !(s.progress.hp>0)||castBlockKey(s)||card?.wait||!Number.isSafeInteger(radius)||radius<=0||
-    mpShortfall(s,card)||missingWeapon(card,localPlayer(s)?.weapon))return endSkillPress();
+    mpShortfall(s,card)||missingWeapon(card,localPlayer(s)?.weapon))
+   return endSkillPress(castProblem(s,card)||'ช่องสกิลหรือระยะสกิลเปลี่ยน');
  // Never carry a press into another party or a different training kit.
  // Distance and recipient status, however, update throughout the hold.
  if(team){
    const party=socialData?.party;
    if(!party||party.id!==press.group||party.members.map(m=>m.id).join('/')!==press.roster||
-      !!s.skills.practice!==press.practice||!teamPreviewCard(card))return endSkillPress();
+      !!s.skills.practice!==press.practice||!teamPreviewCard(card))return endSkillPress('ปาร์ตี้หรือชุดสกิลเปลี่ยน');
    if(!press.over)return setAreaGuide(null);
    // A new or expired buff can change the height of the roster and status
    // readout. Track presence, not every second of a countdown.
@@ -3671,11 +3745,14 @@ function teamPreviewCard(card){
 }
 function skillButton(b,i){
  b.onpointerdown=e=>{
-   if(b.disabled||skillPress||e.button>0||!snapshot||!token||failures||away||travel||document.hidden)return;
+   if(e.button>0||!snapshot||!token||failures||away||travel||document.hidden)return;
    const key=snapshot.skills.bar[i],card=snapshot.skills.known.find(k=>k.key===key);
+   const entry=skillHistory.begin(card,i);
+   if(b.disabled||skillPress)return skillHistory.update(entry,'blocked',
+     castProblem(snapshot,card)||(skillPress?'กำลังกดอีกสกิล':'ปุ่มยังไม่พร้อม'));
    const offensive=attackSkill(card),party=socialData?.party;
    const team=!solo&&teamPreviewCard(card)&&snapshot.world.map!=='town'&&party?.members.length>1;
-   capture(b,e);skillPress={id:e.pointerId,button:b,slot:i,key,offensive,over:true,
+   capture(b,e);skillPress={id:e.pointerId,button:b,slot:i,key,entry,offensive,over:true,
      area:offensive&&card.radius>0&&snapshot.world.map!=='town',team};
    if(team){
      skillPress.group=party.id;
@@ -3698,10 +3775,11 @@ function skillButton(b,i){
    // Hit-test against the button under the finger before removing the
    // preview. Clearing it can reflow the party HUD and the controls.
    const cast=!b.disabled&&skillPress.key===snapshot?.skills.bar[i]&&insideSkill(b,e);
-   endSkillPress();
-   if(cast)useSlot(i);
+   const entry=skillPress.entry;
+   endSkillPress(cast?null:b.disabled?'ปุ่มยังไม่พร้อม':skillPress.key!==snapshot?.skills.bar[i]?'ช่องสกิลเปลี่ยน':'ปล่อยนอกปุ่ม');
+   if(cast)useSlot(i,entry);
  };
- b.onpointercancel=b.onlostpointercapture=e=>{if(skillPress?.id===e.pointerId&&skillPress.button===b)endSkillPress()};
+ b.onpointercancel=b.onlostpointercapture=e=>{if(skillPress?.id===e.pointerId&&skillPress.button===b)endSkillPress('การสัมผัสถูกยกเลิก')};
  b.onclick=e=>{if(!e?.detail&&!e?.pointerType&&!(e?.pointerId>0)&&!b.disabled)useSlot(i)};
 }
 for(const el of [strike,joystick,$('hotbar'),c])el.oncontextmenu=e=>e.preventDefault();
@@ -4170,7 +4248,7 @@ function mountWindows(){
    w.style.top=Math.max(0,Math.min(innerHeight-w.offsetHeight-4,y))+'px';
  }
  function hide(id){
-   if(id==='menus')$('netPanel').open=false;
+   if(id==='menus')$('netPanel').open=$('castHistory').open=false;
    if(id==='outfit'&&!savingStats){draft={};statMessage=''}
    if(id==='spellbook')chosen=null;
    const {box,key,node}=windows.get(id);
@@ -4262,7 +4340,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.85.0').then(({installPortals})=>{
+ import('./portals.js?v=4.86.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4274,14 +4352,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.85.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.86.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.85.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.85.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.85.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.86.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.86.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.86.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

@@ -1022,6 +1022,10 @@ body:has(#game:not([hidden])){overflow:hidden}
 }
 
 /* Keep visual quality independent of the frame limit. */
+.power-choice{display:flex;align-items:center;gap:10px;margin:12px 0;min-height:44px;cursor:pointer}
+#powerSave{flex:none;width:22px;height:22px;margin:0;accent-color:#86ecc4}
+#powerSave:focus-visible{outline:2px solid #80f2d7;outline-offset:3px}
+.power-choice small{display:block;margin-top:2px;line-height:1.45;color:#b4dbd7}
 .effect-choice{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0;font-size:15px}
 #effectsMode{font:inherit;min-height:44px;max-width:100%;color:#143e37;background:#f2faf5;border:1px solid #95bfb2;border-radius:10px;padding:6px 10px}
 #effectsMode:focus-visible{outline:2px solid #329d86;outline-offset:2px}
@@ -1452,6 +1456,16 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
  #pingKey:not([hidden]){min-height:25px}
  .vitalFoot{top:calc(100% + 2px)}
 }
+#castHistory{border:1px solid #49747a;border-radius:16px;padding:0 12px;margin:12px 0;background:#0d252e;font-size:13px}
+#castHistory summary{color:#a4f4d8;cursor:pointer;font-weight:700;font-size:15px;line-height:1.6;padding:11px 0}
+#castHistory p,#castEmpty{margin:0 0 8px;color:#bfced3;font-size:12px}
+#castList{list-style:none;margin:0;padding:0;max-height:min(36dvh,260px);overflow-y:auto;overscroll-behavior:contain}
+#castList li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:baseline;padding:8px 2px;border-top:1px solid #b2e2df26}
+#castList time{color:#b1cdd7;font-size:11px;font-variant-numeric:tabular-nums}
+#castList strong{color:#ffd580;font-size:12px}
+#castList [data-state=ok] strong{color:#84f3b9}
+#castList small{grid-column:1/-1;color:#ffe5c1;font-size:12px;overflow-wrap:anywhere}
+#castClear{width:100%;margin:8px 0 12px}
 #netPanel{background:#0d252e;border:1px solid #49747a;margin:12px 0;border-radius:16px;padding:0 12px;font-size:13px;font-variant-numeric:tabular-nums}
 #netPanel summary{cursor:pointer;font-size:15px;font-weight:700;line-height:1.6;padding:11px 0;color:#a4f4d8}
 #netPanel summary small{margin-left:5px;font-weight:400}

@@ -1,5 +1,5 @@
 // Optional, local-only test. Install Playwright and its Chromium browser.
-// CHROMIUM_BIN=/path/to/chromium node boss-party-bench.mjs [1024x768 844x390] [--fps=60] [--work]
+// CHROMIUM_BIN=/path/to/chromium node boss-party-bench.mjs [1024x768 844x390] [--fps=60] [--work] [--save]
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -10,8 +10,8 @@ import {api,round} from './load-local.mjs';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 const args=process.argv.slice(2),fps=Number(args.find(a=>a.startsWith('--fps='))?.slice(6)??30);
-const audit=args.includes('--work');
-const sizes=args.filter(a=>!a.startsWith('--fps=')&&a!=='--work');
+const audit=args.includes('--work'),save=args.includes('--save');
+const sizes=args.filter(a=>!a.startsWith('--fps=')&&a!=='--work'&&a!=='--save');
 if(!sizes.length)sizes.push('1024x768','844x390');
 assert([30,45,60].includes(fps));
 const duration=12000;
@@ -111,7 +111,8 @@ window.statusNow=()=>({
  warning:snapshot?.bossWarning?.id,preview:areaGuide?.key,summary:areaGuide?.bloomSummary,
  count:snapshot?.players?.length,failures
 });
-window.finish=()=>({frames,requests,casts,elapsed:performance.now()-since,status:statusNow(),fps,effectsMode});
+window.castStates=()=>skillHistory.entries.map(({key,state,reason})=>({key,state,reason}));
+window.finish=()=>({frames,requests,casts,powerSave,elapsed:performance.now()-since,status:statusNow(),fps,effectsMode});
 `;
 
 // Optional second pass. Count actual work separately from the timing run,
@@ -184,7 +185,10 @@ async function run(browser,size){
    await new Promise(done=>server.listen(0,'127.0.0.1',done));
    const port=server.address().port;
    await db.auth({login:'localparty',password:'test-party-483'},true);
-   await page.addInitScript(rate=>localStorage.setItem('feed-days.fps',String(rate)),fps);
+   await page.addInitScript(({fps,save})=>{
+     localStorage.setItem('feed-days.fps',String(fps));
+     if(save)localStorage.setItem('feed-days.powerSave','1');
+   },{fps,save});
    await page.route('**/game.js?*',async route=>{
      const response=await route.fetch();
      await route.fulfill({response,body:(await response.text())+probe+(audit?workProbe:'')});
@@ -244,11 +248,17 @@ async function run(browser,size){
    await page.waitForFunction(()=>window.statusNow().mp===24);
    const mend=await status();
    assert.equal(mend.ring,false);assert.deepEqual(mend.hp.slice(3),[54,65]);
+   // Repeat the same touch on a disabled slot. The browser must record
+   // the cooldown locally without sending a third command to the server.
+   await press('mend');await lift();
+   const history=await page.evaluate(()=>window.castStates());
+   assert.deepEqual(history.map(h=>[h.key,h.state]),[['bloom','ok'],['mend','ok'],['mend','blocked']]);
+   assert.match(history[2].reason,/คูลดาวน์/);
    peers[3].skill={type:'cast',key:'ward',slot:3,group};
    await sleep(Math.max(0,duration+start-performance.now()));
    const result=await page.evaluate(()=>window.finish());
    assert.deepEqual(result.casts,['bloom','mend']);
-   assert.equal(result.fps,fps);
+   assert.equal(result.fps,fps);assert.equal(result.powerSave,save);
    assert(result.status.boss<before.boss&&result.status.boss>=0);
    assert.equal(result.status.count,5);assert.equal(result.status.failures,0);
    const m=metrics(result);
@@ -261,7 +271,7 @@ async function run(browser,size){
      assert.equal(m.work.current,true);
    }
    assert.deepEqual(errors,[]);
-   return {size,targetFps:fps,effects:result.effectsMode,...m,readable,peerSyncs,bossHP:result.status.boss,
+   return {size,targetFps:fps,powerSave:save,history,effects:result.effectsMode,...m,readable,peerSyncs,bossHP:result.status.boss,
      healerMP:mend.mp,afterBloom:bloom.hp,afterMend:mend.hp};
  }finally{
    for(const p of peers)p.stop=true;

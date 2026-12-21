@@ -1,4 +1,4 @@
-import {ailmentPriority,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.85.0';
+import {ailmentPriority,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.86.0';
 
 // Use the same server compass for the party warning, ally picker and spell cues.
 // Code 0 (very close) is valid. A missing direction must never imply reach.

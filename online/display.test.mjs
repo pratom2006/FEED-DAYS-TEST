@@ -1,3 +1,4 @@
+import {castHistory} from './public/cast-history.js';
 import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './public/area-guide.js';
 import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
@@ -64,14 +65,14 @@ function screen(saved,root='public',solo,info=fresh()){
     const data=w.state(a.token,Date.now(),q.get('bag'),q.get('market'),q);
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
    }});
- Object.assign(ctx,{areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
+ Object.assign(ctx,{castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
  ctx.normalizePetName=normalizePetName;
  ctx.comparisonFor=comparisonFor;
  ctx.motionView=motionView;ctx.walkRelay=walkRelay;ctx.installPing=installPing;
  ctx.performance={now:()=>clock};
  ctx.window.feedDaysSolo=solo;
  const run=src=>vm.runInContext(src,ctx);
- run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:area-guide|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
+ run(readFileSync(root+'/game.js','utf8').replace(/^import .*?(?:area-guide|cast-history|buddy-motion|wire|stats|hero|reactions|petnames|petprofile|motion|walk|ping|support-ready)[.]js(?:[?]v=[0-9.]+)?';/gm,''));
  function step(n,hz=60){
    for(let i=0;i<n;i++){
      assert.ok(queue.size<=1);
@@ -3176,4 +3177,176 @@ test('Bloom only queues the deliberate releases that survive the boss control ef
    // are covered separately by the browser combat test.
    h.run('pendingSkill=null');
  }
+});
+
+test('power saver only limits quiet meadow paints and restores the selected FPS on the first active refresh',async()=>{
+ for(const [hz,rate] of [[60,30],[60,45],[120,60]]){
+   const h=screen(String(rate)),setting=h.nodes.powerSave;
+   assert.equal(setting.checked,false);
+   await h.start();h.step(10,hz);
+   h.nodes.meadow.onclick();await h.poll();h.step(10,hz);
+   const calls=h.stats.requests,timer=[...h.timers.values()][0];
+   // Invalidate on every display refresh to simulate continuous patrols
+   // without adding any wall-clock network work to the measurement.
+   const request=h.run('invalidate');
+   const drive=n=>{
+     const before=h.stats.draw;
+     for(let i=0;i<n;i++){request();h.step(1,hz)}
+     return h.stats.draw-before;
+   };
+   assert.equal(drive(hz),rate);
+   setting.checked=true;setting.onchange();
+   assert.equal(h.saved(),'1');
+   assert.equal(drive(2*hz),30);
+   assert.equal(h.run('paintRate'),15);
+   assert.equal(drive(1),1);
+   h.run("keys.add('d')");
+   assert.equal(drive(1),1);
+   assert.equal(h.run('paintRate'),rate);
+   assert.equal(drive(hz),rate);
+   h.run('keys.clear()');
+   drive(hz/2);
+   assert.equal(h.run('paintRate'),rate);
+   drive(hz);
+   assert.equal(drive(hz),15);
+   setting.checked=false;setting.onchange();
+   assert.equal(h.saved(),'0');
+   assert.equal(drive(hz),rate);
+   assert.equal(h.nodes.fps.value,String(rate));
+   assert.equal(h.stats.requests,calls);
+   assert.equal(h.timers.size,1);
+   assert.equal([...h.timers.values()][0],timer);
+ }
+});
+
+test('power saver wakes immediately for touch, incoming strikes, boss telegraphs and held skills',async()=>{
+ const h=screen('1');
+ assert.equal(h.nodes.powerSave.checked,true);
+ await h.start();h.step(10);
+ assert.equal(h.run('paintRate'),30); // Training field
+ h.nodes.meadow.onclick();await h.poll();h.step(10);
+ const change=h.run(`patch=>{
+   snapshot={...snapshot,...patch};
+   refreshScene(snapshot,{base:1,set:patch});
+   invalidate();
+ }`);
+ const herd=h.run('snapshot.herd');
+ const angry=herd.map(row=>[...row]);
+ angry[0][5]=true;
+ const warning={id:1,x:480,y:300,radius:76,duration:1400,left:1400,inside:true};
+ for(const [start,stop] of [
+   [()=>h.run('pointer=1'),()=>h.run('pointer=null')],
+   [()=>h.run("skillPress={key:'bloom'}"),()=>h.run('skillPress=null')],
+   [()=>change({herd:angry}),()=>change({herd})],
+   [()=>change({bossWarning:warning}),()=>change({bossWarning:null})],
+   [()=>change({strikes:[[1,herd[0][0],1,0,220]]}),()=>change({strikes:[]})]
+ ]){
+   h.run('invalidate()');h.step(1);
+   assert.equal(h.run('paintRate'),15);
+   const before=h.stats.draw;
+   start();h.run('invalidate()');h.step(1);
+   assert.equal(h.stats.draw,before+1);
+   assert.equal(h.run('paintRate'),30);
+   stop();h.step(120);
+ }
+ h.hide(true);
+ assert.equal(h.queue.size+h.timers.size,0);
+ h.hide(false);await new Promise(resolve=>setImmediate(resolve));h.step(10);
+ assert.equal(h.run('paintRate'),15);
+ assert.equal(h.timers.size,1);
+ h.nodes.travel.onclick();await h.poll();h.step(10);
+ assert.equal(h.run('paintRate'),30); // Town
+ assert.equal(h.queue.size,0);
+});
+
+test('power saver remains opt-in and usable with unavailable or invalid storage',()=>{
+ for(const saved of [false,'invalid','0',null]){
+   const h=screen(saved),box=h.nodes.powerSave;
+   assert.equal(box.checked,false);
+   box.checked=true;box.onchange();
+   assert.equal(h.run('powerSave'),true);
+   assert.equal(h.nodes.fps.value,'30');
+   assert.equal(h.queue.size,0);
+ }
+});
+
+test('online cast history explains a missed tap, disabled button, interrupted hold and closed picker locally',async()=>{
+ const h=await teamControls(['bloom','mend'],12),b=h.spell;
+ const latest=()=>h.run('castLog.at(-1)');
+ const dialog=h.nodes.supportBox;
+ dialog.showModal=function(){this.open=true};
+ dialog.close=function(){this.open=false};
+ b.onpointerdown(touch(1));
+ assert.equal(latest().state,'holding');
+ b.onpointerup(touch(1,131,50,'pointerup'));
+ assert.equal(latest().state,'cancelled');assert.match(latest().reason,/นอกปุ่ม/);
+ h.status({silence:2});b.onpointerdown(touch(2));
+ assert.equal(latest().state,'blocked');assert.match(latest().reason,/ใบ้/);
+ h.status();b.onpointerdown(touch(3));h.status({stun:2});
+ assert.equal(latest().state,'cancelled');assert.match(latest().reason,/สตัน/);
+ h.status();b.onpointerup(touch(3,50,50,'pointerup'));
+ h.setMP(0);b.onpointerdown(touch(4));
+ assert.equal(latest().state,'blocked');assert.match(latest().reason,/ขาด 10 MP/);
+ h.setMP(40);h.run('useSlot(1)');
+ assert.equal(latest().state,'choosing');
+ h.run('stopPicking()');assert.equal(latest().state,'cancelled');
+ assert.equal(h.run('castLog.length'),5);
+ assert.equal(h.run('pendingSkill'),null);
+ h.run('useSlot(0)');assert.equal(latest().state,'queued');
+ await h.poll();
+ // The legacy mock sends a cooldown delta with no per-cast receipt.
+ assert.equal(latest().state,'unknown');
+ assert.equal(h.run('castLog.length'),6);
+ assert.equal(h.run("sent.filter(c=>c.skill?.type==='cast').length"),1);
+});
+
+test('only a matching receipt settles the sent cast and history is lazy, bounded, private and clearable',async()=>{
+ const h=await combatControls(['leaf']);
+ const {castHistory:panel,castList:list,castClear:clear,castEmpty:empty}=h.nodes;
+ const issue=h.run(`(n,result)=>{
+   const command={type:'cast',key:'leaf',slot:0,target:'private-id',token:'private-token'};
+   const row=skillHistory.begin({key:'leaf',name:'ใบไม้'},0);
+   skillHistory.queue(command,row);
+   skillHistory.sent(command,n);
+   skillHistory.finish(result);
+   return row;
+ }`);
+ assert.equal(issue(1,{seq:0,ok:true}).state,'unknown');
+ assert.equal(issue(2,{seq:2,ok:'yes'}).state,'unknown');
+ const denied=issue(3,{seq:3,ok:false,reason:'ติดใบ้'});
+ assert.equal(denied.state,'denied');assert.equal(denied.reason,'ติดใบ้');
+ assert.equal(issue(4,{seq:4,ok:true}).state,'ok');
+ for(let i=5;i<=44;i++)issue(i,{seq:i,ok:true});
+ assert.equal(h.run('castLog.length'),40);
+ assert.equal(h.run('castLog[0].seq'),5);
+ assert.doesNotMatch(h.run('JSON.stringify(castLog)'),/private/);
+ assert.equal(list.children.length,0);
+ panel.open=true;panel.ontoggle();
+ assert.equal(list.children.length,40);
+ issue(45,{seq:45,ok:false,reason:'ขาด MP'});
+ assert.equal(list.children[0]['data-state'],'denied');
+ assert.equal(list.children[0].children.at(-1).textContent,'ขาด MP');
+ assert.equal(list.children[1]['data-state'],'ok');
+ assert.equal(empty.hidden,true);
+ clear.onclick();
+ assert.equal(h.run('castLog.length'),0);
+ assert.equal(list.children.length,0);assert.equal(empty.hidden,false);
+});
+
+test('a disconnect cancels a queued spell, leaves the sent one unconfirmed and never replays it',async()=>{
+ const h=await combatControls(['leaf','mend']);
+ h.run(`useSlot(0);
+   skillHistory.sent(pendingSkill,77);
+   pendingSkill=null;
+   useSlot(1);
+   disconnected();`);
+ assert.equal(h.run('castLog[0].state'),'unknown');
+ assert.equal(h.run('castLog[1].state'),'cancelled');
+ assert.match(h.run('castLog[1].reason'),/ขาดการเชื่อมต่อ/);
+ assert.equal(h.run('pendingSkill'),null);
+ await h.poll();
+ assert.equal(h.run("sent.filter(c=>c.skill?.type==='cast').length"),0);
+ assert.equal(h.run('castLog[0].state'),'unknown');
+ h.run('exit(false)');
+ assert.equal(h.run('castLog.length'),0);
 });

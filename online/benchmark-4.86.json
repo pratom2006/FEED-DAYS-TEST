@@ -1,0 +1,3247 @@
+{
+  "version": "4.86.0",
+  "date": "2026-12-22",
+  "reference": "aaec4ae687bb34d9c343ee938a67ade3b8b656e6",
+  "host": {
+    "cpu": "Intel Xeon Platinum 8573C",
+    "logicalCPUs": 9,
+    "memoryGiB": 9.73,
+    "os": "Linux",
+    "node": "v24.24.0",
+    "chromium": "143.0.7499.0",
+    "touchEmulated": true,
+    "physicalTablet": false
+  },
+  "idleComparison": {
+    "off": {
+      "samples": 3,
+      "measuredMs": 15007.7,
+      "perSecond": {
+        "draws": 29.98,
+        "syncs": 11.53,
+        "drawJsMs": 9.95,
+        "rendererCpuMs": 165.91,
+        "mainThreadCpuMs": 127.39
+      }
+    },
+    "on": {
+      "samples": 3,
+      "measuredMs": 15010.8,
+      "perSecond": {
+        "draws": 15.06,
+        "syncs": 11.66,
+        "drawJsMs": 4.85,
+        "rendererCpuMs": 124.58,
+        "mainThreadCpuMs": 93.85
+      }
+    },
+    "reductionPct": {
+      "draws": 49.8,
+      "drawJsMs": 51.3,
+      "rendererCpuMs": 24.9,
+      "mainThreadCpuMs": 26.3
+    }
+  },
+  "power": [
+    {
+      "run": "before",
+      "version": "4.85.0",
+      "size": "1080x810",
+      "fps": 30,
+      "powerSave": false,
+      "idle": {
+        "elapsedMs": 5001.9,
+        "draws": 150,
+        "drawsPerSecond": 29.99,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 34.2,
+          "max": 35.9
+        },
+        "drawJsMs": 32.1,
+        "rendererCpuMs": 640,
+        "mainThreadCpuMs": 488.24,
+        "syncs": 59,
+        "herd": 11,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "movement": {
+        "elapsedMs": 625.6,
+        "draws": 19,
+        "drawsPerSecond": 30.37,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 29.1,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 33.9,
+          "max": 33.9
+        },
+        "drawJsMs": 7.3,
+        "rendererCpuMs": 80,
+        "mainThreadCpuMs": 63.37,
+        "syncs": 6,
+        "herd": 12,
+        "moved": 60.75,
+        "slimeDamage": 0
+      },
+      "combat": {
+        "elapsedMs": 2223.4,
+        "draws": 67,
+        "drawsPerSecond": 30.13,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 25.7,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 33.6,
+          "max": 36.9
+        },
+        "drawJsMs": 46.7,
+        "rendererCpuMs": 490,
+        "mainThreadCpuMs": 337.05,
+        "syncs": 25,
+        "herd": 12,
+        "moved": 27,
+        "slimeDamage": 40
+      },
+      "recovered": {
+        "elapsedMs": 2002.1,
+        "draws": 60,
+        "drawsPerSecond": 29.97,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 35.1,
+          "max": 39.5
+        },
+        "drawJsMs": 17,
+        "rendererCpuMs": 320,
+        "mainThreadCpuMs": 233.89,
+        "syncs": 23,
+        "herd": 13,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "hidden": {
+        "elapsedMs": 1009.6,
+        "draws": 0,
+        "drawsPerSecond": 0,
+        "rates": [],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "drawJsMs": 0,
+        "rendererCpuMs": 0,
+        "mainThreadCpuMs": 2.05,
+        "syncs": 0,
+        "herd": 13,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "restored": {
+        "elapsedMs": 602,
+        "draws": 17,
+        "drawsPerSecond": 28.24,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 33.9,
+          "max": 33.9
+        },
+        "drawJsMs": 3.7,
+        "rendererCpuMs": 90,
+        "mainThreadCpuMs": 69.32,
+        "syncs": 7,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      }
+    },
+    {
+      "run": "off1",
+      "version": "4.86.0",
+      "size": "1080x810",
+      "fps": 30,
+      "powerSave": false,
+      "idle": {
+        "elapsedMs": 5003.4,
+        "draws": 150,
+        "drawsPerSecond": 29.98,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 34.8,
+          "max": 56.9
+        },
+        "drawJsMs": 67,
+        "rendererCpuMs": 840,
+        "mainThreadCpuMs": 680.22,
+        "syncs": 58,
+        "herd": 11,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "movement": {
+        "elapsedMs": 616.7,
+        "draws": 18,
+        "drawsPerSecond": 29.19,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 14.1,
+        "gapMs": {
+          "p50": 33.4,
+          "p95": 35.8,
+          "max": 35.8
+        },
+        "drawJsMs": 8.8,
+        "rendererCpuMs": 110,
+        "mainThreadCpuMs": 79.78,
+        "syncs": 6,
+        "herd": 12,
+        "moved": 54,
+        "slimeDamage": 0
+      },
+      "combat": {
+        "elapsedMs": 2218.1,
+        "draws": 66,
+        "drawsPerSecond": 29.76,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 12.6,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 35.3,
+          "max": 64.4
+        },
+        "drawJsMs": 61.1,
+        "rendererCpuMs": 560,
+        "mainThreadCpuMs": 392.02,
+        "syncs": 26,
+        "herd": 12,
+        "moved": 13.5,
+        "slimeDamage": 40
+      },
+      "recovered": {
+        "elapsedMs": 2002,
+        "draws": 60,
+        "drawsPerSecond": 29.97,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 33.7,
+          "max": 34.5
+        },
+        "drawJsMs": 12.5,
+        "rendererCpuMs": 280,
+        "mainThreadCpuMs": 208.46,
+        "syncs": 24,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "hidden": {
+        "elapsedMs": 1003.4,
+        "draws": 0,
+        "drawsPerSecond": 0,
+        "rates": [],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "drawJsMs": 0,
+        "rendererCpuMs": 0,
+        "mainThreadCpuMs": 2.04,
+        "syncs": 0,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "restored": {
+        "elapsedMs": 602.5,
+        "draws": 16,
+        "drawsPerSecond": 26.56,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 136.1,
+          "max": 136.1
+        },
+        "drawJsMs": 22.5,
+        "rendererCpuMs": 90,
+        "mainThreadCpuMs": 78.86,
+        "syncs": 6,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      }
+    },
+    {
+      "run": "on1",
+      "version": "4.86.0",
+      "size": "1080x810",
+      "fps": 30,
+      "powerSave": true,
+      "idle": {
+        "elapsedMs": 5003.8,
+        "draws": 75,
+        "drawsPerSecond": 14.99,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 68.4,
+          "max": 69.2
+        },
+        "drawJsMs": 21.9,
+        "rendererCpuMs": 580,
+        "mainThreadCpuMs": 453.35,
+        "syncs": 59,
+        "herd": 11,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "movement": {
+        "elapsedMs": 619.2,
+        "draws": 20,
+        "drawsPerSecond": 32.3,
+        "rates": [
+          15,
+          30
+        ],
+        "touchToDrawMs": 4.4,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 39.1,
+          "max": 39.1
+        },
+        "drawJsMs": 10.3,
+        "rendererCpuMs": 160,
+        "mainThreadCpuMs": 94.91,
+        "syncs": 5,
+        "herd": 12,
+        "moved": 54,
+        "slimeDamage": 0
+      },
+      "combat": {
+        "elapsedMs": 2216.4,
+        "draws": 67,
+        "drawsPerSecond": 30.23,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 29.8,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 36.4,
+          "max": 53
+        },
+        "drawJsMs": 58,
+        "rendererCpuMs": 600,
+        "mainThreadCpuMs": 431.43,
+        "syncs": 25,
+        "herd": 12,
+        "moved": 20.25,
+        "slimeDamage": 40
+      },
+      "recovered": {
+        "elapsedMs": 2079.3,
+        "draws": 31,
+        "drawsPerSecond": 14.91,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 67.1,
+          "max": 86
+        },
+        "drawJsMs": 7.4,
+        "rendererCpuMs": 260,
+        "mainThreadCpuMs": 212.09,
+        "syncs": 24,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "hidden": {
+        "elapsedMs": 1012.5,
+        "draws": 0,
+        "drawsPerSecond": 0,
+        "rates": [],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "drawJsMs": 0,
+        "rendererCpuMs": 20,
+        "mainThreadCpuMs": 8.87,
+        "syncs": 0,
+        "herd": 13,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "restored": {
+        "elapsedMs": 601.8,
+        "draws": 9,
+        "drawsPerSecond": 14.96,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.5,
+          "p95": 68.6,
+          "max": 68.6
+        },
+        "drawJsMs": 2.4,
+        "rendererCpuMs": 110,
+        "mainThreadCpuMs": 87.93,
+        "syncs": 7,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      }
+    },
+    {
+      "run": "on2",
+      "version": "4.86.0",
+      "size": "1080x810",
+      "fps": 30,
+      "powerSave": true,
+      "idle": {
+        "elapsedMs": 5002.9,
+        "draws": 75,
+        "drawsPerSecond": 14.99,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.6,
+          "p95": 68,
+          "max": 69.5
+        },
+        "drawJsMs": 24.8,
+        "rendererCpuMs": 690,
+        "mainThreadCpuMs": 510.7,
+        "syncs": 58,
+        "herd": 11,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "movement": {
+        "elapsedMs": 615.9,
+        "draws": 18,
+        "drawsPerSecond": 29.23,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 15.1,
+        "gapMs": {
+          "p50": 33.4,
+          "p95": 46.6,
+          "max": 46.6
+        },
+        "drawJsMs": 8.4,
+        "rendererCpuMs": 100,
+        "mainThreadCpuMs": 71.82,
+        "syncs": 6,
+        "herd": 12,
+        "moved": 60.75,
+        "slimeDamage": 0
+      },
+      "combat": {
+        "elapsedMs": 2212.5,
+        "draws": 65,
+        "drawsPerSecond": 29.38,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 14.4,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 34.3,
+          "max": 99.1
+        },
+        "drawJsMs": 47.7,
+        "rendererCpuMs": 560,
+        "mainThreadCpuMs": 389.1,
+        "syncs": 24,
+        "herd": 12,
+        "moved": 20.25,
+        "slimeDamage": 40
+      },
+      "recovered": {
+        "elapsedMs": 2002.1,
+        "draws": 30,
+        "drawsPerSecond": 14.98,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.6,
+          "p95": 67.3,
+          "max": 111.6
+        },
+        "drawJsMs": 9.5,
+        "rendererCpuMs": 220,
+        "mainThreadCpuMs": 170.83,
+        "syncs": 22,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "hidden": {
+        "elapsedMs": 1004.8,
+        "draws": 0,
+        "drawsPerSecond": 0,
+        "rates": [],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "drawJsMs": 0,
+        "rendererCpuMs": 0,
+        "mainThreadCpuMs": 2.04,
+        "syncs": 0,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "restored": {
+        "elapsedMs": 601,
+        "draws": 10,
+        "drawsPerSecond": 16.64,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 83.6,
+          "max": 83.6
+        },
+        "drawJsMs": 19.9,
+        "rendererCpuMs": 90,
+        "mainThreadCpuMs": 67.38,
+        "syncs": 7,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      }
+    },
+    {
+      "run": "off2",
+      "version": "4.86.0",
+      "size": "1080x810",
+      "fps": 30,
+      "powerSave": false,
+      "idle": {
+        "elapsedMs": 5001.8,
+        "draws": 150,
+        "drawsPerSecond": 29.99,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 34.2,
+          "max": 35.8
+        },
+        "drawJsMs": 33.7,
+        "rendererCpuMs": 770,
+        "mainThreadCpuMs": 558.27,
+        "syncs": 58,
+        "herd": 11,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "movement": {
+        "elapsedMs": 609,
+        "draws": 18,
+        "drawsPerSecond": 29.56,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 16,
+        "gapMs": {
+          "p50": 33.4,
+          "p95": 34,
+          "max": 34
+        },
+        "drawJsMs": 7.3,
+        "rendererCpuMs": 100,
+        "mainThreadCpuMs": 74.53,
+        "syncs": 6,
+        "herd": 12,
+        "moved": 60.75,
+        "slimeDamage": 0
+      },
+      "combat": {
+        "elapsedMs": 2217.4,
+        "draws": 67,
+        "drawsPerSecond": 30.22,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 28.3,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 34.6,
+          "max": 35.9
+        },
+        "drawJsMs": 56.4,
+        "rendererCpuMs": 560,
+        "mainThreadCpuMs": 383.23,
+        "syncs": 25,
+        "herd": 12,
+        "moved": 20.25,
+        "slimeDamage": 40
+      },
+      "recovered": {
+        "elapsedMs": 2002.8,
+        "draws": 60,
+        "drawsPerSecond": 29.96,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 34.5,
+          "max": 36.5
+        },
+        "drawJsMs": 14.3,
+        "rendererCpuMs": 340,
+        "mainThreadCpuMs": 249.84,
+        "syncs": 24,
+        "herd": 13,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "hidden": {
+        "elapsedMs": 1004.8,
+        "draws": 0,
+        "drawsPerSecond": 0,
+        "rates": [],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "drawJsMs": 0,
+        "rendererCpuMs": 10,
+        "mainThreadCpuMs": 2.32,
+        "syncs": 0,
+        "herd": 13,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "restored": {
+        "elapsedMs": 615.5,
+        "draws": 17,
+        "drawsPerSecond": 27.62,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 47.6,
+          "max": 47.6
+        },
+        "drawJsMs": 4.3,
+        "rendererCpuMs": 140,
+        "mainThreadCpuMs": 88.59,
+        "syncs": 7,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      }
+    },
+    {
+      "run": "off3",
+      "version": "4.86.0",
+      "size": "1080x810",
+      "fps": 30,
+      "powerSave": false,
+      "idle": {
+        "elapsedMs": 5002.5,
+        "draws": 150,
+        "drawsPerSecond": 29.99,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 34.3,
+          "max": 43.9
+        },
+        "drawJsMs": 48.7,
+        "rendererCpuMs": 880,
+        "mainThreadCpuMs": 673.27,
+        "syncs": 57,
+        "herd": 11,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "movement": {
+        "elapsedMs": 627.8,
+        "draws": 17,
+        "drawsPerSecond": 27.08,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 29.1,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 125.1,
+          "max": 125.1
+        },
+        "drawJsMs": 8.9,
+        "rendererCpuMs": 120,
+        "mainThreadCpuMs": 90.88,
+        "syncs": 6,
+        "herd": 12,
+        "moved": 60.75,
+        "slimeDamage": 0
+      },
+      "combat": {
+        "elapsedMs": 2218.8,
+        "draws": 67,
+        "drawsPerSecond": 30.2,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 32,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 35,
+          "max": 66.6
+        },
+        "drawJsMs": 53.4,
+        "rendererCpuMs": 570,
+        "mainThreadCpuMs": 381.16,
+        "syncs": 25,
+        "herd": 12,
+        "moved": 20.25,
+        "slimeDamage": 40
+      },
+      "recovered": {
+        "elapsedMs": 2002,
+        "draws": 60,
+        "drawsPerSecond": 29.97,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.4,
+          "p95": 38.3,
+          "max": 46.9
+        },
+        "drawJsMs": 17.5,
+        "rendererCpuMs": 450,
+        "mainThreadCpuMs": 337.6,
+        "syncs": 23,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "hidden": {
+        "elapsedMs": 1010.6,
+        "draws": 0,
+        "drawsPerSecond": 0,
+        "rates": [],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "drawJsMs": 0,
+        "rendererCpuMs": 10,
+        "mainThreadCpuMs": 3.31,
+        "syncs": 0,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "restored": {
+        "elapsedMs": 604.4,
+        "draws": 17,
+        "drawsPerSecond": 28.13,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 88.1,
+          "max": 88.1
+        },
+        "drawJsMs": 14.6,
+        "rendererCpuMs": 90,
+        "mainThreadCpuMs": 77.71,
+        "syncs": 7,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      }
+    },
+    {
+      "run": "on3",
+      "version": "4.86.0",
+      "size": "1080x810",
+      "fps": 30,
+      "powerSave": true,
+      "idle": {
+        "elapsedMs": 5004.1,
+        "draws": 76,
+        "drawsPerSecond": 15.19,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 68.3,
+          "max": 69.8
+        },
+        "drawJsMs": 26.1,
+        "rendererCpuMs": 600,
+        "mainThreadCpuMs": 444.76,
+        "syncs": 58,
+        "herd": 11,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "movement": {
+        "elapsedMs": 613.9,
+        "draws": 18,
+        "drawsPerSecond": 29.32,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 14.7,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 34.2,
+          "max": 34.2
+        },
+        "drawJsMs": 9.8,
+        "rendererCpuMs": 100,
+        "mainThreadCpuMs": 77.99,
+        "syncs": 6,
+        "herd": 12,
+        "moved": 60.75,
+        "slimeDamage": 0
+      },
+      "combat": {
+        "elapsedMs": 2212,
+        "draws": 66,
+        "drawsPerSecond": 29.84,
+        "rates": [
+          30
+        ],
+        "touchToDrawMs": 14.6,
+        "gapMs": {
+          "p50": 33.3,
+          "p95": 33.9,
+          "max": 37.7
+        },
+        "drawJsMs": 52.1,
+        "rendererCpuMs": 600,
+        "mainThreadCpuMs": 359.12,
+        "syncs": 25,
+        "herd": 12,
+        "moved": 13.5,
+        "slimeDamage": 40
+      },
+      "recovered": {
+        "elapsedMs": 2002.9,
+        "draws": 30,
+        "drawsPerSecond": 14.98,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 68,
+          "max": 68.1
+        },
+        "drawJsMs": 8.3,
+        "rendererCpuMs": 240,
+        "mainThreadCpuMs": 175.68,
+        "syncs": 24,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "hidden": {
+        "elapsedMs": 1003.5,
+        "draws": 0,
+        "drawsPerSecond": 0,
+        "rates": [],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "drawJsMs": 0,
+        "rendererCpuMs": 10,
+        "mainThreadCpuMs": 2.32,
+        "syncs": 0,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "restored": {
+        "elapsedMs": 603.3,
+        "draws": 9,
+        "drawsPerSecond": 14.92,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.6,
+          "p95": 67.1,
+          "max": 67.1
+        },
+        "drawJsMs": 2.4,
+        "rendererCpuMs": 80,
+        "mainThreadCpuMs": 65.31,
+        "syncs": 7,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      }
+    },
+    {
+      "run": "fast",
+      "version": "4.86.0",
+      "size": "1024x768",
+      "fps": 60,
+      "powerSave": true,
+      "idle": {
+        "elapsedMs": 5007.1,
+        "draws": 75,
+        "drawsPerSecond": 14.98,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 67.5,
+          "max": 73.2
+        },
+        "drawJsMs": 30.2,
+        "rendererCpuMs": 780,
+        "mainThreadCpuMs": 591.82,
+        "syncs": 57,
+        "herd": 11,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "movement": {
+        "elapsedMs": 628.4,
+        "draws": 37,
+        "drawsPerSecond": 58.88,
+        "rates": [
+          15,
+          60
+        ],
+        "touchToDrawMs": 14.6,
+        "gapMs": {
+          "p50": 16.7,
+          "p95": 27.7,
+          "max": 33.4
+        },
+        "drawJsMs": 12.5,
+        "rendererCpuMs": 150,
+        "mainThreadCpuMs": 116.43,
+        "syncs": 6,
+        "herd": 12,
+        "moved": 60.75,
+        "slimeDamage": 0
+      },
+      "combat": {
+        "elapsedMs": 2216.9,
+        "draws": 124,
+        "drawsPerSecond": 55.93,
+        "rates": [
+          60
+        ],
+        "touchToDrawMs": 14.9,
+        "gapMs": {
+          "p50": 16.7,
+          "p95": 30.5,
+          "max": 80.2
+        },
+        "drawJsMs": 108,
+        "rendererCpuMs": 810,
+        "mainThreadCpuMs": 606.53,
+        "syncs": 24,
+        "herd": 12,
+        "moved": 13.5,
+        "slimeDamage": 40
+      },
+      "recovered": {
+        "elapsedMs": 2001.5,
+        "draws": 30,
+        "drawsPerSecond": 14.99,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 70,
+          "max": 132.8
+        },
+        "drawJsMs": 11.9,
+        "rendererCpuMs": 280,
+        "mainThreadCpuMs": 206.31,
+        "syncs": 22,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "hidden": {
+        "elapsedMs": 1001.9,
+        "draws": 0,
+        "drawsPerSecond": 0,
+        "rates": [],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "drawJsMs": 0,
+        "rendererCpuMs": 0,
+        "mainThreadCpuMs": 1.98,
+        "syncs": 0,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "restored": {
+        "elapsedMs": 603.1,
+        "draws": 9,
+        "drawsPerSecond": 14.92,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 66.8,
+          "max": 66.8
+        },
+        "drawJsMs": 2.4,
+        "rendererCpuMs": 100,
+        "mainThreadCpuMs": 77.1,
+        "syncs": 7,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      }
+    },
+    {
+      "run": "mid",
+      "version": "4.86.0",
+      "size": "1024x768",
+      "fps": 45,
+      "powerSave": true,
+      "idle": {
+        "elapsedMs": 5009.4,
+        "draws": 74,
+        "drawsPerSecond": 14.77,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 67.7,
+          "max": 154.7
+        },
+        "drawJsMs": 31.9,
+        "rendererCpuMs": 730,
+        "mainThreadCpuMs": 570.04,
+        "syncs": 57,
+        "herd": 11,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "movement": {
+        "elapsedMs": 613.6,
+        "draws": 26,
+        "drawsPerSecond": 42.37,
+        "rates": [
+          45
+        ],
+        "touchToDrawMs": 14.5,
+        "gapMs": {
+          "p50": 16.8,
+          "p95": 33.7,
+          "max": 36.7
+        },
+        "drawJsMs": 11.7,
+        "rendererCpuMs": 150,
+        "mainThreadCpuMs": 106.83,
+        "syncs": 6,
+        "herd": 12,
+        "moved": 54,
+        "slimeDamage": 0
+      },
+      "combat": {
+        "elapsedMs": 2225.2,
+        "draws": 100,
+        "drawsPerSecond": 44.94,
+        "rates": [
+          45
+        ],
+        "touchToDrawMs": 9.2,
+        "gapMs": {
+          "p50": 16.7,
+          "p95": 33.7,
+          "max": 34.6
+        },
+        "drawJsMs": 63.9,
+        "rendererCpuMs": 590,
+        "mainThreadCpuMs": 441.35,
+        "syncs": 25,
+        "herd": 12,
+        "moved": 33.75,
+        "slimeDamage": 40
+      },
+      "recovered": {
+        "elapsedMs": 2002.4,
+        "draws": 30,
+        "drawsPerSecond": 14.98,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.7,
+          "p95": 69.3,
+          "max": 72.6
+        },
+        "drawJsMs": 12.7,
+        "rendererCpuMs": 290,
+        "mainThreadCpuMs": 227.24,
+        "syncs": 23,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "hidden": {
+        "elapsedMs": 1004.3,
+        "draws": 0,
+        "drawsPerSecond": 0,
+        "rates": [],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "drawJsMs": 0,
+        "rendererCpuMs": 0,
+        "mainThreadCpuMs": 2.17,
+        "syncs": 0,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      },
+      "restored": {
+        "elapsedMs": 601.5,
+        "draws": 9,
+        "drawsPerSecond": 14.96,
+        "rates": [
+          15
+        ],
+        "touchToDrawMs": null,
+        "gapMs": {
+          "p50": 66.6,
+          "p95": 66.8,
+          "max": 66.8
+        },
+        "drawJsMs": 2.2,
+        "rendererCpuMs": 100,
+        "mainThreadCpuMs": 94.17,
+        "syncs": 7,
+        "herd": 12,
+        "moved": 0,
+        "slimeDamage": 0
+      }
+    }
+  ],
+  "soak": {
+    "node": "v24.24.0",
+    "chromium": "143.0.7499.0",
+    "viewport": {
+      "width": 1024,
+      "height": 768
+    },
+    "seconds": 300,
+    "targetFps": 30,
+    "front": false,
+    "powerSave": true,
+    "effects": "auto",
+    "bossDelayMs": 1200,
+    "initialHeapMiB": 3.99,
+    "peerSyncs": [
+      3007,
+      3007,
+      3007,
+      3007
+    ],
+    "errors": [],
+    "total": {
+      "elapsedMs": 300000.1,
+      "draws": 8971,
+      "drawsPerSecond": 29.9,
+      "drawGapMs": {
+        "p50": 33.3,
+        "p95": 47.5,
+        "p99": 50,
+        "max": 138.3
+      },
+      "gapsOver50ms": 88,
+      "gapsOver80ms": 19,
+      "gapsOver100ms": 6,
+      "drawJsMs": {
+        "p50": 0.6,
+        "p95": 1.3,
+        "p99": 3.2,
+        "max": 41.3
+      },
+      "syncs": 3443,
+      "syncMs": {
+        "p50": 3.8,
+        "p95": 9.9,
+        "p99": 24.7,
+        "max": 139.5
+      },
+      "syncErrors": 0,
+      "failureFrames": 0,
+      "partyLossFrames": 0,
+      "warnings": 80,
+      "bossDamage": 10814,
+      "bossHPDecreases": 702,
+      "kills": 18,
+      "bloomPreviewFrames": 1165,
+      "blooms": 30
+    },
+    "intervals": [
+      {
+        "elapsedMs": 60002.6,
+        "draws": 1791,
+        "drawsPerSecond": 29.85,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 48.6,
+          "p99": 50.7,
+          "max": 138.3
+        },
+        "gapsOver50ms": 23,
+        "gapsOver80ms": 5,
+        "gapsOver100ms": 2,
+        "drawJsMs": {
+          "p50": 0.6,
+          "p95": 1.8,
+          "p99": 4.8,
+          "max": 11.7
+        },
+        "syncs": 681,
+        "syncMs": {
+          "p50": 3.9,
+          "p95": 11.2,
+          "p99": 43.8,
+          "max": 139.5
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 17,
+        "bossDamage": 2192,
+        "bossHPDecreases": 147,
+        "kills": 3,
+        "bloomPreviewFrames": 233,
+        "blooms": 6,
+        "heapMiB": 7.03,
+        "liveElements": 2563,
+        "nameTiles": 23,
+        "bossHP": 152,
+        "healerMP": 100,
+        "rateCounts": {
+          "30": 1791
+        }
+      },
+      {
+        "elapsedMs": 59998.9,
+        "draws": 1796,
+        "drawsPerSecond": 29.93,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 37.6,
+          "p99": 50,
+          "max": 94.9
+        },
+        "gapsOver50ms": 12,
+        "gapsOver80ms": 4,
+        "gapsOver100ms": 0,
+        "drawJsMs": {
+          "p50": 0.6,
+          "p95": 1.2,
+          "p99": 3.4,
+          "max": 41.3
+        },
+        "syncs": 690,
+        "syncMs": {
+          "p50": 3.8,
+          "p95": 9.6,
+          "p99": 16.9,
+          "max": 108.6
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 16,
+        "bossDamage": 2120,
+        "bossHPDecreases": 131,
+        "kills": 4,
+        "bloomPreviewFrames": 233,
+        "blooms": 6,
+        "heapMiB": 10.86,
+        "liveElements": 2550,
+        "nameTiles": 28,
+        "bossHP": 404,
+        "healerMP": 100,
+        "rateCounts": {
+          "30": 1796
+        }
+      },
+      {
+        "elapsedMs": 59999.9,
+        "draws": 1794,
+        "drawsPerSecond": 29.9,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 47.7,
+          "p99": 50.4,
+          "max": 111.1
+        },
+        "gapsOver50ms": 21,
+        "gapsOver80ms": 3,
+        "gapsOver100ms": 1,
+        "drawJsMs": {
+          "p50": 0.6,
+          "p95": 1.2,
+          "p99": 2.8,
+          "max": 16.1
+        },
+        "syncs": 686,
+        "syncMs": {
+          "p50": 3.8,
+          "p95": 10.7,
+          "p99": 41.9,
+          "max": 102.4
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 16,
+        "bossDamage": 2176,
+        "bossHPDecreases": 144,
+        "kills": 4,
+        "bloomPreviewFrames": 234,
+        "blooms": 6,
+        "heapMiB": 11.14,
+        "liveElements": 2551,
+        "nameTiles": 29,
+        "bossHP": 0,
+        "healerMP": 100,
+        "rateCounts": {
+          "30": 1794
+        }
+      },
+      {
+        "elapsedMs": 60001.9,
+        "draws": 1797,
+        "drawsPerSecond": 29.95,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 37.2,
+          "p99": 50,
+          "max": 87.4
+        },
+        "gapsOver50ms": 10,
+        "gapsOver80ms": 3,
+        "gapsOver100ms": 0,
+        "drawJsMs": {
+          "p50": 0.5,
+          "p95": 1.2,
+          "p99": 2.8,
+          "max": 21.3
+        },
+        "syncs": 695,
+        "syncMs": {
+          "p50": 3.7,
+          "p95": 9.1,
+          "p99": 17.7,
+          "max": 80.1
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 15,
+        "bossDamage": 2150,
+        "bossHPDecreases": 134,
+        "kills": 3,
+        "bloomPreviewFrames": 232,
+        "blooms": 6,
+        "heapMiB": 11.09,
+        "liveElements": 2562,
+        "nameTiles": 29,
+        "bossHP": 250,
+        "healerMP": 100,
+        "rateCounts": {
+          "30": 1797
+        }
+      },
+      {
+        "elapsedMs": 59996.8,
+        "draws": 1793,
+        "drawsPerSecond": 29.88,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 49,
+          "p99": 50.1,
+          "max": 132.4
+        },
+        "gapsOver50ms": 22,
+        "gapsOver80ms": 4,
+        "gapsOver100ms": 3,
+        "drawJsMs": {
+          "p50": 0.5,
+          "p95": 1.2,
+          "p99": 2.5,
+          "max": 6
+        },
+        "syncs": 691,
+        "syncMs": {
+          "p50": 3.6,
+          "p95": 9,
+          "p99": 32,
+          "max": 85.5
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 16,
+        "bossDamage": 2176,
+        "bossHPDecreases": 146,
+        "kills": 4,
+        "bloomPreviewFrames": 233,
+        "blooms": 6,
+        "heapMiB": 6.76,
+        "liveElements": 2563,
+        "nameTiles": 30,
+        "bossHP": 474,
+        "healerMP": 100,
+        "rateCounts": {
+          "30": 1793
+        }
+      }
+    ],
+    "touchSummary": {
+      "attempts": 30,
+      "previews": 30,
+      "sent": 30,
+      "confirmed": 30,
+      "states": {
+        "ok": 30
+      },
+      "blocks": {},
+      "unexplained": [],
+      "historyLength": 30,
+      "mismatches": []
+    },
+    "touches": [
+      {
+        "attempt": 1,
+        "atMs": 2502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 83,
+        "before": 0,
+        "receipt": {
+          "seq": 83,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 2,
+        "atMs": 12502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 198,
+        "before": 0,
+        "receipt": {
+          "seq": 198,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 3,
+        "atMs": 22502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 312,
+        "before": 0,
+        "receipt": {
+          "seq": 312,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 4,
+        "atMs": 32501,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 428,
+        "before": 0,
+        "receipt": {
+          "seq": 428,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 5,
+        "atMs": 42502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 543,
+        "before": 0,
+        "receipt": {
+          "seq": 543,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 6,
+        "atMs": 52501,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 652,
+        "before": 0,
+        "receipt": {
+          "seq": 652,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 7,
+        "atMs": 62502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 764,
+        "before": 0,
+        "receipt": {
+          "seq": 764,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 8,
+        "atMs": 72506,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 880,
+        "before": 0,
+        "receipt": {
+          "seq": 880,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 9,
+        "atMs": 82503,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 996,
+        "before": 0,
+        "receipt": {
+          "seq": 996,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 10,
+        "atMs": 92503,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 1109,
+        "before": 0,
+        "receipt": {
+          "seq": 1109,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 11,
+        "atMs": 102501,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 1225,
+        "before": 0,
+        "receipt": {
+          "seq": 1225,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 12,
+        "atMs": 112502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 1341,
+        "before": 0,
+        "receipt": {
+          "seq": 1341,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 13,
+        "atMs": 122502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 1456,
+        "before": 0,
+        "receipt": {
+          "seq": 1456,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 14,
+        "atMs": 132502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 1572,
+        "before": 0,
+        "receipt": {
+          "seq": 1572,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 15,
+        "atMs": 142502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 1685,
+        "before": 0,
+        "receipt": {
+          "seq": 1685,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 16,
+        "atMs": 152502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 1801,
+        "before": 0,
+        "receipt": {
+          "seq": 1801,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 17,
+        "atMs": 162502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 1915,
+        "before": 0,
+        "receipt": {
+          "seq": 1915,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 18,
+        "atMs": 172504,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 2028,
+        "before": 0,
+        "receipt": {
+          "seq": 2028,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 19,
+        "atMs": 182502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 2141,
+        "before": 0,
+        "receipt": {
+          "seq": 2141,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 20,
+        "atMs": 192501,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 2256,
+        "before": 0,
+        "receipt": {
+          "seq": 2256,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 21,
+        "atMs": 202505,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 2372,
+        "before": 0,
+        "receipt": {
+          "seq": 2372,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 22,
+        "atMs": 212503,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 2489,
+        "before": 0,
+        "receipt": {
+          "seq": 2489,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 23,
+        "atMs": 222502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 2605,
+        "before": 0,
+        "receipt": {
+          "seq": 2605,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 24,
+        "atMs": 232502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 2721,
+        "before": 0,
+        "receipt": {
+          "seq": 2721,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 25,
+        "atMs": 242501,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 2836,
+        "before": 0,
+        "receipt": {
+          "seq": 2836,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.8,
+        "state": "ok"
+      },
+      {
+        "attempt": 26,
+        "atMs": 252502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 2952,
+        "before": 0,
+        "receipt": {
+          "seq": 2952,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.5,
+        "state": "ok"
+      },
+      {
+        "attempt": 27,
+        "atMs": 262502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 3065,
+        "before": 0,
+        "receipt": {
+          "seq": 3065,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.5,
+        "state": "ok"
+      },
+      {
+        "attempt": 28,
+        "atMs": 272501,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 3180,
+        "before": 0,
+        "receipt": {
+          "seq": 3180,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.5,
+        "state": "ok"
+      },
+      {
+        "attempt": 29,
+        "atMs": 282502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 3297,
+        "before": 0,
+        "receipt": {
+          "seq": 3297,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.5,
+        "state": "ok"
+      },
+      {
+        "attempt": 30,
+        "atMs": 292502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 3413,
+        "before": 0,
+        "receipt": {
+          "seq": 3413,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 7.5,
+        "state": "ok"
+      }
+    ],
+    "bloomLog": [
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 83
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 198
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 312
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 428
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 543
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 652
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 764
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 880
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 996
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 1109
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 1225
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 1341
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 1456
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 1572
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 1685
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 1801
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 1915
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 2028
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 2141
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 2256
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 2372
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 2489
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 2605
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 2721
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 2836
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 2952
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 3065
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 3180
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 3297
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 3413
+      }
+    ]
+  },
+  "frontLine": {
+    "node": "v24.24.0",
+    "chromium": "143.0.7499.0",
+    "viewport": {
+      "width": 1024,
+      "height": 768
+    },
+    "seconds": 70,
+    "targetFps": 30,
+    "front": true,
+    "powerSave": true,
+    "effects": "auto",
+    "bossDelayMs": 1200,
+    "initialHeapMiB": 4.06,
+    "peerSyncs": [
+      707,
+      707,
+      706,
+      706
+    ],
+    "errors": [],
+    "total": {
+      "elapsedMs": 70004,
+      "draws": 2094,
+      "drawsPerSecond": 29.91,
+      "drawGapMs": {
+        "p50": 33.3,
+        "p95": 40.4,
+        "p99": 51.4,
+        "max": 144.5
+      },
+      "gapsOver50ms": 27,
+      "gapsOver80ms": 4,
+      "gapsOver100ms": 2,
+      "drawJsMs": {
+        "p50": 0.6,
+        "p95": 1.8,
+        "p99": 5.6,
+        "max": 60
+      },
+      "syncs": 789,
+      "syncMs": {
+        "p50": 4.2,
+        "p95": 13.8,
+        "p99": 27.8,
+        "max": 88.3
+      },
+      "syncErrors": 0,
+      "failureFrames": 0,
+      "partyLossFrames": 0,
+      "warnings": 19,
+      "bossDamage": 2526,
+      "bossHPDecreases": 150,
+      "kills": 4,
+      "bloomPreviewFrames": 270,
+      "blooms": 7
+    },
+    "intervals": [
+      {
+        "elapsedMs": 60008.5,
+        "draws": 1794,
+        "drawsPerSecond": 29.9,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 46.3,
+          "p99": 52.3,
+          "max": 144.5
+        },
+        "gapsOver50ms": 27,
+        "gapsOver80ms": 4,
+        "gapsOver100ms": 2,
+        "drawJsMs": {
+          "p50": 0.6,
+          "p95": 1.9,
+          "p99": 5.9,
+          "max": 60
+        },
+        "syncs": 674,
+        "syncMs": {
+          "p50": 4.3,
+          "p95": 14.2,
+          "p99": 29.6,
+          "max": 88.3
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 16,
+        "bossDamage": 2206,
+        "bossHPDecreases": 132,
+        "kills": 3,
+        "bloomPreviewFrames": 231,
+        "blooms": 6,
+        "heapMiB": 6.48,
+        "liveElements": 2572,
+        "nameTiles": 31,
+        "bossHP": 124,
+        "healerMP": 100,
+        "rateCounts": {
+          "30": 1794
+        }
+      },
+      {
+        "elapsedMs": 9995.5,
+        "draws": 300,
+        "drawsPerSecond": 30.01,
+        "drawGapMs": {
+          "p50": 33.3,
+          "p95": 33.8,
+          "p99": 39.8,
+          "max": 46.1
+        },
+        "gapsOver50ms": 0,
+        "gapsOver80ms": 0,
+        "gapsOver100ms": 0,
+        "drawJsMs": {
+          "p50": 0.6,
+          "p95": 1.2,
+          "p99": 1.9,
+          "max": 9.3
+        },
+        "syncs": 115,
+        "syncMs": {
+          "p50": 3.8,
+          "p95": 8,
+          "p99": 12.7,
+          "max": 16.4
+        },
+        "syncErrors": 0,
+        "failureFrames": 0,
+        "partyLossFrames": 0,
+        "warnings": 3,
+        "bossDamage": 320,
+        "bossHPDecreases": 18,
+        "kills": 1,
+        "bloomPreviewFrames": 39,
+        "blooms": 1,
+        "heapMiB": 7.64,
+        "liveElements": 2571,
+        "nameTiles": 33,
+        "bossHP": 404,
+        "healerMP": 100,
+        "rateCounts": {
+          "30": 300
+        }
+      }
+    ],
+    "touchSummary": {
+      "attempts": 7,
+      "previews": 7,
+      "sent": 7,
+      "confirmed": 7,
+      "states": {
+        "ok": 7
+      },
+      "blocks": {},
+      "unexplained": [],
+      "historyLength": 7,
+      "mismatches": []
+    },
+    "touches": [
+      {
+        "attempt": 1,
+        "atMs": 2502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 83,
+        "before": 0,
+        "receipt": {
+          "seq": 83,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 2,
+        "atMs": 12502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 193,
+        "before": 0,
+        "receipt": {
+          "seq": 193,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 3,
+        "atMs": 22501,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 302,
+        "before": 0,
+        "receipt": {
+          "seq": 302,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 4,
+        "atMs": 32503,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 414,
+        "before": 0,
+        "receipt": {
+          "seq": 414,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 5,
+        "atMs": 42505,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 529,
+        "before": 0,
+        "receipt": {
+          "seq": 529,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 6,
+        "atMs": 52502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 644,
+        "before": 0,
+        "receipt": {
+          "seq": 644,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      },
+      {
+        "attempt": 7,
+        "atMs": 62502,
+        "block": "",
+        "waitAtStart": 0,
+        "preview": true,
+        "sent": 1,
+        "cooldown": true,
+        "pointerdown": "bloom",
+        "disabled": false,
+        "pointerup": "bloom",
+        "ended": true,
+        "local": {
+          "state": "queued",
+          "reason": ""
+        },
+        "seq": 758,
+        "before": 0,
+        "receipt": {
+          "seq": 758,
+          "ok": true,
+          "reason": ""
+        },
+        "after": 8,
+        "state": "ok"
+      }
+    ],
+    "bloomLog": [
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 83
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 193
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 302
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 414
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 529
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 644
+      },
+      {
+        "state": "ok",
+        "reason": "",
+        "slot": 1,
+        "seq": 758
+      }
+    ]
+  },
+  "healChecks": [
+    {
+      "size": "1024x768",
+      "targetFps": 30,
+      "powerSave": false,
+      "history": [
+        {
+          "key": "bloom",
+          "state": "ok",
+          "reason": ""
+        },
+        {
+          "key": "mend",
+          "state": "ok",
+          "reason": ""
+        },
+        {
+          "key": "mend",
+          "state": "blocked",
+          "reason": "คูลดาวน์ 4.0 วิ"
+        }
+      ],
+      "effects": "auto",
+      "elapsedMs": 12014.7,
+      "draws": 360,
+      "drawsPerSecond": 29.96,
+      "drawGapMs": {
+        "p50": 33.3,
+        "p95": 34.6,
+        "max": 73.7
+      },
+      "gapsOver50ms": 2,
+      "longestGap": {
+        "fromMs": 404.7,
+        "before": "bloom",
+        "after": "bloom"
+      },
+      "drawJsMs": {
+        "p50": 0.7,
+        "p95": 1.9,
+        "max": 68.8
+      },
+      "syncs": 136,
+      "syncMs": {
+        "p50": 3.9,
+        "p95": 9.4,
+        "max": 110.1
+      },
+      "warnings": 4,
+      "bloomDuringWarning": 16,
+      "mendPreview": 34,
+      "recommendation": 85,
+      "readable": {
+        "hpRows": 4,
+        "forecasts": 2
+      },
+      "peerSyncs": [
+        127,
+        127,
+        126,
+        126
+      ],
+      "bossHP": 124,
+      "healerMP": 24,
+      "afterBloom": [
+        100,
+        223,
+        211,
+        28,
+        39
+      ],
+      "afterMend": [
+        86,
+        205,
+        202,
+        54,
+        65
+      ]
+    },
+    {
+      "size": "1080x810",
+      "targetFps": 30,
+      "powerSave": false,
+      "history": [
+        {
+          "key": "bloom",
+          "state": "ok",
+          "reason": ""
+        },
+        {
+          "key": "mend",
+          "state": "ok",
+          "reason": ""
+        },
+        {
+          "key": "mend",
+          "state": "blocked",
+          "reason": "คูลดาวน์ 4.0 วิ"
+        }
+      ],
+      "effects": "auto",
+      "elapsedMs": 12002.3,
+      "draws": 355,
+      "drawsPerSecond": 29.58,
+      "drawGapMs": {
+        "p50": 33.3,
+        "p95": 35.8,
+        "max": 111.2
+      },
+      "gapsOver50ms": 6,
+      "longestGap": {
+        "fromMs": 7076.6,
+        "before": "combat",
+        "after": "combat"
+      },
+      "drawJsMs": {
+        "p50": 0.8,
+        "p95": 2.1,
+        "max": 81.9
+      },
+      "syncs": 132,
+      "syncMs": {
+        "p50": 4.2,
+        "p95": 15.7,
+        "max": 104.3
+      },
+      "warnings": 4,
+      "bloomDuringWarning": 16,
+      "mendPreview": 34,
+      "recommendation": 84,
+      "readable": {
+        "hpRows": 4,
+        "forecasts": 2
+      },
+      "peerSyncs": [
+        126,
+        126,
+        126,
+        125
+      ],
+      "bossHP": 110,
+      "healerMP": 24,
+      "afterBloom": [
+        100,
+        211,
+        220,
+        28,
+        39
+      ],
+      "afterMend": [
+        86,
+        193,
+        211,
+        54,
+        65
+      ]
+    },
+    {
+      "size": "810x1080",
+      "targetFps": 30,
+      "powerSave": false,
+      "history": [
+        {
+          "key": "bloom",
+          "state": "ok",
+          "reason": ""
+        },
+        {
+          "key": "mend",
+          "state": "ok",
+          "reason": ""
+        },
+        {
+          "key": "mend",
+          "state": "blocked",
+          "reason": "คูลดาวน์ 4.0 วิ"
+        }
+      ],
+      "effects": "auto",
+      "elapsedMs": 12000.9,
+      "draws": 358,
+      "drawsPerSecond": 29.83,
+      "drawGapMs": {
+        "p50": 33.3,
+        "p95": 34.2,
+        "max": 105.3
+      },
+      "gapsOver50ms": 4,
+      "longestGap": {
+        "fromMs": 3225,
+        "before": "mend",
+        "after": "picker"
+      },
+      "drawJsMs": {
+        "p50": 0.7,
+        "p95": 1.8,
+        "max": 8.9
+      },
+      "syncs": 136,
+      "syncMs": {
+        "p50": 3.7,
+        "p95": 9.2,
+        "max": 84.6
+      },
+      "warnings": 4,
+      "bloomDuringWarning": 17,
+      "mendPreview": 33,
+      "recommendation": 81,
+      "readable": {
+        "hpRows": 4,
+        "forecasts": 2
+      },
+      "peerSyncs": [
+        127,
+        127,
+        127,
+        127
+      ],
+      "bossHP": 96,
+      "healerMP": 24,
+      "afterBloom": [
+        100,
+        202,
+        229,
+        28,
+        39
+      ],
+      "afterMend": [
+        86,
+        184,
+        220,
+        54,
+        65
+      ]
+    },
+    {
+      "size": "1024x768",
+      "targetFps": 30,
+      "powerSave": true,
+      "history": [
+        {
+          "key": "bloom",
+          "state": "ok",
+          "reason": ""
+        },
+        {
+          "key": "mend",
+          "state": "ok",
+          "reason": ""
+        },
+        {
+          "key": "mend",
+          "state": "blocked",
+          "reason": "คูลดาวน์ 4.0 วิ"
+        }
+      ],
+      "effects": "auto",
+      "elapsedMs": 12002.1,
+      "draws": 360,
+      "drawsPerSecond": 29.99,
+      "drawGapMs": {
+        "p50": 33.3,
+        "p95": 35.3,
+        "max": 67.4
+      },
+      "gapsOver50ms": 3,
+      "longestGap": {
+        "fromMs": 4279.4,
+        "before": "combat",
+        "after": "combat"
+      },
+      "drawJsMs": {
+        "p50": 0.7,
+        "p95": 2.3,
+        "max": 20.2
+      },
+      "syncs": 136,
+      "syncMs": {
+        "p50": 4.1,
+        "p95": 18.9,
+        "max": 28.4
+      },
+      "warnings": 4,
+      "bloomDuringWarning": 17,
+      "mendPreview": 34,
+      "recommendation": 86,
+      "readable": {
+        "hpRows": 4,
+        "forecasts": 2
+      },
+      "peerSyncs": [
+        128,
+        128,
+        128,
+        128
+      ],
+      "bossHP": 96,
+      "healerMP": 24,
+      "afterBloom": [
+        100,
+        223,
+        211,
+        28,
+        39
+      ],
+      "afterMend": [
+        86,
+        205,
+        202,
+        54,
+        65
+      ]
+    }
+  ],
+  "endurance": {
+    "node": "v24.24.0",
+    "simulatedMinutes": 60,
+    "tickMs": 50,
+    "ticks": 72000,
+    "syncMs": 100,
+    "players": 5,
+    "bossRespawnMs": 60000,
+    "aliveMs": 900000,
+    "kills": 45,
+    "respawns": 45,
+    "warnings": 249,
+    "bloom": 123,
+    "mend": 79,
+    "packets": 180005,
+    "delta": 180000,
+    "fullChecks": 18005,
+    "minHP": 164,
+    "maxRewards": 5,
+    "maxEffects": 6,
+    "intervals": [
+      {
+        "minute": 10,
+        "kills": 8,
+        "bloom": 21,
+        "mend": 15
+      },
+      {
+        "minute": 20,
+        "kills": 15,
+        "bloom": 40,
+        "mend": 28
+      },
+      {
+        "minute": 30,
+        "kills": 23,
+        "bloom": 60,
+        "mend": 41
+      },
+      {
+        "minute": 40,
+        "kills": 30,
+        "bloom": 81,
+        "mend": 53
+      },
+      {
+        "minute": 50,
+        "kills": 38,
+        "bloom": 101,
+        "mend": 66
+      },
+      {
+        "minute": 60,
+        "kills": 45,
+        "bloom": 123,
+        "mend": 79
+      }
+    ]
+  }
+}
