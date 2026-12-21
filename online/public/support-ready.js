@@ -1,4 +1,4 @@
-import {ailmentPriority} from './stats.js?v=4.71.0';
+import {ailmentPriority} from './stats.js?v=4.72.0';
 
 // Use the same server compass for the party warning, ally picker and spell cues.
 // Code 0 (very close) is valid. A missing direction must never imply reach.
@@ -133,7 +133,20 @@ function estimateRecovery(vitals,ids,card,mana){
  }
  return gains.length?gains:undefined;
 }
-export function supportTargets(s,party,card){
+function outsideCleanse(s,card){
+ const gaps=s.cleanseGaps;
+ if(!Array.isArray(gaps)||gaps.length!==s.partyVitals.length+1||
+    !Number.isInteger(gaps[0])||gaps[0]<0||gaps[0]>7||s.skills?.bar?.[gaps[0]]!==card.key)return;
+ const outside=[];
+ for(const [i,v] of s.partyVitals.entries()){
+   const gap=gaps[i+1],code=s.compass?.[i];
+   if(!Number.isSafeInteger(gap)||gap<=0||teamReach(code)!=='far'||v.id===s.self||
+      v.map!==s.world.map||!(v.hp>0)||!needsCleanse(v.ailments))continue;
+   outside.push({id:v.id,code,gap});
+ }
+ return outside.length?outside:undefined;
+}
+export function supportTargets(s,party,card,confirmed=true){
  const ids=[];
  const single=card?.target==='ally'&&(card.key==='mend'||card.key==='flow');
  if(!single&&(card?.target!=='party'||!groupSkills.has(card.key)))return {ids,reason:'ไม่ใช่สกิลหมู่'};
@@ -167,18 +180,23 @@ export function supportTargets(s,party,card){
    if(gains.length)result[shield?'shields':'buffs']=gains;
    return result;
  }
- if(reason)return {ids:[],reason};
- if(card.key==='cleanse'){
+ if(card.key==='cleanse'&&(!reason||reason==='ไกลเกิน')){
    // The compass, recipients and visible conditions must all come from
    // the same snapshot. Do not infer an effect from an old animation.
-   const cleanses=[];
-   for(const v of s.partyVitals){
-     if(!ids.includes(v.id))continue;
-     const statuses=ailmentPriority.filter(key=>activeControl(v.ailments[key]));
-     cleanses.push({id:v.id,statuses});
+   const result={ids:reason?[]:ids,reason};
+   if(!reason){
+     result.cleanses=[];
+     for(const v of s.partyVitals){
+       if(!ids.includes(v.id))continue;
+       const statuses=ailmentPriority.filter(key=>activeControl(v.ailments[key]));
+       result.cleanses.push({id:v.id,statuses});
+     }
    }
-   return {ids,reason,cleanses};
+   const outside=confirmed&&outsideCleanse(s,card);
+   if(outside)result.outside=outside;
+   return result;
  }
+ if(reason)return {ids:[],reason};
  const mana=card.key==='flow'||card.key==='spring';
  if(single||mana||card.key==='bloom'||card.key==='renew'){
    // Single-target labels show alternatives until the picker selects one.

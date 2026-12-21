@@ -976,6 +976,51 @@ test('hold bloom marks only the hurt ally, follows compass updates, and casts on
  assert.ok(paths.every(path=>!path.includes('previewSlot')));
 });
 
+test('Cleanse bearings track all eight sectors and remaining travel without adding a remote recipient',async()=>{
+ const h=await teamControls('cleanse',100),b=h.spell,g=h.nodes.map.getContext();
+ const texts=[],angles=[],paths=[],gap=()=>h.row['data-cleanse-gap'];
+ const ctx=h.run('globalThis'),send=ctx.fetch;
+ ctx.fetch=(url,opts)=>{paths.push(new URL(url,'http://localhost').searchParams.get('previewSlot'));return send(url,opts)};
+ g.fillText=t=>texts.push(t);
+ g.rotate=angle=>angles.push(angle);
+ let reads=0;
+ h.nodes.partyHud.getBoundingClientRect=()=>{reads++;return {width:0}};
+ const update=h.run(`(code,gap,confirmed=true)=>{
+   const partyVitals=snapshot.partyVitals.map(v=>v.id===snapshot.self?v:{...v,ailments:{poison:3}});
+   const compass=partyVitals.map(v=>v.id===snapshot.self?-1:code);
+   const cleanseGaps=[0,...partyVitals.map(v=>v.id===snapshot.self?0:gap)];
+   snapshot={...snapshot,partyVitals,compass,cleanseGaps};
+   syncAreaGuide(snapshot,confirmed);
+ }`);
+ h.step(10);b.onpointerdown(touch(4));await h.poll();
+ assert.deepEqual(paths,['0']);
+ update(9,70,false);h.step(8);assert.equal(gap(),undefined);
+ update(9,70);h.step(10);
+ assert.ok(texts.includes('Peer')&&texts.includes('อีก 70 หน่วย'));
+ assert.equal(gap(),'→ อีก 70 หน่วย');
+ const measured=reads;
+ for(const [i,arrow] of [...'→↘↓↙←↖↑↗'].entries()){
+   texts.length=angles.length=0;
+   update(9+i,8-i);h.step(6);
+   assert.ok(angles.includes(i*Math.PI/4));
+   assert.ok(texts.includes('อีก '+(8-i)+' หน่วย'));
+   assert.equal(gap(),arrow+' อีก '+(8-i)+' หน่วย');
+   assert.equal(h.row['data-recipient'],undefined);
+   assert.equal(h.row['data-cleanse'],undefined);
+   assert.equal(reads,measured);
+ }
+ texts.length=0;update(8,0);h.step(6);
+ assert.equal(gap(),undefined);assert.equal(h.row['data-cleanse'],'พิษ');
+ assert.ok(texts.includes('พิษ')&&!texts.some(t=>t.startsWith('อีก ')));
+ update(13,51);assert.equal(gap(),'← อีก 51 หน่วย');
+ b.onpointermove(touch(4,160));assert.equal(gap(),undefined);
+ b.onpointermove(touch(4,30));assert.equal(gap(),undefined); // fresh confirmation required
+ update(13,50);assert.equal(gap(),'← อีก 50 หน่วย');
+ b.onpointercancel(touch(4));await h.poll();
+ assert.equal(gap(),undefined);assert.deepEqual(paths,['0',null]);
+ assert.ok(h.run('!areaGuide&&!pendingSkill&&snapshot.progress.mp===40&&sent.every(c=>!c.skill)'));
+});
+
 test('holding Cleanse updates names and glyphs even when the same ally stays selected',async()=>{
  const h=await teamControls('cleanse',100),b=h.spell,g=h.nodes.map.getContext();
  const labels=[],hud=h.nodes.partyHud,own=h.nodes.ailmentReadout;

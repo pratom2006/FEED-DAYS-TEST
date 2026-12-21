@@ -80,22 +80,38 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  function castHints(p,now,result,params){
    if(p.info.hp<=0||p.map==='town')return;
    const m=p.map==='meadow'?meadow.castTarget(p):training;
-   if(!m?.hp)return;
    const {skills,progress}=result;
-   const distance=Math.hypot(p.x-m.x,p.y-m.y);
-   if(distance>progress.attackRange||skills.known.some(card=>
-     !card.target&&card.category!=='รักษา'&&distance>card.range&&skills.bar.includes(card.key)))
-     result.castDistance=Math.ceil(distance);
+   if(m?.hp){
+     const distance=Math.hypot(p.x-m.x,p.y-m.y);
+     if(distance>progress.attackRange||skills.known.some(card=>
+       !card.target&&card.category!=='รักษา'&&distance>card.range&&skills.bar.includes(card.key)))
+       result.castDistance=Math.ceil(distance);
+   }
 
    // Out-of-range previews still show the footprint. Only the equipped
    // server card supplies the radius, and a preview never commits a cast.
-   if(p.map!=='meadow'||!params?.has('previewSlot')||!params.has('frame'))return;
+   if(!params?.has('previewSlot')||!params.has('frame'))return;
    const slots=params.getAll('previewSlot');
    if(slots.length!==1||!/^[0-7]$/.test(slots[0]))return;
    const slot=Number(slots[0]),card=skills.known.find(k=>k.key===skills.bar[slot]);
-   if(!card?.radius||card.wait||p.info.mp<card.mp||
+   if(!card||card.wait||p.info.mp<card.mp||
       (card.weapon&&card.weapon!==p.bag.equipped?.weapon?.weapon)||
       afflicted(p,'stun',now)||afflicted(p,'silence',now))return;
+   if(card.key==='cleanse'){
+     // Index the private hints like the compass. Never send an offscreen
+     // actor's coordinates or calculate a distance for a healthy ally.
+     const rows=result.partyVitals;
+     if(!rows||p.s.away)return;
+     for(const [i,v] of rows.entries()){
+       if(!v.ailments||result.compass[i]<9)continue;
+       const q=social.teammate(p,v.id,now);
+       if(!q)continue;
+       const gap=Math.ceil(Math.hypot(q.x-p.x,q.y-p.y)-card.range);
+       if(gap>0)(result.cleanseGaps??=[slot,...rows.map(()=>0)])[i+1]=gap;
+     }
+     return;
+   }
+   if(p.map!=='meadow'||!m?.hp||!card.radius)return;
    const ids=[slot,m.id];
    // Apply the real hit limit before hiding monsters outside this viewer's herd.
    for(const extra of meadow.nearby(m,card.radius)){
@@ -821,7 +837,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.71.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.72.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

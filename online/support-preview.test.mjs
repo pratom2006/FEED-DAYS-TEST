@@ -29,7 +29,13 @@ function scene(stats,map='field'){
    send(p,{social:{type:'join',key:w.state(p,now).social.invite.key}});
    group=w.state(a,now).social.party.id;
  }
- const read=feed(w,a,()=>now).next,party=read().social.party;
+ const {client,next:read}=feed(w,a,()=>now),party=read().social.party;
+ function frame(...slots){
+   const params=new URLSearchParams({frame:client.ack,motionDelta:1,herdDelta:1,dropDelta:1});
+   for(const slot of slots)params.append('previewSlot',slot);
+   const packet=JSON.parse(JSON.stringify(w.state(a,now,null,null,params)));
+   return {packet,s:client.read(packet)};
+ }
  const preview=(key,s=read())=>supportTargets(s,party,card(s,key));
  const cast=(key,p=a,ally)=>{
    const {bar,practice}=w.state(p,now).skills;
@@ -52,7 +58,7 @@ function scene(stats,map='field'){
    assert.deepEqual(changed.map(v=>v.id),ids,key);
    assert.equal(before.progress.mp-after.progress.mp,ids.length?card(before,key).mp:0,key);
  }
- return {team,send,tick,read,preview,cast,check,party,elapse:ms=>now+=ms,
+ return {team,send,tick,read,frame,preview,cast,check,party,elapse:ms=>now+=ms,
    practice:(p,cleanse=true)=>send(p,{skill:{type:'practice',enabled:true,cleanse,group}}),
    drill:(p,status)=>send(p,{skill:{type:'drill',status,group}})};
 }
@@ -344,6 +350,83 @@ test('cleanse ignores unknown and expired conditions and never advertises an una
  low.practice(low.team[1]);low.drill(low.team[1],'root');
  assert.deepEqual(low.preview('cleanse'),{ids:[],reason:'ขาด 1 MP'});
  low.check('cleanse',[]);
+});
+
+test('cleanse directions use exact range before movement rounding and never add distant allies to a cast',()=>{
+ const {team:[a,b,c],practice,drill,send,tick,frame,preview,cast,read}=scene([{},{},{}]);
+ for(const p of [a,b,c])practice(p);
+ drill(b,'poison');drill(c,'poison');
+ const step=x=>{send(b,{x});send(c,{x:1});tick()};
+ for(let i=0;i<29;i++)step(-1);
+ step(-1/3); // West teammate exactly 250 away, east teammate 254.5 away.
+ const edge=frame(4).s;
+ assert.deepEqual(edge.cleanseGaps,[4,0,0,5]);
+ assert.deepEqual(preview('cleanse',edge),{ids:['p1'],reason:'',
+   cleanses:[{id:'p1',statuses:['poison']}],outside:[{id:'p2',code:9,gap:5}]});
+ step(-.002); // Still looks exactly 250 away on the movement wire.
+ const far=frame(4).s;
+ assert.equal(far.players.find(p=>p.id==='p1').x,edge.players.find(p=>p.id==='p1').x);
+ assert.deepEqual(preview('cleanse',far),{ids:[],reason:'ไกลเกิน',
+   outside:[{id:'p1',code:13,gap:1},{id:'p2',code:9,gap:12}]});
+ cast('cleanse');assert.equal(read().progress.mp,40);
+ step(1);
+ const near=frame(4).s;
+ assert.deepEqual(preview('cleanse',near).ids,['p1']);
+ cast('cleanse');
+ const after=frame(4).s;
+ assert.equal(after.progress.mp,32);
+ assert.equal(after.partyVitals[1].ailments,undefined);
+ assert.ok(after.partyVitals[2].ailments.poison>0);
+ assert.equal(after.cleanseGaps,null); // Cooldown, even though p2 still needs help.
+});
+
+test('cleanse gaps send only on request and change, then clear on release or expiry',()=>{
+ const {team:[a,b,c],practice,drill,send,tick,frame,preview}=scene([{},{},{}]);
+ practice(a);practice(b);drill(b,'poison');
+ for(let i=0;i<30;i++){send(b,{x:-1});send(c,{x:1});tick()}
+ send(b,{});send(c,{});
+ for(const slots of [[],[0],[5],[8],['04'],['4.0'],[4,4]]){
+   assert.doesNotMatch(JSON.stringify(frame(...slots).packet),/cleanseGaps/);
+ }
+ const first=frame(4);
+ assert.deepEqual(first.packet.set.cleanseGaps,[4,0,5,0]); // p2 is far but healthy.
+ const still=frame(4);
+ assert.ok(still.packet.base>0);
+ assert.doesNotMatch(JSON.stringify(still.packet),/cleanseGaps/);
+ assert.deepEqual(still.s.cleanseGaps,first.s.cleanseGaps);
+ assert.equal(frame().packet.set.cleanseGaps,null);
+ assert.equal(frame().packet.set.cleanseGaps,undefined);
+ assert.deepEqual(frame(4).packet.set.cleanseGaps,[4,0,5,0]);
+ tick(4500);
+ const expired=frame(4);
+ assert.equal(expired.packet.set.cleanseGaps,null);
+ assert.equal(preview('cleanse',expired.s).outside,undefined);
+});
+
+test('unavailable or stale cleanse data cannot produce a direction hint',()=>{
+ for(const mp of [7,40]){
+   const {team:[a,b],practice,drill,send,tick,frame,preview,party}=scene([{mp},{},{}]);
+   practice(a);practice(b);drill(b,'poison');
+   for(let i=0;i<30;i++){send(b,{x:-1});tick()}
+   const {s}=frame(4);
+   if(mp<8){assert.equal(s.cleanseGaps,undefined);continue}
+   assert.deepEqual(s.cleanseGaps,[4,0,5,0]);
+   assert.equal(supportTargets(s,party,card(s,'cleanse'),false).outside,undefined);
+   for(const cleanseGaps of [null,[3,0,5,0],[4,0,5],[4,0,-1,0],[4,0,1.5,0],[4,0,'5',0]]){
+     assert.equal(preview('cleanse',{...s,cleanseGaps}).outside,undefined);
+   }
+   for(const patch of [{map:'town'},{hp:0},{ailments:undefined}]){
+     const partyVitals=s.partyVitals.map(v=>v.id==='p1'?{...v,...patch}:v);
+     assert.equal(preview('cleanse',{...s,partyVitals}).outside,undefined);
+   }
+   assert.equal(preview('cleanse',{...s,compass:[-1,-1,0]}).outside,undefined);
+   practice(a,false); // Slot five now sends mana.
+   assert.equal(frame(4).packet.set.cleanseGaps,null);
+   practice(a);
+   assert.deepEqual(frame(4).s.cleanseGaps,s.cleanseGaps);
+   drill(a,'silence');
+   assert.equal(frame(4).packet.set.cleanseGaps,null);
+ }
 });
 
 test('an existing shield or stat boost never hides newly eligible recipients',()=>{

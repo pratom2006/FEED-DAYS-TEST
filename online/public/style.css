@@ -886,15 +886,24 @@ body:has(#game:not([hidden])){overflow:hidden}
 #play #ailmentReadout:not([hidden])[data-cleanse],#partyHud .partyLine[data-cleanse] .partyAilments{
  color:#eefffd;background:#073644;border-color:#79fff1;box-shadow:inset 3px 0 #79fff1;
 }
-@media(max-height:900px){
- #partyHud[data-cleansing]:has(.partyLine:nth-child(4)) .partyLine small{display:none}
+/* A distant ally has an amber bearing, never the mint recipient marker. */
+#partyHud .partyLine[data-cleanse-gap] :is(.partyPointer,.supportReach){display:none}
+#partyHud .partyLine[data-cleanse-gap]:before{
+ content:attr(data-cleanse-gap);grid-column:1/-1;grid-row:2;position:static;
+ width:auto;height:auto;padding:1px 5px;border-radius:5px;white-space:nowrap;font-variant-emoji:text;
+ background:#50320f;color:#ffdc89;font-weight:750;font-variant-numeric:tabular-nums
+}
+#partyHud .partyLine[data-cleanse-gap]{padding-bottom:6px}
+#partyHud .partyLine[data-cleanse-gap]:after{bottom:0}
+@media(max-height:960px){
+ #partyHud[data-cleansing]:has(.partyLine:nth-child(4)) .partyLine :is(small,.partyShield){display:none}
 }
 @media(min-height:601px) and (max-height:760px) and (orientation:landscape){
  #socialHud #partyHud[data-cleansing]:not(:has(.partyAlarm)){
-   .partyLine small,.partyShield,.partyLine[data-cleanse] .partyAilments{display:none}
+   .partyLine small,.partyShield,.partyLine:is([data-cleanse],[data-cleanse-gap]) .partyAilments{display:none}
    .partyLine[data-cleanse]:before{
      content:"ล้าง " attr(data-cleanse);grid-column:1/-1;grid-row:2;
-     position:static;height:auto;padding:1px 4px;border-radius:6px;
+     position:static;width:auto;height:auto;padding:1px 4px;border-radius:6px;
      background:#073644;color:#88fff3;font-weight:700;font-size:11px
    }
    .partyLine[data-cleanse]{padding-bottom:6px}
@@ -911,8 +920,12 @@ body:has(#game:not([hidden])){overflow:hidden}
    .partyLine[data-cleanse] b{color:#f3ffff}
    .partyLine[data-cleanse] b:before,.partyLine[data-cleanse] .partyPointer,.partyLine[data-cleanse]>span{display:none}
    .partyLine[data-cleanse]:after{
-     content:attr(data-cleanse);display:block;position:static;height:auto;background:none;
+     content:attr(data-cleanse);display:block;position:static;width:auto;height:auto;background:none;
      color:#88fff3;font-weight:700;white-space:nowrap
+   }
+   .partyLine[data-cleanse-gap]>span{display:none}
+   .partyLine[data-cleanse-gap]:before{
+     display:block;grid-column:2;grid-row:1;padding:0 3px;line-height:inherit
    }
  }
 }
