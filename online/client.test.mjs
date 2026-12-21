@@ -3009,7 +3009,7 @@ function mendConditions(row,expected={}){
  }
 }
 
-function mendForecast(row,critical,percent){
+function mendForecast(row,critical,percent,stillCritical=false){
  const badge=row.children[7],heart=row.children[8];
  assert.equal(row['data-critical'],String(critical));
  assert.equal(heart.className,'healCritical');
@@ -3020,8 +3020,61 @@ function mendForecast(row,critical,percent){
  assert.equal(row.children[3].hidden,row.disabled);
  assert.equal(badge.hidden,row.disabled);
  assert.equal(badge['data-percent']??'',percent??'');
- assert.equal(badge.textContent,percent?'หลังฮีล '+percent+'%':'');
+ assert.equal(badge['data-still-critical'],stillCritical?'true':undefined);
+ assert.equal(badge.textContent,percent?(stillCritical?'ยังวิกฤต ':'หลังฮีล ')+percent+'%':'');
+ if(row.disabled)assert.equal(row.children[2].style.backgroundSize,'');
 }
+
+test('Mend shows the actual and projected HP separately on either side of the 15% boundary',()=>{
+ const {rows,vitals,s,run,update}=healPicker(0,s=>{
+   Object.assign(s.partyVitals[4],{hp:3,maxHP:200,shield:[90,10]});
+   Object.assign(s.partyVitals[2],{hp:4,maxHP:200});
+   Object.assign(s.partyVitals[3],{hp:5,maxHP:200});
+   Object.assign(s.partyVitals[1],{hp:92,maxHP:100});
+ });
+ const bars=rows.map(b=>b.children[2]);
+ assert.deepEqual(bars.map(b=>b.value),[3,4,5,92]);
+ assert.deepEqual(bars.map(b=>b.style.backgroundSize),['14.5% 100%','15% 100%','15.5% 100%','100% 100%']);
+ mendForecast(rows[0],true,'14',true);
+ mendForecast(rows[1],true,'15');
+ mendForecast(rows[2],true,'15');
+ mendForecast(rows[3],false,'100');
+ assert.equal(rows[3].children[1].textContent,'HP 92/100 · +8');
+ mendShield(rows[0],'โล่ 90 (10 วิ)');
+ s.skills.known[0].amount=27;update(50);
+ mendForecast(rows[0],true,'15');
+ assert.equal(bars[0].value,3);
+ assert.equal(bars[0].style.backgroundSize,'15% 100%');
+ vitals[4].hp=4;update(100);
+ mendForecast(rows[0],true,'15');
+ assert.equal(bars[0].style.backgroundSize,'15.5% 100%');
+ assert.equal(bars[0].value,4);
+ assert.equal(run('pendingSkill'),null);
+});
+
+test('Mend removes the projected gain and post-heal warning when the target becomes ineligible',()=>{
+ const {rows,s,vitals,update,run}=healPicker(0,s=>{
+   Object.assign(s.partyVitals[4],{hp:1,maxHP:400});
+ });
+ const row=rows[0],bar=row.children[2];
+ mendForecast(row,true,'6',true);
+ s.compass[4]=9;update(50);
+ mendForecast(row,true);
+ assert.equal(bar.value,1);
+ assert.equal(bar.hidden,false);
+ s.compass[4]=0;update(100);
+ mendForecast(row,true,'6',true);
+ assert.equal(bar.style.backgroundSize,'6.75% 100%');
+ vitals[4].hp=400;update(150);
+ mendForecast(row,false);
+ assert.equal(bar.value,400);
+ vitals[4].hp=1;update(200);
+ mendForecast(row,true,'6',true);
+ run("$('supportClose').onclick();useSlot(1)");
+ const mana=run("$('supportList').children");
+ assert.ok(mana.every(b=>!b.children[2].style.backgroundSize));
+ assert.equal(run('pendingSkill'),null);
+});
 
 test('Mend distinguishes critical HP now from capped HP after healing, without reordering or casting',()=>{
  const {s,rows,run,vitals,update}=healPicker(0,s=>{
@@ -3035,7 +3088,7 @@ test('Mend distinguishes critical HP now from capped HP after healing, without r
  mendForecast(rows[0],true,'27'); // 55/200, excluding the shield.
  mendForecast(rows[1],false,'28');
  mendForecast(rows[2],false,'100');
- mendForecast(rows[3],true,'<1');
+ mendForecast(rows[3],true,'<1',true);
  assert.equal(rows[0].children[3].textContent,'HP 14%');
  assert.equal(rows[3].children[3].textContent,'แนะนำ · <1%');
  assert.equal(rows[2].children[1].textContent,'HP 96/100 · +4');

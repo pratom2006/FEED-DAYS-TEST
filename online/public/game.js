@@ -1,15 +1,15 @@
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.75.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.75.0';
-import {derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide} from './stats.js?v=4.75.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.76.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.76.0';
+import {derived,supportRange,ailmentLabels,lowHP,criticalHP,isHPHeal,needsHealGuide} from './stats.js?v=4.76.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.75.0';
-import {walkRelay} from './walk.js?v=4.75.0';
-import {installPing} from './ping.js?v=4.75.0';
-import {motionView} from './motion.js?v=4.75.0';
-import {heroRenderer} from './hero.js?v=4.75.0';
-import {creatureRenderer} from './reactions.js?v=4.75.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.75.0';
+import {receiver} from './wire.js?v=4.76.0';
+import {walkRelay} from './walk.js?v=4.76.0';
+import {installPing} from './ping.js?v=4.76.0';
+import {motionView} from './motion.js?v=4.76.0';
+import {heroRenderer} from './hero.js?v=4.76.0';
+import {creatureRenderer} from './reactions.js?v=4.76.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.76.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -171,18 +171,26 @@ function mendPercent(hp,max){
  return String(Math.floor(hp*100/max)||'<1');
 }
 function showMendHealth(button,v,gain){
- const forecast=button.children[7],heart=button.children[8];
+ const bar=button.children[2],forecast=button.children[7],heart=button.children[8];
  const critical=!!v&&criticalHP(v);
  if(heart.hidden!==!critical){
    button.setAttribute('data-critical',String(critical));
    heart.hidden=!critical;
  }
  // An unreachable ally can be critical. Only show a result we can cast now.
- const percent=gain?mendPercent(v.hp+gain,v.maxHP):'';
- const label=percent?'หลังฮีล '+percent+'%':'';
+ const after=gain?v.hp+gain:0;
+ // The native progress value stays at current HP. Paint the projection
+ // behind it at full precision even when the rounded label is unchanged.
+ const fill=gain?after*100/v.maxHP+'% 100%':'';
+ if(bar.style.backgroundSize!==fill)bar.style.backgroundSize=fill;
+ const percent=gain?mendPercent(after,v.maxHP):'';
+ const stillCritical=gain&&critical&&criticalHP({hp:after,maxHP:v.maxHP});
+ const label=percent?(stillCritical?'ยังวิกฤต ':'หลังฮีล ')+percent+'%':'';
  if(forecast.textContent===label&&forecast.hidden===!percent)return;
  forecast.textContent=label;
  forecast.hidden=!percent;
+ if(stillCritical)forecast.setAttribute('data-still-critical','true');
+ else forecast.removeAttribute('data-still-critical');
  if(percent)forecast.setAttribute('data-percent',percent);
  else forecast.removeAttribute('data-percent');
 }
@@ -3986,7 +3994,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.75.0').then(({installPortals})=>{
+ import('./portals.js?v=4.76.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3998,14 +4006,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.75.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.76.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.75.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.75.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.75.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.76.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.76.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.76.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
