@@ -1,8 +1,10 @@
+import {installTimeline,stutterThreshold as threshold} from './performance-timeline.js?v=4.92.0';
+
 // Draw-start intervals on the client's monotonic clock. Only bridge frames
 // when the preceding frame explicitly requested more animation. Never start
 // another animation loop, sample sync latency, or charge time spent paused.
-const historySize=20,eventLimit=10,threshold=100,windowCount=3,lowRatio=.8;
-export function frameMeter(getTiming=()=>null,clock=Date.now){
+const historySize=20,eventLimit=10,windowCount=3,lowRatio=.8;
+export function frameMeter(getTiming=()=>null,clock=Date.now,observeInterval){
  const history=[],recent=[],events=[];
  let inBurst=false;
  let startStutters=0;
@@ -60,6 +62,7 @@ export function frameMeter(getTiming=()=>null,clock=Date.now){
      }
      if(gap>threshold)recordGap(gap);
      else inBurst=false;
+     observeInterval?.(now,gap);
    }
    if(!continuing){
      changed||=phase!=='idle';
@@ -139,7 +142,7 @@ export function assessPerformance(s,timing){
 // Read the two bounded histories only on request. Keep the clipboard payload
 // independent of the player, the DOM, and raw sync requests.
 export function performanceReport(s,target,selected,effective,ping){
- const lines=['FEED DAYS 4.91.0 · รายงานประสิทธิภาพ',
+ const lines=['FEED DAYS 4.92.0 · รายงานประสิทธิภาพ',
    'FPS '+decimal(s.fps)+' / เป้า '+(target??'—')+' · '+stateLabel(s)];
  const values=s.history.map(row=>row.fps);
  if(values.length){
@@ -158,8 +161,9 @@ export function performanceReport(s,target,selected,effective,ping){
 }
 
 export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipboard.writeText(text)){
- const meter=frameMeter(()=>getPing()?.timing());
  const panel=get('perfPanel'),pin=get('perfPin'),hud=get('perfHud');
+ const timeline=installTimeline(get,panel,hud);
+ const meter=frameMeter(()=>getPing()?.timing(),Date.now,timeline.frame);
  const history=get('perfHistory'),list=get('perfEvents');
  const copy=get('perfCopy'),note=get('perfCopyNote'),output=get('perfOutput');
  let generation=0;
@@ -198,6 +202,7 @@ export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipbo
  }
  function resetMeter(){
    meter.reset();
+   timeline.reset();
    if(rows.length)list.replaceChildren();
    rows.length=0;
    text('perfHistoryCount','0 ช่วง');
@@ -228,7 +233,8 @@ export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipbo
    text('perfAdvice',advice);
    text('perfScope',source?'FPS 3 ช่วง · Ping 5 ครั้ง':'FPS 3 ช่วง');
  }
- function network(source){
+ function network(source,now,total){
+   timeline.network(now,total);
    if(panel.open)analysis(meter.read(),source);
  }
  function paint(){
@@ -262,9 +268,11 @@ export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipbo
  }
  function frame(now,rate,continuing){
    if(meter.frame(now,rate,continuing))paint();
+   if(!continuing)timeline.flush();
  }
  function pause(){
    meter.pause('paused');
+   timeline.flush();
    paint();
  }
  function clearCopy(){
@@ -307,9 +315,9 @@ export function installMonitor(get,getPing=()=>null,write=text=>navigator.clipbo
    resetMeter();
  }
  history.ontoggle=()=>{if(panel.open&&history.open)drawHistory(meter.read().events)};
- panel.ontoggle=()=>{if(!panel.open)clearCopy();paint()};
+ panel.ontoggle=()=>{if(!panel.open)clearCopy();timeline.resume();paint()};
  panel.onkeydown=e=>{if(e.key===' ')e.stopPropagation()};
- pin.onchange=()=>{hud.hidden=!pin.checked;paint()};
+ pin.onchange=()=>{hud.hidden=!pin.checked;timeline.render();paint()};
  get('perfReset').onclick=()=>{clearCopy();resetMeter();getPing()?.reset();paint()};
  clear();
  return {frame,settings,pause,clear,network};

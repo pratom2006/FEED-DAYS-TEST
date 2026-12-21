@@ -849,7 +849,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'4.91.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'4.92.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')
@@ -946,7 +946,7 @@ const publicFiles=new Map([
  ['/',['index.html','text/html']],['/fitting',['fitting.html','text/html']],
  ['/style.css',['style.css','text/css']],['/updates.css',['updates.css','text/css']],
  ['/releases.json',['releases.json','application/json']],
- ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','area-guide','adaptive-effects','performance-monitor','cast-history','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','portals','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
+ ...['creatures','reactions','combat-fx','hero','hero-gait','hero-guard','guard-art','skill-art','area-guide','adaptive-effects','performance-monitor','performance-timeline','cast-history','skill-motion','support-art','support-motion','support-ready','ailment-art','target-art','ailment-motion','buff-art','boss-art','charge-art','boss-motion','stats','wire','game','updates','garden','meet','hunt','petnames','petprofile','town','portals','motion','herd-motion','buddy-motion','buddy-art','walk','ping'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']])
 ]);
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {port,path,host,access}=serverConfig();

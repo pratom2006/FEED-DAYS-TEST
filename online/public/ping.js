@@ -131,7 +131,7 @@ export function installPing(get,openMenu,onChange){
    finish(sample,cmd,total,now){
      if(sample.generation!==generation)return;
      history.record(total,sample.header,cmd);
-     onChange?.(history);
+     onChange?.(history,now,total);
      if(now>=next){next=now+500;render()}
    }
  };

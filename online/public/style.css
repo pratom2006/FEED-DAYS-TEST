@@ -1796,6 +1796,45 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #perfPanel svg{background:#102f37;border-radius:6px;width:100%;height:34px;display:block;padding:2px;fill:none;stroke-width:7}
 #perfSteady{stroke:#78e0c1}
 #perfLow{stroke:#ffcf75}
+#perfTimeline{margin:10px 0;border:1px solid #315762;border-radius:12px;padding:0 10px 8px;background:#0b2029;line-height:1.5}
+.timelineHeading,.timelineLegend,.timelineReading,.timelineAxis{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px}
+.timelineHeading,.timelineAxis{justify-content:space-between}
+.timelineHeading{min-height:46px;gap:4px}
+.timelineHeading strong{color:#edfcff;font-size:15px}
+#perfLive{padding:4px 9px;min-height:40px;min-width:55px;border:1px solid #79ddca;border-radius:10px;font-size:13px;font-weight:700;color:#103d3e;background:#9bf3df}
+#perfLive:disabled{color:#95efd0;background:none;border-color:transparent;opacity:1;cursor:default}
+.timelineLegend span:first-child{color:#ffcf75}
+.timelineLegend span:first-child:before,.timelineLegend #perfPingLegend:before{content:"";display:inline-block;vertical-align:middle;background:currentColor;border-radius:1px;width:6px;height:12px;margin-right:5px}
+.timelineLegend #perfPingLegend{color:#72d5ff}
+.timelineLegend #perfPingLegend:before{width:14px;height:3px}
+.timelineLegend span:last-child{color:#bdced2;margin-left:auto;font-size:11px}
+.timelineGrid{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;margin-top:7px;font-size:11px;color:#acccd1}
+.timelineScale{display:flex;flex-direction:column;justify-content:space-between;text-align:right;line-height:1}
+.timelineTrack{position:relative}
+#perfPanel #perfPlot{display:block;width:100%;height:100px;padding:0;fill:none;background:#102f37;border-radius:6px;stroke-width:1}
+.timelineGridlines{stroke:#417079;stroke-dasharray:3 4;opacity:.7}
+#perfCursor{fill:#d6f7f620}
+#perfTimeline[data-held="true"] #perfCursor{fill:#93f9da35;stroke:#a7ffe4;stroke-width:1.3}
+#perfGapBars,#perfMiniGapBars{stroke:#ffca65;stroke-width:6}
+#perfPingTrace,#perfMiniPingTrace{stroke:#70d7ff;stroke-linejoin:round;stroke-width:2.5}
+#perfPingDots,#perfMiniPingDots{stroke:#8be4ff;stroke-linecap:round;stroke-width:4.5}
+#perfSeek{display:block;position:absolute;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;cursor:crosshair;opacity:0;touch-action:pan-y;appearance:none;-webkit-appearance:none}
+#perfSeek::-webkit-slider-thumb{-webkit-appearance:none;width:3.33333%;height:100px}
+#perfSeek::-moz-range-thumb{width:3.33333%;height:100px;border:none}
+.timelineTrack:focus-within{outline:2px solid #86dcd1;outline-offset:2px;border-radius:6px}
+.timelineAxis{grid-column:2;display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;margin-top:3px}
+.timelineAxis span:nth-child(2){text-align:center}
+.timelineAxis span:last-child{text-align:right}
+.timelineReading{color:#ebf9fa;margin:6px 0 1px;font-size:12px;gap:1px 7px}
+#perfPointTime{color:#9cf5d9}
+#perfTimeline small{color:#accbd0;font-size:11px}
+#perfMini{display:none}
+@media(min-width:740px) and (min-height:550px){
+ #play #perfHud:not([hidden]){display:grid;grid-template-columns:auto auto auto;row-gap:3px;overflow:hidden}
+ #perfMini{display:block;grid-row:2;grid-column:1/-1;width:0;min-width:100%;height:20px;fill:none;background:#10323b}
+ #perfMiniPingTrace{stroke-width:6}
+ #perfMiniPingDots{stroke-width:6}
+}
 #perfAnalysis{--signal:#bed7e3;margin-top:9px;padding:8px 10px;background:#163941;border-left:3px solid var(--signal);border-radius:8px;line-height:1.45}
 #perfAnalysis[data-state="stable"]{--signal:#89f4d1}
 #perfAnalysis[data-state="frame"]{--signal:#ffda8a}
@@ -1841,6 +1880,9 @@ body:has(#game:not([hidden])) #testHeader,body:has(#game:not([hidden])) #testFoo
 #perfHudFx{display:inline-block;min-width:4.7em;text-align:center}
 @media(orientation:landscape){
  #play:has(#perfHud:not([hidden])) .hud{top:max(0px,calc(50% - 50dvh + 42px))}
+}
+@media(orientation:landscape) and (min-width:740px) and (min-height:550px){
+ #play:has(#perfHud:not([hidden])) .hud{top:max(0px,calc(50% - 50dvh + 65px))}
 }
 @media(orientation:portrait) and (min-width:600px){
  #perfHud:not([hidden]){right:164px;top:18px}

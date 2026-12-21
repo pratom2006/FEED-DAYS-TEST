@@ -62,7 +62,7 @@
 | หน้าเลือกเกมและ Classic | `node --test tests/navigation.test.cjs` |
 | สกิล ฮีล ปาร์ตี้ | `npm --prefix online test -- skills.test.mjs support.test.mjs support-preview.test.mjs party-http.test.mjs` |
 | สถานะออนไลน์และข้อมูลส่วนต่าง | `npm --prefix online test -- sync.test.mjs stream.test.mjs sync-timing.test.mjs` |
-| FPS และ Ping | `npm --prefix online test -- performance-monitor.test.mjs performance-report.test.mjs performance-analysis.test.mjs performance-history.test.mjs ping.test.mjs` |
+| FPS และ Ping | `npm --prefix online test -- performance-monitor.test.mjs performance-report.test.mjs performance-analysis.test.mjs performance-history.test.mjs performance-timeline.test.mjs ping.test.mjs` |
 | การบันทึกและการกู้คืน | `npm --prefix online test -- solo-core.test.mjs solo-save.test.mjs recovery.test.mjs` |
 | เวอร์ชันและการให้บริการไฟล์ | `npm --prefix online test -- release.test.mjs private-test.test.mjs` |
 
