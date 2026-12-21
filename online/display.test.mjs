@@ -707,6 +707,109 @@ function checkAttack(button,gap=0){
  assert.equal(button.disabled,false);
 }
 
+function trackReach(h){
+ const ctx=h.nodes.map.getContext(),calls=[];
+ const ellipse=ctx.ellipse,stroke=ctx.stroke;
+ let circle,dashes=[];
+ ctx.setLineDash=pattern=>{dashes=pattern};
+ ctx.ellipse=(x,y,w,height,...args)=>{
+   circle=w===height&&[95,135,240].includes(w)?{x,y,r:w}:null;
+   ellipse(x,y,w,height,...args);
+ };
+ ctx.stroke=()=>{
+   if(circle&&ctx.lineWidth===2.8){
+     calls.push({...circle,color:ctx.strokeStyle,dashed:dashes.length>0});circle=null;
+   }
+   stroke();
+ };
+ return calls;
+}
+
+test('weapon reach follows confirmed weapon changes and stays idle during a stationary hold',async()=>{
+ const h=await combatControls([]),circles=trackReach(h);
+ h.step(5);assert.equal(circles.length,0);
+ const {x,y}=h.run('localPlayer(snapshot)');
+ h.attack.onpointerdown(touch(0));h.step(6);
+ assert.deepEqual(circles,[{x,y,r:95,color:'#ffca68',dashed:true}]);
+ await h.poll();assert.ok(h.run('sent.at(-1).attack'));
+ h.step(60);assert.equal(h.queue.size,0);assert.equal(circles.length,1);
+ const equip=h.run('r=>{snapshot.progress.attackRange=r;renderSkills(snapshot);area(snapshot)}');
+ for(const [r,far] of [[135,true],[240,false],[95,true]]){
+   equip(r);h.step(6);
+   assert.deepEqual(circles.at(-1),{x,y,r,color:far?'#ffca68':'#64fff1',dashed:far});
+ }
+ assert.equal(circles.length,4);
+ h.attack.onpointerup(touch(0,84,50,'pointerup'));h.step(6);
+ assert.equal(h.run('reachPainted'),false);assert.equal(h.queue.size,0);
+ await h.poll();assert.ok(h.run('!sent.at(-1).attack&&!sent.at(-1).destination'));
+});
+
+test('a short tap previews range without extending attack input, cancellation clears immediately',async()=>{
+ const h=await combatControls([]),circles=trackReach(h);
+ h.attack.onpointerdown(touch(1));
+ h.attack.onpointerup(touch(1,84,50,'pointerup'));
+ h.attack.onlostpointercapture(touch(1,84,50,'lostpointercapture'));
+ await h.poll();h.step(12);await h.poll();
+ assert.deepEqual(Array.from(h.run('sent.slice(-2).map(cmd=>!!cmd.attack)')),[true,false]);
+ assert.ok(circles.length>0&&h.run('reachPainted'));
+ h.step(20);assert.equal(h.queue.size,0);assert.ok(h.run('!reachPainted&&!weaponGuide'));
+ for(const cancel of ['pointercancel','lostpointercapture']){
+   h.attack.onpointerdown(touch(2));h.step(4);
+   assert.ok(h.run('reachPainted'));
+   h.attack['on'+cancel](touch(2,84,50,cancel));h.step(4);
+   assert.ok(h.run('!reachPainted&&!attack&&!weaponGuide'));
+ }
+});
+
+test('touch release after blur does not replay attacks or restore the guide',async()=>{
+ const h=await combatControls([]);
+ h.attack.onpointerdown(touch(3));h.step(6);
+ h.listeners.blur();
+ h.attack.onpointerup(touch(3,84,50,'pointerup'));
+ h.attack.onclick({detail:0,pointerId:3,pointerType:'touch'});
+ h.attack.onclick({detail:0,pointerId:3});
+ h.step(4);await h.poll();
+ assert.ok(h.run('!weaponGuide&&!reachPainted&&!sent.at(-1).attack'));
+ h.attack.onclick({detail:0,pointerId:-1,pointerType:''});
+ h.step(4);await h.poll();
+ assert.ok(h.run('reachPainted&&sent.at(-1).attack'));
+});
+
+test('weapon reach respects simultaneous Space, stun, disconnect, and town travel',async()=>{
+ const h=await combatControls([]),space={key:' ',preventDefault(){}};
+ h.listeners.keydown(space);h.attack.onpointerdown(touch(2));h.step(35);
+ h.attack.onpointerup(touch(2,84,50,'pointerup'));h.step(5);
+ assert.ok(h.run('reachPainted'));
+ h.listeners.keyup(space);h.step(5);assert.ok(h.run('!reachPainted'));
+ h.listeners.keydown(space);h.step(3);
+ h.status({stun:1});h.step(4);assert.ok(h.run('!weaponGuide&&!reachPainted'));
+ h.status();h.attack.onpointerdown(touch(3));h.step(4);
+ assert.ok(h.run('reachPainted'));
+ h.run('disconnected()');assert.ok(h.run('!weaponGuide&&!reachPainted'));
+ const town=await combatControls([]);
+ town.attack.onpointerdown(touch(1));town.nodes.travel.onclick();await town.poll();town.step(4);
+ town.listeners.keydown(space);town.attack.onpointerdown(touch(2));town.step(4);
+ assert.ok(town.run("snapshot.world.map==='town'&&!weaponGuide&&!reachPainted"));
+});
+
+test('reach uses exact target hints, stays neutral for unconfirmed or missing targets',async()=>{
+ const h=await combatControls([]);
+ const state=h.run(`(props,requested)=>{
+   aim=requested;const owner=localPlayer(snapshot);
+   const s={...snapshot,world:{map:'meadow'},target:null,herd:[[1,0,owner.x+95,owner.y,30]],...props};
+   return reachState(s,95);
+ }`);
+ assert.equal(state({castDistance:96}),'far');
+ assert.equal(state({castDistance:undefined}),'near');
+ assert.equal(state({castDistance:undefined,herd:[]}),'neutral');
+ assert.equal(state({castDistance:undefined,herd:[[1,0,950,630,30]]}),'neutral');
+ assert.equal(state({target:1,targetInRange:true,castDistance:91}),'near');
+ assert.equal(state({target:1,targetInRange:false,castDistance:96}),'far');
+ assert.equal(state({target:1,targetInRange:true},2),'neutral');
+ assert.equal(state({target:1,targetInRange:true},null),'neutral');
+ assert.equal(state({target:1,targetInRange:true,herd:[]}),'neutral');
+});
+
 test('a held basic attack enters range with no learned spells and stops on release',async()=>{
  const {attack,run,nodes,poll,world}=await combatControls([]);
  checkAttack(attack,52);

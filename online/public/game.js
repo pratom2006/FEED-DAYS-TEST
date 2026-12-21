@@ -1,14 +1,14 @@
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.63.0';
-import {derived,supportRange} from './stats.js?v=4.63.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach} from './support-ready.js?v=4.64.0';
+import {derived,supportRange} from './stats.js?v=4.64.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.63.0';
-import {walkRelay} from './walk.js?v=4.63.0';
-import {installPing} from './ping.js?v=4.63.0';
-import {motionView} from './motion.js?v=4.63.0';
-import {heroRenderer} from './hero.js?v=4.63.0';
-import {creatureRenderer} from './reactions.js?v=4.63.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.63.0';
+import {receiver} from './wire.js?v=4.64.0';
+import {walkRelay} from './walk.js?v=4.64.0';
+import {installPing} from './ping.js?v=4.64.0';
+import {motionView} from './motion.js?v=4.64.0';
+import {heroRenderer} from './hero.js?v=4.64.0';
+import {creatureRenderer} from './reactions.js?v=4.64.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.64.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -1378,7 +1378,7 @@ function chooseAim(id){
  }
  lostUntil=0;
  aim=id;
- if(snapshot)refreshRange(snapshot);
+ if(snapshot){refreshRange(snapshot);syncWeaponReach(snapshot)}
 }
 $('meadow').onclick=()=>{if(snapshot){travel='meadow';reset()}};
 $('nearest').onclick=()=>chooseAim(null);
@@ -1870,6 +1870,7 @@ function area(s){
    $('attack').disabled=blocked;
    if(blocked)releaseAttack();
  }
+ syncWeaponReach(s);
  updateText('travel',inTown?'ไปลานฝึก':'กลับเมือง');
  if(travel===s.world.map)travel=undefined;
  if($('travel').disabled!==!!travel)$('travel').disabled=!!travel;
@@ -2665,13 +2666,17 @@ function frame(now){
  // Keep fractional deadlines for 45 FPS on a 60 Hz display. Skip missed frames.
  due=due===null||now-due>=step?now+step:due+step;
  draw(now);
- if(animated||poses.active()||heroes.active(now)||creatures.active()||buddies.active()||floating.length)invalidate();
+ if(animated||poses.active()||heroes.active(now)||creatures.active()||buddies.active()||floating.length||
+    (weaponGuide&&!holdingAttack()))invalidate();
 }
 function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
  inFlightAim=undefined;
+ clearWeaponReach();
+ // A visible disconnect freezes the last frame behind the reconnect panel.
+ if(reachPainted&&!away&&!document.hidden&&snapshot)draw(renderTime());
  clearAttackRing();
  clearCombatLabels();
  showStickLock('');
@@ -2830,6 +2835,7 @@ function wakeCombat(){
 }
 function releaseAttack(){
  held=null;attack=false;keys.delete(' ');
+ clearWeaponReach();
  strike.setAttribute('data-down','false');
 }
 const lifeOf=(s,id)=>s.lives?.[id]??1;
@@ -2917,7 +2923,7 @@ async function poll(run,refresh=false){
    // An explicit null recalls a pet. Empty optional actions can be omitted.
    let command={token:t,seq:seq++,target:aim,destination:go??undefined,x:x||undefined,y:y||undefined,
      fromTown:((x||y)&&snapshot?.world.map==='town')||undefined,
-     attack:!strike.disabled&&(attack||held!==null||keys.has(' '))||undefined,pet,travel,spend:allocation,
+     attack:!strike.disabled&&(attack||holdingAttack())||undefined,pet,travel,spend:allocation,
      inventory:order??undefined,skill:pendingSkill??undefined,trade:tradeOrder??undefined,
      stall:stallOrder??undefined,social:socialOrder??undefined};
    if(retry){
@@ -3088,6 +3094,49 @@ function showStickLock(lock){
  showStickBearing(x,y,true);
 }
 let held=null,go=null,tapSerial=0,press=null,skillPress=null;
+// A quick tap needs to survive the next paint even if the command has
+// already left. The visual lifetime never extends the attack input.
+let weaponGuide=null,reachPainted=false;
+const holdingAttack=()=>held!==null||keys.has(' ');
+function clearWeaponReach(){
+ if(!weaponGuide)return;
+ weaponGuide=null;invalidate();
+}
+function reachState(s,radius){
+ if(s.world.map==='field'){
+   if(!(s.monster?.hp>0))return 'neutral';
+ }else{
+   if(intendedTarget(s)!==s.target)return 'neutral';
+   if(s.target!=null){
+     if(!s.herd.some(row=>row[0]===s.target&&row[4]>0))return 'neutral';
+     if(typeof s.targetInRange==='boolean')return s.targetInRange?'near':'far';
+   }
+ }
+ const distance=targetDistance(s);
+ if(distance>radius)return 'far';
+ if(s.world.map==='meadow'&&s.target==null&&!distance){
+   // No distance is also sent when the nearest monster is outside the
+   // visible herd. Only check for a candidate here, allowing for rounding
+   // of both endpoints. The server's distance above decides close calls.
+   const p=localPlayer(s);
+   if(!p||!s.herd.some(row=>row[4]>0&&Math.hypot(row[2]-p.x,row[3]-p.y)<=radius+2))return 'neutral';
+ }
+ return 'near';
+}
+function syncWeaponReach(s){
+ if(!weaponGuide)return;
+ const radius=s?.progress.attackRange;
+ if(away||document.hidden||travel||failures||strike.disabled||!Number.isSafeInteger(radius)||radius<=0||
+    !(s.progress.hp>0)||!['field','meadow'].includes(s.world.map))return clearWeaponReach();
+ const state=reachState(s,radius);
+ if(weaponGuide.radius===radius&&weaponGuide.state===state)return;
+ weaponGuide.radius=radius;weaponGuide.state=state;invalidate();
+}
+function endWeaponPress(cancelled){
+ if(!weaponGuide||holdingAttack())return;
+ if(cancelled||renderTime()>=weaponGuide.until)clearWeaponReach();
+ else invalidate();
+}
 function cancelWalk(){
  if(go){walks?.stop();go=null;invalidate()}
 }
@@ -3096,6 +3145,7 @@ function reset(){
  urgent=false;lostUntil=0;
  if(pendingSkill?.type==='cast')pendingSkill=null;
  keys.clear();pointer=null;held=null;press=null;skillPress=null;attack=false;
+ clearWeaponReach();
  stick={x:0,y:0};joystick.firstElementChild.style.transform='';
  joystick.setAttribute('data-down','false');
  if(stickLock)showStickBearing(0,0);
@@ -3130,6 +3180,8 @@ joystick.onpointerup=joystick.onpointercancel=joystick.onlostpointercapture=e=>{
 };
 function pressAttack(){
  if(strike.disabled||!token||failures||away||document.hidden||travel)return;
+ weaponGuide={until:renderTime()+450};
+ syncWeaponReach(snapshot);
  attack=true;lostUntil=0;wakeCombat();
 }
 strike.onpointerdown=e=>{
@@ -3140,9 +3192,11 @@ strike.onpointerup=strike.onpointercancel=strike.onlostpointercapture=e=>{
  if(held!==e.pointerId)return;
  if(e.type!=='pointerup')attack=false;
  held=null;strike.setAttribute('data-down','false');
+ endWeaponPress(e.type!=='pointerup');
 };
-// Native keyboard and assistive clicks have detail zero. Touch is handled above.
-strike.onclick=e=>{if(!e?.detail)pressAttack()};
+// A canceled pointer sequence can still produce a zero-detail click when
+// focus returns. Only keyboard and assistive activations need this fallback.
+strike.onclick=e=>{if(!e?.detail&&!e?.pointerType&&!(e?.pointerId>0))pressAttack()};
 function skillButton(b,i){
  b.onpointerdown=e=>{
    if(b.disabled||skillPress||e.button>0)return;
@@ -3176,7 +3230,12 @@ window.addEventListener('keydown',e=>{
    else if(k!==' '){cancelWalk();steer()}
  }
 });
-window.addEventListener('keyup',e=>{if(keys.delete(e.key.toLowerCase()))steer()});
+window.addEventListener('keyup',e=>{
+ const k=e.key.toLowerCase();
+ if(!keys.delete(k))return;
+ if(k===' ')endWeaponPress(false);
+ steer();
+});
 window.addEventListener('blur',reset);
 window.addEventListener('orientationchange',reset);
 $('menuJump').onclick=()=>{reset();$('menus').scrollIntoView?.({block:'start'})};
@@ -3217,6 +3276,35 @@ function player(p,now){
  text((leader?'★ ':'')+'Lv.'+p.level+' '+p.name,x,y-45,
    leader?'#ffdf91':p.id===snapshot.self?'#c5ffff':teammate?'#9affc4':'#fff');
 }
+// Use the owner's drawn position in world space. This layer sits under
+// actors, drops and boss warnings, and never participates in hit testing.
+function drawWeaponReach(me,now){
+ if(!weaponGuide)return;
+ const {radius:r,state,until}=weaponGuide;
+ const held=holdingAttack();
+ if(!held&&now>=until){weaponGuide=null;return}
+ const {x,y}=me,far=state==='far',near=state==='near';
+ const color=far?'#ffca68':near?'#64fff1':'#daeeff';
+ const edge=far?'#573012cc':'#0b3b50c4';
+ g.save();
+ if(!held)g.globalAlpha*=Math.min(1,(until-now)/150);
+ g.beginPath();g.ellipse(x,y,r,r,0,0,Math.PI*2);
+ g.fillStyle=color+'13';g.fill();
+ if(far){
+   const step=Math.PI*r/(2*Math.max(6,Math.round(r/14)));
+   g.setLineDash?.([step*.62,step*.38]);g.lineDashOffset=step*.31;
+ }
+ g.lineCap='round';g.lineWidth=6;g.strokeStyle=edge;g.stroke();
+ g.lineWidth=2.8;g.strokeStyle=color;g.stroke();
+ if(far)g.setLineDash?.([]);
+ g.beginPath();
+ for(let i=0;i<4;i++){
+   const cx=x+(i===0?r:i===2?-r:0),cy=y+(i===1?r:i===3?-r:0);
+   g.moveTo(cx,cy-5);g.lineTo(cx+5,cy);g.lineTo(cx,cy+5);g.lineTo(cx-5,cy);g.closePath();
+ }
+ g.strokeStyle=edge;g.lineWidth=3;g.stroke();g.fillStyle=color;g.fill();
+ g.restore();reachPainted=true;
+}
 function draw(now){if(!snapshot)return;
 const owner=snapshot.players.find(p=>p.id===snapshot.self);
 if(!owner)return;
@@ -3226,6 +3314,7 @@ g.save();
 camX=Math.round(Math.max(0,Math.min(snapshot.world.width-c.width,me.x-c.width/2)));
 camY=Math.round(Math.max(0,Math.min(snapshot.world.height-c.height,me.y-c.height/2)));
 g.translate(-camX,-camY);
+reachPainted=false;
 if(snapshot.world.map==='town'){
  const {width,height}=snapshot.world;
  const x=Math.max(0,Math.min(width-c.width,me.x-c.width/2));
@@ -3251,6 +3340,7 @@ if(snapshot.world.map==='town'){
  }
  for(let y=Math.floor(camY/c.height)*c.height;y<camY+c.height;y+=c.height)
    for(let x=Math.floor(camX/c.width)*c.width;x<camX+c.width;x+=c.width)g.drawImage(field,x,y);
+ drawWeaponReach(me,now);
 }
 if(go&&go.map===snapshot.world.map){
  const {x,y}=go.mark&&snapshot.hunt?snapshot.hunt:go,foot=y+(go.map==='town'?30:12);
@@ -3612,7 +3702,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.63.0').then(({installPortals})=>{
+ import('./portals.js?v=4.64.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -3624,14 +3714,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.63.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.64.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.63.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.63.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.63.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.64.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.64.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.64.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
