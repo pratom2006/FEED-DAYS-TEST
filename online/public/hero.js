@@ -1,10 +1,10 @@
-import {ailmentMotion} from './ailment-motion.js?v=4.97.0';
-import {supportMotion} from './support-motion.js?v=4.97.0';
-import {skillMotion} from './skill-motion.js?v=4.97.0';
-import {paintGuard} from './guard-art.js?v=4.97.0';
+import {ailmentMotion} from './ailment-motion.js?v=4.98.0';
+import {supportMotion} from './support-motion.js?v=4.98.0';
+import {skillMotion} from './skill-motion.js?v=4.98.0';
+import {paintGuard} from './guard-art.js?v=4.98.0';
 import {paintWeaponFX,paintImpact} from './combat-fx.js';
-import {heroGait} from './hero-gait.js?v=4.97.0';
-import {crabGear,wearsSapphire} from './stats.js?v=4.97.0';
+import {heroGait} from './hero-gait.js?v=4.98.0';
+import {crabGear,wearsSapphire} from './stats.js?v=4.98.0';
 // Shared appearance bits. No item IDs or inventory data leave the server.
 export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
 // Keep the original presence bits even for the sapphire variants.
@@ -478,15 +478,88 @@ function sapphireSprite(make){
  star(7,11,2.3,'#fff');
  return tile;
 }
+// Paint a feathered wave once. The bright rim dissolves into the regular
+// glints without leaving a hard outline that looks like a targeting circle.
+function sapphireWave(make){
+ const tile=make();
+ tile.width=tile.height=128;
+ const g=tile.getContext('2d');
+ g.translate(64,64);
+ const light=g.createRadialGradient(0,0,0,0,0,64);
+ for(const [offset,color] of [
+  [0,'#3c98ff12'],[.47,'#247fff52'],[.66,'#1483ff9c'],[.75,'#37dfffad'],
+  [.79,'#c4fbffdf'],[.815,'#64eeffb0'],[.88,'#1f94ff5a'],[1,'#297bff00']
+ ])light.addColorStop(offset,color);
+ g.fillStyle=light;
+ g.fillRect(-64,-64,128,128);
+ return tile;
+}
+function sapphirePulse(make){
+ const looks=new Map(),pulses=new Map(),duration=850;
+ let revision=0,tile;
+ function clear(){looks.clear();pulses.clear()}
+ function restrict(mode){
+  for(const [id,p] of pulses)if(mode==='off'||mode==='light'&&!p.own)pulses.delete(id);
+ }
+ // Track confirmed public looks only. A new baseline, a new arrival or
+ // re-entering view with the set already equipped is never an equip event.
+ function sync(players,now,self,fresh,changed,mode){
+  if(fresh)clear();
+  if(looks.size&&!changed)return;
+  revision++;
+  for(const p of players){
+   const full=sapphireLook(p.look),own=p.id===self,last=looks.get(p.id);
+   if(full&&last&&!last.full&&mode!=='off'&&(own||mode!=='light')){
+    pulses.set(p.id,{own,start:own?null:now});
+   }
+   if(!full)pulses.delete(p.id);
+   if(last){last.full=full;last.seen=revision}
+   else looks.set(p.id,{full,seen:revision});
+  }
+  if(looks.size!==players.length)for(const [id,last] of looks){
+   if(last.seen!==revision){looks.delete(id);pulses.delete(id)}
+  }
+ }
+ function paint(g,p,x,y,now,covered){
+  const pulse=pulses.get(p.id);
+  if(!pulse)return;
+  if(pulse.start===null){
+   // The bag can cover the wearer on a portrait screen. Start on the
+   // first unobscured frame, independently of everyone else's animation.
+   if(covered?.(x,y))return;
+   pulse.start=now;
+  }
+  const t=Math.max(0,(now-pulse.start)/duration);
+  if(t>=1){pulses.delete(p.id);return}
+  tile??=sapphireWave(make);
+  const alpha=g.globalAlpha;
+  const w=32+74*t*(2-t),h=w*.61;
+  g.globalAlpha=alpha*.92*Math.min(1,t*6)*(1-t*t)**2;
+  g.drawImage(tile,x-w/2,y+1-h/2,w,h);
+  g.globalAlpha=alpha;
+ }
+ function active(now){
+  if(!pulses.size)return false;
+  for(const [id,pulse] of pulses){
+   if(pulse.start===null)continue;
+   if(now-pulse.start<duration)return true;
+   pulses.delete(id);
+  }
+  return false;
+ }
+ return {sync,paint,active,restrict,clear};
+}
 // Alternate the two sides, keeping the entire drift below the nameplate.
 const glints=[[-22,-10],[22,4],[18,-15],[-17,11]];
 // Bounded cache shared across players with the same appearance and pose.
 export function heroRenderer(make){
  const cache=new Map(),parts=new Map(),swings=new Map(),flights=new Map();
  const gait=heroGait(),spells=skillMotion(),support=supportMotion(),conditions=ailmentMotion();
+ const pulse=sapphirePulse(make);
  let layered=false,viewer,jewel;
- function sparkles(g,p,x,y,now,mode,still){
+ function sparkles(g,p,x,y,now,mode,still,covered){
   if(!sapphireLook(p.look)||mode==='off'||(mode==='light'&&p.id!==viewer))return false;
+  if(!still)pulse.paint(g,p,x,y,now,covered);
   jewel??=sapphireSprite(make);
   const alpha=g.globalAlpha;
   const count=still||mode==='light'?2:glints.length;
@@ -505,12 +578,12 @@ export function heroRenderer(make){
   return !still;
  }
  function pause(){
-  conditions.pause();support.clear();spells.pause();gait.clear();
+  conditions.pause();support.clear();spells.pause();gait.clear();pulse.clear();
   // Keep the identities until sync so a fast resume cannot replay the same strike.
   for(const s of swings.values()){s.start=-Infinity;s.pending=false}
   for(const f of flights.values())f.start=-Infinity;
  }
- function clear(){conditions.clear();support.clear();spells.clear();cache.clear();parts.clear();swings.clear();flights.clear();gait.clear();layered=false;jewel=null}
+ function clear(){conditions.clear();support.clear();spells.clear();cache.clear();parts.clear();swings.clear();flights.clear();gait.clear();pulse.clear();layered=false;jewel=null}
  // Reuse the oldest canvas on eviction. The two pools together hold at
  // most 128 × 112² + 192 × 48² RGBA pixels, regardless of session duration.
  function blit(g,key,large,paint,x=0,y=0){
@@ -650,10 +723,10 @@ export function heroRenderer(make){
   g.save();g.translate(x,y);paintImpact(g,weapon,code&7,t,detail);g.restore();
  }
  function active(now){
-  if(conditions.active()||spells.active())return true;
+  if(conditions.active()||spells.active()||pulse.active(now))return true;
   for(const {start,ms} of swings.values())if(now-start<4*ms)return true;
   for(const {start,shot} of flights.values())if(now-start<160+shot[4])return true;
   return false;
  }
- return {draw,sparkles,arrows,impact,spells,support,conditions,sync,frame,active,pause,clear,contactDelay:weaponContactDelay};
+ return {draw,sparkles,pulse,arrows,impact,spells,support,conditions,sync,frame,active,pause,clear,contactDelay:weaponContactDelay};
 }

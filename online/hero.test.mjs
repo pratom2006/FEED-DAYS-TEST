@@ -81,6 +81,78 @@ test('sapphire glints require canonical pieces, respect the viewer and share one
  assert.equal(r.active(650),false);
  assert.equal(made,1);
 });
+function pulseScene(){
+ const [ring,armor]=crabGear;
+ const partial=appearance('ชาย',{armor}),full=appearance('ชาย',{ring,armor});
+ const self={id:'self',look:partial},peer={id:'peer',look:partial};
+ const ctx=surface();
+ ctx.createRadialGradient=()=>({addColorStop(){}});
+ const r=heroRenderer(()=>({getContext:()=>ctx}));
+ const sync=(time,mode='auto',fresh=false,players=[self,peer])=>{
+  r.pulse.sync(players,time,self.id,fresh,true,mode);
+  r.sync(players,time,self.id,fresh);
+ };
+ const paint=(p,now,covered=false)=>{
+  const frames=[];
+  const g=surface((tile,x,y,w,h)=>{
+   if(tile.width===128)frames.push({tile,x:x+w/2,y:y+h/2,w,alpha:g.globalAlpha});
+  });
+  g.globalAlpha=.8;
+  r.sparkles(g,p,72,95,now,'auto',false,()=>covered);
+  assert.equal(g.globalAlpha,.8);assert.ok(frames.length<=1);
+  return frames[0];
+ };
+ return {r,sync,paint,self,peer,partial,full};
+}
+test('sapphire wave expands and fades once per wearer across repeated look updates',()=>{
+ const {r,sync,paint,self,peer,partial,full}=pulseScene();
+ sync(0);
+ self.look=peer.look=full;sync(100);
+ const first=paint(peer,150),bright=paint(peer,280);
+ peer.look|=1;sync(525);
+ const fading=paint(peer,700);
+ assert.ok(first.w<bright.w&&bright.w<fading.w);
+ assert.ok(first.alpha<bright.alpha&&bright.alpha>fading.alpha);
+ assert.deepEqual([bright.x,bright.y],[72,96]);
+ assert.equal(paint(self,700,true),undefined);
+ assert.equal(paint(peer,950),undefined);
+ assert.equal(r.active(950),false);
+ // A covered local avatar waits without keeping the full frame rate awake.
+ assert.equal(paint(self,2100).w,32);
+ assert.equal(paint(self,2250).tile,first.tile);
+ assert.equal(r.active(2250),true);
+ self.look=partial;sync(2260);
+ assert.equal(r.active(2260),false);
+ self.look=full;sync(2320);
+ assert.equal(paint(self,2320,true),undefined);
+ self.look=partial;sync(2370);
+ assert.equal(paint(self,2400),undefined);
+ self.look=full;sync(2500);assert.equal(paint(self,2500).w,32);
+ assert.equal(paint(self,3350),undefined);
+ sync(3500);assert.equal(paint(self,3500),undefined);
+});
+test('sapphire wave never replays on spawn, baseline, pause, return to view or FX recovery',()=>{
+ const {r,sync,paint,self,peer,partial,full}=pulseScene();
+ self.look=peer.look=full;sync(0);
+ assert.equal(paint(self,10),undefined);assert.equal(paint(peer,10),undefined);
+ peer.look=partial;sync(20);sync(30,'auto',false,[self]);
+ peer.look=full;sync(40);assert.equal(paint(peer,50),undefined);
+ for(const how of ['pause','clear','baseline','off','light']){
+  self.look=peer.look=partial;sync(100);
+  if(how==='pause')r.pause();
+  if(how==='clear')r.clear();
+  self.look=peer.look=full;
+  sync(110,how==='light'||how==='off'?how:'auto',how==='baseline');
+  sync(120);
+  assert.equal(paint(peer,130),undefined);
+  assert.equal(!!paint(self,130),how==='light');
+ }
+ self.look=peer.look=partial;sync(200);
+ self.look=peer.look=full;sync(220);
+ assert.ok(paint(peer,240));
+ r.pulse.restrict('light');assert.equal(paint(peer,260),undefined);
+ r.pulse.restrict('off');sync(290);assert.equal(paint(self,320),undefined);
+});
 test('swing clock survives new snapshots, stops at rest and frames are shared',()=>{
  let n=0;
  const r=heroRenderer(()=>{n++;return {getContext:()=>new Proxy({},{get:()=>()=>{}})}});

@@ -54,7 +54,9 @@ function screen(saved,root='public',solo,info=fresh()){
  const localStorage={getItem(){if(saved===false)throw Error();return saved},
    setItem(k,v){if(saved===false)throw Error();saved=v}};
  const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})),derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const heroTile=()=>({getContext:()=>new Proxy({createRadialGradient:()=>({addColorStop(){}})},
+   {get:(o,k)=>o[k]??(()=>{})})});
+ const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),heroRenderer:()=>heroRenderer(heroTile),derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){
@@ -244,6 +246,38 @@ test('sapphire shimmer wakes a quiet map only while visible and follows the sadd
  assert.ok(h.run('glintTimer'));
  h.hide(true);
  assert.equal(h.run('glintTimer'),null);assert.equal(h.queue.size,0);
+});
+
+test('sapphire pulse wakes the idle client once on confirmed completion then leaves only glints',async()=>{
+ const h=screen(),marks=[];
+ const [ring,armor]=crabGear;
+ const full=appearance('ชาย',{ring,armor}),partial=appearance('ชาย',{ring});
+ h.nodes.map.getContext().drawImage=(tile,x,y,w)=>{
+  if(tile.width===128&&tile.height===128)marks.push(w);
+ };
+ await h.start();h.step(10);
+ const requests=h.stats.requests;
+ const change=h.run(`(look,base=1)=>{
+   snapshot.players=[{...snapshot.players[0],look}];
+   refreshScene(snapshot,{base,meta:[[0,1,null,null,look]],set:{}});
+ }`);
+ change(partial);h.step(8);
+ assert.equal(marks.length,0);
+ change(full);h.step(12);
+ assert.equal(h.queue.size,1);assert.equal(h.run('glintTimer'),null);
+ change(full);h.step(12);change(full);h.step(36);
+ assert.ok(marks.length>=24&&marks.length<=26);
+ assert.ok(marks.every((w,i)=>!i||w>marks[i-1]));
+ assert.equal(h.queue.size,0);assert.ok(h.run('glintTimer'));
+ marks.length=0;
+ change(full);h.step(9);change(full,0);h.step(9);
+ assert.equal(marks.length,0);
+ change(partial);h.step(6);change(full);h.step(6);
+ assert.ok(marks.length>0);
+ marks.length=0;
+ h.hide(true);
+ assert.equal(h.queue.size,0);assert.equal(h.run('glintTimer'),null);
+ assert.equal(h.stats.requests,requests);
 });
 
 test('four shared idle sprites replace map portraits, leaving roster SVG and idle scheduling intact',async()=>{

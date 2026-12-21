@@ -1,20 +1,20 @@
-import {paintCrabGear} from './crab-gear.js?v=4.97.0';
-import {paintCove} from './cove-landscape.js?v=4.97.0';
-import {installMonitor} from './performance-monitor.js?v=4.97.0';
-import {adaptiveEffects} from './adaptive-effects.js?v=4.97.0';
-import {castHistory} from './cast-history.js?v=4.97.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.97.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.97.0';
-import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.97.0';
+import {paintCrabGear} from './crab-gear.js?v=4.98.0';
+import {paintCove} from './cove-landscape.js?v=4.98.0';
+import {installMonitor} from './performance-monitor.js?v=4.98.0';
+import {adaptiveEffects} from './adaptive-effects.js?v=4.98.0';
+import {castHistory} from './cast-history.js?v=4.98.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.98.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.98.0';
+import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.98.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.97.0';
-import {walkRelay} from './walk.js?v=4.97.0';
-import {installPing} from './ping.js?v=4.97.0';
-import {motionView} from './motion.js?v=4.97.0';
-import {heroRenderer} from './hero.js?v=4.97.0';
-import {creatureRenderer} from './reactions.js?v=4.97.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.97.0';
+import {receiver} from './wire.js?v=4.98.0';
+import {walkRelay} from './walk.js?v=4.98.0';
+import {installPing} from './ping.js?v=4.98.0';
+import {motionView} from './motion.js?v=4.98.0';
+import {heroRenderer} from './hero.js?v=4.98.0';
+import {creatureRenderer} from './reactions.js?v=4.98.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.98.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const heroes=heroRenderer(()=>document.createElement('canvas'));
@@ -3023,6 +3023,7 @@ function showEffectsStatus(){
 function resetEffects(){
  quality.reset();
  renderEffects=effectsMode;
+ heroes.pulse.restrict(pulseMode());
  showEffectsStatus();
 }
 function sampleEffects(now,rate){
@@ -3030,6 +3031,7 @@ function sampleEffects(now,rate){
  const next=quality.sample(now,rate)?'light':'auto';
  if(next===renderEffects)return;
  renderEffects=next;
+ heroes.pulse.restrict(pulseMode());
  showEffectsStatus();
 }
 function syncPartyMotion(){
@@ -3055,7 +3057,14 @@ const rateKey='feed-days.fps';
 const validRate=v=>[30,45,60].includes(Number(v))?Number(v):30;
 let fps=30,frameId=null,due=null,animated=false,actors=[],field=null,away=!!document.hidden;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-reducedMotion?.addEventListener?.('change',invalidate);
+function stillSapphire(){
+ return reducedMotion?.matches||(effectsMode==='auto'&&renderEffects==='light');
+}
+function pulseMode(){return stillSapphire()?'off':effectsMode}
+reducedMotion?.addEventListener?.('change',()=>{
+ heroes.pulse.restrict(pulseMode());
+ invalidate();
+});
 let glinting=false,glintTimer=null;
 try{fps=validRate(window.localStorage.getItem(rateKey))}catch{}
 $('fps').value=String(fps);
@@ -3160,6 +3169,7 @@ function suspend(){
 let mapPetName='';
 function refreshScene(s,packet,roundTrip=0,action){
  const now=renderTime();
+ heroes.pulse.sync(s.players,now,s.self,!packet.base,packet.meta||packet.hide||packet.remove,pulseMode());
  if(!solo){
    const drawing=poses.active();
    poses.sync(s,now,!packet.base,roundTrip);
@@ -4004,6 +4014,13 @@ function text(label,x,y,color='#fff',hit=0){
  paintLabel(g,label,x,y,color,font,hit);
  return (g.measureText?.(label)?.width??label.length*9)/2+2;
 }
+// Only checked for a pending local activation, never for idle sparkles.
+function gearCoversHero(x,y){
+ if(!desktop||!desktop.isOpen('bagPanel')&&!desktop.isOpen('outfit'))return false;
+ const r=c.getBoundingClientRect();
+ const sx=r.left+(x-camX)*r.width/c.width,sy=r.top+(y-camY)*r.height/c.height;
+ return desktop.covers('bagPanel',sx,sy)||desktop.covers('outfit',sx,sy);
+}
 function player(p,now,preview,markerObstacles){
  let {x,y}=p;
  if(snapshot.world.map==='town')y+=15;
@@ -4030,8 +4047,7 @@ function player(p,now,preview,markerObstacles){
  // Use the interpolated pose (including the saddle offset), behind the
  // hero, healing guides and status labels. Offscreen gear never wakes idle.
  if(x>=camX-36&&x<=camX+c.width+36&&y>=camY-20&&y<=camY+c.height+36){
-   const still=reducedMotion?.matches||(effectsMode==='auto'&&renderEffects==='light');
-   if(heroes.sparkles(g,p,x,y,now,effectsMode,still))glinting=true;
+   if(heroes.sparkles(g,p,x,y,now,effectsMode,stillSapphire(),gearCoversHero))glinting=true;
  }
  heroes.draw(g,p,x,y,now,renderEffects,creatures.guardFor(p,renderEffects));
  heroes.support.paint(g,p,x,y,renderEffects,'aura');
@@ -4468,7 +4484,13 @@ function mountWindows(){
  });
  window.addEventListener('resize',()=>{for(const {box} of windows.values())if(!box.hidden)place(box,box.offsetLeft,box.offsetTop)});
  window.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
- return {toggle,show,hide,closeAll,isOpen:id=>!windows.get(id).box.hidden};
+ function covers(id,x,y){
+   const {box}=windows.get(id);
+   if(box.hidden)return false;
+   const r=box.getBoundingClientRect();
+   return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
+ }
+ return {toggle,show,hide,closeAll,covers,isOpen:id=>!windows.get(id).box.hidden};
 }
 
 function attachHunt({installHunt}){
@@ -4506,7 +4528,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.97.0').then(({installPortals})=>{
+ import('./portals.js?v=4.98.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4518,14 +4540,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.97.0').then(({installUpdates})=>{
+ import('./updates.js?v=4.98.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.97.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.97.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.97.0').then(({paintGarden})=>{
+   import('./hunt.js?v=4.98.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=4.98.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=4.98.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }
