@@ -9,7 +9,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {appearance,heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
+import {partyNames,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
 import {fresh} from './progress.mjs';
 import {study} from './skills.mjs';
 import {receiver} from './public/wire.js';
@@ -57,7 +57,7 @@ function screen(saved,root='public',solo,info=fresh()){
  const w=createWorld(),a=w.join('A',{id:'A',info:{...info,gold:40}});
  const heroTile=()=>({getContext:()=>new Proxy({createRadialGradient:()=>({addColorStop(){}})},
    {get:(o,k)=>o[k]??(()=>{})})});
- const ctx=vm.createContext({buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),installSapphireAudio,heroRenderer:(_,onPulse)=>heroRenderer(heroTile,onPulse),derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
+ const ctx=vm.createContext({partyNames,buddyRenderer,buddyKinds,creatureRenderer:()=>creatureRenderer(node),installSapphireAudio,heroRenderer:(_,onPulse)=>heroRenderer(heroTile,onPulse),derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide,supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets,AbortController,document,window:{localStorage,addEventListener(k,v){listeners[k]=v}},receiver,
    requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(i){queue.delete(i)},
    setTimeout(fn,delay){fn.delay=delay;timers.set(++id,fn);return id},clearTimeout(i){timers.delete(i)},
    async fetch(path,options){

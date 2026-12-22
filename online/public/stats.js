@@ -52,3 +52,47 @@ export function derived(info,weapon){
     crit:0.4*LUX/(LUX+30)
   };
 }
+
+// Keep character IDs as the sole invitation targets. Names and short codes
+// are for display only. One character can occur in several lists at once.
+export function partyNames(roster,info){
+ const groups=new Map(),codes=new Map();
+ function add(p){
+   if(!p?.id||!p.name)return;
+   const name=p.name.normalize('NFKC');
+   if(!groups.has(name))groups.set(name,new Set());
+   groups.get(name).add(p.id);
+ }
+ for(const p of roster)add(p);
+ for(const p of info?.friends??[])add(p);
+ for(const p of info?.party?.members??[])add(p);
+ for(const r of info?.requests??[])add(r.from);
+ add(info?.invite?.from);
+ for(const ids of groups.values()){
+   if(ids.size<2)continue;
+   const byPrefix=new Map();
+   for(const id of ids){
+     const code=id.slice(0,6);
+     if(!byPrefix.has(code))byPrefix.set(code,[]);
+     byPrefix.get(code).push(id);
+     codes.set(id,code);
+   }
+   // In a prefix collision append only positions that differ. Sorting the
+   // list or bringing another map into view cannot swap the players' codes.
+   for(const peers of byPrefix.values()){
+     if(peers.length<2)continue;
+     for(let i=6;peers.some(id=>i<id.length);i++){
+       if(peers.every(id=>id[i]===peers[0][i]))continue;
+       for(const id of peers){
+         const code=codes.get(id);
+         codes.set(id,code+(code.length===6?'…':'')+(id[i]??'·'));
+       }
+       if(new Set(peers.map(id=>codes.get(id))).size===peers.length)break;
+     }
+   }
+ }
+ return (p,showCode=false)=>{
+   const code=codes.get(p.id)??(showCode?p.id.slice(0,6):'');
+   return code?p.name+' · '+code:p.name;
+ };
+}

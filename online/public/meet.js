@@ -1,3 +1,5 @@
+import {partyNames} from './stats.js?v=5.2.0';
+
 // Standard town walk targets, in the open square just south of the spawn.
 export const point={x:753,y:716};
 const spots=[-36,36].flatMap(dy=>[-52,52,-134,134,-216,216].map(dx=>({x:point.x+dx,y:point.y+dy})));
@@ -51,10 +53,10 @@ export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeNa
  el('networkTools').hidden=false;
  const box=el('meetBox'),button=el('meetKey'),move=el('meetWalk');
  if(typeof box.showModal!=='function')return null;
- let last='',sentAt=0,offerKey=null;
+ let last='',sentAt=0,offerKey=null,names;
  const set=(id,value)=>{if(el(id).textContent!==value)el(id).textContent=value};
  function clear(){
-   last='';sentAt=0;el('meetList').replaceChildren();offerKey=null;
+   last='';sentAt=0;names=null;el('meetList').replaceChildren();offerKey=null;
    for(const id of ['meetYes','meetNo','meetRally'])el(id).onclick=null;
    for(const id of ['meetMessage','meetLeader','meetFrom','meetTime','meetTeam'])set(id,'');
    el('meetOffer').hidden=el('meetParty').hidden=el('meetRally').hidden=true;
@@ -77,13 +79,18 @@ export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeNa
    if(!s?.population){close();return}
    const map=s.world.map,roster=s.roster??s.players;
    const info=getSocial(),invite=info?.invite,party=info?.party;
+   // Leave the roster in place during countdown ticks, chat and movement.
+   const stamp=JSON.stringify([map,s.self,s.population,roster.map(p=>[p.id,p.name]),
+     invite?.from.id,party?.id,party?.leader,party?.pending,party?.members.map(p=>p.id),
+     info?.friends?.map(p=>p.id),info?.requests?.map(r=>r.from.id)]);
+   if(stamp!==last)names=partyNames(roster,info);
    const blocked=travelBlock?.()||'';
    move.disabled=!canMove();
    if(Date.now()>=sentAt||s.social)set('meetMessage',blocked||s.notice||'');
    el('meetOffer').hidden=!invite;
    if(invite){
      const left=inviteSeconds();
-     set('meetFrom',invite.from.name+' ชวนคุณเข้าปาร์ตี้');
+     set('meetFrom',names(invite.from)+' ชวนคุณเข้าปาร์ตี้');
      set('meetTime',left>0?'เหลือ '+left+' วินาที':'หมดเวลา');
      el('meetYes').disabled=el('meetNo').disabled=left<=0;
      if(offerKey!==invite.key){
@@ -105,7 +112,7 @@ export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeNa
      const target=rallyGoal(s,party),direction=bearingLabel(s.compass?.[index]);
      set('meetTeam','ปาร์ตี้ '+party.members.length+'/'+party.limit);
      set('meetLeader',own?'★ คุณเป็นหัวหน้า'+(party.pending?.length?' · รอตอบรับ '+party.pending.length+' คน':''):
-       '★ '+captain.name+' · '+(target?placeName(target.map):direction||'แผนที่เดียวกัน'));
+       '★ '+names(captain)+' · '+(target?placeName(target.map):direction||'แผนที่เดียวกัน'));
      jump.hidden=!target;
      if(target){
        jump.disabled=!!blocked;
@@ -113,9 +120,6 @@ export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeNa
        jump.onclick=()=>{if(rally(target))close()};
      }else jump.onclick=null;
    }else{jump.hidden=true;jump.onclick=null}
-   // Leave the roster in place during countdown ticks, chat and movement.
-   const stamp=JSON.stringify([map,s.self,s.population,roster.map(p=>[p.id,p.name]),
-      !!invite,party?.id,party?.leader,party?.pending,party?.members.map(p=>p.id)]);
    if(stamp===last)return;
    last=stamp;
    for(const id of ['town','field','meadow','cove']){
@@ -126,14 +130,15 @@ export function installMeet({getState,canMove,onOpen,walk,goTown,friends,placeNa
    el('meetMap').textContent='รายชื่อใน'+placeName(map);
    el('meetList').replaceChildren(...roster.map(p=>{
      const li=document.createElement('li'),member=party?.members.some(q=>q.id===p.id);
-     li.textContent=(party?.leader===p.id?'★ ':'')+p.name+(p.id===s.self?' (คุณ)':'');
+     const label=names(p);
+     li.textContent=(party?.leader===p.id?'★ ':'')+label+(p.id===s.self?' (คุณ)':'');
      if(member)li.className='inParty';
      if(info&&p.id!==s.self&&!member&&!invite&&(!party||party.leader===s.self&&party.members.length<party.limit)){
        const add=document.createElement('button');
        const waiting=party?.pending?.includes(p.id);
        add.type='button';
        add.textContent=waiting?'รอตอบรับ':'ชวนเข้าปาร์ตี้';
-       add.setAttribute('aria-label',waiting?'รอ '+p.name+' ตอบรับ':'ชวน '+p.name+' เข้าปาร์ตี้');
+       add.setAttribute('aria-label',waiting?'รอ '+label+' ตอบรับ':'ชวน '+label+' เข้าปาร์ตี้');
        add.disabled=!!waiting;
        add.onclick=()=>submit('meetInvite',{peer:p.id,group:party?.id??null});
        li.append(add);

@@ -1,21 +1,21 @@
-import {installSapphireAudio} from './sapphire-audio.js?v=5.1.0';
-import {paintCrabGear} from './crab-gear.js?v=5.1.0';
-import {paintCove} from './cove-landscape.js?v=5.1.0';
-import {installMonitor} from './performance-monitor.js?v=5.1.0';
-import {adaptiveEffects} from './adaptive-effects.js?v=5.1.0';
-import {castHistory} from './cast-history.js?v=5.1.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=5.1.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=5.1.0';
-import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=5.1.0';
+import {installSapphireAudio} from './sapphire-audio.js?v=5.2.0';
+import {paintCrabGear} from './crab-gear.js?v=5.2.0';
+import {paintCove} from './cove-landscape.js?v=5.2.0';
+import {installMonitor} from './performance-monitor.js?v=5.2.0';
+import {adaptiveEffects} from './adaptive-effects.js?v=5.2.0';
+import {castHistory} from './cast-history.js?v=5.2.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=5.2.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=5.2.0';
+import {partyNames,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=5.2.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=5.1.0';
-import {walkRelay} from './walk.js?v=5.1.0';
-import {installPing} from './ping.js?v=5.1.0';
-import {motionView} from './motion.js?v=5.1.0';
-import {heroRenderer} from './hero.js?v=5.1.0';
-import {creatureRenderer} from './reactions.js?v=5.1.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=5.1.0';
+import {receiver} from './wire.js?v=5.2.0';
+import {walkRelay} from './walk.js?v=5.2.0';
+import {installPing} from './ping.js?v=5.2.0';
+import {motionView} from './motion.js?v=5.2.0';
+import {heroRenderer} from './hero.js?v=5.2.0';
+import {creatureRenderer} from './reactions.js?v=5.2.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=5.2.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const crystal=installSapphireAudio(window,document.getElementById('sapphireSound'));
@@ -1578,6 +1578,156 @@ function renderCommerce(){
    $('vaultList').scrollTop=scroll[0];$('stock').scrollTop=scroll[1];
  }
 }
+// Full stores only. The server groups exact matches on bag revisions. A review
+// is bound to one slot, one distinct surviving copy, and this character/session.
+const duplicateBox=$('duplicateDialog');
+let duplicateSession=null,discardChoice=null,armDiscard,discardShield;
+function clearDiscard(){
+ clearTimeout(armDiscard);
+ discardChoice=null;
+ $('discardConfirm').disabled=true;
+}
+function closeDuplicates(){
+ clearTimeout(discardShield);
+ discardShield=null;
+ $('discardCancel').disabled=$('duplicateClose').disabled=false;
+ $('discardConfirm').textContent='ยืนยันทิ้ง 1 ชิ้น';
+ clearDiscard();
+ duplicateSession=null;
+ if(duplicateBox.open)duplicateBox.close();
+ $('duplicateList').replaceChildren();
+}
+function availableDuplicates(){
+ const mine=market?.stores.find(store=>store.seller===snapshot.self);
+ const reserved=new Set(mine?.items.map(row=>row.item.id));
+ const all=bag.slots.concat(bag.vault);
+ const entries=new Map();
+ for(const indices of shop.duplicates){
+   const group=indices.filter(i=>!reserved.has(all[i].id));
+   if(group.length>1)for(const i of group)entries.set(i,group);
+ }
+ return {all,entries};
+}
+function duplicateValid(){
+ return duplicateSession&&shop?.duplicates&&revision===duplicateSession.version&&
+   snapshot?.self===duplicateSession.hero&&snapshot.world.map===duplicateSession.map&&
+   !snapshot.trade&&!moving&&!travel&&!failures;
+}
+function reviewDiscard(index,button){
+ if(!duplicateValid())return closeDuplicates();
+ const {all,entries}=availableDuplicates(),group=entries.get(index);
+ if(!group)return closeDuplicates();
+ const item=all[index],stored=index>=bag.slots.length,from=stored?index-bag.slots.length:index;
+ const other=group.find(i=>i!==index);
+ clearDiscard();
+ discardChoice={id:item.id,keepId:all[other].id,source:stored?'vault':'bag',from,index,button};
+ $('duplicateTitle').textContent='ยืนยันการทิ้งของ';
+ $('duplicatePicker').hidden=true;
+ $('discardReview').hidden=false;
+ duplicateBox.setAttribute('aria-describedby','discardReview');
+ showItemIcon($('discardIcon'),item,'◇');
+ $('discardName').textContent=item.name;
+ $('discardPlace').textContent=(stored?'คลัง':'กระเป๋า')+' · ช่อง '+(from+1)+' · '+rarity[item.tier];
+ $('discardDetails').textContent=describe(item);
+ $('discardCount').textContent='มีเหมือนกัน '+group.length+' ชิ้น · หลังทิ้งเหลือ '+(group.length-1)+' ชิ้น';
+ duplicateBox.scrollTop=0;
+ $('discardCancel').focus();
+ // A second tap at the old row position must not confirm the new screen.
+ armDiscard=setTimeout(()=>{if(discardChoice)$('discardConfirm').disabled=false},350);
+}
+function showDuplicates(stored){
+ if(!duplicateValid())return closeDuplicates();
+ clearDiscard();
+ const inTown=snapshot.world.map==='town';
+ const {all,entries}=availableDuplicates(),offset=stored?bag.slots.length:0;
+ const count=source=>source.reduce((sum,it,i)=>sum+Number(entries.has(i+(source===bag.slots?0:bag.slots.length))),0);
+ const bagCount=count(bag.slots),vaultCount=count(bag.vault);
+ $('duplicateBag').textContent='กระเป๋า ('+bagCount+')';
+ $('duplicateVault').textContent='คลัง ('+vaultCount+')';
+ $('duplicateVault').disabled=!inTown;
+ $('duplicateBag').setAttribute('aria-pressed',String(!stored));
+ $('duplicateVault').setAttribute('aria-pressed',String(stored));
+ const list=$('duplicateList');
+ list.replaceChildren();
+ (stored?bag.vault:bag.slots).forEach((item,from)=>{
+   const index=offset+from,group=entries.get(index);
+   if(!group)return;
+   const b=document.createElement('button'),icon=document.createElement('span');
+   const label=document.createElement('span'),name=document.createElement('b'),slot=document.createElement('small');
+   const qty=document.createElement('span');
+   b.type='button';b.dataset.from=String(from);
+   icon.className='dupePic';icon.setAttribute('aria-hidden','true');
+   showItemIcon(icon,item,'◇');
+   name.textContent=item.name+(item.plus?' +'+item.plus:'')+(item.stars?' ★'+item.stars:'');
+   slot.textContent='ช่อง '+(from+1)+' · '+rarity[item.tier];
+   label.append(name,slot);
+   qty.className='dupeQty';qty.textContent='× '+group.length;
+   b.append(icon,label,qty);
+   b.onclick=()=>reviewDiscard(index,b);
+   list.appendChild(b);
+ });
+ list.scrollTop=0;
+ $('duplicateNote').textContent=(list.children.length?'จำนวนรวมทั้งสองที่เก็บ ไม่รวมของตั้งขาย':'ไม่มีของซ้ำที่ทิ้งได้ในที่เก็บนี้')+
+   (inTown?'':' · กลับเมืองเพื่อจัดการคลัง');
+}
+function openDuplicates(){
+ if(!shop?.duplicates||!snapshot||duplicateBox.open||order||stallOrder||tradeOrder)return;
+ duplicateSession={version:revision,hero:snapshot.self,map:snapshot.world.map};
+ $('duplicateTitle').textContent='จัดการของซ้ำ';
+ duplicateBox.setAttribute('aria-describedby','duplicateHint');
+ $('duplicatePicker').hidden=false;
+ $('discardReview').hidden=true;
+ showDuplicates(false);
+ if(duplicateSession)duplicateBox.showModal();
+}
+$('manageDuplicates').onclick=$('bagDuplicates').onclick=openDuplicates;
+$('duplicateClose').onclick=closeDuplicates;
+$('duplicateBag').onclick=()=>showDuplicates(false);
+$('duplicateVault').onclick=()=>showDuplicates(true);
+duplicateBox.onkeydown=duplicateBox.onkeyup=e=>e.stopPropagation();
+duplicateBox.oncancel=e=>{e.preventDefault();if(!discardShield)closeDuplicates()};
+$('discardCancel').onclick=()=>{
+ const previous=discardChoice?.button;
+ clearDiscard();
+ $('duplicateTitle').textContent='จัดการของซ้ำ';
+ duplicateBox.setAttribute('aria-describedby','duplicateHint');
+ $('discardReview').hidden=true;
+ $('duplicatePicker').hidden=false;
+ previous?.focus();
+};
+$('discardConfirm').onclick=()=>{
+ if(!discardChoice||$('discardConfirm').disabled)return;
+ const {source,from,index,id,keepId}=discardChoice;
+ if(duplicateValid()&&!order&&!stallOrder&&!tradeOrder){
+   const {all,entries}=availableDuplicates();
+   if(all[index]?.id===id&&entries.get(index)?.some(i=>all[i].id===keepId)){
+     enqueue({type:'discard',source,from,id,keepId,confirm:true});
+     // Keep the modal over the vault while a possible second tap lands.
+     // A fast response can otherwise expose a newly enabled Withdraw button.
+     clearDiscard();
+     $('discardCancel').disabled=$('duplicateClose').disabled=true;
+     $('discardConfirm').textContent='กำลังส่งคำสั่ง…';
+     discardShield=setTimeout(closeDuplicates,550);
+     return;
+   }
+ }
+ closeDuplicates();
+};
+function syncDuplicates(s){
+ const full=!!shop?.duplicates;
+ setHidden('manageDuplicates',!full||!!s.trade||moving);
+ setHidden('bagDuplicates',!full||!!s.trade||moving);
+ if(!duplicateSession||discardShield)return;
+ if(!duplicateValid())return closeDuplicates();
+ if(s.market){
+   const stored=$('duplicateVault').getAttribute('aria-pressed')==='true';
+   if(discardChoice){
+     const {index,keepId}=discardChoice,{all,entries}=availableDuplicates();
+     if(!entries.get(index)?.some(i=>all[i].id===keepId))closeDuplicates();
+   }else showDuplicates(stored);
+ }
+}
+
 function paintBag(){
  const item=bag.slots[selected];
  $('bagTitle').textContent='กระเป๋า '+bag.slots.filter(Boolean).length+'/80';
@@ -2702,6 +2852,7 @@ function drawParty(s,d,now=renderTime()){
    hud.replaceChildren();members.replaceChildren();hud.hidden=true;
    return;
  }
+ const names=partyNames(d.party.members);
  const lines=[];
  let seen=0;
  for(const p of d.party.members){
@@ -2711,7 +2862,7 @@ function drawParty(s,d,now=renderTime()){
    seen|=1<<slot;
    const code=s.compass?.[slot],direction=bearingLabel(code),buffs=buffLine(v);
    const status=ailmentLine(v.ailments),exposed=exposedAlly(s,risk,slot);
-   const layout={id:p.id,name:p.name,code,exposed,immobile:exposed&&!!movementLock(v),
+   const layout={id:p.id,name:names(p),code,exposed,immobile:exposed&&!!movementLock(v),
      control:controlledAlly(s,v),low:lowHP(v),critical:p.id!==s.self&&criticalHP(v),
      mana:v.maxMP>0,shield:!!v.shield,ailments:!!status,
      reach:cleanse&&v.id!==s.self&&v.hp>0&&v.map===s.world.map};
@@ -2860,7 +3011,8 @@ function switchChat(person,group=null){
  if(desktop)socialTab('messages');
  targetChat(person);
 }
-const personName=p=>p.name+' · '+p.id.slice(0,6);
+let socialNames=partyNames([]);
+const personName=p=>socialNames(p,true);
 function socialSend(type,args={}){
  if(socialOrder||!token)return false;
  socialOrder={type,...args};return true;
@@ -2934,10 +3086,12 @@ function renderSocial(s){
  if(desktop&&(s.social||s.partyVitals||partyKey))drawParty(s,d);
  if(d.invite)updateText('inviteAlert','ชวนเข้าปาร์ตี้ · '+inviteSeconds()+' วิ');
  if($('socialNote').textContent!==s.notice)$('socialNote').textContent=s.notice;
- const peers=panel.open?(s.roster??s.players).filter(q=>q.id!==s.self):[];
+ const roster=panel.open||d.invite?(s.roster??s.players):[];
+ const peers=roster.filter(q=>q.id!==s.self);
  const key=[d.rev,panel.open,s.world.map,...peers.map(q=>q.id)].join('/');
  if(socialKey===key)return;
  socialKey=key;
+ if(panel.open||d.invite)socialNames=partyNames(roster,d);
  const stamp=m=>m.from.id+'/'+m.at;
  const previous=d.chat.findIndex(m=>stamp(m)===lastChat);
  for(const m of d.chat.slice(previous+1))if(m.from.id!==s.self)unread++;
@@ -2948,7 +3102,11 @@ function renderSocial(s){
  $('chatBadge').hidden=!unread;
  $('chatBadge').textContent=String(unread);
  $('inviteAlert').hidden=!count;
- if(!d.invite)$('inviteAlert').textContent='คำขอเพื่อน '+count;
+ if(d.invite)$('inviteAlert').setAttribute('aria-label',socialNames(d.invite.from)+' ชวนคุณเข้าปาร์ตี้');
+ else{
+   $('inviteAlert').removeAttribute('aria-label');
+   $('inviteAlert').textContent='คำขอเพื่อน '+count;
+ }
  $('socialTitle').textContent='แชต · เพื่อน · ปาร์ตี้'+(count?' · คำเชิญ '+count:'')+(unread?' · มีข้อความใหม่':'');
  if(!panel.open)return;
  targetChat(recipient);
@@ -2982,10 +3140,13 @@ function renderSocial(s){
  }
  if(d.invite){
    line(requests,personName(d.invite.from)+' เชิญเข้าปาร์ตี้');
-   for(const type of ['join','decline'])button(requests,type==='join'?'เข้าร่วม':'ปฏิเสธ',()=>socialSend(type,{key:d.invite.key}));
+   for(const type of ['join','decline']){
+     const b=button(requests,type==='join'?'เข้าร่วม':'ปฏิเสธ',()=>socialSend(type,{key:d.invite.key}));
+     b.setAttribute('aria-label',b.textContent+' · คำเชิญจาก '+personName(d.invite.from));
+   }
  }
  if(d.party){
-   line(party,'ปาร์ตี้ '+d.party.members.length+'/'+d.party.limit+' · '+d.party.members.map(x=>(x.id===d.party.leader?'★ ':'')+x.name).join(' / '));
+   line(party,'ปาร์ตี้ '+d.party.members.length+'/'+d.party.limit+' · '+d.party.members.map(x=>(x.id===d.party.leader?'★ ':'')+socialNames(x)).join(' / '));
    button(party,'ออกจากปาร์ตี้',()=>socialSend('leave'));
  }else button(party,'สร้างปาร์ตี้',()=>socialSend('create'));
  function row(host,q,friend,online){
@@ -2998,6 +3159,7 @@ function renderSocial(s){
        const b=button(el,waiting?'รอตอบรับ':full?'ปาร์ตี้เต็ม':'เชิญเข้าปาร์ตี้',()=>{
          socialSend('meetInvite',{peer:q.id,group:d.party?.id??null});
        });
+       b.setAttribute('aria-label',b.textContent+' · '+personName(q));
        b.disabled=!!(waiting||full);
      }
    }
@@ -3156,6 +3318,7 @@ function releaseField(){
  if(field){field.width=field.height=0;field=null}
 }
 function suspend(){
+ if(duplicateSession)closeDuplicates();
  stopGlintTimer();
  crystal.stop();
  inFlightAim=undefined;
@@ -3500,7 +3663,7 @@ async function poll(run,refresh=false){
    area(s);syncAttackRing(s,!packet.base,elapsed);renderSocial(s);
    if(skillPress?.area||skillPress?.team)syncAreaGuide(s,preview===skillPress);
    if(changed.lineage||s.social||s.lineage?.incoming||s.lineage?.outgoing)renderLineage(s);
-   renderTrade(s);renderStalls(s);renderExchange(s);
+   renderTrade(s);renderStalls(s);renderExchange(s);syncDuplicates(s);
    if(changed.team)renderTeam(s.team);
    if(savingName)finishName(s);
    if('companion' in changed||changed.team||s.bag||s.market||'trade' in changed)renderCompanion(s);
@@ -3524,6 +3687,7 @@ async function poll(run,refresh=false){
  if(run===epoch&&!away&&!document.hidden)schedulePoll(run,renderTime()+retryDelay());
 }
 function exit(send=true){
+ if(duplicateSession)closeDuplicates();
  crystal.close();
  monitor.clear();
  skillHistory.clear();
@@ -3550,7 +3714,7 @@ function exit(send=true){
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
  stopPicking();$('buffReadout').hidden=true;$('ailmentReadout').hidden=true;$('supportDrill').hidden=true;
  renderRewards(null);
- socialData=socialOrder=recipient=null;socialKey=lastChat='';unread=0;
+ socialData=socialOrder=recipient=null;socialKey=lastChat='';unread=0;socialNames=partyNames([]);
  inviteUntil=0;$('partyRally').hidden=true;$('partyRally').onclick=null;partyKey='';partyRisk=0;partyChannel=null;chatDrafts.clear();clearTimeout(chatPause);chatPause=null;
  if(desktop){
    $('chatBadge').hidden=$('partyHud').hidden=$('inviteAlert').hidden=true;
@@ -4549,7 +4713,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=5.1.0').then(({installPortals})=>{
+ import('./portals.js?v=5.2.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4561,14 +4725,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=5.1.0').then(({installUpdates})=>{
+ import('./updates.js?v=5.2.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=5.1.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=5.1.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=5.1.0').then(({paintGarden})=>{
+   import('./hunt.js?v=5.2.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=5.2.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=5.2.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

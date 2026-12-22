@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 5.1.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=5.1.0"><link rel="stylesheet" href="./updates.css?v=5.1.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 5.1.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 5.2.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=5.2.0"><link rel="stylesheet" href="./updates.css?v=5.2.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 5.2.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
 <div class="testScene"><canvas width="1000" height="760" id="testGarden" aria-hidden="true"></canvas></div>
 <div class="testCard">
 <div class="testMode">เซิร์ฟเวอร์ทดสอบ · ออนไลน์</div>
@@ -157,7 +157,7 @@
 <textarea id="pingOutput" readonly hidden rows="6" aria-label="ผล Ping สำหรับคัดลอก"></textarea>
 <p>ปุ่ม Ping แสดงค่ากลาง 5 รอบล่าสุด สถิติด้านบนใช้ไม่เกิน 60 รอบต่อรายการ โดย 95% ของรอบใช้เวลาไม่เกินค่า P95</p>
 <p>จับเวลาตั้งแต่ส่งจนอ่านข้อมูลเกมเสร็จ ส่วนอื่นรวมเครือข่าย เวลารอ และงานบนเครื่อง เมื่อไม่มีเวลาจากเซิร์ฟเวอร์จะแสดงขีด</p>
-</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 5.1.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้" aria-describedby="effectsHint"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label>
+</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 5.2.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้" aria-describedby="effectsHint"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label>
 <div id="effectsHint">
  <strong id="effectsStatus" role="status">อัตโนมัติ · ปกติ</strong>
  <small>เมื่อ FPS ตก เกมจะลดเอฟเฟกต์ชั่วคราว วงเตือนบอสและแถบ HP เพื่อนยังแสดงครบ</small>
@@ -299,7 +299,7 @@
  <div class="setPieces" aria-hidden="true"><span id="setRing"></span><span id="setArmor"></span></div>
  <div role="status" aria-atomic="true"><strong id="sapphireTitle"></strong><span id="sapphireEffect"></span></div>
 </section>
-<button id="townButton" hidden>ตลาดและคลัง</button><div id="bagSlots"></div><div class="bagTools"><button hidden id="exOpen">ฝากตลาดกลาง</button><button hidden id="openShop">ตั้งขาย</button><button hidden id="smith">ร้านช่าง</button><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
+<button id="townButton" hidden>ตลาดและคลัง</button><button id="bagDuplicates" type="button" hidden aria-haspopup="dialog" aria-controls="duplicateDialog">จัดการของซ้ำ</button><div id="bagSlots"></div><div class="bagTools"><button hidden id="exOpen">ฝากตลาดกลาง</button><button hidden id="openShop">ตั้งขาย</button><button hidden id="smith">ร้านช่าง</button><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
 <p id="item"></p><div id="compare" hidden></div><section id="commerce" hidden><div class="bagTools"><button id="deposit">ฝาก</button><button id="sell">ขาย</button></div><details id="vaultPanel"><summary id="vaultTitle">คลังส่วนตัว</summary><div id="vaultList" class="bagTools"></div></details><details id="shopPanel"><summary id="shopTitle">ร้านค้า NPC</summary><div id="stock" class="bagTools"></div></details><div id="receipt" role="status"></div></section></details>
 
 <div id="characterTabs"><button id="gearTab" aria-pressed="true">อุปกรณ์</button><button id="statsTab" aria-pressed="false">สถานะ</button></div>
@@ -313,6 +313,7 @@
 <button data-page="tradePanel"><svg viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>แลกของ</button>
 </nav>
 <div id="townNote" role="status"></div>
+<button id="manageDuplicates" type="button" hidden aria-haspopup="dialog" aria-controls="duplicateDialog">กระเป๋าและคลังเต็ม · จัดการของซ้ำ</button>
 <div id="counterCard"><span id="counterItem"></span><div id="counterButtons"></div></div>
 <label id="townFilter"><input id="townSearch" type="search" placeholder="ค้นหาชื่อไอเทม" aria-label="ค้นหาในร้านหรือคลัง" maxlength="60"></label>
 <p id="noResults" hidden>ไม่พบไอเทมที่ค้นหา</p>
@@ -471,7 +472,29 @@
 <div class="nest"><svg class="animal" viewBox="0 0 100 100" aria-hidden="true"><use id="eggArt" href="#shell"/></svg>
 <strong id="hatch"></strong><progress id="eggTime" aria-label="เวลาฟักที่ผ่านไป" hidden></progress><button hidden id="claim">รับสัตว์</button></div>
 <div id="eggItems"></div><p id="hunt"></p></div></section>
-</div></section><dialog id="meetBox" aria-labelledby="meetTitle">
+</div></section><dialog id="duplicateDialog" aria-labelledby="duplicateTitle" aria-describedby="duplicateHint">
+ <div class="dupeBar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>
+  <h2 id="duplicateTitle">จัดการของซ้ำ</h2><button id="duplicateClose" type="button" aria-label="ปิดหน้าจัดการของซ้ำ">×</button>
+ </div>
+ <div id="duplicatePicker">
+  <p id="duplicateHint">กระเป๋าและคลังเต็ม · เลือกของที่เหมือนกันทุกค่าเพื่อทิ้งทีละชิ้น</p>
+  <div class="dupeTabs" role="group" aria-label="เลือกที่เก็บ">
+   <button type="button" id="duplicateBag">กระเป๋า</button><button type="button" id="duplicateVault">คลัง</button>
+  </div>
+  <p id="duplicateNote"></p>
+  <div id="duplicateList" aria-label="เลือกชิ้นที่จะทิ้ง"></div>
+ </div>
+ <div id="discardReview" hidden>
+  <div class="dupeItem"><span id="discardIcon" aria-hidden="true"></span>
+   <div><strong id="discardName"></strong><p id="discardPlace"></p></div>
+  </div>
+  <p id="discardDetails"></p>
+  <p id="discardCount"></p>
+  <p class="discardWarning">ทิ้งถาวร 1 ชิ้น · ไม่ได้รับ Gold และเอาคืนไม่ได้</p>
+  <div class="dupeActions"><button type="button" id="discardCancel">ยกเลิก</button><button type="button" id="discardConfirm">ยืนยันทิ้ง 1 ชิ้น</button></div>
+ </div>
+</dialog>
+<dialog id="meetBox" aria-labelledby="meetTitle">
 <div class="meetTop"><h2 id="meetTitle">นัดพบและปาร์ตี้</h2><button type="button" id="meetClose" aria-label="ปิดหน้าต่างนัดพบ" autofocus>ปิด</button></div>
 <div class="meetCounts">
 <div>เมือง<strong id="meet-town"></strong></div>
@@ -527,4 +550,4 @@
 <p class="huntRules">เมื่อมีผู้รับรางวัลในระยะ 250 หน่วยอย่างน้อย 2 คน ทีมจะแบ่ง EXP และ Gold แล้วผลัดกันรับของ ดูย้อนหลังได้ที่ ปาร์ตี้ → รางวัลปาร์ตี้</p>
 <button id="huntClear" type="button" hidden>ยกเลิกเป้าทีม</button>
 </dialog>
-<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=5.1.0"></script></body></html>
+<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=5.2.0"></script></body></html>

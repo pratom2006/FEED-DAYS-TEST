@@ -9,7 +9,7 @@ import {buddyRenderer,buddyKinds} from './public/buddy-motion.js';
 import {creatureRenderer} from './public/reactions.js';
 import {heroRenderer} from './public/hero.js';
 import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './public/support-ready.js';
-import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
+import {partyNames,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './public/stats.js';
 import {normalizePetName} from './public/petnames.js';
 import {comparisonFor} from './public/petprofile.js';
 import {receiver} from './public/wire.js';
@@ -48,7 +48,7 @@ function client(base,inspect,solo){
   if(solo){context.window.feedDaysSolo=solo;context.location={replace(){}}}
   context.buddyRenderer=buddyRenderer;context.buddyKinds=buddyKinds;
   context.creatureRenderer=creatureRenderer;context.heroRenderer=heroRenderer;context.receiver=receiver;context.derived=derived;context.supportRange=supportRange;context.ailmentLabels=ailmentLabels;
-  Object.assign(context,{lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide});
+  Object.assign(context,{partyNames,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide});
   Object.assign(context,{supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets});
   Object.assign(context,{isWildMap,isCombatMap,placeName,paintCove,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,paintCrabGear,installMonitor,adaptiveEffects,castHistory,areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker});
   context.normalizePetName=normalizePetName;
@@ -1536,7 +1536,7 @@ async function partyInMeadow(t,prepareHero,inspect){
    c.meetList.replaceChildren=function(...kids){this.children=kids};
    c.meetBox.showModal=function(){this.open=true};
    c.meetBox.close=function(){this.open=false};
-   const js=readFileSync('public/meet.js','utf8').replace(/^export /gm,'');
+   const js=readFileSync('public/meet.js','utf8').replace(/^import .*?;|^export /gm,'');
    vm.runInContext('(()=>{'+js+'\n attachMeeting({installMeet});})()',ctx);
    c.huntScores.replaceChildren=c.meetList.replaceChildren;
    c.rewardList.replaceChildren=c.meetList.replaceChildren;
@@ -3764,4 +3764,37 @@ test('a boss warning or shield change only replaces affected party rows',()=>{
  [rows[0],rows[3]]=[rows[3],rows[0]];
  sync(500);
  assert.deepEqual(hud.children.map(r=>r['data-member']),['p3','p1','p2']);
+});
+
+test('friend and map invitations disambiguate duplicate names, including the alert and actual sender',()=>{
+ let ctx;
+ const ui=client('',context=>ctx=context);
+ const world=createWorld();
+ const me=world.join('ฟ้า',{id:'char-me'},'town');
+ const first=world.join('เมฆ',{id:'d12345aa'},'town');
+ const second=world.join('เมฆ',{id:'d12345bb'},'town');
+ const state=world.state(me.token);
+ state.social.friends=[second,first].map(({id})=>({id,name:'เมฆ',online:true}));
+ ctx.state=state;
+ ui.socialPanel.open=true;
+ vm.runInContext("snapshot=state;token='local';renderSocial(state)",ctx);
+ for(const [list,codes] of [[ui.localList,['a','b']],[ui.friendsList,['b','a']]]){
+   assert.deepEqual(list.children.map(el=>el.children[0].textContent.split(' · ')[1]),codes.map(c=>'d12345…'+c));
+   const row=list.children.find(el=>el.children[0].textContent.includes('…b'));
+   const invite=row.children.find(el=>el.textContent==='เชิญเข้าปาร์ตี้');
+   assert.match(invite['aria-label'],/เมฆ · d12345…b/);
+   invite.onclick();
+   assert.equal(vm.runInContext('socialOrder.peer',ctx),second.id);
+   vm.runInContext('socialOrder=null',ctx);
+ }
+ world.input(second.token,{seq:1,social:{type:'meetInvite',peer:me.id,group:null}});
+ ctx.state=world.state(me.token);
+ vm.runInContext('snapshot=state;renderSocial(state)',ctx);
+ assert.match(ctx.state.notice,/เมฆ · d12345…b/);
+ assert.match(ui.inviteAlert['aria-label'],/เมฆ · d12345…b/);
+ assert.match(ui.socialRequests.children[0].textContent,/เมฆ · d12345…b/);
+ const join=ui.socialRequests.children.find(b=>b.textContent==='เข้าร่วม');
+ assert.match(join['aria-label'],/เมฆ · d12345…b/);
+ join.onclick();
+ assert.equal(vm.runInContext('socialOrder.key',ctx),ctx.state.social.invite.key);
 });

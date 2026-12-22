@@ -2,7 +2,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {matchesItem,possessions} from './ledger.mjs';
+import {checkDiscard,matchesItem,possessions} from './ledger.mjs';
 import {advanceListing,checkListing} from './exchange-audit.mjs';
 
 function gold(n){
@@ -40,6 +40,7 @@ export function verifyEconomy(path){
    balances.set(hero,row.balance);records++;
    const changes=JSON.parse(row.changes);
    if(!Array.isArray(changes))throw Error('Invalid ledger changes');
+   if(action==='discard')checkDiscard(changes,row.prior,row.balance);
    if(changes.length){
      if(!inventories.has(hero))inventories.set(hero,new Map());
      applyChanges(inventories.get(hero),changes);

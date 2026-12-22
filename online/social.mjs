@@ -1,4 +1,4 @@
-import {derived,supportRange} from './public/stats.js';
+import {derived,supportRange,partyNames} from './public/stats.js';
 import {activeAilments} from './ailments.mjs';
 import {randomUUID} from 'node:crypto';
 
@@ -26,6 +26,13 @@ export function community(notice,store){
     for(const id of friends.keys())touch(online.get(id));
   }
   const activeNow=(p,now)=>!!p&&online.get(p.id)===p&&!p.s.away&&now-p.lastSeen<=idle;
+  // Resolve duplicates against the recipient's map and friend list only.
+  // Invites from another map must not reveal who else is there.
+  function invitationName(viewer,peer,now){
+    const roster=[peer];
+    for(const p of online.values())if(p.map===viewer.map&&activeNow(p,now))roster.push(p);
+    return partyNames(roster,{friends:viewer.s.friends.values()})(peer);
+  }
   function createGroup(p){
     // The label object also identifies a single uninterrupted membership.
     const group={id:randomUUID(),leader:p.id,ids:[p.id],seats:new Map([[p.id,label(p)]]),pending:new Set()};
@@ -162,7 +169,7 @@ export function community(notice,store){
     if(cmd.type==='friend'){
       if(s.friends.has(q.id)||s.requests.has(q.id)||q.s.requests.has(p.id))return 'ตรวจสอบรายชื่อและคำขอเพื่อน';
       q.s.requests.set(p.id,{from:label(p),key:randomUUID(),until:now+120000});
-      notice(q,now,p.name+' ขอเป็นเพื่อน');
+      notice(q,now,invitationName(q,p,now)+' ขอเป็นเพื่อน');
     }else if(cmd.type==='invite'||cmd.type==='meetInvite'){
       if(cmd.type==='meetInvite'){
         if(cmd.group!==(group?.id??null))return 'ปาร์ตี้เปลี่ยนแล้ว · ตรวจสอบสมาชิกอีกครั้ง';
@@ -174,9 +181,11 @@ export function community(notice,store){
       const g=group??createGroup(p);
       q.s.invite={from:label(p),key:randomUUID(),until:now+30000,group:g};
       g.pending.add(q.id);touch(p);
-      notice(q,now,p.name+' เชิญเข้าปาร์ตี้');
+      notice(q,now,invitationName(q,p,now)+' เชิญเข้าปาร์ตี้');
     }else return;
-    s.nextInvite=now+800;touch(q);return 'ส่งคำเชิญแล้ว';
+    s.nextInvite=now+800;touch(q);
+    const target=invitationName(p,q,now);
+    return target===q.name?'ส่งคำเชิญแล้ว':'ส่งคำเชิญให้ '+target+' แล้ว';
   }
   function canRally(p,goal,now=Date.now()){
     const group=groups.get(p.id);

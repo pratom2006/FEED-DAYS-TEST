@@ -413,7 +413,9 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const priorWeapon=p.bag.equipped?.weapon;
     const before=p.bagVersion;
     const potion=cmd.inventory.type==='petPotion',hp=p.active?.hp;
-    const msg=potion&&trades.check(p,now)?'จบการแลกเปลี่ยนก่อนใช้ยาให้สัตว์':loot.action(p,cmd.inventory,now);
+    const discard=cmd.inventory.type==='discard';
+    const msg=(potion||discard)&&trades.check(p,now)?
+      (discard?'จบการแลกเปลี่ยนก่อนทิ้งของ':'จบการแลกเปลี่ยนก่อนใช้ยาให้สัตว์'):loot.action(p,cmd.inventory,now);
     if(potion&&p.bagVersion!==before)effect(p,p,now,p.active.hp-hp,'petHeal');
     if(priorWeapon?.id!==p.bag.equipped?.weapon?.id){
       if(p.pendingShot&&!p.pendingShot.view[5])p.pendingShot=null;
@@ -871,7 +873,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'5.1.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'5.2.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

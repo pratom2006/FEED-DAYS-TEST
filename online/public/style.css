@@ -1979,3 +1979,44 @@ canvas.crabIcon{display:block;width:40px;height:40px;margin:auto;background:none
  #perfShort{display:inline}
  #perfHud>div{padding:0 2px}
 }
+
+/* Two full stores. Picking a row never commits a discard. */
+#bagPanel #bagDuplicates,#townHub #manageDuplicates{width:100%;min-height:44px;margin:0 0 9px;background:#3d3528;color:#ffda91;border:1px solid #c9a565;border-radius:12px;font-weight:600}
+#townHub:not([data-view=vaultPanel]) #manageDuplicates{display:none}
+#duplicateDialog{width:min(432px,calc(100vw - 22px));max-height:calc(100dvh - 28px);padding:18px;overflow:auto;overscroll-behavior:contain;border:1px solid #7ebbb7;border-radius:22px;background:linear-gradient(150deg,#1a484d,#102b37 68%);color:#eafff8;box-shadow:0 18px 72px #00131d91;text-align:left;font:15px/1.5 system-ui,sans-serif}
+#duplicateDialog::backdrop{background:#051822a6}
+#duplicateDialog button{font:inherit;cursor:pointer;min-height:44px;padding:8px 10px;border-radius:12px;color:#d9f8f3;background:#183c47;border:1px solid #77afad66}
+#duplicateDialog button:focus-visible{outline:2px solid #ffe39a;outline-offset:-3px}
+#duplicateDialog button:active{background:#345c61}
+#duplicateDialog p{margin:7px 0;font-size:14px;line-height:1.5}
+#duplicateDialog .dupeBar,#duplicateDialog .dupeItem{display:flex;align-items:center;gap:10px}
+#duplicateDialog .dupeBar svg{width:26px;fill:none;stroke:#8ef2d6;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7}
+#duplicateTitle{flex:1;margin:0;font-size:21px;line-height:1.4}
+#duplicateDialog #duplicateClose{font-size:24px;line-height:1;padding:0;width:44px;background:#11323e}
+#duplicateHint,#discardDetails{color:#c1dedd}
+#duplicateDialog .dupeTabs,#duplicateDialog .dupeActions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px}
+#duplicateDialog .dupeTabs [aria-pressed=true]{background:#a1efda;color:#0b353a;font-weight:700}
+#duplicateDialog #duplicateNote{font-size:13px;color:#abd0cd;margin:11px 1px}
+#duplicateList{max-height:min(43dvh,352px);overflow:auto;overscroll-behavior:contain;scrollbar-color:#599793 transparent;display:grid;gap:7px}
+#duplicateList button{display:grid;grid-template-columns:42px 1fr auto;gap:9px;text-align:left;align-items:center;padding:10px;background:#0e2d37;border-color:#48777a;line-height:1.4}
+#duplicateList b,#duplicateList small{display:block;overflow-wrap:anywhere}
+#duplicateList small{font-size:13px;color:#bad9d7;margin-top:3px}
+#duplicateList .dupeQty{font-size:14px;color:#96e9d2;font-weight:650}
+#duplicateList .dupePic,#discardIcon{font-size:23px;display:grid;place-items:center;color:#ffe6aa;background:#284f56;border:1px solid #639392;border-radius:10px;width:42px;height:42px}
+#duplicateDialog .crabIcon{width:36px;height:36px}
+#duplicateDialog .dupeItem{margin-top:10px;padding:13px;background:#0e2a35;border:1px solid #487579;border-radius:14px}
+#duplicateDialog #discardIcon{width:52px;height:52px;flex-shrink:0;font-size:29px}
+#discardName{font-size:18px;color:#fff3cf;overflow-wrap:anywhere}
+#duplicateDialog #discardPlace{font-size:13px;color:#b8d5d2;margin:2px 0 0}
+#duplicateDialog #discardCount{color:#a4f0da;font-weight:600}
+#duplicateDialog .discardWarning{border-radius:10px;background:#4b302e;color:#ffccb8;padding:10px 12px}
+#duplicateDialog #discardConfirm{color:#ffe7de;border-color:#fca993;background:#8a3935;font-weight:700}
+#duplicateDialog #discardCancel{background:#beeddf;color:#123333;font-weight:700}
+@media(max-height:490px){
+ #duplicateDialog{padding:10px 14px;max-height:calc(100dvh - 12px)}
+ #duplicateDialog .dupeItem{margin-top:4px;padding:6px 10px}
+ #duplicateDialog p,#duplicateDialog #duplicateNote{margin:4px 0}
+ #duplicateDialog .dupeTabs,#duplicateDialog .dupeActions{margin-top:6px}
+ #duplicateDialog .discardWarning{padding:6px 10px}
+ #duplicateList{max-height:36dvh}
+}

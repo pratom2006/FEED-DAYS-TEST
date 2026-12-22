@@ -1,4 +1,4 @@
-import {potion,shopView,transact} from './commerce.mjs';
+import {potion,shopView,transact,discardDuplicate} from './commerce.mjs';
 import {egg,petGear,petAction} from './pets.mjs';
 import {givePetPotion} from './care.mjs';
 import {scroll,study} from './skills.mjs';
@@ -72,7 +72,7 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
     const result={drops,bagVersion:p.bagVersion};
     if(version!==String(p.bagVersion)){
       result.bag=structuredClone(p.bag);
-      result.shop=shopView(p.bag.slots);
+      result.shop=shopView(p.bag.slots,p.bag.vault);
       for(const it of result.bag.slots)if(it?.slot)it.offers=offers(it);
       for(const it of [...result.bag.slots,...(result.bag.vault??[]),...Object.values(result.bag.equipped??{})])
         if(it?.slot)it.total=gearStats(it);
@@ -106,7 +106,11 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
       message='เก็บแล้ว '+taken.length+' ชิ้น'+(special?' · '+special.name:'')+(full?' · กระเป๋าเต็ม':'');
     }else{
       if(cmd.version!==p.bagVersion)return 'กระเป๋าเปลี่ยนแล้ว ลองอีกครั้ง';
-      if(['deposit','withdraw','buy','sell'].includes(cmd.type)){
+      if(cmd.type==='discard'){
+        const result=discardDuplicate(p,cmd,slots,market);
+        if(result.error)return result.error;
+        ({message,vault}=result);
+      }else if(['deposit','withdraw','buy','sell'].includes(cmd.type)){
         if(p.map!=='town')return 'กลับเมืองเพื่อใช้คลังและร้านค้า';
         const result=transact(slots,vault,info,cmd);
         if(result.error)return result.error;
@@ -160,7 +164,10 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
     const bag={...p.bag,slots,auto,equipped};
     if(vault)bag.vault=vault;
     if(market&&!market.unchanged(p,bag))return 'ถอนสินค้าจากร้านก่อนใช้ของชิ้นนี้';
-    try{save({...p,info,bag,operation:cmd.type==='forge'?'forge.'+cmd.mode:cmd.type})}catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
+    const operation=cmd.type==='forge'?'forge.'+cmd.mode:cmd.type;
+    try{
+      save({...p,info,bag,operation,...(operation==='discard'?{discardId:cmd.id}:{})});
+    }catch{return 'บันทึกไม่ได้ ลองใหม่อีกครั้ง'}
     if(cmd.type==='equip'||cmd.type==='unequip'){
       const active=hasSapphireSet(equipped);
       if(active!==hasSapphireSet(p.bag.equipped)){

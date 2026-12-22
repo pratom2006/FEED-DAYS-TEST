@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
 import {makeGear} from './gear.mjs';
 
 export const potion={name:'ยาฟื้น HP',icon:'🧪',tier:1,heal:25};
@@ -24,8 +25,53 @@ function price(item){
   if(item.name==='วุ้นสไลม์')return 2;
   return null;
 }
-export function shopView(slots){
-  return {capacity,stock:structuredClone(stock),prices:slots.map(price)};
+// Groups are indices into slots followed by vault. Never compare the display
+// copies (with shop offers or computed totals), or count worn items/receipts.
+export function duplicateGroups(slots,vault){
+  if(slots.length!==capacity||!Array.isArray(vault)||vault.length!==capacity||slots.includes(null)||vault.includes(null))return;
+  const ids=new Set(),types=new Map();
+  for(const [index,item] of [...slots,...vault].entries()){
+    if(typeof item?.id!=='string'||!item.id||ids.has(item.id))return;
+    ids.add(item.id);
+    if(item.locked||item.unique||item.favorite)continue;
+    const {id,...attributes}=item;
+    // JSON saves omit undefined fields such as weapon on a fresh armor piece.
+    for(const key of Object.keys(attributes))if(attributes[key]===undefined)delete attributes[key];
+    const variants=types.get(item.name)??[];
+    const group=variants.find(v=>isDeepStrictEqual(v.attributes,attributes));
+    if(group)group.indices.push(index);
+    else variants.push({attributes,indices:[index]});
+    types.set(item.name,variants);
+  }
+  return [...types.values()].flat().map(v=>v.indices).filter(indices=>indices.length>1);
+}
+export function shopView(slots,vault){
+  const result={capacity,stock:structuredClone(stock),prices:slots.map(price)};
+  const duplicates=duplicateGroups(slots,vault);
+  if(duplicates)result.duplicates=duplicates;
+  return result;
+}
+
+export function discardDuplicate(p,cmd,slots,market){
+  const vault=p.bag.vault;
+  const stored=cmd.source==='vault';
+  if(cmd.confirm!==true||(!stored&&cmd.source!=='bag'))return {error:'กรุณายืนยันชิ้นที่ต้องการทิ้ง'};
+  if(stored&&p.map!=='town')return {error:'กลับเมืองเพื่อจัดการของในคลัง'};
+  if(!Number.isInteger(cmd.from)||cmd.from<0||cmd.from>=capacity)return {error:'กรุณาเลือกช่องใหม่'};
+  const item=(stored?vault:slots)?.[cmd.from];
+  if(!item||item.id!==cmd.id)return {error:'ไอเทมเปลี่ยนแล้ว กรุณาเลือกใหม่'};
+  const index=cmd.from+(stored?capacity:0);
+  const group=duplicateGroups(slots,vault)?.find(g=>g.includes(index));
+  if(!group)return {error:'ทิ้งได้เฉพาะของซ้ำเมื่อกระเป๋าและคลังเต็ม'};
+  const all=slots.concat(vault);
+  const keep=group.find(i=>i!==index&&all[i].id===cmd.keepId);
+  if(keep===undefined||market?.reserved(p,item.id)||market?.reserved(p,cmd.keepId))
+    return {error:'ตรวจสอบของซ้ำและสินค้าที่ตั้งขายก่อนทิ้ง'};
+  // Work on detached storage. A failed save must leave the live vault untouched.
+  const next=stored?vault.slice():vault;
+  if(stored)next.splice(cmd.from,1);
+  else slots[cmd.from]=null;
+  return {vault:next,message:'ทิ้ง '+item.name+' 1 ชิ้นแล้ว · '+(stored?'คลัง':'กระเป๋า')+' ว่าง 1 ช่อง'};
 }
 
 // Work on detached arrays only. The caller commits the entire hero once.

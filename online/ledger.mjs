@@ -18,6 +18,24 @@ export function matchesItem(expected,current){
  return isDeepStrictEqual(expected,observed);
 }
 
+// Removing a vault entry shifts later entries down by one. No other
+// item, currency or upgrade may change in this transaction.
+export function checkDiscard(changes,prior,balance){
+ const removed=changes.filter(c=>!c.to);
+ const lost=removed[0]?.from?.where;
+ if(prior!==balance||removed.length!==1||!/^(bag|vault)\/([0-9]|[1-7][0-9])$/.test(lost))
+   throw Error('Invalid discard');
+ const start=Number(lost.split('/')[1]);
+ for(const {from,to} of changes){
+   if(!to)continue;
+   const pos=Number(from?.where?.split('/')[1]);
+   if(!lost.startsWith('vault/')||!(pos>start&&pos<80)||from.where!=='vault/'+pos||
+      to.where!=='vault/'+(pos-1)||!matchesItem(from,{...to,where:from.where}))
+     throw Error('Unexpected change while discarding');
+ }
+ return removed[0].id;
+}
+
 export function possessions(bag,team){
  const items=new Map();
  function add(item,where){
@@ -63,6 +81,8 @@ export function ledger(db){
        if(JSON.stringify(from)!==JSON.stringify(to))changes.push({id,from,to});
      }
    }
+   if(p.operation==='discard'&&checkDiscard(changes,prior,balance)!==p.discardId)
+     throw Error('Discard target changed');
    if(p.operation==='exchange.list'){
      if(changes.length!==1||!Number.isSafeInteger(p.listingPrice)||p.listingPrice<1)throw Error('Invalid listing');
      changes[0].price=p.listingPrice;
