@@ -3921,6 +3921,24 @@ function capture(el,e){
  e.preventDefault?.();
  try{el.setPointerCapture?.(e.pointerId)}catch{}
 }
+// Safari can start a page-pinch across two independently captured controls.
+// Keep browser gestures off the arena, not the lobby or scrollable menus.
+let arenaTouch=false;
+const onArena=target=>!!target?.closest?.('#play .arena');
+const arenaVisible=()=>!$('game').hidden&&!$('game').inert;
+function rememberArenaTouch(e){
+ arenaTouch=Array.from(e.touches||[]).some(t=>onArena(t.target));
+}
+function stopArenaPinch(e){
+ rememberArenaTouch(e);
+ if(arenaVisible()&&arenaTouch&&e.touches.length>1&&e.cancelable)e.preventDefault();
+}
+function stopArenaGesture(e){
+ if(arenaVisible()&&(arenaTouch||onArena(e.target))&&e.cancelable)e.preventDefault();
+}
+for(const type of ['touchstart','touchmove'])document.addEventListener(type,stopArenaPinch,{capture:true,passive:false});
+for(const type of ['touchend','touchcancel'])document.addEventListener(type,rememberArenaTouch,{capture:true,passive:true});
+for(const type of ['gesturestart','gesturechange','gestureend'])document.addEventListener(type,stopArenaGesture,{capture:true,passive:false});
 joystick.onpointerdown=e=>{
  if(pointer!==null||!token||failures||e.button>0)return;
  cancelWalk();pointer=e.pointerId;capture(joystick,e);

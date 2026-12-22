@@ -93,6 +93,33 @@ function screen(saved,root='public',solo,info=fresh()){
  const poll=async()=>{assert.equal(timers.size,1);const fn=[...timers.values()][0];timers.clear();await fn()};
  return {world:w,listeners,nodes,stats,queue,timers,layers,step,run,start,poll,hide,saved:()=>saved};
 }
+test('arena pinch prevention preserves single touches and menu zoom',()=>{
+ const {nodes,listeners}=screen();
+ const arena={closest:selector=>selector==='#play .arena'?{}:null},menu={closest:()=>null};
+ function event(target,touches,cancelable=true){
+   return {target,touches:touches.map(target=>({target})),cancelable,defaultPrevented:false,preventDefault(){this.defaultPrevented=true}};
+ }
+ nodes.game.hidden=false;
+ const single=event(arena,[arena]);listeners.touchstart(single);
+ assert.equal(single.defaultPrevented,false);
+ // Safari can send gesturestart before the second touchstart and target a common ancestor.
+ const gesture=event(menu,[]);listeners.gesturestart(gesture);
+ assert.equal(gesture.defaultPrevented,true);
+ const double=event(arena,[arena,arena]);listeners.touchstart(double);
+ assert.equal(double.defaultPrevented,true);
+ const move=event(menu,[arena,menu]);listeners.touchmove(move);
+ assert.equal(move.defaultPrevented,true);
+ listeners.touchend(event(menu,[]));
+ const clean=event(menu,[menu,menu]);listeners.touchstart(clean);
+ assert.equal(clean.defaultPrevented,false);
+ const outside=event(menu,[]);listeners.gesturechange(outside);
+ assert.equal(outside.defaultPrevented,false);
+ const direct=event(arena,[]);listeners.gesturechange(direct);
+ assert.equal(direct.defaultPrevented,true);
+ nodes.game.hidden=true;
+ const lobby=event(arena,[arena,arena]);listeners.touchmove(lobby);
+ assert.equal(lobby.defaultPrevented,false);
+});
 test('the first lesson is visible on kill ten and only requests study after a tap',()=>{
  const {nodes,run}=screen();
  run("token='test';snapshot={progress:{firstHunt:9},skills:{bar:Array(8).fill(null)}};showFirstLesson(snapshot)");
@@ -2339,6 +2366,12 @@ test('two fingers hold walk and attack, releasing each independently with no syn
  const h=controls();await h.start();
  const {stick,attack}=h.nodes;
  stick.onpointerdown(touch(1));attack.onpointerdown(touch(2));
+ const arena={closest:selector=>selector==='#play .arena'?{}:null};
+ const pinch={touches:[{target:arena},{target:arena}],cancelable:true,defaultPrevented:false,preventDefault(){this.defaultPrevented=true}};
+ h.nodes.game.hidden=false;
+ h.listeners.touchstart(pinch);h.listeners.touchmove(pinch);
+ assert.equal(pinch.defaultPrevented,true);
+ assert.ok(h.run('pointer===1&&held===2&&attack&&stick.x===1'));
  await h.poll();await h.poll();
  assert.ok(h.run('sent.slice(-2).every(c=>c.attack&&c.x===1)'));
  stick.onpointerup(touch(2));assert.equal(h.run('pointer'),1);
