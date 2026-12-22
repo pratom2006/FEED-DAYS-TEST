@@ -2,6 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
+import {itemUnits} from './commerce.mjs';
 
 // Before 5.1 only these five fields were journaled. Preserve their meaning
 // and also capture all remaining attributes (tier, stats, egg timer, etc.).
@@ -39,9 +40,10 @@ export function checkDiscard(changes,prior,balance){
 export function possessions(bag,team){
  const items=new Map();
  function add(item,where){
-   if(!item)return;
-   if(typeof item.id!=='string'||!item.id||items.has(item.id))throw Error('Invalid or duplicate item');
-   items.set(item.id,itemState(item,where));
+   for(const unit of itemUnits(item)){
+     if(typeof unit.id!=='string'||!unit.id||items.has(unit.id))throw Error('Invalid or duplicate item');
+     items.set(unit.id,itemState(unit,where));
+   }
  }
  if(!Array.isArray(bag.slots)||bag.slots.length!==80)throw Error('Invalid bag');
  bag.slots.forEach((item,i)=>add(item,'bag/'+i));

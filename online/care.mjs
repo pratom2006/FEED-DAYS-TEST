@@ -1,5 +1,5 @@
 import {attributes} from './pets.mjs';
-import {petPotion} from './commerce.mjs';
+import {petPotion,takeItem} from './commerce.mjs';
 
 const cooldown=5000,restInterval=5000;
 export const validPetThreshold=n=>Number.isInteger(n)&&n>=0&&n<=90&&n%10===0;
@@ -48,7 +48,7 @@ function dose(p,bag,from,now){
   const amount=Math.min(petPotion.petHeal,attributes(pet).maxHP-pet.hp);
   if(amount<=0)return;
   const slots=bag.slots.slice();
-  slots[from]=null;
+  takeItem(slots,from);
   return {amount,changes:{...withPet(p,{hp:pet.hp+amount,potionReady:now+cooldown}),bag:{...bag,slots}}};
 }
 

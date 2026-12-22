@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createWorld} from './server.mjs';
 import {demoTeam} from './stable.mjs';
 import {emptyBag} from './loot.mjs';
-import {petPotion,potion} from './commerce.mjs';
+import {petPotion,potion,putItem,itemUnits} from './commerce.mjs';
 import {fresh} from './progress.mjs';
 
 function scene({map='meadow',pet={},bottles=2,save,info=fresh(),saveGroup,random=()=>.9}={}){
@@ -11,7 +11,7 @@ function scene({map='meadow',pet={},bottles=2,save,info=fresh(),saveGroup,random
   Object.assign(team[0],{hp:12},pet);
   team[2].hp=8;
   bag.slots[0]={...potion,id:'owner'};
-  for(let i=1;i<=bottles;i++)bag.slots[i]={...petPotion,id:'dose'+i};
+  for(let i=1;i<=bottles;i++)putItem(bag.slots,{...petPotion,id:'dose'+i});
   const {token}=world.join('Owner',{id:'a',team,bag,info},map);
   let now=Date.now(),seq=0;
   const read=(who=token)=>world.state(who,now);
@@ -26,7 +26,7 @@ function scene({map='meadow',pet={},bottles=2,save,info=fresh(),saveGroup,random
   return {world,send,step,read,wolf,horse};
 }
 const heals=s=>s.fx.filter(f=>f[5]==='petHeal').map(f=>f[4]);
-const items=s=>s.bag.slots.filter(Boolean).map(i=>i.id);
+const items=s=>s.bag.slots.flatMap(itemUnits).map(i=>i.id);
 const hp=s=>s.team.map(p=>p.hp);
 
 test('auto care checks exact post-hit HP, caps the dose and never drinks an owner potion',()=>{
@@ -62,7 +62,7 @@ test('automatic care waits for another injury even when its five-second cooldown
 
 test('manual and automatic doses share one deadline and use the animal’s actual max HP',()=>{
   const {send,step,read,wolf}=scene({pet:{baseHP:60,autoPotion:50},bottles:3});
-  const give=(from,version)=>send({inventory:{type:'petPotion',petId:wolf,from,id:'dose'+from,version}});
+  const give=(dose,version)=>send({inventory:{type:'petPotion',petId:wolf,from:1,id:'dose'+dose,version}});
   send({pet:wolf});
   give(1,0);
   const sameTick=step(0);
@@ -142,7 +142,7 @@ test('a dragon secondary kill keeps the heal in the reward save and skips it on 
     writes.length=0;
     const s=step(50);
     assert.equal(s.progress.xp,25);
-    assert.deepEqual(writes,[xp?['reward',32,'dose1']:['reward',27,undefined]]);
+    assert.deepEqual(writes,[xp?['reward',32,'dose1']:['reward',27,'dose2']]);
     assert.deepEqual([s.team[0].hp,s.bagVersion,heals(s)],xp?[32,0,[]]:[27,1,[20]]);
   }
 });

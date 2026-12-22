@@ -1,6 +1,6 @@
 // Local-only, single-player Foundation. No account credentials and no requests
 // to the multiplayer API. Fantasy Realm's database is never read or changed.
-import {createWorld,fresh,emptyBag,makeGear,study,demoTeam,validPetMode,validPetThreshold,validBond} from './engine.js?v=5.4.0';
+import {createWorld,fresh,emptyBag,makeGear,study,demoTeam,validPetMode,validPetThreshold,validBond,itemUnits} from './engine.js?v=5.4.1';
 import {normalizePetName} from '../online/public/petnames.js';
 export const slotKey='feed-days.foundation.solo.v1';
 const copy=value=>JSON.parse(JSON.stringify(value));
@@ -22,7 +22,7 @@ function checkHero(data){
  const named=x=>record(x)&&typeof x.id==='string'&&!!x.id&&typeof x.name==='string';
  const item=x=>x===null||named(x);
  const info=h?.info,book=info?.book,bag=h?.bag;
- if(data?.schema!==1||!named(h)||!record(info?.stats)||!record(bag?.equipped)||
+ if(![1,2].includes(data?.schema)||!named(h)||!record(info?.stats)||!record(bag?.equipped)||
     !Array.isArray(bag.slots)||bag.slots.length!==80||!bag.slots.every(item)||
     !Object.values(bag.equipped).every(item)||
     (bag.vault!=null&&(!Array.isArray(bag.vault)||!bag.vault.every(item)))||
@@ -40,6 +40,11 @@ function checkHero(data){
     !Object.keys(fresh().stats).every(k=>positive(info.stats[k]))||
     !['level','xp','gold','points','hp','mp'].every(k=>positive(info[k]))||info.level<1)
    throw Error('Invalid save');
+ const seen=new Set();
+ for(const it of [...bag.slots,...(bag.vault??[]),...Object.values(bag.equipped),bag.job,...h.team.flatMap(p=>Object.values(p.gear??{}))])for(const unit of itemUnits(it)){
+   if(!named(unit)||seen.has(unit.id))throw Error('Invalid item identity');
+   seen.add(unit.id);
+ }
  return h;
 }
 export function createSolo(store,notify=()=>{}){
@@ -68,7 +73,10 @@ export function createSolo(store,notify=()=>{}){
     temporary('พบเซฟใหม่จากอีกแท็บ แท็บนี้จะไม่เขียนทับ');
     return;
    }
-   const raw=JSON.stringify({schema:1,hero:{id,name,gender,info,team,bag}});
+   // An older solo client must refuse stacked data instead of consuming a whole stack.
+   const stacked=[...bag.slots,...(bag.vault??[])].some(it=>it?.stackIds);
+   const schema=stacked||(previous!==null&&JSON.parse(previous).schema===2)?2:1;
+   const raw=JSON.stringify({schema,hero:{id,name,gender,info,team,bag}});
    if(raw!==previous){store.setItem(slotKey,raw);previous=raw}
   }catch{temporary('บันทึกไม่สำเร็จ ตรวจพื้นที่เก็บข้อมูลในเครื่อง')}
  }

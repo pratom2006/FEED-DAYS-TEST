@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {gearStats} from './gear.mjs';
 import {listingGuard} from './exchange-audit.mjs';
+import {firstUnit,putItem,takeItem} from './commerce.mjs';
 
 const capacity=12,pageSize=20;
 export function exchange(db,write){
@@ -61,9 +62,9 @@ export function exchange(db,write){
           return 'ฝากขายชิ้นนี้ไม่ได้';
         if(!Number.isSafeInteger(cmd.price)||cmd.price<1)return 'ราคาต้องเป็นจำนวนเต็มบวก';
         if(mine.all(p.id).length>=capacity)return 'ช่องฝากขายเต็ม ลองรับเงินหรือถอนสินค้า';
-        if(insert.run(listingId,p.id,item.id,JSON.stringify(item),item.name,item.tier,cmd.price).changes!==1)
+        if(insert.run(listingId,p.id,item.id,JSON.stringify(firstUnit(item)),item.name,item.tier,cmd.price).changes!==1)
           throw Error('Listing not saved');
-        slots[cmd.from]=null;
+        takeItem(slots,cmd.from);
         message='ฝากขาย '+item.name+' แล้ว';
         return;
       }
@@ -79,8 +80,7 @@ export function exchange(db,write){
         return;
       }
       if(row.sold)return 'สินค้าขายแล้ว';
-      const free=slots.indexOf(null);
-      if(free<0)return 'กระเป๋าเต็ม';
+      if(putItem(slots,JSON.parse(row.item))<0)return 'กระเป๋าเต็ม';
       if(cmd.type==='buy'&&row.seller!==p.id){
         if(!Number.isSafeInteger(gold)||gold<row.price)return 'Gold ไม่พอ';
         gold-=row.price;
@@ -90,7 +90,7 @@ export function exchange(db,write){
         if(remove.run(row.id).changes!==1)throw Error('Listing not removed');
         message='ถอน '+row.name+' เข้ากระเป๋าแล้ว';
       }else return 'ทำรายการไม่ได้';
-      slots[free]=JSON.parse(row.item);
+
     }
     try{
       db.exec('BEGIN IMMEDIATE');

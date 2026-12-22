@@ -7,6 +7,7 @@ import {backup} from './backup.mjs';
 import {storage} from './stable.mjs';
 import {createWorld} from './server.mjs';
 import {fresh} from './progress.mjs';
+import {itemUnits} from './commerce.mjs';
 
 test('live SQLite backup restores a purchase once, later changes stay separate',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'fd-backup-'));
@@ -34,7 +35,8 @@ test('live SQLite backup restores a purchase once, later changes stay separate',
        assert.equal(await restored.auth({login:'demo',password:'test-only'},false),'demo');
        const saved=restored.load('demo',0);
        assert.equal(saved.info.gold,40-10*n);
-       assert.equal(saved.bag.slots.filter(Boolean).length,n);
+       assert.equal(saved.bag.slots.filter(Boolean).length,1);
+       assert.equal(saved.bag.slots.flatMap(itemUnits).length,n);
      }finally{restored.close()}
    }
  }finally{db.close()}

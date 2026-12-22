@@ -1,4 +1,4 @@
-import {potion,shopView,transact,discardDuplicate} from './commerce.mjs';
+import {potion,shopView,transact,discardDuplicate,putItem,takeItem,compactStacks} from './commerce.mjs';
 import {egg,petGear,petAction} from './pets.mjs';
 import {givePetPotion} from './care.mjs';
 import {scroll,study,firstHunt} from './skills.mjs';
@@ -96,9 +96,8 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
         if(cmd.id!==undefined&&id!==cmd.id)continue;
         if(!allowed(p,d,now))continue;
         if(cmd.byPet&&(!p.active||!p.bag.petMin||d.item.tier<p.bag.petMin))continue;
-        const i=slots.indexOf(null);
-        if(i<0){full=true;break}
-        slots[i]=d.item;
+        const i=putItem(slots,d.item);
+        if(i<0){full=true;continue}
         if(d.item.crabGear)special=d.item;
         taken.push(id);
       }
@@ -127,6 +126,8 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
         auto=cmd.enabled;
       }else if(cmd.type==='sort'){
         slots.sort((a,b)=>!a?Number(!!b):!b?-1:b.tier-a.tier||a.name.localeCompare(b.name,'th'));
+        const compacted=compactStacks({slots}).slots;
+        if(compacted!==slots)slots.splice(0,slots.length,...compacted);
         message='จัดเรียงกระเป๋าแล้ว';
       }else{
         const {from,to}=cmd;
@@ -150,13 +151,13 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
           if(!result)return;
           info=result.info;
           message=result.message;
-          slots[from]=null;
+          takeItem(slots,from);
         }else if(cmd.type==='use'&&slots[from].heal){
           const hp=Math.min(derived(info).maxHP,info.hp+slots[from].heal);
           if(hp<=info.hp)return 'HP เต็มแล้ว';
           message='ฟื้นฟู '+(hp-info.hp)+' HP';
           info={...info,hp};
-          slots[from]=null;
+          takeItem(slots,from);
         }else return;
       }
     }

@@ -32,7 +32,7 @@ test('combined report uses the same displayed FPS, last 20 windows and latest 60
  await copy.onclick();
  assert.equal(reads(),1);
  assert.equal(text,[
-   'FEED DAYS 5.4.0 · รายงานประสิทธิภาพ',
+   'FEED DAYS 5.4.1 · รายงานประสิทธิภาพ',
    'FPS 8.0 / เป้า 30 · กำลังเล่น',
    'FPS 20 ช่วงล่าสุด · เฉลี่ย 28.9 · ต่ำสุด 8.0',
    'สะดุด 9 ครั้ง (>100 ms) · ห่างสุด 1000.0 ms',

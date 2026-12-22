@@ -102,7 +102,7 @@ test('malformed, incomplete and unsupported solo saves are preserved byte for by
  const seed=memory();
  play(seed).solo.close();
  const saved=JSON.parse(seed.data.get(slotKey));
- const future=JSON.stringify({...saved,schema:2});
+ const future=JSON.stringify({...saved,schema:3});
  const online=structuredClone(saved);
  online.hero.info.book.known.lunar={role:'original',level:1,xp:0,ready:0};
  const brokenBook=structuredClone(saved),brokenTeam=structuredClone(saved);

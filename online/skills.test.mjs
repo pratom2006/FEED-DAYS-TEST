@@ -2,6 +2,7 @@ import {combat} from './gear.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh} from './progress.mjs';
+import {itemUnits} from './commerce.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
 import {createWorld} from './server.mjs';
 import {scroll,study,bind,skillView,cast} from './skills.mjs';
@@ -20,10 +21,10 @@ test('drop to bag, one-time consumption and duplicate mastery, rollback on save 
  const p={id:'a',map:'field',x:1,y:1,info:fresh(),bag:emptyBag(),bagVersion:0};
  l.drop(p,p,0);l.drop(p,p,0);l.action(p,{type:'take'},1);
  for(let i=0;i<2;i++){
-   const cmd={type:'use',from:i,id:p.bag.slots[i].id,version:p.bagVersion};
-   fail=true;l.action(p,cmd,2);assert.ok(p.bag.slots[i]);
+   const cmd={type:'use',from:0,id:p.bag.slots[0].id,version:p.bagVersion};
+   fail=true;l.action(p,cmd,2);assert.equal(itemUnits(p.bag.slots[0]).length,2-i);
    fail=false;l.action(p,cmd,3);l.action(p,cmd,4);
-   assert.equal(p.bag.slots[i],null);
+   assert.equal(itemUnits(p.bag.slots[0]).length,1-i);
  }
  assert.equal(p.info.book.known.spark.xp,5);
  assert.equal(p.info.book.bar.filter(Boolean).length,1);

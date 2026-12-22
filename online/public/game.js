@@ -1,21 +1,21 @@
-import {installSapphireAudio} from './sapphire-audio.js?v=5.4.0';
-import {paintCrabGear} from './crab-gear.js?v=5.4.0';
-import {paintCove} from './cove-landscape.js?v=5.4.0';
-import {installMonitor} from './performance-monitor.js?v=5.4.0';
-import {adaptiveEffects} from './adaptive-effects.js?v=5.4.0';
-import {castHistory} from './cast-history.js?v=5.4.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=5.4.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=5.4.0';
-import {partyNames,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=5.4.0';
+import {installSapphireAudio} from './sapphire-audio.js?v=5.4.1';
+import {paintCrabGear} from './crab-gear.js?v=5.4.1';
+import {paintCove} from './cove-landscape.js?v=5.4.1';
+import {installMonitor} from './performance-monitor.js?v=5.4.1';
+import {adaptiveEffects} from './adaptive-effects.js?v=5.4.1';
+import {castHistory} from './cast-history.js?v=5.4.1';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=5.4.1';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=5.4.1';
+import {partyNames,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=5.4.1';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=5.4.0';
-import {walkRelay} from './walk.js?v=5.4.0';
-import {installPing} from './ping.js?v=5.4.0';
-import {motionView} from './motion.js?v=5.4.0';
-import {heroRenderer} from './hero.js?v=5.4.0';
-import {creatureRenderer} from './reactions.js?v=5.4.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=5.4.0';
+import {receiver} from './wire.js?v=5.4.1';
+import {walkRelay} from './walk.js?v=5.4.1';
+import {installPing} from './ping.js?v=5.4.1';
+import {motionView} from './motion.js?v=5.4.1';
+import {heroRenderer} from './hero.js?v=5.4.1';
+import {creatureRenderer} from './reactions.js?v=5.4.1';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=5.4.1';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const crystal=installSapphireAudio(window,document.getElementById('sapphireSound'));
@@ -1121,7 +1121,7 @@ function renderCare(s,pet){
  bag?.slots.forEach((it,i)=>{
    if(!it?.petHeal||listedPotion(it.id))return;
    if(!count)from=i;
-   count++;
+   count+=itemCount(it);
  });
  const block=potionBlock(s,pet);
  updateText('petStock','ยาฟื้น HP สัตว์ · '+count+' ขวด');
@@ -1394,16 +1394,35 @@ function renderSmith(it){
    if(!found)line('ยังไม่มีชิ้นที่ใช้เพิ่มดาวได้');
  }else line('ดาวเต็มแล้ว');
 }
+// The server owns stack counts and capacity; use the same visible potion
+// attributes to predict whether a single purchase/withdrawal can fit.
+const itemCount=it=>1+(Array.isArray(it?.stackIds)?it.stackIds.length:0);
+function stockKind(it){
+ if(!it||Object.keys(it).some(k=>!['id','stackIds','name','icon','tier','heal','petHeal','skill','category'].includes(k)))return;
+ if(it.name==='ยาฟื้น HP'&&it.icon==='🧪'&&it.tier===1&&it.heal===25&&!Object.hasOwn(it,'petHeal'))return 'potion';
+ if(it.name==='ยาฟื้น HP สัตว์'&&it.icon==='🍼'&&it.tier===1&&it.petHeal===20&&!Object.hasOwn(it,'heal'))return 'petPotion';
+ if(it.skill&&it.skill!=='lunar'&&it.icon==='📜'&&it.tier===1&&!it.heal&&!it.petHeal)return 'skill:'+it.skill+'|'+it.name+'|'+it.category;
+}
+function canReceive(slots,it,vault=false){
+ if(slots.includes(null)||vault&&slots.length<80)return true;
+ const kind=stockKind(it);
+ return !!kind&&slots.some(other=>stockKind(other)===kind&&itemCount(other)<99);
+}
+function describeOne(it){
+ if(!it?.stackIds)return describe(it);
+ const {stackIds,...unit}=it;
+ return describe(unit)+' · 1 '+(it.skill?'เล่ม':'ขวด');
+}
 function describe(it){
  if(it.total)return it.name+' +'+(it.plus??0)+' ★'+(it.stars??0)+' · '+rarity[it.tier]+
    ' · โจมตี '+it.total.atk+' ป้องกัน '+it.total.def+(it.crabGear?' · เฉพาะราชันปูไพลิน':'')+
    (it.affixes?' · '+it.affixes.map(affixText).join(' / '):'');
  if(it.egg)return it.name+' · ฟัก '+it.minutes+' นาที';
  if(it.petSlot)return it.name+' · '+({weapon:'โจมตี +3',armor:'ป้องกัน +2',charm:'โจมตีเร็วขึ้น'})[it.petSlot];
- if(it.petHeal)return it.name+' · ฟื้น '+it.petHeal+' HP ให้สัตว์ที่เรียกอยู่ · รอ 5 วิ';
- if(it.skill)return it.name+' · '+it.category+(snapshot?.skills.known.some(k=>k.key===it.skill)?' · ตำราซ้ำ +5 EXP':'');
+ if(it.petHeal)return it.name+' · ฟื้น '+it.petHeal+' HP ให้สัตว์ที่เรียกอยู่ · รอ 5 วิ'+(it.stackIds?' · '+itemCount(it)+' ขวด':'');
+ if(it.skill)return it.name+' · '+it.category+(snapshot?.skills.known.some(k=>k.key===it.skill)?' · ตำราซ้ำ +5 EXP':'')+(it.stackIds?' · '+itemCount(it)+' เล่ม':'');
  const bonus=it.slot?(it.atk?'โจมตี +'+it.atk:'ป้องกัน +'+it.def):it.heal?'ฟื้น '+it.heal+' HP':'วัสดุ';
- return it.name+' · '+rarity[it.tier]+' · '+bonus;
+ return it.name+' · '+rarity[it.tier]+' · '+bonus+(it.stackIds?' · '+itemCount(it)+' ขวด':'');
 }
 $('equip').onclick=()=>{
  if(worn){
@@ -1579,15 +1598,15 @@ function renderCommerce(){
    if(!prompt||window.confirm(prompt))enqueue(cmd);
  }
  $('deposit').hidden=$('sell').hidden=!item;
- $('deposit').disabled=vault.length>=shop.capacity;
- $('deposit').textContent=$('deposit').disabled?'คลังเต็ม':'ฝากเข้าคลัง';
+ $('deposit').disabled=!canReceive(vault,item,true);
+ $('deposit').textContent=$('deposit').disabled?'คลังเต็ม':item?.stackIds?'ฝาก 1 '+(item.skill?'เล่ม':'ขวด'):'ฝากเข้าคลัง';
  $('deposit').onclick=()=>submit({type:'deposit',from,id:item.id});
  $('sell').disabled=price==null;
  $('sell').textContent=price==null?'ร้านไม่รับซื้อ':'ขาย · +'+price+' Gold  →  มี '+(gold+price)+' Gold';
  $('sell').onclick=()=>{
    const warning=item.tier>=3||item.plus||item.stars?'⚠ อุปกรณ์หายากหรือผ่านการอัปเกรด\n':'';
    submit({type:'sell',from,id:item.id,price,confirm:true},
-     warning+'ช่อง '+(from+1)+' · '+describe(item)+'\nขายให้ NPC รับ '+price+' Gold เหลือ '+(gold+price)+' Gold\nซื้อคืนชิ้นเดิมไม่ได้ ยืนยันขาย?');
+     warning+'ช่อง '+(from+1)+' · '+describeOne(item)+'\nขายให้ NPC รับ '+price+' Gold เหลือ '+(gold+price)+' Gold\nซื้อคืนชิ้นเดิมไม่ได้ ยืนยันขาย?');
  };
  const key=version+'/'+gold;
  if(key===marketKey)return;
@@ -1605,12 +1624,12 @@ function renderCommerce(){
    const hint=document.createElement('p');hint.textContent='เลือกของในกระเป๋าแล้วแตะฝากเข้าคลัง';
    $('vaultList').appendChild(hint);
  }
- vault.forEach((it,i)=>button('vaultList','ถอน '+it.icon+' '+describe(it),full,
+ vault.forEach((it,i)=>button('vaultList','ถอน '+it.icon+' '+describe(it)+(it.stackIds?' (ครั้งละ 1 '+(it.skill?'เล่ม':'ขวด')+')':''),!canReceive(bag.slots,it),
    ()=>submit({type:'withdraw',from:i,id:it.id})));
  $('stock').replaceChildren();
  for(const {sku,item,price} of shop.stock){
    const title='ซื้อ '+item.icon+' '+describe(item)+' · '+price+' Gold';
-   button('stock',title,full||gold<price,()=>submit({type:'buy',sku,price},title+'\nคงเหลือ '+(gold-price)+' Gold ยืนยันซื้อ?'));
+   button('stock',title,!canReceive(bag.slots,item)||gold<price,()=>submit({type:'buy',sku,price},title+'\nคงเหลือ '+(gold-price)+' Gold ยืนยันซื้อ?'));
  }
  if(desktop){
    filterGoods();
@@ -1786,12 +1805,13 @@ function paintBag(){
  bag.slots.forEach((it,i)=>{
    const b=$('bagSlots').children[i]||$('bagSlots').appendChild(document.createElement('button'));
    showItemIcon(b,it,String(i+1));
+   b.setAttribute('data-stack',it?.stackIds?String(itemCount(it)):'');
    if(desktop){
      b.dataset.upgrade=it?.plus?'+'+it.plus:'';
      b.title=it?describe(it):'ช่อง '+(i+1);
    }
    b.className=it?'filled tier'+it.tier:'';
-   b.setAttribute('aria-label','ช่อง '+(i+1)+' '+(it?.name||'ว่าง'));
+   b.setAttribute('aria-label','ช่อง '+(i+1)+' '+(it?.name||'ว่าง')+(it?.stackIds?' '+itemCount(it)+' '+(it.skill?'เล่ม':'ขวด'):''));
    b.setAttribute('aria-pressed',String(i===selected));
    b.onclick=()=>{
      worn=null;
@@ -1805,9 +1825,9 @@ function paintBag(){
 }
 function inventory(s){
  if(s.bag){
-   const keep=bag?.slots[selected]?.id;
+   const previous=bag?.slots[selected],keep=previous?.id;
    bag=s.bag;revision=s.bagVersion;shop=s.shop;
-   const at=keep?bag.slots.findIndex(it=>it?.id===keep):-1;
+   const at=keep?bag.slots.findIndex(it=>it&&(it.id===keep||it.stackIds?.includes(keep)||previous?.stackIds?.includes(it.id))):-1;
    selected=at<0?null:at;
    moving=false;
    paintBag();
@@ -2086,7 +2106,7 @@ function exchangeSelection(it,blocked){
    const price=Number($('exPrice').value);
    if(!Number.isSafeInteger(price)||price<1){$('exPrice').focus();return}
    const warning=it.tier>=3||it.plus||it.stars?'⚠ ตรวจราคาของหายากหรือของอัปเกรด\n':'';
-   if(window.confirm(warning+'ฝากตลาดกลาง · '+describe(it)+'\nราคา '+price+' Gold · ขายได้แม้ออฟไลน์ ยืนยัน?'))
+   if(window.confirm(warning+'ฝากตลาดกลาง · '+describeOne(it)+'\nราคา '+price+' Gold · ขายได้แม้ออฟไลน์ ยืนยัน?'))
      queueStall({channel:'exchange',type:'list',price,version,from,itemId:it.id});
  };
 }
@@ -2122,7 +2142,7 @@ function renderExchange(s){
      const b=document.createElement('button');
      b.textContent=action+' · '+describe(item)+' · '+price+' Gold';
      if(sold)b.className='paid';
-     b.disabled=!!s.trade||(!sold&&full)||(!own&&gold<price);
+     b.disabled=!!s.trade||(!sold&&!canReceive(bag.slots,item))||(!own&&gold<price);
      b.onclick=()=>{
        if(version!==revision||snapshot.trade||snapshot.world.map!=='town')return;
        const detail=own?(sold?'รับเงินเข้าตัวละคร':'นำของกลับเข้ากระเป๋า'):'คงเหลือ '+(gold-price)+' Gold';
@@ -2157,7 +2177,7 @@ function renderListing(){
    const price=Number($('askPrice').value);
    if(!Number.isSafeInteger(price)||price<1){$('askPrice').focus();return}
    const warning=it.tier>=3||it.plus||it.stars?'⚠ ของหายากหรือผ่านการอัปเกรด ตรวจราคาอีกครั้ง\n':'';
-   if(window.confirm(warning+'ตั้งขายช่อง '+(from+1)+' · '+describe(it)+'\nราคา '+price+' Gold เมื่อมีผู้ซื้อจะโอนของทันที ยืนยัน?'))
+   if(window.confirm(warning+'ตั้งขายช่อง '+(from+1)+' · '+describeOne(it)+'\nราคา '+price+' Gold เมื่อมีผู้ซื้อจะโอนของทันที ยืนยัน?'))
      queueStall({type:'list',itemId:it.id,from,price,version});
  };
 }
@@ -2204,7 +2224,7 @@ function renderStalls(s){
      button(details,label,()=>{
        if(window.confirm('ร้าน '+name+'\n'+label+'\nคงเหลือ '+(gold-price)+' Gold ยืนยันซื้อ?'))
          queueStall({type:'buy',seller:store.seller,key,price,version});
-     }).disabled=!!s.trade||gold<price||!bag.slots.includes(null);
+     }).disabled=!!s.trade||gold<price||!canReceive(bag.slots,item);
    }
  }
  for(const r of bag.receipts??[]){
@@ -2272,7 +2292,7 @@ function renderTrade(s){
  bag.slots.forEach((item,from)=>{
    if(!item||item.egg||item.skill||item.petSlot)return;
    const added=t.mine.items.some(x=>x.item.id===item.id);
-   const b=button('tradeItems',(added?'เอาออก':'เพิ่ม')+' ช่อง '+(from+1)+' · '+describe(item),
+   const b=button('tradeItems',(added?'เอาออก':'เพิ่ม')+' ช่อง '+(from+1)+' · '+describeOne(item),
      ()=>act('toggle',{from,itemId:item.id,version:s.bagVersion}));
    b.setAttribute('aria-pressed',String(added));
    b.disabled=!added&&t.mine.items.length>=t.limit;
@@ -4818,7 +4838,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=5.4.0').then(({installPortals})=>{
+ import('./portals.js?v=5.4.1').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4830,14 +4850,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=5.4.0').then(({installUpdates})=>{
+ import('./updates.js?v=5.4.1').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=5.4.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=5.4.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=5.4.0').then(({paintGarden})=>{
+   import('./hunt.js?v=5.4.1').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=5.4.1').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=5.4.1').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

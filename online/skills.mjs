@@ -36,6 +36,10 @@ const durations={rally:15000,ward:15000,renew:10000,spring:10000,shield:12000};
 export function scroll(random,withTeam=true){
   const keys=Object.keys(catalog).filter(key=>withTeam||!teamKeys.includes(key));
   const skill=keys[Math.floor(random()*keys.length)];
+  return ordinaryScroll(skill);
+}
+export function ordinaryScroll(skill){
+  if(!Object.hasOwn(catalog,skill))return;
   const [name,category]=catalog[skill];
   return {name:'ตำรา'+name,category,skill,tier:1,icon:'📜'};
 }

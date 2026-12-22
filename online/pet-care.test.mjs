@@ -13,7 +13,9 @@ import {receiver} from './public/wire.js';
 
 function supplies(){
   const bag=emptyBag();
-  for(let i=0;i<3;i++)bag.slots[i]={...petPotion,id:'pet'+i};
+  // Distinct legacy variants exercise independent slot selection; canonical
+  // NPC bottles are covered by stack-items.test.mjs.
+  for(let i=0;i<3;i++)bag.slots[i]={...petPotion,id:'pet'+i,batch:'variant'+i};
   bag.slots[3]={...potion,id:'owner'};
   return bag;
 }

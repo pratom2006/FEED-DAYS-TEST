@@ -1,10 +1,11 @@
 import {randomUUID} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {gearStats} from './gear.mjs';
+import {firstUnit,putItem,takeItem} from './commerce.mjs';
 
 const limit=8, idle=15000;
 const eligible=item=>item&&!item.egg&&!item.skill&&!item.petSlot;
-const display=item=>item.slot?{...item,total:gearStats(item)}:item;
+const display=item=>item.slot?{...item,total:gearStats(item)}:firstUnit(item);
 export function stalls(notice,savePair){
   const shops=new Map();
   let revision=0;
@@ -28,7 +29,7 @@ export function stalls(notice,savePair){
   function unchanged(owner,bag){
     const items=shops.get(owner)??[];
     return items.every(({item})=>isDeepStrictEqual(
-        owner.bag.slots.find(x=>x?.id===item.id),bag.slots.find(x=>x?.id===item.id)));
+        firstUnit(owner.bag.slots.find(x=>x?.id===item.id)),firstUnit(bag.slots.find(x=>x?.id===item.id))));
   }
   function remove(p,listing){
     const items=shops.get(p);
@@ -64,20 +65,18 @@ export function stalls(notice,savePair){
     if(!listing||listing.price!==cmd.price)return 'สินค้าถูกขายหรือเปลี่ยนราคาแล้ว';
     const {price,item}=listing;
     const from=seller.bag.slots.findIndex(x=>x?.id===item.id);
-    const to=p.bag.slots.indexOf(null);
     if(from<0||!isDeepStrictEqual(display(seller.bag.slots[from]),item))return 'สินค้าเปลี่ยนแล้ว';
-    if(to<0)return 'กระเป๋าเต็ม';
+    const buyerSlots=p.bag.slots.slice(),sellerSlots=seller.bag.slots.slice();
+    if(putItem(buyerSlots,takeItem(sellerSlots,from))<0)return 'กระเป๋าเต็ม';
     if(p.info.gold<price||!Number.isSafeInteger(p.info.gold-price))return 'Gold ไม่พอ';
     if(!Number.isSafeInteger(seller.info.gold+price))return 'ยอด Gold ของผู้ขายเกินขีดจำกัด';
-    function draft(owner,index,value,delta,other){
-      const slots=owner.bag.slots.slice();
-      slots[index]=value;
+    function draft(owner,slots,delta,other){
       const entry={key:listing.key,at:now,delta,peer:other.name,peerId:other.id,item};
       const receipts=[entry,...(owner.bag.receipts??[])].slice(0,30);
       return {...owner,operation:'stall',listingId:listing.key,info:{...owner.info,gold:owner.info.gold+delta},bag:{...owner.bag,slots,receipts}};
     }
-    const buyerNext=draft(p,to,seller.bag.slots[from],-price,seller);
-    const sellerNext=draft(seller,from,null,price,p);
+    const buyerNext=draft(p,buyerSlots,-price,seller);
+    const sellerNext=draft(seller,sellerSlots,price,p);
     try{savePair(buyerNext,sellerNext)}catch{return 'บันทึกไม่ได้ ยังไม่มีการซื้อขาย'}
     for(const [owner,next] of [[p,buyerNext],[seller,sellerNext]]){
       owner.info=next.info;owner.bag=next.bag;owner.bagVersion++;

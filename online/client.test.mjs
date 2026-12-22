@@ -890,7 +890,8 @@ test('pet care controls use a real bottle from the team or bag and the confirmed
  await waitFor(()=>ui.team.children.length===3);
  assert.equal(ui.petCare.hidden,true);
  assert.ok(ui.stock.children.some(b=>/ยาฟื้น HP สัตว์.*20 HP.*8 Gold/.test(b.textContent)));
- ui.bagSlots.children[6].onclick();
+ assert.equal(ui.bagSlots.children[0]['data-stack'],'2');
+ ui.bagSlots.children[0].onclick();
  assert.equal(ui.use.disabled,true);
  summonButton(ui,2).onclick();
  await waitFor(()=>ui.petCare.hidden===false);
@@ -911,7 +912,7 @@ test('pet care controls use a real bottle from the team or bag and the confirmed
  await waitFor(()=>ui.autoPotion.value==='0'&&!ui.use.disabled);
  assert.match(ui.use.textContent,/หมาป่า/);
  ui.use.onclick();
- assert.deepEqual(structuredClone(run('order')),{type:'petPotion',from:6,id:'second',version:run('revision'),petId:hero.team[0].id});
+ assert.deepEqual(structuredClone(run('order')),{type:'petPotion',from:0,id:'second',version:run('revision'),petId:hero.team[0].id});
  await waitFor(()=>ui.petStock.textContent.includes('0 ขวด'));
  assert.equal(run('snapshot.team[0].hp'),24);
  assert.equal(ui.use.hidden,true);

@@ -21,6 +21,7 @@ import {activeAilments,afflicted,immobilized,meadowAilment,tickAilments,ailmentL
 import {attackRange,isHPHeal,needsHealGuide} from './public/stats.js';
 import {combat} from './gear.mjs';
 import {createLoot,emptyBag} from './loot.mjs';
+import {compactStacks} from './commerce.mjs';
 import {rules,fresh,spend,spendPlan,reward} from './progress.mjs';
 import {FD_TOWN_W,FD_TOWN_H,FD_TOWN_DEFAULT,fdTownSlide,townGateAt} from './town.mjs';
 function place(p,map,players,reactionFloor,now){
@@ -128,6 +129,13 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
 const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};
+ // Compact legacy potions and scrolls only after the whole bag is committed. If saving
+ // fails, keep the exact original inventory and retry on the next login.
+ const compacted=compactStacks(p.bag);
+ if(compacted!==p.bag){
+   try{save({...p,bag:compacted,operation:'stackItems'});p.bag=compacted;p.bagVersion++}
+   catch{notice(p,p.lastSeen,'จัดกลุ่มไอเทมไม่สำเร็จ เก็บของเดิมไว้')}
+ }
  const count=firstHunt(p.info,p.bag.equipped,solo);
  if(count!==p.info.firstHunt)p.info={...p.info,firstHunt:count};
  place(p,map,players,reactionSeq,p.lastSeen);players.set(token,p);social.join(p);return {token,id:p.id};}
@@ -895,7 +903,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'5.4.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'5.4.1',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

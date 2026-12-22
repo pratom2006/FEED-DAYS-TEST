@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {gearStats} from './gear.mjs';
+import {firstUnit,putItem,takeItem} from './commerce.mjs';
 
 const idle=15000, limit=8;
 const blank=()=>({items:[],gold:0,ready:false});
@@ -38,13 +39,11 @@ export function trading(players,notice,savePair,selling=()=>false){
       const slots=p.bag.slots.slice();
       for(const {from,item} of give.items){
         if(slots[from]?.id!==item.id)return null;
-        slots[from]=null;
+        takeItem(slots,from);
       }
       for(const {from,item} of take.items){
-        const free=slots.indexOf(null);
         const original=t.members[1-i].bag.slots[from];
-        if(free<0||original?.id!==item.id)return null;
-        slots[free]=original;
+        if(original?.id!==item.id||putItem(slots,firstUnit(original))<0)return null;
       }
       return {...p,operation:'trade',info:{...p.info,gold},bag:{...p.bag,slots}};
     });
@@ -101,7 +100,7 @@ export function trading(players,notice,savePair,selling=()=>false){
       const at=offer.items.findIndex(x=>x.item.id===item.id);
       if(at>=0)offer.items.splice(at,1);
       else if(offer.items.length>=limit)return notice(p,now,'เสนอได้สูงสุด '+limit+' ชิ้น');
-      else offer.items.push({from,item:item.slot?{...item,total:gearStats(item)}:item});
+      else offer.items.push({from,item:item.slot?{...item,total:gearStats(item)}:firstUnit(item)});
     }else return;
     t.revision++;
     for(const side of t.offers)side.ready=false;

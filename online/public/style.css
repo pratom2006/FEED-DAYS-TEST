@@ -2047,3 +2047,6 @@ canvas.crabIcon{display:block;width:40px;height:40px;margin:auto;background:none
  #duplicateDialog .discardWarning{padding:6px 10px}
  #duplicateList{max-height:36dvh}
 }
+
+/* Stack quantity stays on the existing slot badge, separate from gear upgrades. */
+#bagSlots button[data-stack]:not([data-stack=""]):after{content:"×" attr(data-stack);right:4px;top:auto;bottom:2px;color:#fff9df;background:#102c35d9;border-radius:5px;padding:1px 3px;line-height:1.25;font-weight:750;font-size:12px}

@@ -1,3 +1,5 @@
+import {putItem} from './commerce.mjs';
+
 // One draft per attack, including every monster defeated by an area skill.
 // Keep the independent queues local until the database has committed.
 export function rewardBatch(group,loot,random){
@@ -37,13 +39,10 @@ export function rewardBatch(group,loot,random){
     for(const item of loot.rollDrops(m)){
       const queue=item.crabGear?'crab':m.boss?'boss':'normal';
       const owner=shared?next(queue,eligible):killer;
-      const grant=grants.get(owner),slot=shared?grant.bag.slots.indexOf(null):-1;
-      if(slot<0){
-        ground.push({owner,m,item});
-      }else{
-        if(grant.bag===owner.bag)grant.bag={...owner.bag,slots:owner.bag.slots.slice()};
-        grant.bag.slots[slot]=item;
-      }
+      const grant=grants.get(owner),slots=shared?grant.bag.slots.slice():null;
+      const slot=shared?putItem(slots,item):-1;
+      if(slot<0)ground.push({owner,m,item});
+      else grant.bag={...grant.bag,slots};
       if(item.crabGear)grant.crabTarget=m.id;
       grant.drops.push({name:item.name,shared,ground:slot<0});
       // Keep the original single-drop fields for existing clients and hunts.
