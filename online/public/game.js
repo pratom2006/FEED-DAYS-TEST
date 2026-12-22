@@ -1,21 +1,21 @@
-import {installSapphireAudio} from './sapphire-audio.js?v=5.2.0';
-import {paintCrabGear} from './crab-gear.js?v=5.2.0';
-import {paintCove} from './cove-landscape.js?v=5.2.0';
-import {installMonitor} from './performance-monitor.js?v=5.2.0';
-import {adaptiveEffects} from './adaptive-effects.js?v=5.2.0';
-import {castHistory} from './cast-history.js?v=5.2.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=5.2.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=5.2.0';
-import {partyNames,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=5.2.0';
+import {installSapphireAudio} from './sapphire-audio.js?v=5.4.0';
+import {paintCrabGear} from './crab-gear.js?v=5.4.0';
+import {paintCove} from './cove-landscape.js?v=5.4.0';
+import {installMonitor} from './performance-monitor.js?v=5.4.0';
+import {adaptiveEffects} from './adaptive-effects.js?v=5.4.0';
+import {castHistory} from './cast-history.js?v=5.4.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=5.4.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=5.4.0';
+import {partyNames,crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=5.4.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=5.2.0';
-import {walkRelay} from './walk.js?v=5.2.0';
-import {installPing} from './ping.js?v=5.2.0';
-import {motionView} from './motion.js?v=5.2.0';
-import {heroRenderer} from './hero.js?v=5.2.0';
-import {creatureRenderer} from './reactions.js?v=5.2.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=5.2.0';
+import {receiver} from './wire.js?v=5.4.0';
+import {walkRelay} from './walk.js?v=5.4.0';
+import {installPing} from './ping.js?v=5.4.0';
+import {motionView} from './motion.js?v=5.4.0';
+import {heroRenderer} from './hero.js?v=5.4.0';
+import {creatureRenderer} from './reactions.js?v=5.4.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=5.4.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const crystal=installSapphireAudio(window,document.getElementById('sapphireSound'));
@@ -570,6 +570,43 @@ function useSlot(slot,entry){
 }
 $('rest').onclick=()=>sendSkill({type:'rest'});
 $('clearSkill').onclick=()=>sendSkill({type:'bind',slot:chosen,key:null});
+const firstReady=$('firstReady');
+function showFirstLesson(s){
+ const count=s?.progress?.firstHunt,ready=count===10;
+ const active=Number.isInteger(count)&&count>=0&&count<=10;
+ setHidden('firstLesson',!active);
+ if(firstReady.hidden===ready){
+   firstReady.hidden=!ready;
+   if(desktop){
+     const key=firstReady.parentElement;
+     if(ready)key.setAttribute('aria-label','สกิล · มีตำราแรกพร้อมเรียน');
+     else key.removeAttribute('aria-label');
+   }
+ }
+ setHidden('firstLearn',!ready);
+ if(!active)return;
+ const key=s.progress.firstSpell;
+ const name=key==='frost'?'เกล็ดน้ำแข็ง':'ประกายไฟ';
+ updateText('firstTitle',ready?'ตำรา'+name+(key==='frost'?' · 5 MP':' · 6 MP'):solo?'สกิลใหม่จากการล่า':'สกิลแรกจากการล่า');
+ updateText('firstCount',count+'/10');
+ const meter=$('firstMeter');
+ if(meter.value!==count)meter.value=count;
+ setHidden('firstMeter',ready);
+ const free=s.skills.bar.indexOf(null);
+ updateText('firstHint',!ready?
+   'ชนะมอนสเตอร์ปกติ 10 ตัว ถ้ายังไม่ได้เรียนสกิลใหม่ที่ใช้คนเดียวได้ จะได้รับตำราที่นี่':
+   s.skills.practice?'คืนชุดสกิลเดิมก่อนเรียน ตำราจะรออยู่ที่นี่':
+   'โจมตีได้โดยไม่ต้องถืออาวุธ · '+(free<0?'ช่องเต็ม เรียนเก็บไว้แล้วเลือกช่องเองได้':'เรียนแล้วใส่ช่อง '+(free+1)+' ให้ทันที'));
+ if(ready){
+   updateText('firstLearn','เรียน'+name);
+   $('firstLearn').disabled=!!s.skills.practice||!key;
+ }
+}
+$('firstLearn').onclick=()=>{
+ const data=snapshot?.progress;
+ if(data?.firstHunt!==10||!data.firstSpell||snapshot.skills.practice||pendingSkill||failures||away||travel)return;
+ sendSkill({type:'firstLearn',key:data.firstSpell});
+};
 const lunarRoles={original:'ต้นฉบับ 100%',heir:'ผู้สืบทอด 70%'};
 let lineageGroup=null,lineageList=null,lineageInvite=null,lineageUntil=0;
 $('lineageAlert').onclick=()=>{
@@ -703,13 +740,14 @@ function slotLabel(i,skill){
 // A cast can change EXP on every use. Only build the full list when the
 // player can see it, including a window opened between two server replies.
 function syncBook({bar,known,practice=false}){
- const signature=JSON.stringify([!!practice,chosen,bar,known.map(k=>[k.key,k.level,k.xp,k.amount,k.role])]);
+ const ready=snapshot?.progress?.firstHunt===10;
+ const signature=JSON.stringify([!!practice,ready,chosen,bar,known.map(k=>[k.key,k.level,k.xp,k.amount,k.role])]);
  if(signature===skillSignature)return;
  skillSignature=signature;
  const list=$('library'),top=list.scrollTop;
  const current=known.find(k=>k.key===bar[chosen]);
  $('skillTitle').textContent='คลังสกิล · '+known.length+' วิชา';
- $('skillHelp').textContent=!known.length?'เก็บตำราจากสไลม์ แล้วแตะเรียนในกระเป๋า':chosen===null?'เลือกช่องด้านบน แล้วแตะสกิลที่ต้องการ':'แตะสกิลเพื่อใส่ช่อง '+(chosen+1)+' · ถ้ามีอยู่แล้วจะสลับช่อง';
+ $('skillHelp').textContent=!known.length?(ready?'กดเรียนด้านบนเมื่อพร้อม ตำราจะรออยู่ที่นี่':'เก็บตำราจากสไลม์ แล้วแตะเรียนในกระเป๋า'):chosen===null?'เลือกช่องด้านบน แล้วแตะสกิลที่ต้องการ':'แตะสกิลเพื่อใส่ช่อง '+(chosen+1)+' · ถ้ามีอยู่แล้วจะสลับช่อง';
  $('slotInfo').textContent=chosen===null?'ใช้งาน '+bar.filter(Boolean).length+' / 8':slotLabel(chosen,current);
  $('clearSkill').disabled=practice||!bar[chosen];
  if(practice){
@@ -857,6 +895,7 @@ function clearCombatLabels(){
  for(let i=0;i<buttons.length;i++)skillLabel(buttons[i],i+1,skills.known.find(k=>k.key===skills.bar[i]),'');
 }
 function renderSkills(s,equipped=localPlayer(s)?.weapon){
+ showFirstLesson(s);
  combatLabelsDirty=false;displayedWeapon=equipped;displayedDistance=targetDistance(s);
  const {bar,known}=s.skills;
  const cause=castBlockKey(s);
@@ -1867,6 +1906,45 @@ function drawDrops(drops){
 
 let travel,allocation;
 let draft={},savingStats=null,statMessage='';
+const physical={greatsword:'ดาบใหญ่',dual:'ดาบคู่',dagger:'มีดสั้น',spear:'หอก',bow:'ธนู'};
+// Show a prompt on the existing character key. Keep movement, targeting and
+// the current window intact until the player chooses to open their stats.
+let firstStatsSeen=false;
+const firstPoints=$('firstPoints');
+function firstStatPrompt(v){
+ const pending=v?.firstStats===true&&v.points>0;
+ if(!pending)firstStatsSeen=false;
+ const show=pending&&!firstStatsSeen;
+ if(show)updateText('firstPoints','+'+v.points);
+ if(firstPoints.hidden!==!show){
+   firstPoints.hidden=!show;
+   if(desktop){
+     const key=firstPoints.parentElement;
+     if(show)key.setAttribute('aria-label','ตัวละคร · ดูคำแนะนำการลงแต้มครั้งแรก');
+     else key.removeAttribute('aria-label');
+   }
+ }
+ if(!pending)setHidden('statGuide',true);
+}
+function statGuide(v,weapon){
+ const pending=v.firstStats===true&&v.points>0;
+ setHidden('statGuide',!pending);
+ if(!pending)return;
+ if(!firstStatsSeen){
+   firstStatsSeen=true;
+   firstStatPrompt(v);
+ }
+ const attack=weapon==='staff'?'INT':weapon==='bow'?'DEX':'STR';
+ const name=physical[weapon]||weaponNames[weapon]||'มือเปล่า';
+ updateText('statAdvice',attack+' เพิ่มพลังโจมตีด้วย'+name+'\nVIT 1 แต้ม เพิ่ม HP สูงสุด 5 หน่วย');
+ $('statLater').disabled=!!savingStats;
+}
+$('statLater').onclick=()=>{
+ if(!savingStats){
+   desktop?.hide('outfit');
+   statusTab(false);
+ }
+};
 const labelsByKey={STR:'ดาบ / มือเปล่า',VIT:'HP สูงสุด',AGI:'ความเร็วตี',DEX:'โจมตีทุก 2 แต้ม',INT:'MP / ไม้เท้า',LUX:'คริติคอล'};
 const spentPoints=()=>Object.values(draft).reduce((a,b)=>a+b,0);
 function changePoints(key,delta){
@@ -1905,11 +1983,11 @@ function renderStats(v){
  const stats={...v.stats};
  for(const [key,n] of Object.entries(draft))stats[key]+=n;
  const weapon=bag?.equipped?.weapon?.weapon;
+ statGuide(v,weapon);
  const base=derived(v,weapon),next=derived({...v,stats},weapon);
  const bonus=v.power-base.power;
  const staff=weapon==='staff';
  $('points').textContent='Lv. '+v.level+' · เหลือ '+left+' แต้ม';
- const physical={greatsword:'ดาบใหญ่',dual:'ดาบคู่',dagger:'มีดสั้น',spear:'หอก',bow:'ธนู'};
  let detail=staff?'ไม้เท้าใช้ INT':'ดาบและมือเปล่าใช้ STR';
  if(physical[weapon]){
    const reach=base.attackRange>95?' · ระยะ '+base.attackRange+' หน่วย':'';
@@ -1964,6 +2042,7 @@ function renderStats(v){
 }
 function progress(s){
  const v=s.progress;
+ firstStatPrompt(v);
  for(const [id,n,total] of [['health',v.hp,v.maxHP],['mana',v.mp,v.maxMP],['xp',v.xp,v.goal]]){
    $(id).style.setProperty?.('--fill',Math.min(100,100*n/Math.max(1,total))+'%');
  }
@@ -1974,9 +2053,7 @@ function progress(s){
  for(const [id,value] of Object.entries(values)){
    if($(id).textContent!==value)$(id).textContent=value;
  }
- if(desktop){
-   if(!$('panel').hidden)renderStats(v);
- }
+ if(desktop?.isOpen('outfit')&&!$('panel').hidden)renderStats(v);
 }
 $('travel').onclick=()=>{
  if(!snapshot)return;
@@ -3446,7 +3523,7 @@ async function sync(query,command,timing){
 function durable(cmd){
  const {token,seq,inventory,spend,pet,skill,travel,trade,stall}=cmd;
  return {token,seq,inventory,spend,pet,travel,trade,stall,
-   skill:skill?.type==='bind'||petProfileCommand(skill)||petCommand(skill)?skill:undefined};
+   skill:skill?.type==='bind'||skill?.type==='firstLearn'||petProfileCommand(skill)||petCommand(skill)?skill:undefined};
 }
 function disconnected(){
  skillHistory.finish();
@@ -3587,7 +3664,7 @@ async function poll(run,refresh=false){
    if(retry){
      // Never replay old movement, attacks, or chat after an outage.
      command=Date.now()<retry.until?retry.command:{token:t,seq:command.seq};
-   }else if(petProfileCommand(pendingSkill)){
+   }else if(petProfileCommand(pendingSkill)||pendingSkill?.type==='firstLearn'){
      // Independent of the active animal. A pending trip or trade must not
      // swallow this command or redirect it to a newly summoned companion.
      command={token:t,seq:command.seq,skill:pendingSkill};
@@ -3704,12 +3781,12 @@ function exit(send=true){
  $('eggArt').setAttribute('href','#shell');$('nursery').textContent='ห้องฟักไข่';
  portals?.show(false);
  desktop?.closeAll();lastEffect=0;fxMap=null;aim=undefined;camX=camY=0;clearConnection();suspend();heroes.clear();creatures.clear();buddies.clear();actors=[];animated=false;polling=null;const t=token;token=null;++epoch;clearTimeout(loopTimer);stream.reset();snapshot=null;travel=undefined;allocation=undefined;
- draft={};savingStats=null;statMessage='';
+ draft={};savingStats=null;statMessage='';firstStatPrompt(null);
  if(desktop)statusTab(false);
  $('petTools').hidden=true;$('claim').hidden=true;
  for(const id of ['petInfo','hunt','hatch'])$(id).textContent='';
  pendingSkill=null;chosen=null;skillSignature='';
- $('spellbook').open=false;renderLineage(null);
+ $('spellbook').open=false;renderLineage(null);showFirstLesson(null);
  for(const id of ['library','hotbar','dest'])$(id).replaceChildren();
  $('skillTitle').textContent='คลังสกิล';$('skillHelp').textContent='';
  stopPicking();$('buffReadout').hidden=true;$('ailmentReadout').hidden=true;$('supportDrill').hidden=true;
@@ -4623,10 +4700,18 @@ function mountWindows(){
    if(node.tagName==='DETAILS')node.open=false;
  }
  function show(id){
-   if(id==='outfit'&&snapshot&&!$('panel').hidden)renderStats(snapshot.progress);
+   if(id==='outfit'&&snapshot){
+     if(!firstPoints.hidden){
+       statusTab(true);
+       windows.get(id).box.lastChild.scrollTop=0;
+     }else if(!$('panel').hidden)renderStats(snapshot.progress);
+   }
    if(id==='pets'&&petPage==='petCompare'&&snapshot)renderComparison(snapshot.team);
    const {box,key,node}=windows.get(id);
-   if(id==='spellbook'&&snapshot)syncBook(snapshot.skills);
+   if(id==='spellbook'&&snapshot){
+     syncBook(snapshot.skills);
+     if(!firstReady.hidden)box.lastChild.scrollTop=0;
+   }
    if(node.tagName==='DETAILS')node.open=true;
    box.hidden=false;key.setAttribute('aria-expanded','true');front(box);
    place(box,box.offsetLeft,box.offsetTop);
@@ -4636,6 +4721,8 @@ function mountWindows(){
  entries.forEach(([id,title,path],i)=>{
    const node=id==='outfit'?gearBox:$(id),box=document.createElement('aside'),key=({menus:$('menuJump'),workshop:$('smith'),townHub:$('townButton'),socialPanel:$('socialKey')})[id]??document.createElement('button');
    if(!['workshop','townHub','socialPanel'].includes(id))key.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+title;
+   if(id==='outfit')key.prepend(firstPoints);
+   if(id==='spellbook')key.prepend(firstReady);
    key.setAttribute('aria-controls',id);key.onclick=()=>toggle(id);if(!['workshop','townHub','socialPanel'].includes(id))dock.append(key);
    box.dataset.window=id;box.className='float';box.setAttribute('aria-label',title);
    box.innerHTML='<div class="handle"><strong>'+title+'</strong><button aria-label="ปิด'+title+'">×</button></div><div class="sheet"></div>';
@@ -4713,7 +4800,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=5.2.0').then(({installPortals})=>{
+ import('./portals.js?v=5.4.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4725,14 +4812,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=5.2.0').then(({installUpdates})=>{
+ import('./updates.js?v=5.4.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=5.2.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=5.2.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=5.2.0').then(({paintGarden})=>{
+   import('./hunt.js?v=5.4.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=5.4.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=5.4.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

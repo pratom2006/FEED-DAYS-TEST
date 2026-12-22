@@ -4,6 +4,26 @@ import {paired,trial} from './first-skill-bench.mjs';
 import {soloTrial} from './first-skill-solo.mjs';
 import {summary} from './first-skill-summary.mjs';
 
+test('5.4 solo studies a new spell beyond the four starters and uses it against a monster',()=>{
+  const row=soloTrial(0x53000000,true);
+  assert.equal(row.source,'book');
+  assert.equal(row.key,'frost');
+  assert.equal(row.kills,10);
+  assert.ok(row.cast>row.learn&&row.learn>row.pick);
+  assert.equal(row.xp,1);
+});
+
+test('5.4 accepts a real lesson after ten eligible kills but keeps an earlier natural skill',()=>{
+  const personal=trial(530000,'meadow',false,false,true);
+  assert.equal(personal.usable.source,'book');
+  assert.equal(personal.usable.normal,10);
+  assert.ok(personal.cast>personal.usable.learn);
+  const early=trial(530003,'field',false,false,true);
+  assert.equal(early.usable.key,'ray');
+  assert.equal(early.normal,1);
+  assert.equal(early.usable.source,undefined);
+});
+
 test('a usable natural scroll on the tenth ordinary kill does not trigger a replay',()=>{
   const {baseline,alternative,changed}=paired(530104,'field');
   assert.equal(changed,false);

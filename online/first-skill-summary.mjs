@@ -40,6 +40,6 @@ if(import.meta.main){
   const result=rows[0].baseline?{
     baseline:summary(rows.map(x=>x.baseline)),alternative:summary(rows.map(x=>x.alternative)),
     replays:rows.filter(x=>x.changed).length
-  }:{solo:summary(rows)};
+  }:rows[0].map?{online:summary(rows),lessons:rows.filter(x=>x.usable?.source==='book').length}:{solo:summary(rows),lessons:rows.filter(x=>x.source==='book').length};
   console.log(JSON.stringify(result,null,2));
 }

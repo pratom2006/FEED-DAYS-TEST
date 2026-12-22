@@ -93,6 +93,85 @@ function screen(saved,root='public',solo,info=fresh()){
  const poll=async()=>{assert.equal(timers.size,1);const fn=[...timers.values()][0];timers.clear();await fn()};
  return {world:w,listeners,nodes,stats,queue,timers,layers,step,run,start,poll,hide,saved:()=>saved};
 }
+test('the first lesson is visible on kill ten and only requests study after a tap',()=>{
+ const {nodes,run}=screen();
+ run("token='test';snapshot={progress:{firstHunt:9},skills:{bar:Array(8).fill(null)}};showFirstLesson(snapshot)");
+ assert.equal(nodes.firstLesson.hidden,false);
+ assert.equal(nodes.firstCount.textContent,'9/10');
+ assert.equal(nodes.firstLearn.hidden,true);
+ run("Object.assign(snapshot.progress,{firstHunt:10,firstSpell:'spark'});showFirstLesson(snapshot)");
+ assert.equal(nodes.firstLearn.hidden,false);
+ assert.equal(nodes.firstLearn.textContent,'เรียนประกายไฟ');
+ assert.ok(!run('pendingSkill'));
+ nodes.firstLearn.onclick();
+ assert.equal(run('pendingSkill.key'),'spark');
+ assert.equal(run('pendingSkill.type'),'firstLearn');
+ run('snapshot.progress={};showFirstLesson(snapshot)');
+ assert.equal(nodes.firstLesson.hidden,true);
+ assert.equal(nodes.firstReady.hidden,true);
+});
+
+test('first level guidance is opt-in and deferring never spends or reopens it mid-fight',()=>{
+ const {nodes,run}=screen();
+ nodes.outfit={classList:{toggle(){}}};
+ run('snapshot={progress:{level:1,points:0}};progress(snapshot)');
+ assert.equal(nodes.firstPoints.hidden,true);
+ run('snapshot.progress={level:2,points:10,firstStats:true};progress(snapshot)');
+ assert.equal(nodes.firstPoints.hidden,false);
+ assert.equal(nodes.firstPoints.textContent,'+10');
+ assert.equal(nodes.panel.hidden,true);
+ assert.equal(nodes.statGuide.hidden,true);
+ assert.equal(run('allocation'),undefined);
+ run("statGuide(snapshot.progress,'sword')");
+ assert.equal(nodes.firstPoints.hidden,true);
+ assert.equal(nodes.statGuide.hidden,false);
+ nodes.statLater.onclick();
+ run('snapshot.progress.points=20;progress(snapshot)');
+ assert.equal(nodes.firstPoints.hidden,true);
+ assert.equal(nodes.panel.hidden,true);
+ assert.equal(run('spentPoints()'),0);
+ assert.equal(run('allocation'),undefined);
+ run('firstStatPrompt(null);progress(snapshot)');
+ assert.equal(nodes.firstPoints.hidden,false);
+ assert.equal(nodes.firstPoints.textContent,'+20');
+ run('delete snapshot.progress.firstStats;progress(snapshot)');
+ assert.equal(nodes.firstPoints.hidden,true);
+ assert.equal(nodes.statGuide.hidden,true);
+});
+
+test('the first stat guide tracks weapons and supports an unrelated manual choice without preselection',()=>{
+ const {nodes,run}=screen();
+ const row=()=>({classList:{toggle(){}},querySelector:()=>({}),children:[{},{},{},{},{}]});
+ nodes.attributes.children=Array.from({length:6},row);
+ nodes.totals.children=Array.from({length:6},row);
+ nodes.outfit=row();
+ run('snapshot={progress:{level:2,points:10,firstStats:true,power:10,stats:{STR:0,VIT:0,DEX:0,AGI:0,INT:0,LUX:0}}}');
+ for(const [weapon,advice,name] of [['none','STR','มือเปล่า'],['sword','STR','ดาบ'],['spear','STR','หอก'],['staff','INT','ไม้เท้า'],['bow','DEX','ธนู']]){
+   run("bag={equipped:{weapon:{weapon:'"+weapon+"'}}}");
+   nodes.statsTab.onclick();
+   assert.ok(nodes.statAdvice.textContent.includes(advice));
+   assert.ok(nodes.statAdvice.textContent.includes(name));
+   assert.match(nodes.statAdvice.textContent,/VIT.*HP.*5/);
+   assert.equal(nodes.applyStats.disabled,true);
+   assert.equal(run('spentPoints()'),0);
+ }
+ run("changePoints('AGI',1)");
+ assert.equal(nodes.applyStats.disabled,false);
+ assert.equal(run('allocation'),undefined);
+ assert.equal(run('snapshot.progress.stats.AGI'),0);
+ nodes.undoStats.onclick();
+ assert.equal(run('spentPoints()'),0);
+ run("changePoints('LUX',1)");
+ nodes.applyStats.onclick();
+ assert.deepEqual(structuredClone(run('allocation.add')),{LUX:1});
+ assert.equal(nodes.statLater.disabled,true);
+ assert.equal(nodes.applyStats.disabled,true);
+ run('snapshot.progress.stats.LUX=1;snapshot.progress.points--;delete snapshot.progress.firstStats;finishStats(snapshot.progress);progress(snapshot)');
+ assert.equal(nodes.statGuide.hidden,true);
+ assert.equal(nodes.firstPoints.hidden,true);
+ assert.equal(run('spentPoints()'),0);
+});
+
 test('confirmed attack ring uses remaining time, survives deltas and clears on pause or town',()=>{
  const h=screen(),events=[];
  for(const id of ['attackArc','attackRing']){

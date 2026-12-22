@@ -13,8 +13,9 @@ export function generator(seed){
   };
 }
 
-export function trial(seed,map='meadow',replay=false,allocate=false){
+export function trial(seed,map='meadow',replay=false,allocate=false,lesson=false){
   assert.ok(['meadow','field'].includes(map));
+  assert.ok(!(lesson&&replay),'Use real rewards or the historical proxy, never both');
   const rng=generator(seed);
   // Only replay a baseline miss. Empty-handed normal attacks have zero crit
   // and no companion, party or lineage rolls. The only RNG is regular loot.
@@ -173,7 +174,25 @@ export function trial(seed,map='meadow',replay=false,allocate=false){
       else row.normal++;
       if(row.normal===10)row.tenth??=ms;
       const scroll=s.drops.find(d=>d.icon==='📜');
-      if(scroll){
+      if(lesson&&s.progress.firstHunt===10){
+        // 5.4: accept the personal scroll first. Picking up a normal drop
+        // remains optional. Preserve its ID and the original sequence of rolls.
+        assert.equal(row.normal,10);
+        assert.equal(s.progress.firstSpell,'spark');
+        assert.equal(row.usable,undefined);
+        const event=row.usable={normal:row.normal,drop:ms,pick:ms,key:'spark',kind:'attack',source:'book'};
+        row.first??=event;
+        const itemIds=s.drops.map(d=>d.id);
+        wait(2000);
+        s=act({skill:{type:'firstLearn',key:'spark'}});
+        assert.equal(s.progress.firstHunt,undefined);
+        assert.equal(s.skills.known.find(k=>k.key==='spark').xp,0);
+        assert.ok(s.skills.bar.includes('spark'));
+        assert.deepEqual(s.drops.map(d=>d.id),itemIds);
+        event.learn=ms;
+        wait(800);
+        s=view();
+      }else if(scroll){
         assert.ok(!m.boss);
         studyDrop(scroll);
       }else{
@@ -184,6 +203,11 @@ export function trial(seed,map='meadow',replay=false,allocate=false){
       wait(CONFIG.tickMs*4);
       s=view();
     }
+  }
+  if(lesson){
+    assert.ok(row.cast&&row.normal<=10);
+    assert.equal(s.progress.firstHunt,undefined);
+    if(!allocate)assert.ok(Object.values(s.progress.stats).every(x=>x===0));
   }
   if(replay){
     assert.equal(forced,3);
@@ -208,9 +232,14 @@ export function paired(seed,map,allocate=false){
   return {baseline,alternative,changed};
 }
 if(import.meta.main){
-  const [map='meadow',size='500',offset='0',build='base']=process.argv.slice(2);
+  const [map='meadow',size='500',offset='0',build='base',mode='paired']=process.argv.slice(2);
   assert.ok(['base','stats'].includes(build));
+  assert.ok(['paired','lesson'].includes(mode));
   const n=Number(size),first=Number(offset);
   assert.ok(Number.isSafeInteger(n)&&n>0&&Number.isSafeInteger(first)&&first>=0);
-  for(let i=0;i<n;i++)console.log(JSON.stringify(paired(530000+first+i,map,build==='stats')));
+  for(let i=0;i<n;i++){
+    const seed=530000+first+i;
+    const row=mode==='lesson'?trial(seed,map,false,build==='stats',true):paired(seed,map,build==='stats');
+    console.log(JSON.stringify(row));
+  }
 }

@@ -532,6 +532,16 @@ body:has(#game:not([hidden])){overflow:hidden}
 .float[data-window=spellbook]{background:linear-gradient(160deg,#1d454bfa,#0b242efa);border-color:#9de6d280}
 .sheet #spellbook{padding:0;margin:0;background:none}
 #spellbook #skillTitle{padding:0 0 5px;font-size:16px}
+#dock button:has(#firstReady:not([hidden])){position:relative;background:#b9f8e4;color:#103930;border-color:#80ffdd}
+#dock button:has(#firstReady:not([hidden])) svg{visibility:hidden}
+#firstReady:not([hidden]){position:absolute;inset-inline:0;top:calc(50% - 8px);transform:translateY(-50%);font-size:13px;line-height:1.3}
+#firstLesson{margin:0 0 10px;padding:10px 12px;background:#123c40;border:1px solid #539a8d;border-radius:13px;text-align:left;color:#e9fff8}
+#firstLesson .firstHead{display:flex;align-items:center;justify-content:space-between;line-height:1.5;gap:8px;font-size:15px}
+#firstCount{font-size:13px;color:#86f5d7;font-variant-numeric:tabular-nums}
+#firstMeter{width:100%;height:7px;margin:6px 0 3px;accent-color:#77e8cc}
+#firstHint{margin:4px 0 0;color:#ceebe6;font-size:13px;line-height:1.45}
+#firstLearn{display:block;width:100%;margin-top:9px;min-height:44px;border:1px solid #d1ffef;border-radius:10px;background:#a2efd6;color:#113b37;font-weight:bold;font-size:15px}
+#firstLearn:disabled{opacity:.55}
 #spellbook #skillHelp{font-size:12px;color:#c1dedb;min-height:22px}
 #play #lineageAlert,#lineageReply button:first-child,#lineageLearn,#lineageOffer{background:#dbd5ff;border-color:#eeeaff;color:#292550;font-weight:700}
 #play #lineageAlert{pointer-events:auto;padding:6px 12px;min-height:44px;border-radius:16px;font-size:13px;font-variant-numeric:tabular-nums}
@@ -673,6 +683,23 @@ body:has(#game:not([hidden])){overflow:hidden}
 [data-skill="ray"]{--tone:#e4af3c;--mark:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22white%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M12%202L14%2010L22%2012L14%2014L12%2022L10%2014L2%2012L10%2010ZM5%205L7%207M17%2017L19%2019M19%205L17%207M7%2017L5%2019%22/%3E%3C/svg%3E")}
 
 /* 2.7 · Character status */
+#dock button:has(#firstPoints:not([hidden])){
+ position:relative;background:linear-gradient(#ffe8a6,#f8bf5b);border-color:#fff0ba;
+ box-shadow:0 0 0 2px #6c441480,0 2px 8px #12262d60;color:#352614;font-weight:700
+}
+#dock button:has(#firstPoints:not([hidden])) svg{visibility:hidden}
+#firstPoints:not([hidden]){position:absolute;top:calc(50% - 8px);transform:translateY(-50%);inset-inline:0;font-size:14px;font-variant-numeric:tabular-nums}
+#outfit.planning:has(#statGuide:not([hidden])) #dressing{display:none}
+#statGuide:not([hidden]){
+ display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;
+ border:1px solid #f4d99380;border-radius:14px;background:linear-gradient(130deg,#22484c,#133039);
+ padding:8px 10px 10px;margin-bottom:8px;line-height:1.45;font-size:13px
+}
+#statGuide strong{color:#ffdf91;font-size:14px}
+#statGuide :is(span,small){grid-column:1/-1}
+#statAdvice{white-space:pre-line}
+#statGuide small{color:#a6e2d9;font-size:12px}
+#statGuide #statLater{background:#0e2f38;color:#c8f3e7;min-width:62px}
 #characterTabs{display:flex;gap:6px;margin-bottom:10px}
 #characterTabs button{flex:1;background:#163641;color:#c6e6e1;border:1px solid #94e8d440;font-size:13px}
 #characterTabs button[aria-pressed=true],#applyStats:enabled{background:#adefd6;color:#113635;font-weight:bold}
@@ -936,7 +963,7 @@ body:has(#game:not([hidden])){overflow:hidden}
  #socialHud #socialKey svg{width:16px}
 }
 @media(orientation:portrait){
- #socialHud{top:clamp(158px,27dvh,232px);width:158px}
+ #socialHud{top:clamp(178px,27dvh,232px);width:158px}
  #socialHud #partyHud{max-height:90px}
  #partyHud small{display:none}
 }

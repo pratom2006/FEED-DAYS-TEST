@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 5.2.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=5.2.0"><link rel="stylesheet" href="./updates.css?v=5.2.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 5.2.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>FEED DAYS · เซิร์ฟเวอร์ทดสอบ 5.4.0</title><script>if(location.hostname.endsWith('.github.io'))location.replace('../../play/')</script><link rel="stylesheet" href="./style.css?v=5.4.0"><link rel="stylesheet" href="./updates.css?v=5.4.0"></head><body><main><header id="testHeader"><div><small>FOUNDATION / 5.4.0</small><h1>FEED DAYS</h1></div><button id="lobbyUpdates" type="button" hidden>อัปเดตเกม</button><span id="status" hidden>ยังไม่เชื่อมต่อ</span></header><div id="reconnect" hidden role="status"><span id="retryText"></span><button id="leaveOffline" class="quiet">กลับหน้าเข้าสู่ระบบ</button></div><section id="lobby">
 <div class="testScene"><canvas width="1000" height="760" id="testGarden" aria-hidden="true"></canvas></div>
 <div class="testCard">
 <div class="testMode">เซิร์ฟเวอร์ทดสอบ · ออนไลน์</div>
@@ -157,7 +157,7 @@
 <textarea id="pingOutput" readonly hidden rows="6" aria-label="ผล Ping สำหรับคัดลอก"></textarea>
 <p>ปุ่ม Ping แสดงค่ากลาง 5 รอบล่าสุด สถิติด้านบนใช้ไม่เกิน 60 รอบต่อรายการ โดย 95% ของรอบใช้เวลาไม่เกินค่า P95</p>
 <p>จับเวลาตั้งแต่ส่งจนอ่านข้อมูลเกมเสร็จ ส่วนอื่นรวมเครือข่าย เวลารอ และงานบนเครื่อง เมื่อไม่มีเวลาจากเซิร์ฟเวอร์จะแสดงขีด</p>
-</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 5.2.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้" aria-describedby="effectsHint"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label>
+</details><button type="button" id="gameUpdates" hidden>อัปเดตเกม · 5.4.0</button><label class="effect-choice">เอฟเฟกต์ต่อสู้ <select id="effectsMode" aria-label="เอฟเฟกต์ต่อสู้" aria-describedby="effectsHint"><option value="auto">อัตโนมัติ</option><option value="full">เต็มรูปแบบ</option><option value="light">เฉพาะฉัน · แบบเบา</option><option value="off">ปิด</option></select></label>
 <div id="effectsHint">
  <strong id="effectsStatus" role="status">อัตโนมัติ · ปกติ</strong>
  <small>เมื่อ FPS ตก เกมจะลดเอฟเฟกต์ชั่วคราว วงเตือนบอสและแถบ HP เพื่อนยังแสดงครบ</small>
@@ -212,6 +212,13 @@
 <details id="tradePanel" hidden><summary id="tradeTitle">แลกเปลี่ยน</summary><div id="tradeActions" class="bagTools"></div><div id="tradeBody" hidden><div class="deals"><div id="give"></div><div id="receive"></div></div><div class="bagTools"><label>เสนอ Gold <input id="tradeGold" type="number" inputmode="numeric" min="0" step="1"></label><button id="offerGold">ตั้งยอด</button></div><p id="tradeHelp"></p><div id="tradeItems" class="bagTools"></div><p id="tradeBalance"></p><button id="approveTrade">ตรวจสอบและยืนยัน</button></div><div id="tradeNotice" role="status"></div></details>
 
 <details id="spellbook"><summary id="skillTitle">คลังสกิล</summary>
+<b id="firstReady" hidden>เรียน</b>
+<section id="firstLesson" hidden aria-labelledby="firstTitle">
+ <div class="firstHead"><strong id="firstTitle"></strong><b id="firstCount"></b></div>
+ <progress id="firstMeter" max="10" value="0" aria-label="มอนสเตอร์ปกติที่ชนะ"></progress>
+ <p id="firstHint"></p>
+ <button id="firstLearn" type="button" hidden></button>
+</section>
 <details id="lineageBox" hidden>
 <summary id="lineageTitle">วิชา Unique · จันทราถล่ม <span id="lineageTag"></span></summary>
 <strong id="lineageState" role="status"></strong>
@@ -302,7 +309,7 @@
 <button id="townButton" hidden>ตลาดและคลัง</button><button id="bagDuplicates" type="button" hidden aria-haspopup="dialog" aria-controls="duplicateDialog">จัดการของซ้ำ</button><div id="bagSlots"></div><div class="bagTools"><button hidden id="exOpen">ฝากตลาดกลาง</button><button hidden id="openShop">ตั้งขาย</button><button hidden id="smith">ร้านช่าง</button><button hidden id="equip">สวมใส่</button><button id="sort">จัดเรียง</button><button hidden id="move">ย้าย</button><button hidden id="use">ใช้ยา</button></div>
 <p id="item"></p><div id="compare" hidden></div><section id="commerce" hidden><div class="bagTools"><button id="deposit">ฝาก</button><button id="sell">ขาย</button></div><details id="vaultPanel"><summary id="vaultTitle">คลังส่วนตัว</summary><div id="vaultList" class="bagTools"></div></details><details id="shopPanel"><summary id="shopTitle">ร้านค้า NPC</summary><div id="stock" class="bagTools"></div></details><div id="receipt" role="status"></div></section></details>
 
-<div id="characterTabs"><button id="gearTab" aria-pressed="true">อุปกรณ์</button><button id="statsTab" aria-pressed="false">สถานะ</button></div>
+<div id="characterTabs"><button id="gearTab" aria-pressed="true">อุปกรณ์</button><button id="statsTab" aria-pressed="false">สถานะ</button><b id="firstPoints" hidden></b></div>
 <section id="townHub" data-view="shopPanel">
 <div class="townBalance"><strong id="townGold"></strong><span id="townSpace"></span><button id="townBag">เลือกของ</button></div>
 <nav id="townNav" aria-label="บริการในเมือง">
@@ -326,6 +333,12 @@
 <div id="forgeTools"></div><div id="forgeStatus" role="status"></div>
 </section>
 <section id="panel" hidden>
+<div id="statGuide" hidden>
+ <strong>แนะนำการลงแต้มครั้งแรก</strong>
+ <button type="button" id="statLater">ไว้ก่อน</button>
+ <span id="statAdvice"></span>
+ <small>ลองกด + หรือ − เพื่อดูผล แต้มจะใช้เมื่อกดยืนยันเท่านั้น</small>
+</div>
 <div id="attrBar"><strong id="points"></strong><button id="undoStats">ล้างที่เลือก</button></div>
 <div id="attributes"></div>
 <div id="compareStats"><div class="statLine"><span>ค่าต่อสู้</span><span>พื้นฐาน</span><span>อุปกรณ์</span><span>รวม</span><span>หลังเพิ่ม</span></div><div id="totals"></div></div>
@@ -550,4 +563,4 @@
 <p class="huntRules">เมื่อมีผู้รับรางวัลในระยะ 250 หน่วยอย่างน้อย 2 คน ทีมจะแบ่ง EXP และ Gold แล้วผลัดกันรับของ ดูย้อนหลังได้ที่ ปาร์ตี้ → รางวัลปาร์ตี้</p>
 <button id="huntClear" type="button" hidden>ยกเลิกเป้าทีม</button>
 </dialog>
-<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=5.2.0"></script></body></html>
+<footer id="testFooter"><a href="https://pratom2006.github.io/FEED-DAYS-TEST/">‹ กลับหน้าเลือกเกม</a><span>ใช้คนละบัญชีเพื่อเล่นด้วยกัน</span></footer></main><script type="module" src="./game.js?v=5.4.0"></script></body></html>

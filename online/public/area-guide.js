@@ -1,5 +1,5 @@
-import {isWildMap,ailmentLabels} from './stats.js?v=5.2.0';
-import {paintAilmentIcon} from './ailment-art.js?v=5.2.0';
+import {isWildMap,ailmentLabels} from './stats.js?v=5.4.0';
+import {paintAilmentIcon} from './ailment-art.js?v=5.4.0';
 
 // The first paint can precede a sync. Use visible positions until the server
 // supplies the exact hit list for this press, including ties near the edge.

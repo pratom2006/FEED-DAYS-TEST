@@ -1,4 +1,4 @@
-import {partyNames} from './stats.js?v=5.2.0';
+import {partyNames} from './stats.js?v=5.4.0';
 
 // Standard town walk targets, in the open square just south of the spawn.
 export const point={x:753,y:716};

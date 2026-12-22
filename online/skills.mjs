@@ -82,6 +82,35 @@ export function study(info,key){
   else learn(book,key);
   return {info:{...info,book},message:catalog[key][0]+(duplicate?' · +5 EXP สกิล':' · เรียนแล้ว')};
 }
+// The personal scroll lives in saved progress, outside the tradeable bag.
+// 0..9 eligible ordinary kills, 10 available, 11 finished (also on relog).
+// Never count a temporary practice bar or the four offline starter skills.
+const starterSkills=new Set(['spark','quake','leaf','wave']);
+export const firstSpell=solo=>solo?'frost':'spark';
+export function firstHunt(info,equipped,solo,kills=0){
+  let count=info.firstHunt;
+  // Older saves do not record their kill history. Enrol level-one heroes
+  // from this point forward, without changing established characters.
+  if(count===undefined&&info.level===1)count=0;
+  if(!Number.isInteger(count)||count<0||count>10)return count;
+  const known=info.book?.known;
+  if(known?.[firstSpell(solo)])return 11;
+  // Once earned, keep the scroll until the player learns that spell.
+  if(count===10)return count;
+  for(const key of Object.keys(known??{})){
+    if(!Object.hasOwn(catalog,key)||teamKeys.includes(key)||(solo&&starterSkills.has(key)))continue;
+    const weapon=catalog[key][6];
+    if(!weapon||weapon===equipped?.weapon?.weapon)return 11;
+  }
+  return Math.min(10,count+kills);
+}
+export function learnFirst(info,key,solo){
+  if(info.firstHunt!==10||key!==firstSpell(solo)||info.book?.known?.[key])return;
+  const next=study(info,key).info;
+  next.firstHunt=11;
+  const index=next.book.bar.indexOf(key);
+  return {info:next,message:'เรียน'+catalog[key][0]+'แล้ว · '+(index<0?'เลือกช่องในคลังสกิล':'ช่อง '+(index+1))};
+}
 export function bind(info,{slot,key}){
   const book=info.book;
   if(!book||!valid(slot))return false;

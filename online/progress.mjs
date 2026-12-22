@@ -1,7 +1,7 @@
 import {rules,derived,threshold} from './public/stats.js';
 export {rules,derived};
 export function fresh(){
-  return {level:1,xp:0,gold:0,points:0,hp:100,mp:40,
+  return {level:1,xp:0,gold:0,points:0,hp:100,mp:40,firstHunt:0,
     stats:{STR:0,VIT:0,AGI:0,DEX:0,INT:0,LUX:0}};
 }
 export function spend(info,key){

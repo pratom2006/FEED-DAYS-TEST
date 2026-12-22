@@ -15,7 +15,7 @@ import {companionView,setCompanionOption,companionAttack,companionTarget,remembe
 import {train,petView,updatePetProfile} from './pets.mjs';
 import {startRest,restPet,afterPetHit} from './care.mjs';
 import {bondReward} from './bond.mjs';
-import {bind,cast,skillView,teamKeys} from './skills.mjs';
+import {bind,cast,skillView,teamKeys,firstHunt,firstSpell,learnFirst} from './skills.mjs';
 import {partySupport} from './support.mjs';
 import {activeAilments,afflicted,immobilized,meadowAilment,tickAilments,ailmentLabels} from './ailments.mjs';
 import {attackRange,isHPHeal,needsHealGuide} from './public/stats.js';
@@ -127,7 +127,10 @@ export function createWorld(save=()=>{},random=Math.random,savePair,exchange,db,
  }
  function join(name,hero,map='field'){
  if(hero)for(const [key,p] of players)if(p.id===hero.id)leave(key);
-const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};place(p,map,players,reactionSeq,p.lastSeen);players.set(token,p);social.join(p);return {token,id:p.id};}
+const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?.id??randomUUID(),bag:hero?.bag??emptyBag(),bagVersion:0,nextCollect:0,info:hero?.info??fresh(),message:null,team:hero?.team??demoTeam(),active:null,nextHit:0,name:String(name??'นักเดินทาง').trim().slice(0,20)||'นักเดินทาง',dx:0,dy:1,vx:0,vy:0,lastSeen:Date.now(),inputAt:0,attackAt:0,lastSeq:-1};
+ const count=firstHunt(p.info,p.bag.equipped,solo);
+ if(count!==p.info.firstHunt)p.info={...p.info,firstHunt:count};
+ place(p,map,players,reactionSeq,p.lastSeen);players.set(token,p);social.join(p);return {token,id:p.id};}
  function notice(p,now,text){p.message={until:now+3000,text}}
  // Capture only mutable combat state, after any independently committed bag action.
  function checkpoint(p,monster=training){
@@ -284,8 +287,13 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      if(petAction&&q===p)g.bag=afterPetHit(p,now,before,petAction,g.bag);
      g.bond=bondReward(q,g.bondGain);
      const info={...q.info};
+     if(g.ordinary&&info.firstHunt<10){
+       info.firstHunt=firstHunt(info,g.bag.equipped,solo,g.ordinary);
+       g.lesson=info.firstHunt===10;
+     }
      reward(info,g.xp,g.gold);
      g.levels=info.level-q.info.level;
+     if(q.info.level===1&&g.levels>0)info.firstStats=true;
      g.info=info;
      drafts.push({...q,...g.bond?.changes,info,bag:g.bag,operation:'reward'});
    }
@@ -326,7 +334,9 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
      const note=label(drops.filter(d=>!d.ground),'เข้ากระเป๋า')+
        label(drops.filter(d=>!d.shared),'ดรอป')+
        label(drops.filter(d=>d.shared&&d.ground),'กระเป๋าเต็ม เก็บก่อน 60 วิ');
-     notice(q,now,(q===winner?'ได้รับตำรา Unique · เปิดคลังสกิลเพื่อเรียน · ':'')+(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
+     notice(q,now,(g.lesson?'ครบ 10 ตัว · แตะสกิลเพื่อเรียน'+(solo?'เกล็ดน้ำแข็ง':'ประกายไฟ')+' · ':'')+
+       (q===winner?'ได้รับตำรา Unique · เปิดคลังสกิลเพื่อเรียน · ':'')+(g.levels?'เลเวลขึ้น! +'+rules.points*g.levels+' แต้ม · ':'')+
+       (g.levels&&q.info.level-g.levels===1?'แตะตัวละครเพื่อดูวิธีลงแต้ม · ':'')+
        (g.bond?.promotion?g.bond.promotion+' · ':'')+'+'+g.xp+' EXP · +'+g.gold+' Gold'+note);
      if(g.crabTarget!==undefined)q.message.crabTarget=g.crabTarget;
    }
@@ -428,6 +438,7 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
     const before=checkpoint(p);
     const batch=cmd.spend && typeof cmd.spend==='object';
     const spent=batch?spendPlan(p.info,cmd.spend):spend(p.info,cmd.spend);
+    if(spent)delete p.info.firstStats;
     if(batch&&!spent)notice(p,now,'แต้มไม่พอหรือข้อมูลเปลี่ยนแล้ว');
     const selected=Object.hasOwn(cmd,'pet')&&selectPet(p,cmd.pet,now);
     if(selected&&p.mountGuard?.id!==p.active?.id)p.mountGuard=null;
@@ -485,6 +496,15 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
   if(cmd.skill?.type==='lineage'){
     const msg=lineage?.action(p,cmd.skill,now);
     if(msg)notice(p,now,msg);
+    return true;
+  }
+  if(cmd.skill?.type==='firstLearn'){
+    if(p.practice)return blocked(p,now,reportCast,'คืนชุดสกิลเดิมก่อนเรียน');
+    const lesson=learnFirst(p.info,cmd.skill.key,solo);
+    if(!lesson)return blocked(p,now,reportCast,'ตรวจสอบสิทธิ์ในคลังสกิล');
+    const before=checkpoint(p,null);
+    p.info=lesson.info;
+    if(persist(p,now,before,'firstLearn'))notice(p,now,lesson.message);
     return true;
   }
   if(cmd.skill?.type==='cast'||(cmd.attack===true&&!cmd.skill)){
@@ -823,6 +843,8 @@ const token=randomUUID();const p={login:hero?.login,gender:hero?.gender,id:hero?
  hatch:p.bag.job?{id:p.bag.job.id,name:p.bag.job.name,duration:p.bag.job.duration??null,wait:Math.max(0,Math.ceil((p.bag.job.ready-now)/1000))}:null,
  team:petView(p,now),companion:companionView(p,now),world:wildMap(p.map)??(p.map==='town'?townMap:{map:p.map,width:CONFIG.width,height:CONFIG.height}),
  population:{town:0,field:0,meadow:0},monster:p.map!=='field'?null:{life:monster.life,boss:monster.boss,count:monster.count,x:monster.x,y:monster.y,hp:monster.hp,maxHP:monster.maxHP}};
+   if(progress.firstHunt===11)delete result.progress.firstHunt;
+   else if(progress.firstHunt===10)result.progress.firstSpell=firstSpell(solo);
    if(p.map!=='town'&&p.attackAt>now&&p.attackCycle){
      const [seq,duration]=p.attackCycle;
      result.attackCycle=[seq,duration,Math.min(duration,p.attackAt-now)];
@@ -873,7 +895,7 @@ export function createServer(path=':memory:',initialize,access){
   try{
    const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'&&url.pathname==='/health')
-     return json(200,{ok:true,version:'5.2.0',mode:access?'test':'local'});
+     return json(200,{ok:true,version:'5.4.0',mode:access?'test':'local'});
    if(url.pathname.startsWith('/api/')&&!allowedRequest(req,access))return json(403,{error:'origin'});
    if(req.method==='POST'&&['/api/register','/api/login','/api/create','/api/enter','/api/logout','/api/input','/api/sync','/api/walk','/api/leave'].includes(url.pathname)){
     if(access&&req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()!=='application/json')

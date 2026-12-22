@@ -1,7 +1,7 @@
 import {potion,shopView,transact,discardDuplicate} from './commerce.mjs';
 import {egg,petGear,petAction} from './pets.mjs';
 import {givePetPotion} from './care.mjs';
-import {scroll,study} from './skills.mjs';
+import {scroll,study,firstHunt} from './skills.mjs';
 import {forge,offers} from './forge.mjs';
 import {rollGear,gearStats} from './gear.mjs';
 import {randomUUID} from 'node:crypto';
@@ -159,6 +159,12 @@ export function createLoot(save,random=Math.random,market,withTeam=true){
           slots[from]=null;
         }else return;
       }
+    }
+    // Learning a spell or equipping the missing weapon can make a skill
+    // usable before the next kill. Never mutate the live progress on failure.
+    if((cmd.type==='equip'||cmd.type==='use')&&info?.firstHunt<11){
+      const count=firstHunt(info,equipped,!withTeam);
+      if(count!==info.firstHunt)info={...info,firstHunt:count};
     }
     // Synchronous SQLite commit precedes removal from shared ground.
     const bag={...p.bag,slots,auto,equipped};
