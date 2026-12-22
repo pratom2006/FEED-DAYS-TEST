@@ -1,10 +1,10 @@
-import {ailmentMotion} from './ailment-motion.js?v=4.99.0';
-import {supportMotion} from './support-motion.js?v=4.99.0';
-import {skillMotion} from './skill-motion.js?v=4.99.0';
-import {paintGuard} from './guard-art.js?v=4.99.0';
+import {ailmentMotion} from './ailment-motion.js?v=5.1.0';
+import {supportMotion} from './support-motion.js?v=5.1.0';
+import {skillMotion} from './skill-motion.js?v=5.1.0';
+import {paintGuard} from './guard-art.js?v=5.1.0';
 import {paintWeaponFX,paintImpact} from './combat-fx.js';
-import {heroGait} from './hero-gait.js?v=4.99.0';
-import {crabGear,wearsSapphire} from './stats.js?v=4.99.0';
+import {heroGait} from './hero-gait.js?v=5.1.0';
+import {crabGear,wearsSapphire} from './stats.js?v=5.1.0';
 // Shared appearance bits. No item IDs or inventory data leave the server.
 export const slots=['head','armor','arms','pants','feet','neck','ring','cape','wings'];
 // Keep the original presence bits even for the sapphire variants.

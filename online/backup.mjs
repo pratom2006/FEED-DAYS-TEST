@@ -2,6 +2,29 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,chmodSync,mkdirSync,rmSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {verifyEconomy} from './verify-economy.mjs';
+
+// Only run on a private, detached copy. The source can keep accepting writes.
+export function verifySnapshot(path){
+ const db=new DatabaseSync(path,{readOnly:true});
+ try{
+   if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')throw Error('Invalid backup');
+   db.prepare('SELECT login,salt,digest FROM users LIMIT 0').all();
+   if(db.prepare(`SELECT id,login,slot,name,gender FROM heroes WHERE id IS NULL OR login IS NULL
+      OR typeof(slot)<>'integer' OR slot NOT BETWEEN 0 AND 5 LIMIT 1`).get())
+     throw Error('Could not reload a saved hero');
+   // Never let opening a save create an empty ledger in place of a missing one.
+   if(!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='economy_log'").get())
+     throw Error('Unsupported snapshot or missing economy ledger');
+ }finally{db.close()}
+ // Includes foreign keys and the contents of every hero, not just SQLite structure.
+ try{return verifyEconomy(path)}
+ catch(error){
+   // JSON parser messages can contain private fragments of saves.
+   if(error instanceof SyntaxError)throw Error('Invalid backup JSON');
+   throw error;
+ }
+}
 
 export function backup(path,folder=join(dirname(path),'backups')){
  let temporary;
@@ -15,17 +38,8 @@ export function backup(path,folder=join(dirname(path),'backups')){
    const target=join(temporary,'feed-days.sqlite');
    source.prepare('VACUUM INTO ?').run(target);
    chmodSync(target,0o600);
-   const copy=new DatabaseSync(target,{readOnly:true});
-   try{
-     if(copy.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||
-        copy.prepare('PRAGMA foreign_key_check').get())throw Error('Invalid backup');
-     let heroes=0;
-     for(const row of copy.prepare('SELECT team,progress,bag FROM heroes').iterate()){
-       for(const value of Object.values(row))if(value!==null)JSON.parse(value);
-       heroes++;
-     }
-     return {target,heroes};
-   }finally{copy.close()}
+   const {heroes,items,unclaimed,unclaimedGold}=verifySnapshot(target);
+   return {target,heroes,items,unclaimed,unclaimedGold};
  }catch(error){
    // Only this invocation's private staging directory can be removed.
    if(temporary)rmSync(temporary,{recursive:true,force:true});

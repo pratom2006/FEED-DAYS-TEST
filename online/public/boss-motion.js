@@ -1,6 +1,6 @@
-import {isWildMap} from './stats.js?v=4.99.0';
-import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=4.99.0';
-import {paintBossWarning,paintBossImpact,paintMoonWarning,paintMoonImpact} from './boss-art.js?v=4.99.0';
+import {isWildMap} from './stats.js?v=5.1.0';
+import {paintChargeWarning,paintChargeTrail} from './charge-art.js?v=5.1.0';
+import {paintBossWarning,paintBossImpact,paintMoonWarning,paintMoonImpact} from './boss-art.js?v=5.1.0';
 
 // The server decides whether the hero is in range and when the wave lands.
 // Interpolate the gold clock between packets. Never turn a timer into a hit.

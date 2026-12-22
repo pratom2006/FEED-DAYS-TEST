@@ -1,13 +1,29 @@
 import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
+import {isDeepStrictEqual} from 'node:util';
+
+// Before 5.1 only these five fields were journaled. Preserve their meaning
+// and also capture all remaining attributes (tier, stats, egg timer, etc.).
+export function itemState({id,name,plus,stars,affixes,...details},where){
+ const entry={where,details};
+ for(const [key,value] of Object.entries({name,plus,stars,affixes}))if(value!==undefined)entry[key]=value;
+ return entry;
+}
+export function matchesItem(expected,current){
+ if(!expected||!current)return expected===current;
+ // A legacy entry can vouch only for what it actually recorded.
+ const observed={...current};
+ if(!Object.hasOwn(expected,'details'))delete observed.details;
+ return isDeepStrictEqual(expected,observed);
+}
 
 export function possessions(bag,team){
  const items=new Map();
  function add(item,where){
    if(!item)return;
    if(typeof item.id!=='string'||!item.id||items.has(item.id))throw Error('Invalid or duplicate item');
-   items.set(item.id,{where,name:item.name,plus:item.plus,stars:item.stars,affixes:item.affixes});
+   items.set(item.id,itemState(item,where));
  }
  if(!Array.isArray(bag.slots)||bag.slots.length!==80)throw Error('Invalid bag');
  bag.slots.forEach((item,i)=>add(item,'bag/'+i));
@@ -24,8 +40,11 @@ export function ledger(db){
    changes TEXT NOT NULL, listing TEXT);
    CREATE INDEX IF NOT EXISTS economy_hero ON economy_log(hero,id);
    CREATE INDEX IF NOT EXISTS economy_tx ON economy_log(tx);
+   CREATE INDEX IF NOT EXISTS economy_listing ON economy_log(listing,id) WHERE listing IS NOT NULL;
+   CREATE INDEX IF NOT EXISTS economy_offers ON economy_log(hero,listing) WHERE action='exchange.list';
    CREATE TABLE IF NOT EXISTS guard_log(id INTEGER PRIMARY KEY, at INTEGER,hero TEXT,reason TEXT);`);
  const read=db.prepare('SELECT bag,team,progress FROM heroes WHERE id=?');
+ const last=db.prepare('SELECT balance FROM economy_log WHERE hero=? ORDER BY id DESC LIMIT 1');
  const append=db.prepare('INSERT INTO economy_log(tx,at,hero,action,prior,balance,changes,listing) VALUES(?,?,?,?,?,?,?,?)');
  const flag=db.prepare('INSERT INTO guard_log(at,hero,reason) VALUES(?,?,?)');
  function record(p,tx,packed){
@@ -34,6 +53,8 @@ export function ledger(db){
    const row=read.get(p.id);
    if(!row)throw Error('Missing hero');
    const prior=JSON.parse(row.progress)?.gold??0,changes=[];
+   const latest=last.get(p.id);
+   if(!Number.isSafeInteger(prior)||prior<0||(latest&&latest.balance!==prior))throw Error('Gold does not match ledger');
    if(row.bag!==packed||p.operation==='petEquip'||p.operation==='petRemove'){
      const before=possessions(JSON.parse(row.bag)??{slots:Array(80)},JSON.parse(row.team));
      const after=possessions(p.bag,p.team);
@@ -42,8 +63,14 @@ export function ledger(db){
        if(JSON.stringify(from)!==JSON.stringify(to))changes.push({id,from,to});
      }
    }
-   if(changes.length||prior!==balance||p.listingId)
-     append.run(tx,Date.now(),p.id,p.operation??'save',prior,balance,JSON.stringify(changes),p.listingId??null);
+   if(p.operation==='exchange.list'){
+     if(changes.length!==1||!Number.isSafeInteger(p.listingPrice)||p.listingPrice<1)throw Error('Invalid listing');
+     changes[0].price=p.listingPrice;
+   }
+   if(changes.length||prior!==balance||p.listingId){
+     const entry=append.run(tx,Date.now(),p.id,p.operation??'save',prior,balance,JSON.stringify(changes),p.listingId??null);
+     if(entry.changes!==1)throw Error('Missing ledger entry');
+   }
  }
  return {record,flag:(hero,reason,now)=>flag.run(now,hero,reason)};
 }

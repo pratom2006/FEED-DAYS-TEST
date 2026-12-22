@@ -8,7 +8,7 @@ import {backup} from './backup.mjs';
 export function rotate(path,folder){
  const id=createHash('sha256').update(resolve(path)).digest('hex').slice(0,16);
  const root=join(folder||join(dirname(path),'backups'),'auto-'+id);
- const {target,heroes}=backup(path,root);
+ const {target,...summary}=backup(path,root);
  const slots=readdirSync(root).filter(n=>/^slot-(0[1-9]|1[0-2])\.sqlite$/.test(n));
  let name;
  if(slots.length<12){
@@ -23,7 +23,7 @@ export function rotate(path,folder){
  const dest=join(root,name);
  renameSync(target,dest);
  rmdirSync(dirname(target));
- return {target:dest,heroes};
+ return {target:dest,...summary};
 }
 if(!isMainThread&&workerData?.feedBackup){
  parentPort.postMessage(rotate(workerData.path,workerData.folder));
@@ -43,8 +43,11 @@ export function schedule(path,{minutes=30,folder,run=runBackup,report=console.lo
  async function attempt(){
    if(busy||closed)return;
    busy=true;
-   try{report('Backup verified',await run(path,folder))}
-   catch(e){report('Backup failed',e.message)}
+   try{
+     const {heroes,items,unclaimed,unclaimedGold}=await run(path,folder)??{};
+     // Private operator logs contain aggregate counts, never identities, item details or paths.
+     report('Backup verified',JSON.stringify({heroes,items,unclaimed,unclaimedGold}));
+   }catch(e){report('Backup failed',e.message)}
    finally{busy=false}
  }
  const timer=setInterval(attempt,minutes*60000);

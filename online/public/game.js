@@ -1,21 +1,21 @@
-import {installSapphireAudio} from './sapphire-audio.js?v=4.99.0';
-import {paintCrabGear} from './crab-gear.js?v=4.99.0';
-import {paintCove} from './cove-landscape.js?v=4.99.0';
-import {installMonitor} from './performance-monitor.js?v=4.99.0';
-import {adaptiveEffects} from './adaptive-effects.js?v=4.99.0';
-import {castHistory} from './cast-history.js?v=4.99.0';
-import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=4.99.0';
-import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=4.99.0';
-import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=4.99.0';
+import {installSapphireAudio} from './sapphire-audio.js?v=5.1.0';
+import {paintCrabGear} from './crab-gear.js?v=5.1.0';
+import {paintCove} from './cove-landscape.js?v=5.1.0';
+import {installMonitor} from './performance-monitor.js?v=5.1.0';
+import {adaptiveEffects} from './adaptive-effects.js?v=5.1.0';
+import {castHistory} from './cast-history.js?v=5.1.0';
+import {areaTargets,paintAreaGuide,areaLayout,paintAreaBadge,paintPartyGuide,paintPartyMarker} from './area-guide.js?v=5.1.0';
+import {supportReadout,castBlock,castBlockKey,activeControl,mpShortfall,teamReach,supportTargets} from './support-ready.js?v=5.1.0';
+import {crabGear,crabDropChance,sapphireBonus,wearsSapphire,hasSapphireSet,isWildMap,isCombatMap,placeName,derived,supportRange,ailmentLabels,lowHP,criticalHP,healPercent,isHPHeal,needsHealGuide} from './stats.js?v=5.1.0';
 import {normalizePetName} from './petnames.js';
 import {comparisonFor} from './petprofile.js';
-import {receiver} from './wire.js?v=4.99.0';
-import {walkRelay} from './walk.js?v=4.99.0';
-import {installPing} from './ping.js?v=4.99.0';
-import {motionView} from './motion.js?v=4.99.0';
-import {heroRenderer} from './hero.js?v=4.99.0';
-import {creatureRenderer} from './reactions.js?v=4.99.0';
-import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=4.99.0';
+import {receiver} from './wire.js?v=5.1.0';
+import {walkRelay} from './walk.js?v=5.1.0';
+import {installPing} from './ping.js?v=5.1.0';
+import {motionView} from './motion.js?v=5.1.0';
+import {heroRenderer} from './hero.js?v=5.1.0';
+import {creatureRenderer} from './reactions.js?v=5.1.0';
+import {buddyRenderer,buddyKinds} from './buddy-motion.js?v=5.1.0';
 const buddies=buddyRenderer(()=>document.createElement('canvas'));
 const creatures=creatureRenderer(()=>document.createElement('canvas'));
 const crystal=installSapphireAudio(window,document.getElementById('sapphireSound'));
@@ -1879,7 +1879,10 @@ function renderExchange(s){
  exKey=key;
  const full=!bag.slots.includes(null);
  $('exGold').textContent='มี '+gold+' Gold'+(full?' · กระเป๋าเต็ม':'');
- $('exCount').textContent='ของฉัน '+data.mine.length+'/'+data.capacity+' · รับเงินได้ '+data.mine.filter(x=>x.sold).length+' รายการ';
+ const pending=data.mine.filter(entry=>entry.sold);
+ const amount=data.pendingGold??pending.reduce((total,entry)=>total+entry.price,0);
+ $('exCount').textContent=data.review?'ยอดค้างรับต้องตรวจสอบ · ติดต่อผู้ดูแล':
+   'ของฉัน '+data.mine.length+'/'+data.capacity+' · ค้างรับ '+amount+' Gold ('+pending.length+' รายการ)';
  $('exPage').textContent='หน้า '+(data.page+1);
  $('exPrev').disabled=!data.page;$('exNext').disabled=!data.more;
  function rows(id,entries,own){
@@ -4546,7 +4549,7 @@ function attachMeeting({installMeet}){
 
 if(solo)beginPlaying(solo,solo.token);
 if(document.body){
- import('./portals.js?v=4.99.0').then(({installPortals})=>{
+ import('./portals.js?v=5.1.0').then(({installPortals})=>{
    portals=installPortals(c,({x,y})=>{
      if(!token||snapshot?.world.map!=='town'||away||failures||travel||document.hidden)return;
      reset();
@@ -4558,14 +4561,14 @@ if(document.body){
  }).catch(()=>console.warn('โหลดประตูไม่ได้ ใช้ปุ่มชื่อแผนที่ด้านล่างได้'));
  // Optional presentation modules must never prevent entering the game.
  const triggers=solo?[$('gameUpdates')]:[$('gameUpdates'),$('lobbyUpdates')];
- import('./updates.js?v=4.99.0').then(({installUpdates})=>{
+ import('./updates.js?v=5.1.0').then(({installUpdates})=>{
    installUpdates({buttons:triggers,onOpen:reset,onClose:reset});
    for(const el of triggers)el.hidden=false;
  }).catch(()=>console.warn('โหลดข่าวอัปเดตไม่ได้'));
  if(!solo){
-   import('./hunt.js?v=4.99.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
-   import('./meet.js?v=4.99.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
-   import('./garden.js?v=4.99.0').then(({paintGarden})=>{
+   import('./hunt.js?v=5.1.0').then(attachHunt).catch(()=>console.warn('โหลดการล่าเป็นทีมไม่ได้'));
+   import('./meet.js?v=5.1.0').then(attachMeeting).catch(()=>console.warn('โหลดหน้าต่างนัดพบไม่ได้'));
+   import('./garden.js?v=5.1.0').then(({paintGarden})=>{
      paintGarden($('testGarden').getContext('2d'),0,true);
    }).catch(()=>{$('testGarden').hidden=true});
  }

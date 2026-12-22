@@ -1,10 +1,10 @@
-import {paintBuff} from './buff-art.js?v=4.99.0';
-import {paintBossTarget} from './target-art.js?v=4.99.0';
-import {paintAilment,paintAilmentIcon,paintCriticalHeart,paintMendMarker} from './ailment-art.js?v=4.99.0';
+import {paintBuff} from './buff-art.js?v=5.1.0';
+import {paintBossTarget} from './target-art.js?v=5.1.0';
+import {paintAilment,paintAilmentIcon,paintCriticalHeart,paintMendMarker} from './ailment-art.js?v=5.1.0';
 
 // Keep control loss first. Every active condition gets its own counter,
 // but only one body effect competes with the current attack and hit pose.
-import {isWildMap,ailmentPriority as priority,criticalHP} from './stats.js?v=4.99.0';
+import {isWildMap,ailmentPriority as priority,criticalHP} from './stats.js?v=5.1.0';
 const boonKeys=['shield','rally','ward','renew','spring'];
 // Health, mana and protection all come from partyVitals. A partially
 // depleted shield can have the same time remaining as a full one.
